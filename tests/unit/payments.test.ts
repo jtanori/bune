@@ -1,0 +1,76 @@
+import { describe, it, expect } from "vitest";
+import { StripeAdapter } from "../../src/modules/payments/stripe";
+import { ConektaAdapter } from "../../src/modules/payments/conekta";
+
+describe("Payment Adapters Unit Tests", () => {
+  const secret = "test_webhook_secret_key_123456789";
+  const stripe = new StripeAdapter();
+  const conekta = new ConektaAdapter();
+
+  it("verifies valid Stripe HMAC-SHA256 signature", () => {
+    const rawBody = JSON.stringify({
+      id: "evt_123",
+      type: "payment_intent.succeeded",
+      data: {
+        object: {
+          id: "pi_123",
+          amount_received: 5900,
+          currency: "usd",
+          metadata: { orderId: "11111111-1111-1111-1111-111111111111" },
+        },
+      },
+    });
+
+    const header = StripeAdapter.generateSignatureHeader(rawBody, secret);
+    const isValid = stripe.verifyWebhookSignature(rawBody, header, secret);
+    expect(isValid).toBe(true);
+
+    const event = stripe.parseWebhookEvent(rawBody, header, secret);
+    expect(event.eventId).toBe("evt_123");
+    expect(event.status).toBe("succeeded");
+    expect(event.amountInCents).toBe(5900);
+    expect(event.currency).toBe("USD");
+  });
+
+  it("rejects tampered Stripe payload and expired timestamps", () => {
+    const rawBody = JSON.stringify({ id: "evt_123" });
+    const header = StripeAdapter.generateSignatureHeader(rawBody, secret);
+
+    const isTampered = stripe.verifyWebhookSignature(
+      JSON.stringify({ id: "evt_hacked" }),
+      header,
+      secret
+    );
+    expect(isTampered).toBe(false);
+
+    // Timestamp 10 minutes ago (> 300s tolerance)
+    const oldTimestamp = Math.floor(Date.now() / 1000) - 600;
+    const oldHeader = StripeAdapter.generateSignatureHeader(rawBody, secret, oldTimestamp);
+    expect(stripe.verifyWebhookSignature(rawBody, oldHeader, secret)).toBe(false);
+  });
+
+  it("verifies valid Conekta digest signature and maps events", () => {
+    const rawBody = JSON.stringify({
+      id: "evt_conekta_999",
+      type: "order.paid",
+      data: {
+        object: {
+          id: "ord_conekta_1",
+          amount: 14500,
+          currency: "mxn",
+          metadata: { orderId: "22222222-2222-2222-2222-222222222222" },
+        },
+      },
+    });
+
+    const header = ConektaAdapter.generateSignatureHeader(rawBody, secret);
+    const isValid = conekta.verifyWebhookSignature(rawBody, header, secret);
+    expect(isValid).toBe(true);
+
+    const event = conekta.parseWebhookEvent(rawBody, header, secret);
+    expect(event.eventId).toBe("evt_conekta_999");
+    expect(event.status).toBe("succeeded");
+    expect(event.amountInCents).toBe(14500);
+    expect(event.currency).toBe("MXN");
+  });
+});

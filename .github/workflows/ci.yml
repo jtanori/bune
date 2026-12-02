@@ -1,0 +1,73 @@
+name: Commerce Starter Verification Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DATABASE_URL: postgres://commerce:commerce@localhost:5433/commerce
+  S3_ENDPOINT: http://localhost:9002
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY_ID: minioadmin
+  S3_SECRET_ACCESS_KEY: minioadmin
+  S3_BUCKET_NAME: commerce-deliverables
+  SMTP_HOST: localhost
+  SMTP_PORT: "1026"
+  MAILPIT_API_URL: http://localhost:8026
+  STRIPE_SECRET_KEY: sk_test_ci_mock
+  STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret
+  CONEKTA_PRIVATE_KEY: key_test_ci_mock
+  CONEKTA_WEBHOOK_SECRET: whsec_conekta_ci_secret
+  NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+jobs:
+  verify:
+    name: Full System Verification (Static, Unit, Integration, Build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Start Infrastructure Containers (Postgres 16, MinIO, Mailpit)
+        run: docker compose up -d
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Wait for PostgreSQL Readiness
+        run: |
+          for i in {1..30}; do
+            if docker compose exec -T db pg_isready -U commerce -d commerce; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Database Migrations & Seed
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Gate 1 - TypeScript Strict Mode
+        run: npm run typecheck
+
+      - name: Gate 2 - ESLint
+        run: npm run lint
+
+      - name: Gate 3 - Unit Tests & i18n Parity Guard
+        run: npm run test:unit
+
+      - name: Gate 4 - Live Integration Tests
+        run: npm run test:integration
+
+      - name: Gate 5 - Next.js Production Build
+        run: npm run build

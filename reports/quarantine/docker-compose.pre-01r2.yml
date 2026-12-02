@@ -1,0 +1,46 @@
+name: commerce-starter
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: commerce-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: commerce
+      POSTGRES_PASSWORD: commerce
+      POSTGRES_DB: commerce
+    ports:
+      - "5432:5432"
+    volumes:
+      - commerce-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commerce -d commerce"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: commerce-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP capture
+      - "8025:8025"   # Web UI
+
+  minio:
+    image: minio/minio:latest
+    container_name: commerce-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: commerce
+      MINIO_ROOT_PASSWORD: commerce-dev
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Console
+    volumes:
+      - commerce-minio:/data
+
+volumes:
+  commerce-pgdata:
+  commerce-minio:

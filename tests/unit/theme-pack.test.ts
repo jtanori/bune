@@ -1,0 +1,35 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { validateThemePack, registerThemePack, type ThemePack } from "../../src/themes/pack-loader";
+import { getSlotComponent, clearSlotOverrides } from "../../src/themes/slot-registry";
+import { atelierSampleThemePack } from "../../src/themes/packs/atelier-sample";
+
+describe("Theme Pack Loader & Validator", () => {
+  beforeEach(() => {
+    clearSlotOverrides();
+  });
+
+  it("validates a well-formed ThemePack", () => {
+    const result = validateThemePack(atelierSampleThemePack);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it("fails validation when name or version is missing", () => {
+    const invalidPack = {
+      preset: atelierSampleThemePack.preset,
+    };
+    const result = validateThemePack(invalidPack);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes("name"))).toBe(true);
+    expect(result.errors.some((e) => e.includes("version"))).toBe(true);
+  });
+
+  it("registers theme pack slot overrides successfully", () => {
+    registerThemePack(atelierSampleThemePack);
+    const heroSlot = getSlotComponent("hero");
+    const productCardSlot = getSlotComponent("product-card");
+
+    expect(heroSlot).toBeDefined();
+    expect(productCardSlot).toBeDefined();
+  });
+});

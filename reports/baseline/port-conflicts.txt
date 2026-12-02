@@ -1,0 +1,20 @@
+# Port conflict record (20261130-222340)
+Reason for the local port remap performed by Batch 01R2.
+
+## port 5432
+- STATUS: occupied by:
+OrbStack  768  dev   43u  IPv4 0x6f7ca77abca19d80      0t0  TCP *:5432 (LISTEN)
+OrbStack  768  dev   45u  IPv6 0x9be3c68e84a42cc1      0t0  TCP *:5432 (LISTEN)
+
+## port 1025
+- STATUS: free
+
+## port 8025
+- STATUS: free
+
+## port 9000
+- STATUS: free
+
+## port 9001
+- STATUS: free
+

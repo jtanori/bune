@@ -1,0 +1,93 @@
+import { cookies } from "next/headers";
+import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import { cartService } from "@/modules/cart/service";
+import { formatMoney } from "@/modules/pricing/calculator";
+import { CurrencyCode } from "@/modules/pricing/types";
+import { removeCartItemAction, updateCartItemAction } from "@/app/actions/commerce";
+
+export const dynamic = "force-dynamic";
+
+export default async function CartPage() {
+  const t = await getTranslations("Cart");
+  const cookieStore = await cookies();
+  const sessionId = cookieStore.get("commerce_guest_session")?.value;
+
+  const cart = sessionId ? await cartService.getCart(await cartService.getOrCreateGuestCart(sessionId)) : null;
+  const items = cart?.items ?? [];
+
+  if (items.length === 0) {
+    return (
+      <div className="max-w-2xl mx-auto py-16 text-center space-y-4">
+        <h1 className="text-2xl font-bold text-slate-900">{t("title")}</h1>
+        <p className="text-slate-600">{t("empty")}</p>
+        <Link
+          href="/"
+          className="inline-block mt-4 px-6 py-2.5 text-sm font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition"
+        >
+          {t("continueShopping")}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8">
+      <h1 className="text-3xl font-extrabold text-slate-900">{t("title")}</h1>
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm divide-y divide-slate-100">
+        {items.map((item) => (
+          <div key={item.id} className="py-4 first:pt-0 last:pb-0 flex items-center justify-between">
+            <div>
+              <h3 className="font-semibold text-slate-900">{item.productTitle}</h3>
+              <p className="text-xs text-slate-500">{item.variantName} • SKU: {item.sku}</p>
+              <p className="mt-1 text-sm font-bold text-slate-900">
+                {formatMoney(item.unitPriceInCents, item.currency as CurrencyCode)}
+              </p>
+            </div>
+
+            <div className="flex items-center space-x-4">
+              <form action={updateCartItemAction} className="flex items-center space-x-2">
+                <input type="hidden" name="itemId" value={item.id} />
+                <input
+                  type="number"
+                  name="quantity"
+                  min="1"
+                  max={item.availableStock}
+                  defaultValue={item.quantity}
+                  className="w-16 px-2 py-1 text-sm border border-slate-300 rounded text-center"
+                />
+                <button type="submit" className="text-xs text-sky-600 hover:underline">
+                  Update
+                </button>
+              </form>
+
+              <form action={removeCartItemAction}>
+                <input type="hidden" name="itemId" value={item.id} />
+                <button type="submit" className="text-xs text-red-600 hover:underline">
+                  {t("remove")}
+                </button>
+              </form>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+        <div>
+          <span className="text-sm text-slate-600">{t("subtotal")}:</span>
+          <div className="text-2xl font-extrabold text-slate-900">
+            {formatMoney(cart?.subtotalInCents ?? 0, (cart?.currency ?? "USD") as CurrencyCode)}
+          </div>
+        </div>
+
+        <Link
+          href="/checkout"
+          className="px-6 py-3 text-base font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-700 transition"
+        >
+          {t("checkout")}
+        </Link>
+      </div>
+    </div>
+  );
+}

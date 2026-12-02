@@ -1,0 +1,53 @@
+name: commerce-starter
+
+# Local HOST ports are deliberately not the defaults, so this stack coexists
+# with other local Docker projects on the same machine:
+#   db       host 5433 -> container 5432
+#   mailpit  host 1026 -> container 1025 (SMTP), host 8026 -> 8025 (UI)
+#   minio    host 9002 -> container 9000 (S3 API), host 9003 -> 9001 (console)
+# If you change ports here, change .env.example (and your .env.local) and the
+# connectivity checks in scripts/doctor.sh to match.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: commerce-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: commerce
+      POSTGRES_PASSWORD: commerce
+      POSTGRES_DB: commerce
+    ports:
+      - "5433:5432"
+    volumes:
+      - commerce-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commerce -d commerce"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: commerce-mailpit
+    restart: unless-stopped
+    ports:
+      - "1026:1025"   # SMTP capture
+      - "8026:8025"   # Web UI
+
+  minio:
+    image: minio/minio:latest
+    container_name: commerce-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: commerce
+      MINIO_ROOT_PASSWORD: commerce-dev
+    ports:
+      - "9002:9000"   # S3 API
+      - "9003:9001"   # Console
+    volumes:
+      - commerce-minio:/data
+
+volumes:
+  commerce-pgdata:
+  commerce-minio:

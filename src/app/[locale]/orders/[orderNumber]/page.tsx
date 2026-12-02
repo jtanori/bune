@@ -1,0 +1,114 @@
+import { db } from "@/infrastructure/db/client";
+import { orders, orderItems, deliverables } from "@/infrastructure/db/schema";
+import { eq } from "drizzle-orm";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { formatMoney } from "@/modules/pricing/calculator";
+import { CurrencyCode } from "@/modules/pricing/types";
+import DeliverableDownloadButton from "./download-button";
+
+interface OrderPageProps {
+  params: Promise<{
+    locale: string;
+    orderNumber: string;
+  }>;
+}
+
+export default async function OrderPage({ params }: OrderPageProps) {
+  const { locale, orderNumber } = await params;
+  const t = await getTranslations({ locale, namespace: "orders" });
+
+  const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
+
+  if (!order) {
+    notFound();
+  }
+
+  const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
+  const orderDeliverables = await db
+    .select()
+    .from(deliverables)
+    .where(eq(deliverables.orderId, order.id));
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-12">
+      <div className="rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
+        <div className="flex items-center justify-between border-b border-zinc-100 pb-6">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900">{t("confirmed")}</h1>
+            <p className="mt-1 text-sm text-zinc-500">
+              {t("orderNumber")}: <span className="font-mono font-medium text-zinc-900">{order.orderNumber}</span>
+            </p>
+          </div>
+          <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 capitalize">
+            {order.status}
+          </span>
+        </div>
+
+        {/* Deliverables Section */}
+        {orderDeliverables.length > 0 && (
+          <div className="mt-8 rounded-lg bg-zinc-50 p-6 border border-zinc-200">
+            <h2 className="text-base font-semibold text-zinc-900">{t("download")}</h2>
+            <div className="mt-4 space-y-3">
+              {orderDeliverables.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between rounded-md bg-white p-4 shadow-sm border border-zinc-200"
+                >
+                  <div>
+                    <p className="font-medium text-zinc-900">{item.title}</p>
+                    <p className="text-xs text-zinc-500">{item.contentType}</p>
+                  </div>
+                  <DeliverableDownloadButton deliverableId={item.id} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Itemized Order Breakdown */}
+        <div className="mt-8">
+          <h2 className="text-base font-semibold text-zinc-900">{t("items")}</h2>
+          <ul className="mt-4 divide-y divide-zinc-100 border-t border-b border-zinc-100">
+            {items.map((item) => (
+              <li key={item.id} className="flex items-center justify-between py-4 text-sm">
+                <div>
+                  <p className="font-medium text-zinc-900">{item.productTitle}</p>
+                  <p className="text-zinc-500">
+                    {item.variantName} × {item.quantity}
+                  </p>
+                </div>
+                <p className="font-medium text-zinc-900">
+                  {formatMoney(item.totalPriceInCents, order.currency as CurrencyCode, locale)}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-6 space-y-2 text-sm text-zinc-600">
+            <div className="flex justify-between">
+              <span>Subtotal</span>
+              <span>{formatMoney(order.subtotalInCents, order.currency as CurrencyCode, locale)}</span>
+            </div>
+            {order.taxInCents > 0 && (
+              <div className="flex justify-between">
+                <span>Tax</span>
+                <span>{formatMoney(order.taxInCents, order.currency as CurrencyCode, locale)}</span>
+              </div>
+            )}
+            {order.shippingInCents > 0 && (
+              <div className="flex justify-between">
+                <span>Shipping</span>
+                <span>{formatMoney(order.shippingInCents, order.currency as CurrencyCode, locale)}</span>
+              </div>
+            )}
+            <div className="flex justify-between border-t border-zinc-200 pt-3 text-base font-bold text-zinc-900">
+              <span>Total</span>
+              <span>{formatMoney(order.totalInCents, order.currency as CurrencyCode, locale)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

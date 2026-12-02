@@ -1,0 +1,17 @@
+{
+  "common": {
+    "storeName": "Commerce Starter",
+    "loading": "Loading…",
+    "backToHome": "Back to home"
+  },
+  "home": {
+    "title": "Commerce Starter",
+    "subtitle": "A production-ready, single-store commerce foundation.",
+    "status": "Foundation online",
+    "localeSwitcher": "Language"
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you requested does not exist."
+  }
+}

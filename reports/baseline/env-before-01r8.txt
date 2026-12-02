@@ -1,0 +1,2 @@
+# .env.local key lines before Batch 01R8 (20261130-230544)
+# cat -A: dollar sign = end of line, ^M = carriage return (CRLF)

@@ -1,0 +1,134 @@
+# Commerce Starter — Default Pages & Slots Specification (`PAGES_SPEC.md`)
+
+**Version:** 1.0.0  
+**Status:** Authoritative Standard  
+**App Router Root:** `src/app/[locale]/*`
+
+---
+
+## 1. Purpose
+
+This specification defines the **route structure, required data contracts, layout slots, and override hooks** for every default page in Commerce Starter. Any theme or downstream integration that adheres to this specification can customize or replace page sections without breaking navigation, SEO, i18n, cart state, or booking workflows.
+
+---
+
+## 2. Global Storefront Shell (`src/app/[locale]/layout.tsx`)
+
+Every public and customer-facing route is wrapped in the localized root shell:
+
+| Slot / Provider | Component | Responsibility |
+| :--- | :--- | :--- |
+| `NextIntlClientProvider` | `next-intl` | Supplies bilingual translations (`en`, `es-MX`) |
+| `ThemeProvider` | `src/themes/theme-provider.tsx` | Injects `:root` and `.dark` CSS variables for the active theme |
+| `CookieConsentProvider` | `src/components/consent/*` | Manages GDPR/Privacy consent state (`commerce_cookie_consent`) |
+| `CartProvider` | `src/components/cart/cart-provider.tsx` | Manages client cart items, quantities, and slide-over drawer state |
+| `PromoBar` (Slot) | `Header` top bar | Announces store-wide promotions (e.g. free shipping threshold) |
+| `Header` (Slot) | `src/components/layout/header.tsx` | `[BrandLogo] <-> [Nav Menu] <-> [Search, Locale, Cart, AccountPopover]` |
+| `CartDrawer` | `src/components/cart/cart-drawer.tsx` | Slide-over cart with free-shipping progress bar & checkout trigger |
+| `Footer` (Slot) | `src/components/layout/footer.tsx` | 4-column institutional links, newsletter, and copyright |
+| `CookieBanner` | `src/components/consent/cookie-banner.tsx` | Non-intrusive bottom consent banner + granular modal |
+
+---
+
+## 3. Storefront Page Specifications
+
+### 3.1 Marketing Landing Page (`/[locale]`)
+- **File:** `src/app/[locale]/page.tsx`
+- **i18n Namespace:** `Home`
+- **Ordered Layout Slots:**
+  1. `HeroSection`: Headline, badge, subtitle, primary CTA (`/catalog`), secondary CTA (featured consultation/booking).
+  2. `FeaturedGrid`: Up to 4 active products from PostgreSQL (`products` + `product_variants`).
+  3. `FeaturedCategories`: Visual cards for Physical Goods, Digital Deliverables, and 1-on-1 Consultations.
+  4. `TrustStrip`: 3-column value propositions (Express Delivery, 30-Day Guarantee, End-to-End Security).
+  5. `BrandStory`: Editorial narrative section with link to `/about`.
+  6. `FaqPreview`: Top common questions with link to `/faq`.
+  7. `NewsletterSection`: Email capture block.
+- **Config Toggles (`ThemePreset.layout`):**
+  - `showPromoBar`, `showTrustStrip`, `showBrandStory`, `showFaqPreview`, `showNewsletter`
+
+### 3.2 Filterable Catalog Page (`/[locale]/catalog`)
+- **File:** `src/app/[locale]/catalog/page.tsx`
+- **i18n Namespace:** `Catalog`
+- **Search Params Contract:**
+  - `?q=<string>`: Case-insensitive keyword search on title/description.
+  - `?type=physical|digital|booking`: Filter by product type.
+  - `?sort=featured|price-asc|price-desc|newest`: Deterministic ordering.
+- **Required Empty State:** Renders `Catalog.noProductsFound` with a reset filters link when 0 products match.
+
+### 3.3 Interactive Product Detail Page (`/[locale]/products/[slug]`)
+- **File:** `src/app/[locale]/products/[slug]/page.tsx`
+- **i18n Namespaces:** `pdp`, `Booking`
+- **Behavior by `product.productType`:**
+  - `physical`: Renders variant pills, stock status badge, quantity stepper, and Add to Cart button.
+  - `digital`: Renders variant pills, instant AI/PDF delivery notice, and Add to Cart button.
+  - `booking`: Renders session duration variant pills (e.g. 30-min vs 60-min) and mounts `<BookingSlotPicker />` (`src/components/pdp/booking-slot-picker.tsx`) to fetch live specialist availability via `getAvailableBookingSlotsAction`.
+
+### 3.4 Checkout & Order Confirmation (`/[locale]/checkout` & `/[locale]/orders/[orderNumber]`)
+- **Files:** `src/app/[locale]/checkout/page.tsx`, `src/app/[locale]/orders/[orderNumber]/page.tsx`
+- **i18n Namespaces:** `Checkout`, `orders`
+- **Transactional Contract:**
+  - Submits cart items to `checkoutAction(formData)`.
+  - If cart contains a `booking` item (`bookingSlotStart`, `bookingSlotEnd`), `reserveSlotForCheckout` acquires a `SELECT ... FOR UPDATE` row lock on the specialist profile, verifies zero overlap, creates the `confirmed` booking with Jitsi video/voice URLs, and sends a confirmation email via Mailpit SMTP.
+
+### 3.5 Institutional & Legal Pages
+All 7 institutional routes share a clean editorial layout under `Pages` i18n namespace:
+- `/[locale]/about` — Brand story, mission, and architectural principles.
+- `/[locale]/contact` — Interactive support form wired to `submitContactAction` (dispatches SMTP email).
+- `/[locale]/faq` — Categorized accordion questions covering shipping, returns, and consultations.
+- `/[locale]/terms` — Terms of Service.
+- `/[locale]/privacy` — GDPR/CCPA Privacy Policy.
+- `/[locale]/cookies` — Cookie Policy and preference trigger.
+- `/[locale]/shipping` — Global logistics, customs, and return policy.
+
+---
+
+## 4. Authenticated Portal Specifications
+
+### 4.1 Customer Account Portal (`/[locale]/account`)
+- **File:** `src/app/[locale]/account/page.tsx`
+- **i18n Namespace:** `Account`
+- **5-Tab Architecture (`?tab=`):**
+  1. `overview`: Account email, role badge, and consultation summary metrics.
+  2. `sessions`: Upcoming & past 1-on-1 consultations with **Join Video Room**, **Voice-Only Mode**, and self-serve **Cancel** (enforcing the 24-hour cutoff rule).
+  3. `orders`: Order history list with status badges and totals.
+  4. `deliverables`: Generated AI PDF digital deliverables ready for download.
+  5. `security`: Password update form and TOTP Two-Factor Authentication controls.
+
+### 4.2 Shared Admin & Collaborator Portal (`/[locale]/admin/*`)
+- **Directory:** `src/app/[locale]/admin/`
+- **i18n Namespaces:** `Admin`, `Collaborator`
+- **Role-Scoped Capabilities (`src/modules/auth/permissions.ts`):**
+  - **Collaborator Views (`role === "collaborator"`):**
+    - `/admin/my-sessions`: Launch Jitsi video room, mark `completed`, mark `no_show` (after 10-min grace period), and record private specialist notes.
+    - `/admin/my-orders`: Strictly operational view of assigned orders (**zero revenue or financial fields exposed**).
+    - `/admin/my-calendar`: Weekly recurring availability editor (Mon–Sun) and vacation/date exception manager.
+    - `/admin/my-profile`: Specialist display name, bio, and specialties editor.
+  - **Administrator Views (`role === "admin"`):**
+    - `/admin`: Store KPIs, revenue metrics, and inventory adjustment controls.
+    - `/admin/products/new`: Create `physical`, `digital`, or `booking` products (with duration, buffer, and assignee mode).
+    - `/admin/orders`: All store orders with specialist assignment dropdown.
+    - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
+    - `/admin/users`: User directory and role management (`customer` | `collaborator` | `admin`).
+    - `/admin/jobs`: Durable PostgreSQL job queue inspector.
+
+---
+
+## 5. Slot-Level Override Recipes
+
+To replace a default page section in a custom theme or integration without modifying the route file:
+
+~~~tsx
+import { registerSlotOverride } from "@/themes";
+
+function CustomEditorialHero({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <section className="py-24 text-center" style={{ backgroundColor: "var(--surface-elevated)" }}>
+      <h1 className="text-5xl font-serif">{title}</h1>
+      <p className="mt-4 text-lg opacity-80">{subtitle}</p>
+    </section>
+  );
+}
+
+// Register during app initialization:
+registerSlotOverride("HeroSection", CustomEditorialHero);
+~~~

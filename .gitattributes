@@ -1,0 +1,24 @@
+# Normalize all text files to LF in the repository and on checkout.
+# Shell scripts with CRLF line endings break silently - this was a real
+# corruption class during the build of this project. Keep this file.
+text=auto eol=lf
+
+# Explicit for safety
+*.sh text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.sql text eol=lf
+.env text eol=lf
+
+# Binaries
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.pdf binary

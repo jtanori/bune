@@ -1,0 +1,17 @@
+{
+  "common": {
+    "storeName": "Commerce Starter",
+    "loading": "Cargando…",
+    "backToHome": "Volver al inicio"
+  },
+  "home": {
+    "title": "Commerce Starter",
+    "subtitle": "Una base de comercio electrónico lista para producción.",
+    "status": "Fundación en línea",
+    "localeSwitcher": "Idioma"
+  },
+  "errors": {
+    "notFoundTitle": "Página no encontrada",
+    "notFoundBody": "La página solicitada no existe."
+  }
+}

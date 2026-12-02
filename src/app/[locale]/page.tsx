@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { db } from "@/infrastructure/db/client";
+import { products, productVariants, inventoryLevels } from "@/infrastructure/db/schema";
+import { eq } from "drizzle-orm";
+import { formatMoney } from "@/modules/pricing/calculator";
+import { CurrencyCode } from "@/modules/pricing/types";
+import { HeroSection } from "@/components/sections/hero-section";
+import { TrustStrip } from "@/components/sections/trust-strip";
+import { FeaturedCategories } from "@/components/sections/featured-categories";
+import { BrandStory } from "@/components/sections/brand-story";
+import { FaqPreview } from "@/components/sections/faq-preview";
+import { NewsletterSection } from "@/components/sections/newsletter-section";
+
+interface HomePageProps {
+  params: Promise<{ locale: string }>;
+}
+
+export default async function HomePage({ params }: HomePageProps) {
+  const { locale } = await params;
+  const tHome = await getTranslations({ locale, namespace: "Home" });
+  const tCatalog = await getTranslations({ locale, namespace: "Catalog" });
+
+  const allProducts = await db
+    .select()
+    .from(products)
+    .where(eq(products.isArchived, false))
+    .limit(8);
+
+  const enrichedProducts = await Promise.all(
+    allProducts.map(async (product) => {
+      const variants = await db
+        .select()
+        .from(productVariants)
+        .where(eq(productVariants.productId, product.id));
+
+      const firstVariant = variants[0];
+      let stock = 0;
+      if (firstVariant) {
+        const [inv] = await db
+          .select()
+          .from(inventoryLevels)
+          .where(eq(inventoryLevels.variantId, firstVariant.id))
+          .limit(1);
+        stock = inv?.availableStock ?? 0;
+      }
+
+      return {
+        ...product,
+        priceInCents: firstVariant?.priceInCents ?? 0,
+        currency: (firstVariant?.currency ?? "USD") as CurrencyCode,
+        availableStock: stock,
+      };
+    })
+  );
+
+  return (
+    <div>
+      <HeroSection />
+
+      {/* Featured Products Grid */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="flex items-end justify-between">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-zinc-900">{tHome("featuredTitle")}</h2>
+            <p className="mt-1 text-sm text-zinc-600">{tHome("featuredSubtitle")}</p>
+          </div>
+          <Link
+            href={`/${locale}/catalog`}
+            className="text-sm font-semibold text-zinc-900 hover:underline"
+          >
+            {tHome("viewAllProducts")} →
+          </Link>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {enrichedProducts.map((product) => (
+            <Link
+              key={product.id}
+              href={`/${locale}/products/${product.slug}`}
+              className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-xs transition hover:border-zinc-900 hover:shadow-md"
+            >
+              <div>
+                <div className="flex aspect-4/3 w-full items-center justify-center rounded-lg bg-zinc-100 text-2xl font-bold text-zinc-400 group-hover:bg-zinc-200 transition">
+                  {product.title.charAt(0)}
+                </div>
+                <div className="mt-4 flex items-start justify-between gap-2">
+                  <h3 className="text-base font-bold text-zinc-900 group-hover:underline">
+                    {product.title}
+                  </h3>
+                  <span className="text-sm font-semibold text-zinc-900">
+                    {formatMoney(product.priceInCents, product.currency, locale)}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{product.description}</p>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between">
+                {product.availableStock > 0 ? (
+                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                    {tCatalog("inStock", { count: product.availableStock })}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
+                    {tCatalog("outOfStock")}
+                  </span>
+                )}
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <FeaturedCategories />
+      <TrustStrip />
+      <BrandStory />
+      <FaqPreview />
+      <NewsletterSection />
+    </div>
+  );
+}

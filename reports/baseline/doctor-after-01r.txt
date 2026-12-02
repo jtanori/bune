@@ -1,0 +1,20 @@
+== doctor: toolchain ==
+  [1;32mPASS[0m node 22.23.1
+  [1;32mPASS[0m npm 10.9.8
+  [1;32mPASS[0m docker present
+== doctor: docker ==
+  [1;32mPASS[0m docker daemon running
+  [1;31mFAIL[0m service db not running (run: docker compose up -d)
+  [1;31mFAIL[0m service mailpit not running (run: docker compose up -d)
+  [1;31mFAIL[0m service minio not running (run: docker compose up -d)
+== doctor: environment ==
+  [1;32mPASS[0m .env.local exists
+  [1;32mPASS[0m DATABASE_URL set
+== doctor: connectivity ==
+  [1;31mFAIL[0m postgres not accepting connections
+  [1;31mFAIL[0m mailpit not reachable
+  [1;31mFAIL[0m minio not reachable
+== doctor: application (informational) ==
+  [1;33mSKIP[0m app not running (start with: npm run dev)
+
+[1;31mdoctor: 6 failure(s)[0m

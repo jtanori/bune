@@ -1,0 +1,182 @@
+# Commerce Starter — Theming Specification (`THEMING_SPEC.md`)
+
+**Version:** 1.0.0  
+**Status:** Authoritative Standard  
+**Module Path:** `src/themes/*`
+
+---
+
+## 1. Architectural Overview
+
+Commerce Starter separates **visual styling and layout geometry** from **business operations** (cart, checkout, slot locking, Jitsi rooms, RBAC) using a 3-layer theming architecture:
+
+~~~
+┌────────────────────────────────────────────────────────────────┐
+│ Layer 3: Slot-Level Component Overrides (src/themes/slot-*)    │
+│          Swap entire UI sections (Hero, Cards, Header, Footer) │
+├────────────────────────────────────────────────────────────────┤
+│ Layer 2: Theme Presets & Layout Config (src/themes/presets.ts) │
+│          Curated palettes, typography pairings, shape & layout │
+├────────────────────────────────────────────────────────────────┤
+│ Layer 1: Semantic CSS Custom Properties (:root & .dark tokens) │
+│          Zero-rebuild runtime CSS variables for surfaces & fg  │
+└────────────────────────────────────────────────────────────────┘
+~~~
+
+Downstream projects can customize the storefront at two levels:
+1. **Pure Token & Config Theming (Zero component changes):** Switch between built-in presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) or define custom color/font/radius tokens in `src/themes/presets.ts`.
+2. **Slot-Level Component Overrides:** Register custom React components for specific storefront slots (`HeroSection`, `ProductCard`, `Header`, etc.) via `registerSlotOverride()`.
+
+---
+
+## 2. Semantic Design Token Contract
+
+Every `ThemePreset` defines token values for both `light` and `dark` modes, plus shared `typography`, `shape`, and `layout` settings.
+
+### 2.1 Surface Tokens (`--surface-*`)
+
+| CSS Variable | TypeScript Property | Purpose |
+| :--- | :--- | :--- |
+| `--surface-page` | `surfacePage` | Primary background of the document body and pages |
+| `--surface-card` | `surfaceCard` | Background of product cards, account panels, and table containers |
+| `--surface-elevated` | `surfaceElevated` | Slide-over drawers, popovers, modals, and hover states |
+| `--surface-muted` | `surfaceMuted` | Secondary sections, filter bars, and subtle callout blocks |
+
+### 2.2 Foreground Tokens (`--fg-*`)
+
+| CSS Variable | TypeScript Property | Purpose |
+| :--- | :--- | :--- |
+| `--fg-default` | `fgDefault` | Primary headings and body text (WCAG AA/AAA contrast against `--surface-page`) |
+| `--fg-muted` | `fgMuted` | Secondary descriptions, subtitles, and metadata |
+| `--fg-subtle` | `fgSubtle` | Placeholders, breadcrumbs, and disabled labels |
+| `--fg-inverse` | `fgInverse` | Text rendered on inverse/contrasting surfaces |
+
+### 2.3 Brand & Accent Tokens (`--brand-*`)
+
+| CSS Variable | TypeScript Property | Purpose |
+| :--- | :--- | :--- |
+| `--brand-primary` | `brandPrimary` | Primary CTA buttons, selected variant/slot pills, active indicators |
+| `--brand-primary-hover` | `brandPrimaryHover` | Hover/active state for primary interactive elements |
+| `--brand-primary-fg` | `brandPrimaryFg` | Foreground label color inside `--brand-primary` elements |
+| `--brand-accent` | `brandAccent` | Secondary highlights, promotional badges, and focus rings |
+
+### 2.4 Border & Divider Tokens (`--border-*`)
+
+| CSS Variable | TypeScript Property | Purpose |
+| :--- | :--- | :--- |
+| `--border-subtle` | `borderSubtle` | Hairline row dividers and subtle section separators |
+| `--border-default` | `borderDefault` | Standard card, input, and button borders |
+| `--border-strong` | `borderStrong` | Emphasized or hovered input/card borders |
+
+### 2.5 Status & Feedback Tokens (`--status-*`)
+
+| CSS Variable | TypeScript Property | Purpose |
+| :--- | :--- | :--- |
+| `--status-success` | `statusSuccess` | Live availability indicators, paid badges, confirmation banners |
+| `--status-warning` | `statusWarning` | Low-stock warnings, grace-period notices, pending states |
+| `--status-error` | `statusError` | Validation errors, out-of-stock states, cancellation actions |
+| `--status-info` | `statusInfo` | Informational callouts and neutral system badges |
+
+### 2.6 Typography & Shape Tokens (`--font-*`, `--radius-*`)
+
+| CSS Variable | TypeScript Property | Purpose |
+| :--- | :--- | :--- |
+| `--font-sans` | `fontSans` | Default UI and body font stack |
+| `--font-display` | `fontDisplay` | Hero titles and major section headings |
+| `--font-mono` | `fontMono` | SKUs, order numbers, booking references, prices |
+| `--heading-tracking` | `headingTracking` | Letter-spacing for display headings |
+| `--heading-weight` | `headingWeight` | Font-weight for display headings |
+| `--radius-sm` | `radiusSm` | Badges, small pills, checkboxes |
+| `--radius-md` | `radiusMd` | Inputs, standard buttons, slot pills |
+| `--radius-lg` | `radiusLg` | Cards, dropdowns, accordions |
+| `--radius-xl` | `radiusXl` | Hero containers, modals, media galleries |
+| `--radius-full` | `radiusFull` | Circular avatars and pill tags |
+
+---
+
+## 3. Built-in Theme Presets
+
+Commerce Starter ships with three production-ready presets in `src/themes/presets.ts`:
+
+### 3.1 `minimal-mono` (Minimal Monochrome — Default)
+- **Aesthetic:** Architectural monochrome inspired by modern design studios.
+- **Palette:** Pure white (`#ffffff`) and carbon (`#0a0a0a`) with `#171717` primary CTAs.
+- **Typography:** Geometric sans-serif (`Inter` / system-ui) with tight `-0.025em` tracking.
+- **Geometry:** Balanced rounded corners (`0.5rem` controls, `0.75rem` cards).
+
+### 3.2 `warm-editorial` (Warm Editorial Atelier)
+- **Aesthetic:** Tactile luxury and editorial storytelling for lifestyle, consulting, or boutique brands.
+- **Palette:** Warm alabaster (`#faf7f2`) and sand (`#f5efe6`), espresso text (`#292524`), and terracotta primary accents (`#9a3412`).
+- **Typography:** Editorial serif display headings (`Playfair Display` / `Georgia`) paired with clean sans body copy.
+- **Geometry:** Softer, generous border radii (`0.75rem` controls, `1rem`–`1.5rem` cards).
+
+### 3.3 `cyber-modern` (Cyber Technical)
+- **Aesthetic:** High-contrast technical precision for developer tools, AI deliverables, and engineering consultancies.
+- **Palette:** Crisp slate (`#f8fafc`) and deep midnight carbon (`#090d16`) with emerald (`#059669` / `#10b981`) and sky (`#0284c7`) accents.
+- **Typography:** Monospace display headings (`JetBrains Mono`) with technical sans body text.
+- **Geometry:** Sharp, engineered corners (`0.125rem`–`0.375rem`).
+
+---
+
+## 4. Creating & Registering a Custom Theme
+
+To add a new theme preset:
+
+1. Open `src/themes/types.ts` and add your theme key to `ThemeId`:
+~~~ts
+export type ThemeId = "minimal-mono" | "warm-editorial" | "cyber-modern" | "nordic-forest";
+~~~
+
+2. Define your preset object in `src/themes/presets.ts` implementing `ThemePreset` and add it to `THEME_PRESETS`:
+~~~ts
+export const nordicForestTheme: ThemePreset = {
+  id: "nordic-forest",
+  name: "Nordic Forest",
+  description: "Deep pine greens and birch neutrals.",
+  light: {
+    surfacePage: "#f6f7f5",
+    surfaceCard: "#ffffff",
+    // ...all required ThemeColorTokens
+  },
+  dark: {
+    surfacePage: "#0c1410",
+    surfaceCard: "#132019",
+    // ...all required ThemeColorTokens
+  },
+  typography: { ... },
+  shape: { ... },
+  layout: { ... },
+};
+~~~
+
+3. Set `activeTheme: "nordic-forest"` in `src/config/store.config.ts` or pass `defaultThemeId="nordic-forest"` to `<ThemeProvider>`.
+
+---
+
+## 5. Using Semantic Tokens in Components
+
+Components can consume theme tokens either via standard CSS variables or Tailwind arbitrary values:
+
+~~~tsx
+<section
+  style={{
+    backgroundColor: "var(--surface-card)",
+    color: "var(--fg-default)",
+    borderColor: "var(--border-default)",
+    borderRadius: "var(--radius-lg)",
+  }}
+>
+  <h2 style={{ fontFamily: "var(--font-display)", letterSpacing: "var(--heading-tracking)" }}>
+    Themed Heading
+  </h2>
+  <button
+    style={{
+      backgroundColor: "var(--brand-primary)",
+      color: "var(--brand-primary-fg)",
+      borderRadius: "var(--radius-md)",
+    }}
+  >
+    Primary Action
+  </button>
+</section>
+~~~

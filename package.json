@@ -1,0 +1,60 @@
+{
+  "name": "commerce-starter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reusable, production-ready single-store e-commerce foundation with an evidence-driven agent engineering workflow.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/infrastructure/db/migrate.ts",
+    "db:seed": "tsx src/infrastructure/db/seed.ts",
+    "db:studio": "drizzle-kit studio",
+    "test": "vitest run tests/unit",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "setup": "bash scripts/setup.sh",
+    "verify": "bash scripts/verify.sh",
+    "doctor": "bash scripts/doctor.sh",
+    "db:seed:clean": "npx tsx scripts/seed.ts --clean",
+    "admin:create": "npx tsx scripts/create-admin.ts",
+    "theme:import": "tsx scripts/import-theme-pack.ts",
+    "screens:import": "tsx scripts/import-commerce-screens.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1182.0",
+    "@aws-sdk/s3-request-presigner": "^3.1182.0",
+    "drizzle-orm": "^0.39.1",
+    "next": "^15.1.6",
+    "next-intl": "^3.26.3",
+    "postgres": "^3.4.5",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.4",
+    "@types/react-dom": "^19.0.2",
+    "autoprefixer": "^10.4.20",
+    "drizzle-kit": "^0.30.2",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^15.1.6",
+    "postcss": "^8.5.1",
+    "prettier": "^3.4.2",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  }
+}

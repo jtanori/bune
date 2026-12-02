@@ -1,0 +1,111 @@
+# Baseline Record (spec 10.3 - preserved before any new work)
+
+Purpose: distinguish pre-existing failures from failures introduced by later
+changes. Any new failure must be attributable; any failure recorded here must
+not be silently absorbed by later work.
+
+## Environment
+- Recorded: 2026-12-01 06:10 UTC
+- Node: v22.23.1 / npm: 10.9.8
+- Host: Darwin 24.6.0 (x86_64)
+- Docker engine: OrbStack
+- Stack images: postgres:16-alpine (db), axllent/mailpit:latest (SMTP capture), bitnamilegacy/minio:2025.5.24-debian-12-r5 (S3-compatible storage)
+- Local ports: 5433 (db), 1026/8026 (mailpit), 9002/9003 (minio)
+- Port remap reason: host port 5432 is owned by another project's running
+  container (evidence: reports/baseline/port-conflicts.txt)
+
+## Known infrastructure caveats (recorded honestly)
+- MinIO image: upstream registries restricted availability (Docker Hub
+  minio/minio pull-denied; quay.io requires auth; Bitnami moved current tags
+  to a subscription). The working image is bitnamilegacy/minio pinned by tag -
+  a frozen legacy repository with no further updates. Acceptable for LOCAL
+  development only. Production uses a real S3-compatible provider; evaluating
+  a digest-pinned mirror or alternative is planned (issue INFRA-002).
+- Dependency audit at baseline: total=12 low=0 moderate=7 high=3 critical=2
+  (details: reports/baseline/npm-audit.json). Deliberately NOT auto-fixed;
+  triage and controlled remediation are issue SEC-001 in the development plan.
+
+## Verification state at baseline
+- typecheck: PASS
+- lint: PASS (next lint prints a deprecation notice; migration to the ESLint
+  CLI is tracked for the CI batch)
+- unit tests: PASS (1 smoke test)
+- integration tests: SKIP - none authored yet (arrive with Batch 02)
+- e2e tests: SKIP - Playwright not configured yet
+- doctor: all required checks pass (reports/baseline/doctor-after-01r8.txt)
+- DATABASE_URL live connection test: PASS - live connection via the app DATABASE_URL (expect db=commerce, user=commerce)
+- latest verify report: verify-20261130-230848.md
+- env state before/after 01R8: reports/baseline/env-before-01r8.txt,
+  reports/baseline/env-after-01r8.txt
+
+## Incident log (what went wrong and how it was caught)
+1. Batch 01R2 edited .env.local with a perl substitution whose pattern
+   contained an unescaped @ (perl array interpolation). The pattern matched
+   nothing, the file was silently left unchanged, and the script printed a
+   success message without re-reading the file - an assertion without
+   evidence. Symptom: doctor reported "DATABASE_URL is custom" while the URL
+   still pointed at localhost:5432, another project's postgres. Caught by
+   evidence review of the 01R7 output. Fixed in Batch 01R8 via awk line
+   rewrite plus post-edit verification plus a live connection test through
+   the app's actual DATABASE_URL. doctor now FAILs (not skips) when the URL
+   points at localhost:5432. setup.sh now refuses to migrate any database
+   other than the local compose default.
+2. setup.sh advertised stale service ports (8025/9001) after the port remap;
+   corrected to 8026/9003.
+3. Registry availability changes required several image attempts; resolved
+   with the pinned bitnamilegacy image (see caveats above).
+
+## Batch 02-03 gate results (recorded 2026-12-01 00:01 UTC)
+- db:migrate: initially FAILED - PostgresError 42601 "cannot insert multiple commands
+  into a prepared statement". Cause: the 18 CREATE TABLE statements were sent as one
+  prepared statement (postgres.js defaults to prepare=true). Fixed by executing the DDL
+  via sql.unsafe(CORE_SCHEMA_SQL, [], { prepare: false }). Evidence: 18 tables present
+  in schema public; a second run exits 0 with 18 "already exists, skipping" NOTICEs.
+- db:seed: PASS
+- typecheck: initially FAILED (6 x TS2339, type 'never', identity/service.ts). Cause:
+  sessionsRelations was missing, so `with: { user: true }` had no relation to resolve.
+  Fixed by adding sessionsRelations. Now PASS.
+- lint: PASS
+- unit tests: PASS (1)
+- integration tests: initially 2 failed - "Cannot read properties of undefined (reading
+  'referencedTable')", same missing-relation cause. Now PASS (9/9).
+- verify.sh: PASS (passed=4 failed=0 skipped=1; e2e skip expected until Batch 13).
+  Report: reports/verify-20261201-000150.md
+- The failed first run aborted at step 11 (set -euo pipefail), so no gate had executed
+  before this record - nothing above is inherited state.
+- Known drift, not fixed (follow-up): schema.ts declares ~16 named indexes the
+  hand-written DDL never creates (users shows only users_email_key, users_pkey), and
+  drizzle/0000_core_schema.sql is still a `SELECT 1;` placeholder.
+
+## Batch 03-04 gate results (recorded 2026-12-01 00:47 UTC)
+- db:migrate: initially FAILED - PostgresError 42703 `column "guest_session_id" does not exist`
+  (indexcmds.c, ComputeIndexAttrs). Cause: batch-03-04 rewrote `migrate.ts` with a redesigned
+  schema (UUID PKs, renamed columns, `guest_session_id`, `jobs.queue`) behind
+  `CREATE TABLE IF NOT EXISTS`, so the existing batch-02-03 tables were never altered. The
+  redesign had also not been propagated to `schema.ts`, `seed.ts`, or the identity module.
+- Resolution: `schema.ts` rewritten to the new shape; `migrate.ts` replaced with the journaled
+  drizzle migrator; `drizzle/0000_*.sql` generated by `drizzle-kit`; dev Postgres volume reset
+  (destructive, dev-only, user-approved); seed rewritten; identity DTO/registration and the
+  02-03 tests aligned. Recorded as ADR-029.
+- Evidence: 16 tables in schema public; `drizzle.__drizzle_migrations` = 1; second migrate and
+  second seed both exit 0 (idempotent). carts has `guest_session_id` and `idx_carts_guest`.
+- typecheck: PASS (was: isArchived / priceInCents / availableStock / missing runSeeds)
+- lint: PASS
+- unit tests: PASS (6)
+- integration tests: PASS (18 across 6 files: db, auth, catalog, inventory, cart, checkout)
+- verify.sh: PASS passed=4 failed=0 skipped=1 (e2e skip expected until Batch 13).
+  Report: reports/verify-20261201-004729.md
+- Known follow-up: `users.name` was removed by the redesign (users are email+role only) - any
+  UI that expects a display name must be adjusted when it arrives. batch-03-04.sh now emits the
+  migrator instead of DDL, but its other heredocs still emit the pre-fix module/test sources;
+  treat that script as consumed rather than re-runnable until they are synced.
+- Dev data residue: integration runs create a `test-running-shoes-*` product each time; reset
+  the volume for a pristine seed when needed.
+
+## Open items (honest)
+- No migrations or seeds exist yet (Batch 02).
+- MinIO bucket existence unverified (arrives with the storage adapter batch).
+- The dev server must be restarted to load the corrected .env.local; then
+  curl http://localhost:3000/api/ready must report database ok.
+- Docker volume cleanup (837 MB in 22 unused volumes belonging to other
+  projects) is user-directed and deliberately not automated (destructive).

@@ -1,0 +1,192 @@
+import { db } from "../src/infrastructure/db/client";
+import {
+  users,
+  collaboratorProfiles,
+  collaboratorAvailability,
+  products,
+  productVariants,
+  inventoryLevels,
+  bookingConfigs,
+} from "../src/infrastructure/db/schema";
+import { hashPassword } from "../src/modules/identity/password";
+import { eq } from "drizzle-orm";
+
+async function seed() {
+  console.log("[Seed] Starting idempotent database seed...");
+
+  const isClean = process.argv.includes("--clean");
+  if (isClean) {
+    console.log("[Seed] --clean flag passed: clearing booking, catalog, and user data...");
+    await db.delete(bookingConfigs);
+    await db.delete(inventoryLevels);
+    await db.delete(productVariants);
+    await db.delete(products);
+    await db.delete(collaboratorAvailability);
+    await db.delete(collaboratorProfiles);
+    await db.delete(users);
+  }
+
+  // 1. Seed Admin User
+  const adminPasswordHash = await hashPassword("AdminPassword123!");
+  const [adminUser] = await db
+    .insert(users)
+    .values({
+      email: "admin@example.com",
+      role: "admin",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning();
+
+  // 2. Seed Collaborator User & Profile
+  const collabPasswordHash = await hashPassword("CollaboratorPassword123!");
+  let [collabUser] = await db
+    .insert(users)
+    .values({
+      email: "collaborator@example.com",
+      role: "collaborator",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning();
+
+  if (!collabUser) {
+    const [existingCollab] = await db.select().from(users).where(eq(users.email, "collaborator@example.com")).limit(1);
+    collabUser = existingCollab!;
+  }
+
+  if (collabUser) {
+    await db
+      .insert(collaboratorProfiles)
+      .values({
+        userId: collabUser.id,
+        displayName: "Dr. Alex Rivera",
+        bio: "Senior Cloud Architect specializing in distributed system reliability.",
+          isAcceptingBookings: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
+
+    // Seed Mon-Fri 09:00 - 17:00 UTC (540 to 1020 minutes)
+    for (let day = 1; day <= 5; day++) {
+      await db
+        .insert(collaboratorAvailability)
+        .values({
+          collaboratorId: collabUser.id,
+          dayOfWeek: day,
+          startMinutes: 540,
+          endMinutes: 1020,
+          createdAt: new Date(),
+        })
+        .onConflictDoNothing();
+    }
+  }
+
+  // 3. Seed Physical Product
+  let [hoodie] = await db
+    .insert(products)
+    .values({
+      slug: "minimalist-wool-hoodie",
+      title: "Minimalist Wool Hoodie",
+      description: "Crafted from 100% merino wool for natural temperature regulation.",
+      productType: "physical",
+      isArchived: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning();
+
+  if (!hoodie) {
+    const [found] = await db.select().from(products).where(eq(products.slug, "minimalist-wool-hoodie")).limit(1);
+    hoodie = found!;
+  }
+
+  if (hoodie) {
+    const [variant] = await db
+      .insert(productVariants)
+      .values({
+        productId: hoodie.id,
+        sku: "HOODIE-BLK-M",
+        name: "Black / Medium",
+        priceInCents: 12000,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing()
+      .returning();
+
+    if (variant) {
+      await db
+        .insert(inventoryLevels)
+        .values({
+          variantId: variant.id,
+          totalStock: 50,
+          availableStock: 50,
+          reservedStock: 0,
+          updatedAt: new Date(),
+        })
+        .onConflictDoNothing();
+    }
+  }
+
+  // 4. Seed Booking Product (1-on-1 Architecture Consultation)
+  let [bookingProduct] = await db
+    .insert(products)
+    .values({
+      slug: "1-on-1-architecture-consultation",
+      title: "1-on-1 Architecture Consultation",
+      description: "Deep-dive session with a principal architect to review infrastructure and resilience.",
+      productType: "booking",
+      isArchived: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning();
+
+  if (!bookingProduct) {
+    const [found] = await db.select().from(products).where(eq(products.slug, "1-on-1-architecture-consultation")).limit(1);
+    bookingProduct = found!;
+  }
+
+  if (bookingProduct) {
+    const [var30] = await db
+      .insert(productVariants)
+      .values({
+        productId: bookingProduct.id,
+        sku: "CONSULT-30M",
+        name: "30-Minute Consultation",
+        priceInCents: 7500,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing()
+      .returning();
+
+    if (var30) {
+      await db
+        .insert(bookingConfigs)
+        .values({
+          variantId: var30.id,
+          durationMinutes: 30,
+          bufferMinutes: 0,
+          assigneeMode: "any",
+          createdAt: new Date(),
+        })
+        .onConflictDoNothing();
+    }
+  }
+
+  console.log("[Seed] Database seed completed successfully.");
+}
+
+seed().catch((err) => {
+  console.error("[Seed] Fatal error:", err);
+  process.exit(1);
+});

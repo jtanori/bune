@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Idempotent, non-destructive local setup. See spec section 7.
+# Safety rules: never overwrites .env.local; never migrates a non-local
+# database from local setup (that would be a silent destructive operation).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+info() { printf '\033[1;34m[setup]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[setup]\033[0m %s\n' "$*"; }
+err()  { printf '\033[1;31m[setup]\033[0m %s\n' "$*" >&2; }
+
+# 1. Tool checks
+command -v node >/dev/null || { err "node not found (need >= 20)"; exit 1; }
+[ "$(node -p "process.versions.node.split('.')[0]")" -ge 20 ] \
+  || { err "node >= 20 required, found $(node -v)"; exit 1; }
+command -v npm >/dev/null || { err "npm not found"; exit 1; }
+command -v docker >/dev/null || { err "docker not found"; exit 1; }
+docker compose version >/dev/null 2>&1 || { err "docker compose plugin missing"; exit 1; }
+info "tools ok (node $(node -v), npm $(npm -v))"
+
+# 2. Environment file - never overwrite an existing one
+if [ ! -f .env.local ]; then
+  cp .env.example .env.local
+  info "created .env.local from .env.example"
+else
+  info ".env.local exists - leaving untouched"
+fi
+
+# 3. Local infrastructure
+info "starting local infrastructure (postgres, mailpit, minio)"
+docker compose up -d
+
+# 4. Wait for postgres
+info "waiting for postgres"
+for i in $(seq 1 30); do
+  if docker compose exec -T db pg_isready -U commerce -d commerce >/dev/null 2>&1; then
+    info "postgres is ready"
+    break
+  fi
+  [ "$i" = "30" ] && { err "postgres did not become ready in time"; exit 1; }
+  sleep 1
+done
+
+# 5. Dependencies
+info "installing dependencies"
+npm install
+
+# 6. Migrations + seeds (arrive in Batch 02)
+# Guard: local setup migrates ONLY the local docker database. Any other
+# DATABASE_URL is respected but not migrated from here. Migrating a remote
+# or foreign database from a local setup script would be a silent
+# destructive operation (spec section 7.3).
+if ls drizzle/*.sql >/dev/null 2>&1; then
+  SETUP_DBURL="$(grep -E '^DATABASE_URL=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r')"
+  if [ "$SETUP_DBURL" = "postgres://commerce:commerce@localhost:5433/commerce" ]; then
+    info "running migrations (local database verified)"
+    npm run db:migrate
+    info "applying development seeds"
+    npm run db:seed
+  else
+    warn "migrations SKIPPED: DATABASE_URL is not the local compose default"
+    warn "local setup migrates only the local docker database (localhost:5433)"
+    warn "to migrate a different database deliberately, run: npm run db:migrate"
+  fi
+else
+  warn "no migrations found (arrive in Batch 02) - skipping database init"
+fi
+
+# 7. Self-verification
+if bash scripts/doctor.sh; then
+  info "setup verified"
+else
+  err "setup completed but doctor reported failures - see above"
+  exit 1
+fi
+
+echo
+info "setup complete. Next commands:"
+echo "  npm run dev      # start the app  -> http://localhost:3000"
+echo "  npm run verify   # run the verification suite (writes reports/)"
+echo "  PostgreSQL       -> localhost:5433 (user commerce / db commerce)"
+echo "  Mailpit UI       -> http://localhost:8026"
+echo "  MinIO console    -> http://localhost:9003 (commerce / commerce-dev)"
