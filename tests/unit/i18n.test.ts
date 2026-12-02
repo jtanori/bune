@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import enMessages from "../../messages/en.json";
 import esMxMessages from "../../messages/es-MX.json";
+import { scanSourceForUnresolvedKeys } from "../helpers/i18n-scanner";
 
 function flattenKeys(obj: Record<string, any>, prefix = ""): Record<string, string> {
   const result: Record<string, string> = {};
@@ -79,5 +80,31 @@ describe("i18n Translation Catalog Parity", () => {
     for (const ns of referenced) {
       expect(defined).toContain(ns);
     }
+  });
+
+  it("resolves every statically scannable translation key used in src", () => {
+    const flat = new Set(Object.keys(enFlat));
+    const problems: string[] = [];
+
+    function walk(dir: string) {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(fullPath);
+        } else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) {
+          const relative = path.relative(process.cwd(), fullPath);
+          const { missing, dynamic } = scanSourceForUnresolvedKeys(
+            fs.readFileSync(fullPath, "utf8"),
+            flat
+          );
+          problems.push(...missing.map((m) => `${relative}: ${m}`));
+          problems.push(...dynamic.map((d) => `${relative}: dynamic key ${d}`));
+        }
+      }
+    }
+
+    walk(path.resolve(process.cwd(), "src"));
+    expect(problems).toEqual([]);
   });
 });

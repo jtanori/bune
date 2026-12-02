@@ -104,7 +104,9 @@ All 6 verification gates passed with zero mock substitution for real infrastruct
 ~~~
 FOOTER
 
+cp "$REPORT_FILE" reports/latest.md
+
 echo ""
 echo "=========================================================="
-echo "  🎉 ALL 6 GATES PASSED! Verification written to $REPORT_FILE"
+echo "  🎉 ALL 6 GATES PASSED! Verification written to $REPORT_FILE (copied to reports/latest.md)"
 echo "=========================================================="

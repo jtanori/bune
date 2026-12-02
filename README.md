@@ -50,6 +50,14 @@ Mapped ports:
 npm run db:migrate
 npm run db:seed
 ~~~
+### Two seeders, different fixtures
+
+```bash
+npm run db:seed          # integration fixtures: admin@commerce.local, classic-hoodie
+npx tsx scripts/seed.ts  # storefront/E2E fixtures: admin@example.com, customer/collaborator,
+                         # booking + digital products
+```
+
 Seeded baseline accounts:
 - **Admin**: `admin@example.com` / `AdminPassword123!`
 - **Collaborator**: `collaborator@example.com` / `CollaboratorPassword123!` (Dr. Alex Rivera, Mon–Fri 09:00–17:00 UTC)

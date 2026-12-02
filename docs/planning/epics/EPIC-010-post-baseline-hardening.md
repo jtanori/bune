@@ -13,6 +13,6 @@ Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseli
 - [x] `ISS-103`: Replace stubbed booking email logger with real SMTP/Mailpit templates
 - [ ] `ISS-104`: Wire `<StoreSlot>` and `<CommerceScreen>` into storefront routes
 - [ ] `ISS-105`: Implement outbound payment intent/session creation for Stripe & Conekta
-- [ ] `ISS-106`: Harden test harness: source-referenced i18n key scanner & Jitsi unit tests
-- [ ] `ISS-107`: Replace `reports/latest.md` symlink with portable file copy in `scripts/verify.sh`
+- [x] `ISS-106`: Harden test harness: source-referenced i18n key scanner & Jitsi unit tests
+- [x] `ISS-107`: Replace `reports/latest.md` symlink with portable file copy in `scripts/verify.sh`
 - [x] `ISS-108`: Generalize LLM configuration to OpenAI-compatible providers

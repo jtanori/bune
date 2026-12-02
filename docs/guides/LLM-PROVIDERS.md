@@ -42,3 +42,18 @@ curl -s https://opencode.ai/zen/v1/models -H "Authorization: Bearer $LLM_API_KEY
 
 `auto` mode tries `json_schema`, retries `json_object` on HTTP 400/422, validates with Zod,
 then falls back to the deterministic generator on 429/5xx/timeout/invalid JSON/schema failure.
+
+## Known limitations
+
+- `json_schema` mode sends a permissive object schema, not a strict one. Zod validation of the
+  response is the structural guarantee; strict provider schemas (`additionalProperties: false`,
+  all fields required) are not generated. Add `zod-to-json-schema` (and an ADR for the dependency)
+  only when a target provider requires it.
+- Generation temperature defaults to **0.3**, matching the shipped adapter behaviour. Change it
+  only alongside an output-quality evaluation.
+- Fallback to the deterministic generator is unconditional (not-configured, 429, 5xx, timeout,
+  invalid JSON, schema failure). Each fallback emits a structured JSON warning with provider,
+  model, base URL and reason so quality drops are visible in logs; a fail-loudly flag is
+  intentionally not implemented yet.
+- The cron trigger for booking maintenance is a deployment responsibility (see
+  `docs/guides/BACKGROUND-JOBS.md`); local Mailpit delivery is not a production email provider.

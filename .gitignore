@@ -25,6 +25,7 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+reports/latest.md
 *.tsbuildinfo
 
 # Editor / tooling caches

@@ -152,9 +152,16 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
       }
     }
 
+    const reason =
+      lastError instanceof Error ? lastError.message : String(lastError ?? "unknown error");
     console.warn(
-      "[ai-deliverables] LLM call failed, falling back to deterministic adapter:",
-      lastError
+      "[ai-deliverables] LLM fallback to deterministic adapter",
+      JSON.stringify({
+        provider: this.config.provider,
+        model: this.config.model,
+        baseUrl: this.config.baseUrl,
+        reason,
+      })
     );
     return this.fallbackAdapter.generateStructured(request);
   }
