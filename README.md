@@ -1,6 +1,6 @@
 # Production-Ready Single-Store Commerce Starter
 
-A modular monolith e-commerce starter built on **Next.js 15 (App Router)**, **React 19**, **TypeScript**, **PostgreSQL 16**, **Drizzle ORM**, **Stripe & Conekta**, **next-intl**, **MinIO/S3 Storage**, and **Durable Async Jobs**.
+A modular monolith e-commerce & consultation booking starter built on **Next.js 15 (App Router)**, **React 19**, **TypeScript**, **PostgreSQL 16**, **Drizzle ORM**, **Stripe & Conekta**, **next-intl**, **MinIO/S3 Storage**, **Jitsi Meet**, **3-Layer Theming/Screen Packs**, and **Durable Async Jobs**.
 
 ---
 
@@ -8,13 +8,25 @@ A modular monolith e-commerce starter built on **Next.js 15 (App Router)**, **Re
 
 - **Deployment**: Single-store per deployment, Vercel-ready, containerized local infrastructure.
 - **Strict Integer Minor-Unit Pricing**: All amounts represented as `priceInCents` (integer). Zero floating-point rounding errors.
-- **Concurrency-Safe Inventory**: Pessimistic row locking (`SELECT FOR UPDATE`) with deterministically sorted variant IDs to guarantee deadlock-free stock reservations.
-- **Idempotent Checkout**: Point-in-time immutable order and address snapshots with unique idempotency keys.
-- **Multi-Provider Payments**: Factory-pattern payment adapters for Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication ledger (`processed_webhook_events`).
+- **Concurrency-Safe Inventory & Booking Slots**: Pessimistic row locking (`SELECT FOR UPDATE`) for deadlock-free stock reservations and consultation slot holds.
+- **3-Tier Role-Based Access Control (RBAC)**:
+  - `customer`: 5-tab self-service account portal (`overview`, `sessions`, `orders`, `deliverables`, `security`).
+  - `collaborator`: Operational-only specialist portal scoped strictly to assigned orders and consultation sessions with **zero revenue exposure**.
+  - `admin`: Full store backoffice, catalog, inventory, order, booking, and specialist management.
+- **Calendar & Consultation Booking Engine**:
+  - Weekly recurring specialist availability (`dayOfWeek`, `startMinutes`, `endMinutes`) + date-range exceptions (`blocked` / `open`).
+  - Per-variant session durations (`booking_configs.durationMinutes`, `bufferMinutes`, `assigneeMode: "any" | "specific"`).
+  - State machine enforcing 24-hour customer cancellation/reschedule cutoff and 10-minute specialist no-show grace period.
+  - Open-source **Jitsi Meet** integration with unguessable room names and one-click voice-only fallback URLs.
+- **3-Layer Theming, Slot & Full-Screen Override Engine**:
+  - **Layer 1 (Tokens)**: Ready-to-use CSS custom property presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) via `<ThemeProvider />`.
+  - **Layer 2 (Slots)**: Micro-level component overrides (`<StoreSlot />`, `registerThemePack`).
+  - **Layer 3 (Full Screens)**: Macro-level full commerce screen overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
+- **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
-- **Accessible Design**: Semantic design tokens built on Tailwind CSS complying with WCAG 2.2 AA.
+- **Accessible Design & Compliance**: Semantic design tokens built on Tailwind CSS complying with WCAG 2.2 AA, granular Cookie Consent banner/preferences modal, and 7 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`).
 
 ---
 
@@ -28,7 +40,6 @@ A modular monolith e-commerce starter built on **Next.js 15 (App Router)**, **Re
 ~~~bash
 docker compose up -d
 ~~~
-
 Mapped ports:
 - **PostgreSQL 16**: `localhost:5433` (`postgres://commerce:commerce@localhost:5433/commerce`)
 - **MinIO S3**: API `localhost:9002`, Console `http://localhost:9003` (`commerce` / `commerce-dev`)
@@ -38,18 +49,21 @@ Mapped ports:
 ~~~bash
 npm run db:migrate
 npm run db:seed
-npx tsx scripts/seed.ts
 ~~~
-
 Seeded baseline accounts:
 - **Admin**: `admin@example.com` / `AdminPassword123!`
+- **Collaborator**: `collaborator@example.com` / `CollaboratorPassword123!` (Dr. Alex Rivera, Mon–Fri 09:00–17:00 UTC)
 - **Customer**: `customer@example.com` / `CustomerPassword123!`
+
+Seeded baseline catalog:
+- **Physical Product**: `Minimalist Wool Hoodie` (`/en/products/minimalist-wool-hoodie`)
+- **Booking Product**: `1-on-1 Architecture Consultation` (`/en/products/1-on-1-architecture-consultation`)
 
 ### 4. Start Development Server
 ~~~bash
 npm run dev
 ~~~
-Visit [http://localhost:3000/en](http://localhost:3000/en) for the storefront or [http://localhost:3000/en/admin](http://localhost:3000/en/admin) for the backoffice.
+Visit [http://localhost:3000/en](http://localhost:3000/en) for the storefront, [http://localhost:3000/en/account](http://localhost:3000/en/account) for the customer portal, or [http://localhost:3000/en/admin](http://localhost:3000/en/admin) for the admin/collaborator backoffice.
 
 ---
 
@@ -77,94 +91,108 @@ Individual verification commands:
 ~~~text
 ├── src/
 │   ├── app/                      # Next.js 15 App Router (Localized routing /[locale])
-│   │   ├── [locale]/             # Storefront & Admin UI pages
-│   │   ├── actions/              # Server Actions (commerce, auth, deliverables)
-│   │   └── api/                  # Webhook & cron background job endpoints
-│   ├── infrastructure/           # DB Client, Drizzle ORM Schema, Migrations
+│   │   ├── [locale]/             # Storefront, Catalog, PDP, Institutional, Account & Admin pages
+│   │   ├── actions/              # Server Actions (commerce, auth, booking, deliverables)
+│   │   └── api/                  # Webhook, admin & cron background job endpoints
+│   ├── components/               # Storefront, layout, cart drawer, PDP, booking & compliance UI
+│   ├── config/                   # Centralized store configuration (store.config.ts)
+│   ├── infrastructure/           # DB Client, Drizzle ORM Schema (source of truth), Migrations
 │   ├── modules/                  # Isolated Domain Modules
 │   │   ├── identity/             # Scrypt hashing, sessions, TOTP MFA
-│   │   ├── auth/                 # Cookie session resolution (getCurrentUser)
-│   │   ├── catalog/              # Products, variants, categories
-│   │   ├── pricing/              # Integer calculations & currency formatting
-│   │   ├── inventory/            # Concurrency row-locking reservations
+│   │   ├── auth/                 # Cookie session resolution & 3-tier RBAC permissions
+│   │   ├── catalog/              # Products (physical, digital, service, booking), variants, categories
+│   │   ├── pricing/              # Integer minor-unit calculations & currency formatting
+│   │   ├── inventory/            # Concurrency row-locking stock reservations
 │   │   ├── cart/                 # Guest cookies & authenticated cart merging
 │   │   ├── orders/               # Immutable snapshots & status state machine
+│   │   ├── collaborators/        # Specialist profiles & operational-only order/session queries
+│   │   ├── booking/              # Weekly slot engine, slot locking, state machine, Jitsi, reminders
 │   │   ├── payments/             # Stripe, Conekta & Test adapters, webhooks
 │   │   ├── storage/              # S3/MinIO presigned object storage
 │   │   ├── email/                # Nodemailer + Mailpit transactional SMTP
 │   │   ├── jobs/                 # SKIP LOCKED durable PostgreSQL queue & worker
 │   │   └── ai-deliverables/      # Zod structured generation, rendering, PDFs
+│   ├── providers/                # Client providers (CartProvider, CookieConsentProvider)
+│   ├── themes/                   # 3-Layer Theming Engine (presets, slot-registry, screen-registry, packs)
 │   └── i18n/                     # next-intl configuration & request handler
 ├── messages/                     # Translation catalogs (en.json, es-MX.json)
-├── scripts/                      # Seeders, verification gates, git initialization
+├── docs/                         # Architecture, ADRs, specs, integration guides & AI agent prompts
+├── scripts/                      # Seeders, CLI importers, admin creator, verification gates
 ├── tests/
-│   ├── unit/                     # Domain pricing, email MIME, i18n parity
-│   ├── integration/              # Live DB, MinIO, Mailpit, payments, jobs
-│   └── e2e/                      # Playwright storefront, auth, admin workflows
+│   ├── unit/                     # Pricing, slots, state machine, permissions, themes, i18n parity
+│   ├── integration/              # Live DB, MinIO, Mailpit, booking engine, collaborators, payments, jobs
+│   └── e2e/                      # Playwright storefront, checkout, inventory, booking & auth journeys
 └── reports/                      # Machine-generated release verification records
 ~~~
 
 ---
 
-## Everyday commands
+## 🛠 Everyday Commands
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the dev server |
-| `npm run build` | Production build |
-| `npm run verify` | Verification suite; writes an evidence report to `reports/` |
-| `npm run doctor` | Diagnose the local environment |
-| `npm run typecheck` | Static type gate |
-| `npm run lint` | Lint gate |
-| `npm run test:unit` | Unit tests (includes i18n catalog parity) |
-| `npm run test:integration` | Integration tests against live containers |
-| `npm run test:e2e` | Playwright E2E (headless Chromium) |
-| `npm run db:generate` | Generate a migration from `schema.ts` |
-| `npm run db:migrate` | Apply pending migrations |
-| `npm run db:seed` | Apply development seeds |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Run production build |
+| `npm run verify` | Run full verification suite; writes an evidence report to `reports/` |
+| `npm run doctor` | Diagnose local environment & container readiness |
+| `npm run typecheck` | Static TypeScript gate (`tsc --noEmit`) |
+| `npm run lint` | ESLint gate |
+| `npm run test:unit` | Unit tests (pricing, booking slots, state machine, theming, i18n parity) |
+| `npm run test:integration` | Integration tests against live PostgreSQL, MinIO & Mailpit containers |
+| `npm run test:e2e` | Playwright E2E suite (headless Chromium) |
+| `npm run db:generate` | Generate a Drizzle SQL migration from `src/infrastructure/db/schema.ts` |
+| `npm run db:migrate` | Apply pending database migrations |
+| `npm run db:seed` | Apply idempotent development seeds |
+| `npm run db:seed:clean` | Truncate and re-seed database cleanly (`scripts/seed.ts --clean`) |
 | `npm run db:studio` | Open Drizzle Studio |
+| `npm run admin:create -- <email> [pass] [role]` | Create or promote an `admin` or `collaborator` user via CLI |
+| `npm run theme:import -- <path>` | Validate a custom `ThemePack` (tokens + slot overrides) |
+| `npm run screens:import -- <path>` | Validate a custom `CommerceScreensPack` (full-screen overrides) |
 
 ---
 
-## Local services
+## 🐳 Local Services
 
-| Service | URL / address | Credentials |
+| Service | URL / Address | Credentials |
 | --- | --- | --- |
 | PostgreSQL 16 | `localhost:5433` | user `commerce`, password `commerce`, db `commerce` |
 | Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | - |
 | MinIO (S3-compatible) | `http://localhost:9003` (API `:9002`) | `commerce` / `commerce-dev` |
 
-Local ports are deliberately not the defaults (5433, 1026/8026, 9002/9003) so this project can
-coexist with other local Docker stacks. If you change them, update `docker-compose.yml`,
-`.env.example` (and `.env.local`) and `scripts/doctor.sh` together.
+Local ports are deliberately offset from defaults (`5433`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
 
-Emails sent locally are captured by Mailpit — nothing leaves your machine. Payment keys and the
-optional LLM module are intentionally not configured by default; the application reports them as
-`not_configured` rather than pretending they work.
+Emails sent locally are captured by Mailpit — nothing leaves your machine. Payment keys and the optional LLM module are intentionally not configured by default; the application reports them as `not_configured` rather than pretending they work.
 
 ---
 
-## Documentation map
+## 📚 Documentation & AI Prompt Map
 
 | Path | Contents |
 | --- | --- |
 | `docs/product/` | Product contract: scope, invariants, exclusions |
 | `docs/architecture/` | Architecture, domain map, integration registry |
-| `docs/adr/` | Architecture decision records |
+| `docs/adr/` | Architecture Decision Records (including ADR-003 & ADR-029 schema rules) |
 | `docs/domains/` | Per-domain specifications |
+| `docs/specs/THEMING_SPEC.md` | 3-Layer Theming, CSS tokens, Slot & Screen override specifications |
+| `docs/specs/PAGES_SPEC.md` | Storefront, Catalog, PDP, Portal & Institutional page contracts |
+| `docs/guides/INTEGRATION_GUIDE.md` | Step-by-step guide for rebranding or embedding Commerce Starter |
+| `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md` | Agent Prompt #1: Extract style & generate compatible screens inside an existing project |
+| `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter |
+| `docs/prompts/THEME_EXTRACTION_PROMPT.md` | Agent Prompt: Extract a token + slot `ThemePack` from any codebase |
+| `docs/prompts/THEME_IMPORT_PROMPT.md` | Agent Prompt: Import & activate a `ThemePack` in Commerce Starter |
 | `docs/planning/` | Development plan, milestones, epics, issues, baseline |
-| `docs/agent-workflow/` | Agent operating procedure and standards |
-| `docs/design-system/`, `docs/screens/` | Design system and screen specs |
-| `docs/security/`, `docs/testing/`, `docs/operations/` | Security, testing, ops guides |
-| `reports/` | Generated verification evidence |
+| `docs/agent-workflow/` | Agent operating procedure and verification standards |
+| `docs/security/`, `docs/testing/`, `docs/operations/` | Security, testing, and operations guides |
+| `reports/` | Machine-generated verification evidence reports |
 
 ---
 
-## Status
+## ✅ Status
 
-Verified through Batch 12: `typecheck`, `lint`, 8 unit suites (19 tests), 17 integration suites
-(32 tests), the production build, and 4 Playwright E2E journeys (storefront, customer auth, admin
-auth + guard) all pass. Verification summary: `reports/FINAL_RELEASE_REPORT.md`.
+Verified through **Batch 19** (`typecheck`, `lint`, unit suites including booking slots/state-machine/theming/screen-registry/i18n parity, live container integration suites including booking engine & collaborator privacy, production build, and Playwright E2E journeys).
 
-Current plan: `docs/planning/PLAN.md`. Current baseline: `docs/planning/BASELINE.md`.
-Never trust a claim without evidence.
+- Verification summary: `reports/FINAL_RELEASE_REPORT.md`
+- Current plan: `docs/planning/PLAN.md`
+- Current baseline: `docs/planning/BASELINE.md`
+
+*Never trust a claim without evidence.*

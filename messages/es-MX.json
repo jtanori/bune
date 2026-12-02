@@ -292,7 +292,31 @@
     "sessions": "Sesiones Asignadas",
     "completeSession": "Marcar Completada",
     "noShow": "Marcar No Asistió",
-    "specialist": "Especialista"
+    "specialist": "Especialista",
+    "portalTitle": "Portal de Colaborador",
+    "myOrders": "Mis Pedidos",
+    "ordersSubtitle": "Pedidos asignados a ti",
+    "noAssignedOrders": "Aún no tienes pedidos asignados.",
+    "markFulfilled": "Marcar como Completado",
+    "myCalendar": "Mi Calendario",
+    "calendarSubtitle": "Disponibilidad semanal y excepciones",
+    "weeklyHours": "Horario Semanal",
+    "timezone": "Zona Horaria",
+    "acceptingBookings": "Aceptando reservas",
+    "addException": "Agregar Excepción",
+    "blockDate": "Bloquear Fecha",
+    "exceptionsTitle": "Excepciones",
+    "saveSchedule": "Guardar Horario",
+    "myProfile": "Mi Perfil",
+    "displayName": "Nombre Visible",
+    "bio": "Biografía",
+    "saveProfile": "Guardar Perfil",
+    "mySessions": "Mis Sesiones",
+    "sessionsSubtitle": "Sesiones próximas y pasadas",
+    "noSessions": "No hay sesiones programadas.",
+    "sessionNotes": "Notas de la sesión",
+    "markCompleted": "Marcar Completada",
+    "markNoShow": "Marcar Ausencia"
   },
   "Booking": {
     "title": "Reservar una Consulta",
@@ -301,6 +325,9 @@
     "holdingSlot": "Apartando Horario...",
     "cancelled": "Cancelado",
     "joinMeeting": "Unirse a la Reunión",
-    "cancelCutoffNotice": "Cancelación gratuita disponible hasta 24 horas antes de la sesión."
+    "cancelCutoffNotice": "Cancelación gratuita disponible hasta 24 horas antes de la sesión.",
+    "noBookings": "Aún no hay reservas.",
+    "joinVideoCall": "Unirse a Videollamada",
+    "joinVoiceOnly": "Unirse Solo Audio"
   }
 }

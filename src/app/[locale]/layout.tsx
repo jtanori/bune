@@ -1,3 +1,4 @@
+import { ThemeProvider } from "@/themes/theme-provider";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
@@ -39,6 +40,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
     <html lang={locale} className="h-full bg-white text-zinc-900 antialiased">
       <body className="flex min-h-full flex-col font-sans">
         <NextIntlClientProvider messages={messages}>
+          <ThemeProvider defaultThemeId="minimal-mono">
           <CookieConsentProvider>
             <CartProvider>
               <Header user={user} />
@@ -49,6 +51,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
               <CookiePreferencesModal />
             </CartProvider>
           </CookieConsentProvider>
+        </ThemeProvider>
         </NextIntlClientProvider>
       </body>
     </html>

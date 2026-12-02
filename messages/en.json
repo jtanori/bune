@@ -292,7 +292,31 @@
     "sessions": "Assigned Sessions",
     "completeSession": "Mark Completed",
     "noShow": "Mark No-Show",
-    "specialist": "Specialist"
+    "specialist": "Specialist",
+    "portalTitle": "Collaborator Portal",
+    "myOrders": "My Orders",
+    "ordersSubtitle": "Orders assigned to you",
+    "noAssignedOrders": "No orders are assigned to you yet.",
+    "markFulfilled": "Mark Fulfilled",
+    "myCalendar": "My Calendar",
+    "calendarSubtitle": "Weekly availability and exceptions",
+    "weeklyHours": "Weekly Hours",
+    "timezone": "Timezone",
+    "acceptingBookings": "Accepting bookings",
+    "addException": "Add Exception",
+    "blockDate": "Block Date",
+    "exceptionsTitle": "Exceptions",
+    "saveSchedule": "Save Schedule",
+    "myProfile": "My Profile",
+    "displayName": "Display Name",
+    "bio": "Bio",
+    "saveProfile": "Save Profile",
+    "mySessions": "My Sessions",
+    "sessionsSubtitle": "Upcoming and past sessions",
+    "noSessions": "No sessions scheduled.",
+    "sessionNotes": "Session notes",
+    "markCompleted": "Mark Completed",
+    "markNoShow": "Mark No-Show"
   },
   "Booking": {
     "title": "Book a Consultation",
@@ -301,6 +325,9 @@
     "holdingSlot": "Holding Slot...",
     "cancelled": "Cancelled",
     "joinMeeting": "Join Meeting",
-    "cancelCutoffNotice": "Free cancellation available up to 24 hours prior to session."
+    "cancelCutoffNotice": "Free cancellation available up to 24 hours prior to session.",
+    "noBookings": "No bookings yet.",
+    "joinVideoCall": "Join Video Call",
+    "joinVoiceOnly": "Join Voice Only"
   }
 }
