@@ -2,7 +2,11 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { db } from "@/infrastructure/db/client";
+import { users } from "@/infrastructure/db/schema";
 import { authenticateUserCredentials, registerCustomerAccount } from "@/modules/identity/auth-session";
+import { verifyTOTPCode } from "@/modules/identity/totp";
 import { SESSION_COOKIE_NAME } from "@/modules/auth/service";
 
 export async function loginAction(formData: FormData): Promise<void> {
@@ -17,6 +21,20 @@ export async function loginAction(formData: FormData): Promise<void> {
   const user = await authenticateUserCredentials(email, password);
   if (!user) {
     redirect(`/${locale}/login?error=invalid_credentials`);
+  }
+
+  // Enforce TOTP when the account has MFA enabled.
+  const [mfaRecord] = await db
+    .select({ mfaEnabled: users.mfaEnabled, mfaSecret: users.mfaSecret })
+    .from(users)
+    .where(eq(users.id, user.id))
+    .limit(1);
+
+  if (mfaRecord?.mfaEnabled) {
+    const totpCode = String(formData.get("totp") || "").trim();
+    if (!mfaRecord.mfaSecret || !verifyTOTPCode(mfaRecord.mfaSecret, totpCode)) {
+      redirect(`/${locale}/login?error=invalid_totp`);
+    }
   }
 
   const cookieStore = await cookies();

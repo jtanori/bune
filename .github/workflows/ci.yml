@@ -10,12 +10,12 @@ env:
   DATABASE_URL: postgres://commerce:commerce@localhost:5433/commerce
   S3_ENDPOINT: http://localhost:9002
   S3_REGION: us-east-1
-  S3_ACCESS_KEY_ID: minioadmin
-  S3_SECRET_ACCESS_KEY: minioadmin
+  S3_ACCESS_KEY_ID: commerce
+  S3_SECRET_ACCESS_KEY: commerce-dev
   S3_BUCKET_NAME: commerce-deliverables
   SMTP_HOST: localhost
   SMTP_PORT: "1026"
-  MAILPIT_API_URL: http://localhost:8026
+  MAILPIT_URL: http://localhost:8026
   STRIPE_SECRET_KEY: sk_test_ci_mock
   STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret
   CONEKTA_PRIVATE_KEY: key_test_ci_mock
@@ -52,10 +52,16 @@ jobs:
             sleep 1
           done
 
+      - name: Wait for MinIO and Mailpit Readiness
+        run: |
+          for i in {1..30}; do curl -sf http://localhost:9002/minio/health/live && break; sleep 1; done
+          for i in {1..30}; do curl -sf http://localhost:8026/api/v1/info && break; sleep 1; done
+
       - name: Run Database Migrations & Seed
         run: |
           npm run db:migrate
           npm run db:seed
+          npx tsx scripts/seed.ts
 
       - name: Gate 1 - TypeScript Strict Mode
         run: npm run typecheck
@@ -71,3 +77,8 @@ jobs:
 
       - name: Gate 5 - Next.js Production Build
         run: npm run build
+
+      - name: Gate 6 - Playwright End-to-End Suite
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test

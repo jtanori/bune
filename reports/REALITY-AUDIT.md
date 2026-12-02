@@ -72,3 +72,15 @@ worker handlers                      → only "deliverables" registered
 5. **Live payment charge path** — add the provider SDK or direct API call to create a payment intent/session from `checkoutAction`, keep webhooks as the source of truth; add a mocked-HTTP unit test. *(Payments → FINISHED)*
 6. **Harness hardening** — add a key-usage assertion to `i18n.test.ts` (source-referenced keys must exist) so the 27-key gap cannot recur silently; keep Playwright `timeout`/`retries` under version control.
 7. **Housekeeping** — `reports/latest.md` is committed as a symlink; confirm that is intended for your backup/clone workflow.
+
+## 4. Follow-up Closure (post-audit)
+
+| Issue | Change | Evidence |
+|---|---|---|
+| **ISS-101** MFA not enforced | `loginAction` now loads `mfaEnabled/mfaSecret` and calls `verifyTOTPCode`; login page exposes a `totp` field; `Auth.totpLabel` added to both locales | `tests/unit/totp.test.ts` (2), typecheck, unit 39 |
+| **ISS-102** Expired pending bookings never released | `/api/jobs/process` now runs `processExpiredPendingBookings()` + `processUpcomingBookingReminders()` before draining and reports `maintenance` counts | `tests/integration/booking-expiry.test.ts` (1), integration 36 |
+| **ISS-103** Booking emails stubbed | `booking/email.ts` sends real Mailpit mail via `emailService.send` with per-type subjects, times and video/voice links | integration suite green; Mailpit reachable |
+
+CI (`.github/workflows/ci.yml`) hardened: MinIO credentials corrected to `commerce/commerce-dev`, `MAILPIT_URL` used, MinIO/Mailpit readiness waits added, `scripts/seed.ts` run, and a **Gate 6 Playwright step** (`install --with-deps chromium` + `npx playwright test`) added.
+
+Branch protection: not configurable on a private repository without GitHub Pro (API returns 403 "Upgrade to GitHub Pro or make the repository public"). Recommended workaround: enable it if the repo becomes public/Pro, or keep relying on CI + local `bash scripts/verify.sh`.

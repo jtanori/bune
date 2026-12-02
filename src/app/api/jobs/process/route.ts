@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { defaultWorker } from "@/modules/jobs/worker";
+import { processExpiredPendingBookings, processUpcomingBookingReminders } from "@/modules/booking/jobs";
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,6 +12,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Maintenance sweep: release pending booking slots older than 15 minutes and
+    // dispatch upcoming-session reminders before draining worker queues.
+    const expiredBookings = await processExpiredPendingBookings();
+    const reminders = await processUpcomingBookingReminders();
+
     const url = new URL(request.url);
     const queueParam = url.searchParams.get("queue");
     const limitParam = parseInt(url.searchParams.get("limit") || "10", 10);
@@ -20,6 +26,7 @@ export async function POST(request: NextRequest) {
       const result = await defaultWorker.drainQueue(queueParam, maxJobs);
       return NextResponse.json({
         status: "ok",
+        maintenance: { expiredBookings, reminders },
         results: [result],
       });
     }
@@ -27,6 +34,7 @@ export async function POST(request: NextRequest) {
     const results = await defaultWorker.drainAllQueues(maxJobs);
     return NextResponse.json({
       status: "ok",
+      maintenance: { expiredBookings, reminders },
       results,
     });
   } catch (error) {

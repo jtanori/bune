@@ -1,3 +1,5 @@
+import { emailService } from "@/modules/email/service";
+
 export interface BookingEmailNotification {
   type: "booking_confirmed" | "booking_rescheduled" | "booking_cancelled" | "booking_reminder_24h" | "booking_reminder_1h";
   recipientEmail: string;
@@ -9,10 +11,33 @@ export interface BookingEmailNotification {
   voiceOnlyUrl?: string;
 }
 
-export async function sendBookingEmail(notification: BookingEmailNotification): Promise<void> {
-  const mailpitHost = process.env.MAILPIT_HOST || "localhost";
-  const mailpitPort = parseInt(process.env.MAILPIT_PORT || "1026", 10);
+const SUBJECTS: Record<BookingEmailNotification["type"], string> = {
+  booking_confirmed: "Booking confirmed",
+  booking_rescheduled: "Booking rescheduled",
+  booking_cancelled: "Booking cancelled",
+  booking_reminder_24h: "Reminder: session in 24 hours",
+  booking_reminder_1h: "Reminder: session in 1 hour",
+};
 
-  // In production, integrate standard SMTP/SES; in dev/test, log or send to Mailpit
-  console.log(`[BookingEmailDispatcher] Dispatched ${notification.type} to ${notification.recipientEmail} (${notification.bookingNumber})`);
+export async function sendBookingEmail(notification: BookingEmailNotification): Promise<void> {
+  const { type, recipientEmail, recipientName, bookingNumber, scheduledStartAt, scheduledEndAt } = notification;
+  const subject = SUBJECTS[type];
+  const when = `${scheduledStartAt.toUTCString()} - ${scheduledEndAt.toUTCString()}`;
+
+  const linkLines = [
+    notification.meetingUrl ? `Video: ${notification.meetingUrl}` : "",
+    notification.voiceOnlyUrl ? `Voice only: ${notification.voiceOnlyUrl}` : "",
+  ].filter(Boolean);
+
+  const linkHtml = [
+    notification.meetingUrl ? `<p>Video: <a href="${notification.meetingUrl}">${notification.meetingUrl}</a></p>` : "",
+    notification.voiceOnlyUrl ? `<p>Voice only: <a href="${notification.voiceOnlyUrl}">${notification.voiceOnlyUrl}</a></p>` : "",
+  ].join("");
+
+  await emailService.send({
+    to: recipientEmail,
+    subject: `${subject} (${bookingNumber})`,
+    text: [`Hi ${recipientName},`, "", `${subject} - booking ${bookingNumber}`, `When: ${when}`, ...linkLines].join("\n"),
+    html: `<p>Hi ${recipientName},</p><p><strong>${subject}</strong> - booking <code>${bookingNumber}</code></p><p>When: ${when}</p>${linkHtml}`,
+  });
 }

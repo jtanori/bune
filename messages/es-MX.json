@@ -158,7 +158,8 @@
     "logout": "Cerrar Sesión",
     "accountLink": "Mi Cuenta y Pedidos",
     "adminLink": "Panel de Administración",
-    "helpLink": "Ayuda y Soporte"
+    "helpLink": "Ayuda y Soporte",
+    "totpLabel": "Código de autenticación (si MFA está activo)"
   },
   "Account": {
     "title": "Mi Cuenta",

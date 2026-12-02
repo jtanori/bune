@@ -158,7 +158,8 @@
     "logout": "Sign Out",
     "accountLink": "My Account & Orders",
     "adminLink": "Admin Backoffice",
-    "helpLink": "Help & Support"
+    "helpLink": "Help & Support",
+    "totpLabel": "Authentication code (if MFA is enabled)"
   },
   "Account": {
     "title": "My Account",
