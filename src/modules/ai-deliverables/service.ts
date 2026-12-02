@@ -6,6 +6,7 @@ import { jobService, JobService } from "@/modules/jobs/service";
 import { AiGeneratorAdapter } from "./adapters/interface";
 import { DeterministicAiGeneratorAdapter } from "./adapters/deterministic";
 import { OpenAiStructuredGeneratorAdapter } from "./adapters/openai";
+import { getLlmConfig } from "./llm-config";
 import { composeDeliverablePrompts } from "./prompts";
 import { renderDeliverableToPdfBuffer } from "./renderer";
 import {
@@ -33,7 +34,7 @@ export class AiDeliverablesService {
     this.jobs = config.jobService || jobService;
     this.adapter =
       config.aiAdapter ||
-      (process.env.OPENAI_API_KEY
+      (getLlmConfig().isConfigured
         ? new OpenAiStructuredGeneratorAdapter()
         : new DeterministicAiGeneratorAdapter());
   }

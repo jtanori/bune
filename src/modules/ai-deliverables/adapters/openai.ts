@@ -1,6 +1,12 @@
 import { AiGeneratorAdapter } from "./interface";
 import { AiGenerationRequest, AiGenerationResponse, DeliverableContentSchema } from "../types";
 import { DeterministicAiGeneratorAdapter } from "./deterministic";
+import {
+  buildLlmHeaders,
+  getLlmChatCompletionsUrl,
+  getLlmConfig,
+  LlmConfig,
+} from "../llm-config";
 
 export interface OpenAiAdapterConfig {
   apiKey?: string;
@@ -9,89 +15,147 @@ export interface OpenAiAdapterConfig {
   timeoutMs?: number;
 }
 
+class LlmHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryWithJsonObject: boolean
+  ) {
+    super(message);
+    this.name = "LlmHttpError";
+  }
+}
+
 /**
- * OpenAI Structured Outputs Adapter.
- * Falls back safely to DeterministicAiGeneratorAdapter when API key is unconfigured.
+ * OpenAI-compatible structured outputs adapter. OpenAI is one preset; the endpoint,
+ * auth scheme, model and structured-output mode all come from the generic LLM config.
  */
 export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
-  readonly providerName = "openai-structured-outputs";
+  readonly providerName: string;
   private readonly fallbackAdapter = new DeterministicAiGeneratorAdapter();
-  private readonly apiKey?: string;
-  private readonly model: string;
-  private readonly baseUrl: string;
-  private readonly timeoutMs: number;
+  private readonly config: LlmConfig;
 
-  constructor(config: OpenAiAdapterConfig = {}) {
-    this.apiKey = config.apiKey || process.env.OPENAI_API_KEY;
-    this.model = config.model || process.env.OPENAI_MODEL || "gpt-4o-mini";
-    this.baseUrl = config.baseUrl || process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
-    this.timeoutMs = config.timeoutMs || 30000;
+  constructor(overrides: OpenAiAdapterConfig = {}) {
+    const base = getLlmConfig();
+    const apiKey = overrides.apiKey ?? base.apiKey;
+    const baseUrl = (overrides.baseUrl ?? base.baseUrl).replace(/\/+$/, "");
+
+    this.config = {
+      ...base,
+      apiKey,
+      baseUrl,
+      model: overrides.model ?? base.model,
+      timeoutMs: overrides.timeoutMs ?? base.timeoutMs,
+      isConfigured: Boolean(apiKey) || !base.requiresApiKey,
+    };
+    this.providerName = `${this.config.provider}-compatible`;
+  }
+
+  private resolveFormats(): Array<"json_schema" | "json_object" | null> {
+    switch (this.config.responseFormat) {
+      case "none":
+        return [null];
+      case "json_object":
+        return ["json_object"];
+      case "json_schema":
+        return ["json_schema"];
+      default:
+        return ["json_schema", "json_object"];
+    }
+  }
+
+  private buildResponseFormat(mode: "json_schema" | "json_object"): Record<string, unknown> {
+    if (mode === "json_object") return { type: "json_object" };
+    return {
+      type: "json_schema",
+      json_schema: {
+        name: "deliverable_content",
+        strict: false,
+        schema: { type: "object", additionalProperties: true },
+      },
+    };
+  }
+
+  private async callProvider(
+    request: AiGenerationRequest,
+    mode: "json_schema" | "json_object" | null
+  ): Promise<AiGenerationResponse> {
+    const start = Date.now();
+    const body: Record<string, unknown> = {
+      model: this.config.model,
+      temperature: this.config.temperature,
+      messages: [
+        { role: "system", content: request.systemPrompt },
+        { role: "user", content: request.userPrompt },
+      ],
+    };
+    if (mode) body.response_format = this.buildResponseFormat(mode);
+
+    const response = await fetch(getLlmChatCompletionsUrl(this.config), {
+      method: "POST",
+      headers: buildLlmHeaders(this.config),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(this.config.timeoutMs),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      const retry =
+        mode === "json_schema" && (response.status === 400 || response.status === 422);
+      throw new LlmHttpError(
+        `LLM endpoint returned HTTP ${response.status}: ${text}`,
+        response.status,
+        retry
+      );
+    }
+
+    const data = (await response.json()) as {
+      choices: Array<{ message: { content: string } }>;
+      usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+    };
+
+    const rawJson = data.choices[0]?.message?.content;
+    if (!rawJson) throw new Error("LLM endpoint returned empty completion content");
+
+    const validated = DeliverableContentSchema.parse(JSON.parse(rawJson));
+
+    return {
+      content: validated,
+      provider: this.providerName,
+      model: this.config.model,
+      tokensUsed: {
+        promptTokens: data.usage?.prompt_tokens ?? 0,
+        completionTokens: data.usage?.completion_tokens ?? 0,
+        totalTokens: data.usage?.total_tokens ?? 0,
+      },
+      durationMs: Date.now() - start,
+    };
   }
 
   async generateStructured(request: AiGenerationRequest): Promise<AiGenerationResponse> {
-    if (!this.apiKey) {
+    if (!this.config.isConfigured) {
       return this.fallbackAdapter.generateStructured(request);
     }
 
-    const start = Date.now();
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    const modes = this.resolveFormats();
+    let lastError: unknown;
 
-    try {
-      const response = await fetch(`${this.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.model,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: request.systemPrompt },
-            { role: "user", content: request.userPrompt },
-          ],
-          temperature: 0.3,
-        }),
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`OpenAI API returned HTTP ${response.status}: ${await response.text()}`);
+    for (let index = 0; index < modes.length; index += 1) {
+      const mode = modes[index] ?? null;
+      try {
+        return await this.callProvider(request, mode);
+      } catch (error) {
+        lastError = error;
+        const canRetry =
+          error instanceof LlmHttpError && error.retryWithJsonObject && index < modes.length - 1;
+        if (!canRetry) break;
       }
-
-      const data = (await response.json()) as {
-        choices: Array<{ message: { content: string } }>;
-        usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
-      };
-
-      const rawJson = data.choices[0]?.message?.content;
-      if (!rawJson) {
-        throw new Error("OpenAI API returned empty completion content");
-      }
-
-      const parsed = JSON.parse(rawJson);
-      const validated = DeliverableContentSchema.parse(parsed);
-
-      return {
-        content: validated,
-        provider: this.providerName,
-        model: this.model,
-        tokensUsed: {
-          promptTokens: data.usage?.prompt_tokens ?? 0,
-          completionTokens: data.usage?.completion_tokens ?? 0,
-          totalTokens: data.usage?.total_tokens ?? 0,
-        },
-        durationMs: Date.now() - start,
-      };
-    } catch (error) {
-      if (process.env.NODE_ENV !== "production") {
-        console.warn("[ai-deliverables] Live OpenAI call failed, falling back to deterministic adapter:", error);
-        return this.fallbackAdapter.generateStructured(request);
-      }
-      throw error;
-    } finally {
-      clearTimeout(timeoutId);
     }
+
+    console.warn(
+      "[ai-deliverables] LLM call failed, falling back to deterministic adapter:",
+      lastError
+    );
+    return this.fallbackAdapter.generateStructured(request);
   }
 }

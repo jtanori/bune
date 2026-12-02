@@ -15,3 +15,4 @@ Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseli
 - [ ] `ISS-105`: Implement outbound payment intent/session creation for Stripe & Conekta
 - [ ] `ISS-106`: Harden test harness: source-referenced i18n key scanner & Jitsi unit tests
 - [ ] `ISS-107`: Replace `reports/latest.md` symlink with portable file copy in `scripts/verify.sh`
+- [ ] `ISS-108`: Generalize LLM configuration to OpenAI-compatible providers
