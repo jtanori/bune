@@ -1,11 +1,10 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export function generateTwoFactorSecret(): string {
   return randomBytes(20).toString("hex");
 }
 
-export function generateTOTPCode(secret: string, timeStepSeconds = 30): string {
-  const counter = Math.floor(Date.now() / 1000 / timeStepSeconds);
+function codeForCounter(secret: string, counter: number): string {
   const buffer = Buffer.alloc(8);
   buffer.writeBigInt64BE(BigInt(counter));
 
@@ -23,8 +22,39 @@ export function generateTOTPCode(secret: string, timeStepSeconds = 30): string {
   return (code % 1000000).toString().padStart(6, "0");
 }
 
-export function verifyTOTPCode(secret: string, token: string): boolean {
-  if (!secret || !token || token.length !== 6) return false;
-  const currentCode = generateTOTPCode(secret);
-  return currentCode === token;
+function currentCounter(timeStepSeconds = 30): number {
+  return Math.floor(Date.now() / 1000 / timeStepSeconds);
+}
+
+export function generateTOTPCode(secret: string, timeStepSeconds = 30): string {
+  return codeForCounter(secret, currentCounter(timeStepSeconds));
+}
+
+/** Generates the code for a neighbouring time step (used for drift tests and tooling). */
+export function generateTOTPCodeAtStep(
+  secret: string,
+  offsetSteps: number,
+  timeStepSeconds = 30
+): string {
+  return codeForCounter(secret, currentCounter(timeStepSeconds) + offsetSteps);
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/**
+ * RFC 6238 verification with one-step clock-drift tolerance in both directions.
+ */
+export function verifyTOTPCode(secret: string, token: string, windowSteps = 1): boolean {
+  if (!secret || !/^\d{6}$/.test(token)) return false;
+
+  const counter = currentCounter();
+  let valid = false;
+  for (let offset = -windowSteps; offset <= windowSteps; offset += 1) {
+    if (safeEqual(codeForCounter(secret, counter + offset), token)) valid = true;
+  }
+  return valid;
 }

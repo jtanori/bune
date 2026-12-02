@@ -8,11 +8,11 @@
 Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseline Reality Audit (`Auth/MFA`, `Booking Lifecycle Jobs`, `Booking Emails`, `Theme Slot/Screen Wiring`, `Outbound Payment Intents`, and `Test Harness Hardening`) to `FINISHED` status with full automated test evidence.
 
 ## Child Issues
-- [ ] `ISS-101`: Enforce TOTP MFA verification during sign-in
-- [ ] `ISS-102`: Schedule & wire booking lifecycle background jobs (slot expiry & reminders)
-- [ ] `ISS-103`: Replace stubbed booking email logger with real SMTP/Mailpit templates
+- [x] `ISS-101`: Enforce TOTP MFA verification during sign-in
+- [x] `ISS-102`: Schedule & wire booking lifecycle background jobs (slot expiry & reminders)
+- [x] `ISS-103`: Replace stubbed booking email logger with real SMTP/Mailpit templates
 - [ ] `ISS-104`: Wire `<StoreSlot>` and `<CommerceScreen>` into storefront routes
 - [ ] `ISS-105`: Implement outbound payment intent/session creation for Stripe & Conekta
 - [ ] `ISS-106`: Harden test harness: source-referenced i18n key scanner & Jitsi unit tests
 - [ ] `ISS-107`: Replace `reports/latest.md` symlink with portable file copy in `scripts/verify.sh`
-- [ ] `ISS-108`: Generalize LLM configuration to OpenAI-compatible providers
+- [x] `ISS-108`: Generalize LLM configuration to OpenAI-compatible providers

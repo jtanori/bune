@@ -4,12 +4,16 @@ import { processExpiredPendingBookings, processUpcomingBookingReminders } from "
 
 export async function POST(request: NextRequest) {
   try {
-    const ExpectedSecret = process.env.CRON_SECRET;
-    if (ExpectedSecret) {
-      const authHeader = request.headers.get("authorization");
-      if (authHeader !== `Bearer ${ExpectedSecret}`) {
-        return NextResponse.json({ error: "Unauthorized worker invocation" }, { status: 401 });
+    const cronSecret = process.env.CRON_SECRET;
+    if (!cronSecret) {
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json(
+          { error: "CRON_SECRET is not configured; worker endpoint is disabled in production" },
+          { status: 503 }
+        );
       }
+    } else if (request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+      return NextResponse.json({ error: "Unauthorized worker invocation" }, { status: 401 });
     }
 
     // Maintenance sweep: release pending booking slots older than 15 minutes and

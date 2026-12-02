@@ -462,5 +462,7 @@ export const bookings = pgTable("bookings", {
   cancelledBy: text("cancelled_by"),
   cancelReason: text("cancel_reason"),
   rescheduledFromId: uuid("rescheduled_from_id"),
+  reminder24hSentAt: timestamp("reminder_24h_sent_at", { withTimezone: true }),
+  reminder1hSentAt: timestamp("reminder_1h_sent_at", { withTimezone: true }),
   ...timestamps,
 });
