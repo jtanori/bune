@@ -42,6 +42,23 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
 - Report status as one of: `Verified` / `Implemented (unverified)` / `Failed` / `Blocked` - explicitly and separately.
 - Keep documentation, tests, and implementation synchronized.
 - Run `npm run verify` (or `bash scripts/verify.sh`) before reporting any work complete.
+- Update the ADR-030 Doc-Touch Matrix files for every subsystem touched.
+
+
+## Documentation synchronization (ADR-030)
+Documentation is part of the Definition of Done. Update the mandatory files for every subsystem you touch
+**in the same commit**; a code-only change is incomplete.
+
+| Subsystem touched | Mandatory documentation |
+|---|---|
+| Database / migrations (`schema.ts`, `drizzle/*`) | `README.md`, `docs/architecture/DOMAIN-MAP.md`, schema comments |
+| Auth / RBAC (`modules/auth`, `modules/identity`) | `docs/domains/identity-auth.md`, `docs/security/SECURITY.md`, `README.md` |
+| Booking / collaborators (`modules/booking`, `modules/collaborators`) | `docs/domains/booking.md`, `docs/domains/collaborators.md`, `docs/specs/PAGES_SPEC.md` |
+| Theming / slots / screens (`themes`, `components`, `app`) | `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, `docs/prompts/*` |
+| Payments / checkout (`modules/payments`, `actions/commerce.ts`) | `docs/domains/payments.md`, `docs/architecture/INTEGRATIONS.md` |
+| LLM / AI deliverables (`modules/ai-deliverables`) | `docs/guides/LLM-PROVIDERS.md`, `.env.example`, `docs/domains/ai-deliverables.md` |
+| Jobs / queue / cron (`modules/jobs`, `app/api/jobs`) | `docs/guides/BACKGROUND-JOBS.md`, `docs/architecture/ARCHITECTURE.md` |
+| Env / config (`config/`, `.env.*`) | `.env.example`, `README.md`, `scripts/doctor.sh` |
 
 ## Tooling: RTK output filtering
 RTK (`rtk`) filters command output to save tokens. It must never become a way to hide a failure or a detail this project requires as evidence.

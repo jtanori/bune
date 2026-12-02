@@ -16,3 +16,9 @@ Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseli
 - [x] `ISS-106`: Harden test harness: source-referenced i18n key scanner & Jitsi unit tests
 - [x] `ISS-107`: Replace `reports/latest.md` symlink with portable file copy in `scripts/verify.sh`
 - [x] `ISS-108`: Generalize LLM configuration to OpenAI-compatible providers
+- [ ] `ISS-111`: Establish ADR-030 Continuous Documentation Standard & reconcile stale/empty docs
+- [x] `ISS-109`: TOTP clock-drift tolerance (closed)
+- [x] `ISS-110`: Booking reminders + scheduler deployment (closed)
+- [ ] `ISS-112`: Standardize multi-agent git worktree workflow
+- [ ] `ISS-113`: Expand product core (sale price, attributes, logistics, custom options)
+- [ ] `ISS-114`: System-wide marketing & SEO (sitemap, JSON-LD, newsletter)

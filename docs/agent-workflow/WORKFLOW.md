@@ -17,9 +17,11 @@ It applies to AI agents and human engineers equally.
    changes scoped. Preserve architectural boundaries.
 6. Verify - Run required tests and real integration checks. Capture
    evidence for each acceptance criterion.
-7. Review - Inspect diff, security impact, migrations, error handling,
+7. Document - Apply the ADR-030 Doc-Touch Matrix: update every mandatory
+   document for the subsystems touched, in the same commit.
+8. Review - Inspect diff, security impact, migrations, error handling,
    docs, and regression risk.
-8. Report - Update issue status. Report completed, failed, blocked, and
+9. Report - Update issue status. Report completed, failed, blocked, and
    unverified work separately and honestly.
 
 ## 2. Mandatory Rules
@@ -53,3 +55,17 @@ Backlog or not-started is reported separately. There is no fifth state.
 - VERIFICATION-STANDARD.md - verification levels and real-integration rule
 - EVIDENCE-STANDARD.md - evidence record format
 - COMPLETION-STANDARD.md - epic, milestone, and project gates
+
+## 5. Documentation Synchronization (ADR-030)
+
+Documentation is part of the Definition of Done. Before marking an issue Verified, confirm the Doc-Touch
+Matrix rows for every subsystem touched are updated in the same commit:
+
+- Database/migrations -> README.md, docs/architecture/DOMAIN-MAP.md, schema comments
+- Auth/RBAC -> docs/domains/identity-auth.md, docs/security/SECURITY.md, README.md
+- Booking/collaborators -> docs/domains/booking.md, docs/domains/collaborators.md, docs/specs/PAGES_SPEC.md
+- Theming/slots/screens -> docs/specs/THEMING_SPEC.md, docs/specs/PAGES_SPEC.md, docs/prompts/*
+- Payments/checkout -> docs/domains/payments.md, docs/architecture/INTEGRATIONS.md
+- LLM/AI -> docs/guides/LLM-PROVIDERS.md, .env.example, docs/domains/ai-deliverables.md
+- Jobs/cron -> docs/guides/BACKGROUND-JOBS.md, docs/architecture/ARCHITECTURE.md
+- Env/config -> .env.example, README.md, scripts/doctor.sh
