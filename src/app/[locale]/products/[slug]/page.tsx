@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { CommerceScreen } from "@/themes/screen-registry";
+import { toProductDetailScreenProps } from "@/themes/screen-props";
 import { db } from "@/infrastructure/db/client";
 import { products, productVariants, inventoryLevels } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
@@ -48,7 +50,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     })
   );
 
-  return (
+  const content = (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <ProductDetailClient
         locale={locale}
@@ -62,4 +64,32 @@ export default async function ProductPage({ params }: ProductPageProps) {
       />
     </div>
   );
+
+  const firstVariant = enrichedVariants[0];
+  return (
+    <CommerceScreen
+      name="ProductDetailScreen"
+      props={toProductDetailScreenProps({
+        locale,
+        product: {
+          id: product.id,
+          slug: product.slug,
+          title: product.title,
+          description: product.description ?? "",
+          priceInCents: firstVariant?.priceInCents ?? 0,
+          currency: firstVariant?.currency ?? "USD",
+          productType: product.productType ?? undefined,
+        },
+        variants: enrichedVariants.map((variant) => ({
+          id: variant.id,
+          sku: variant.sku,
+          title: variant.name,
+          priceInCents: variant.priceInCents,
+          stockQuantity: variant.availableStock,
+        })),
+      })}
+      fallback={content}
+    />
+  );
 }
+
