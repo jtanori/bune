@@ -2,11 +2,26 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
 import { cartService } from "@/modules/cart/service";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { orderService } from "@/modules/orders/service";
 import { inventoryService } from "@/modules/inventory/service";
+import { paymentService } from "@/modules/payments/service";
+import {
+  assertProviderConfigured,
+  checkoutErrorForPaymentFailure,
+  CheckoutPaymentError,
+  paymentFailureDisposition,
+  stableCheckoutIdempotencyKey,
+} from "@/modules/payments/checkout";
+import {
+  PaymentProviderError,
+  type PaymentOrderInput,
+  type PaymentProviderName,
+  type PaymentSessionResult,
+} from "@/modules/payments/types";
 
 const CART_COOKIE_NAME = "commerce_guest_session";
 
@@ -59,7 +74,29 @@ export async function removeCartItemAction(formData: FormData) {
   revalidatePath("/[locale]/cart", "page");
 }
 
-export async function checkoutAction(formData: FormData): Promise<{ orderNumber: string }> {
+function resolveCheckoutProvider(formData: FormData): PaymentProviderName {
+  const requested = String(formData.get("paymentProvider") || "").toLowerCase();
+  if (requested === "stripe" || requested === "conekta") return requested;
+  if (paymentService.isConfigured("stripe")) return "stripe";
+  if (paymentService.isConfigured("conekta")) return "conekta";
+  return "stripe";
+}
+
+function siteUrl(): string {
+  return (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+}
+
+async function cancelOrderAndReleaseStock(
+  orderId: string,
+  items: Array<{ variantId: string; quantity: number }>
+): Promise<void> {
+  await orderService.updateOrderStatus(orderId, "cancelled");
+  await inventoryService.releaseReservation(items);
+}
+
+export async function checkoutAction(
+  formData: FormData
+): Promise<{ orderNumber: string; redirectUrl: string | null }> {
   const sessionId = await getOrCreateSessionId();
   const cartId = await cartService.getOrCreateGuestCart(sessionId);
 
@@ -71,7 +108,18 @@ export async function checkoutAction(formData: FormData): Promise<{ orderNumber:
   const postalCode = formData.get("postalCode") as string;
   const country = ((formData.get("country") as string) || "US").toUpperCase().substring(0, 2);
 
-  const idempotencyKey = `idem_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+  const cart = await cartService.getCart(cartId);
+  if (!cart || cart.items.length === 0) {
+    throw new Error("Cart is empty or not found.");
+  }
+
+  const provider = resolveCheckoutProvider(formData);
+  assertProviderConfigured(provider, paymentService.isConfigured(provider));
+
+  const idempotencyKey = stableCheckoutIdempotencyKey(
+    cartId,
+    cart.items.map((item) => ({ id: item.id, quantity: item.quantity }))
+  );
 
   const order = await orderService.checkout({
     cartId,
@@ -83,11 +131,78 @@ export async function checkoutAction(formData: FormData): Promise<{ orderNumber:
     taxRateBps: 1600,
   });
 
+  // A paid/cancelled order is a retry of an already-settled checkout. Do not
+  // create a second session for it.
+  if (order.status === "paid") {
+    return { orderNumber: order.orderNumber, redirectUrl: null };
+  }
+  if (order.status === "cancelled") {
+    throw new CheckoutPaymentError("payment_failed", provider);
+  }
+
+  const fullOrder = await orderService.getOrderById(order.id);
+  if (!fullOrder) {
+    throw new Error("Failed to load the created order for payment.");
+  }
+
+  const shipping = fullOrder.addresses.find((address) => address.type === "shipping");
+  const locale = await getLocale();
+  const baseUrl = siteUrl();
+  const paymentOrder: PaymentOrderInput = {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    totalInCents: order.totalInCents,
+    currency: order.currency,
+    customerEmail: order.guestEmail ?? null,
+    customerName: shipping?.fullName ?? null,
+    items: fullOrder.items.map((item) => ({
+      title: item.productTitle,
+      unitPriceInCents: item.unitPriceInCents,
+      quantity: item.quantity,
+    })),
+    successUrl: `${baseUrl}/${locale}/orders/${order.orderNumber}?placed=1`,
+    cancelUrl: `${baseUrl}/${locale}/checkout`,
+  };
+
+  let paymentSession: PaymentSessionResult;
+  try {
+    paymentSession = await paymentService.createPaymentSession(
+      provider,
+      paymentOrder,
+      idempotencyKey
+    );
+  } catch (error) {
+    if (error instanceof PaymentProviderError) {
+      if (paymentFailureDisposition(error) === "cancel_and_release") {
+        await cancelOrderAndReleaseStock(
+          order.id,
+          cart.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity }))
+        );
+      }
+      throw checkoutErrorForPaymentFailure(error);
+    }
+    throw error;
+  }
+
+  if (paymentSession.status === "not_configured") {
+    await cancelOrderAndReleaseStock(
+      order.id,
+      cart.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity }))
+    );
+    throw new CheckoutPaymentError("payment_not_configured", provider);
+  }
+
+  await paymentService.persistPaymentSession({
+    orderId: order.id,
+    provider,
+    session: paymentSession,
+  });
+
   await cartService.clearCart(cartId);
   revalidatePath("/[locale]/cart", "page");
   revalidatePath("/[locale]", "layout");
 
-  return { orderNumber: order.orderNumber };
+  return { orderNumber: order.orderNumber, redirectUrl: paymentSession.redirectUrl };
 }
 
 export async function adjustInventoryAction(formData: FormData) {

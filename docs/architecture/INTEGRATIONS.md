@@ -28,12 +28,22 @@ installed.
 
 | Provider | Endpoint | Request encoding | Auth / required headers | Idempotency | Required env var |
 |---|---|---|---|---|---|
-| **Stripe** | `POST https://api.stripe.com/v1/payment_intents` | `application/x-www-form-urlencoded` | `Authorization: Bearer <secret>` | `Idempotency-Key` | `STRIPE_SECRET_KEY` |
+| **Stripe** | `POST https://api.stripe.com/v1/checkout/sessions` | `application/x-www-form-urlencoded` | `Authorization: Bearer <secret>` | `Idempotency-Key` | `STRIPE_SECRET_KEY` |
 | **Conekta** | `POST https://api.conekta.io/orders` | `application/json` | `Authorization: Bearer <private key>`, `Accept: application/vnd.conekta-v2.1.0+json` | `Idempotency-Key` | `CONEKTA_PRIVATE_KEY` |
 
 Both adapters use a 30-second timeout and require a non-empty idempotency key. A missing key in
 `.env.local` returns `{ status: "not_configured" }` without making a request. A configured provider
 fails closed with a structured `PaymentProviderError`; it never falls back to the test provider.
 
-**Pending:** checkout wiring is not implemented yet (ISS-105). Checkout must persist the returned
-`externalId` / `clientSecret` / `redirectUrl` and redirect or confirm the client accordingly.
+Stripe uses hosted Checkout Sessions with `success_url` / `cancel_url` built from `APP_URL`, locale,
+and the order number. Conekta uses its hosted checkout URL. Checkout verifies provider configuration
+before creating an order or reserving inventory, so `not_configured` fails without database mutation.
+
+Checkout and webhooks share an **update-or-insert by `payments.external_id`** path. The created
+session is stored with `payments.payload` as the only home for `clientSecret` / `redirectUrl`; no
+schema columns are added.
+
+**Implemented:** order → provider session → `payments.payload` → redirect/cancel URL, with
+non-retryable failures cancelling/releasing stock and ambiguous failures keeping the reservation.
+**Pending:** the checkout page/client does not consume `redirectUrl` yet; that client half remains
+ISS-105 work.

@@ -1,28 +1,33 @@
 import crypto from "node:crypto";
 import {
   ParsedWebhookEvent,
-  PaymentIntentResult,
   PaymentOrderInput,
   PaymentProviderAdapter,
   PaymentProviderError,
+  PaymentSessionResult,
   requireIdempotencyKey,
   toHttpPaymentError,
   toNetworkPaymentError,
 } from "./types";
 
-const STRIPE_PAYMENT_INTENTS_URL = "https://api.stripe.com/v1/payment_intents";
+const STRIPE_CHECKOUT_SESSIONS_URL = "https://api.stripe.com/v1/checkout/sessions";
 const PROVIDER_TIMEOUT_MS = 30_000;
 
-interface StripePaymentIntentResponse {
+interface StripeCheckoutSessionResponse {
   id?: string;
-  client_secret?: string | null;
+  url?: string | null;
   status?: string;
-  amount?: number;
+  amount_total?: number;
   currency?: string;
+  payment_status?: string;
 }
 
 export class StripeAdapter implements PaymentProviderAdapter {
   readonly name = "stripe" as const;
+
+  isConfigured(): boolean {
+    return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+  }
 
   /**
    * Generates a valid Stripe signature header for testing and validation.
@@ -101,7 +106,9 @@ export class StripeAdapter implements PaymentProviderAdapter {
           id: string;
           amount?: number;
           amount_received?: number;
+          amount_total?: number;
           currency?: string;
+          payment_status?: string;
           metadata?: Record<string, string>;
           client_reference_id?: string;
         };
@@ -121,12 +128,15 @@ export class StripeAdapter implements PaymentProviderAdapter {
     let status: ParsedWebhookEvent["status"] = "pending";
     if (
       event.type === "payment_intent.succeeded" ||
-      event.type === "checkout.session.completed"
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
     ) {
       status = "succeeded";
     } else if (
       event.type === "payment_intent.payment_failed" ||
-      event.type === "charge.failed"
+      event.type === "charge.failed" ||
+      event.type === "checkout.session.async_payment_failed" ||
+      event.type === "checkout.session.expired"
     ) {
       status = "failed";
     } else if (event.type === "charge.refunded") {
@@ -139,7 +149,7 @@ export class StripeAdapter implements PaymentProviderAdapter {
       eventType: event.type,
       orderId,
       externalPaymentId: obj.id,
-      amountInCents: obj.amount_received ?? obj.amount ?? 0,
+      amountInCents: obj.amount_received ?? obj.amount ?? obj.amount_total ?? 0,
       currency: (obj.currency ?? "USD").toUpperCase(),
       status,
       rawPayload: event as unknown as Record<string, unknown>,
@@ -147,35 +157,57 @@ export class StripeAdapter implements PaymentProviderAdapter {
   }
 
   /**
-   * Creates a Stripe PaymentIntent through the REST API using native fetch.
+   * Creates a Stripe Checkout Session through the REST API using native fetch.
    * Missing credentials report `not_configured`; configured providers fail
    * closed with a structured PaymentProviderError on transport/HTTP errors.
    */
-  async createPaymentIntent(
+  async createPaymentSession(
     order: PaymentOrderInput,
     idempotencyKey: string
-  ): Promise<PaymentIntentResult> {
-    const apiKey = process.env.STRIPE_SECRET_KEY?.trim();
-    if (!apiKey) {
+  ): Promise<PaymentSessionResult> {
+    if (!this.isConfigured()) {
       return { status: "not_configured", provider: "stripe" };
     }
 
     requireIdempotencyKey("stripe", idempotencyKey);
 
+    if (!order.successUrl || !order.cancelUrl) {
+      throw new PaymentProviderError({
+        provider: "stripe",
+        code: "invalid_request",
+        message: "Stripe Checkout Sessions require successUrl and cancelUrl",
+      });
+    }
+
     const form = new URLSearchParams();
-    form.set("amount", String(order.totalInCents));
-    form.set("currency", order.currency.toLowerCase());
-    form.set("automatic_payment_methods[enabled]", "true");
+    form.set("mode", "payment");
+    form.set("success_url", order.successUrl);
+    form.set("cancel_url", order.cancelUrl);
+    form.set("client_reference_id", order.id);
     form.set("metadata[orderId]", order.id);
     form.set("metadata[orderNumber]", order.orderNumber);
-    if (order.customerEmail) form.set("receipt_email", order.customerEmail);
+    form.set("payment_intent_data[metadata][orderId]", order.id);
+    form.set("payment_intent_data[metadata][orderNumber]", order.orderNumber);
+    if (order.customerEmail) form.set("customer_email", order.customerEmail);
+
+    const items =
+      order.items && order.items.length > 0
+        ? order.items
+        : [{ title: `Order ${order.orderNumber}`, unitPriceInCents: order.totalInCents, quantity: 1 }];
+
+    items.forEach((item, index) => {
+      form.set(`line_items[${index}][price_data][currency]`, order.currency.toLowerCase());
+      form.set(`line_items[${index}][price_data][product_data][name]`, item.title);
+      form.set(`line_items[${index}][price_data][unit_amount]`, String(item.unitPriceInCents));
+      form.set(`line_items[${index}][quantity]`, String(item.quantity));
+    });
 
     let response: Response;
     try {
-      response = await fetch(STRIPE_PAYMENT_INTENTS_URL, {
+      response = await fetch(STRIPE_CHECKOUT_SESSIONS_URL, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY?.trim()}`,
           "Content-Type": "application/x-www-form-urlencoded",
           "Idempotency-Key": idempotencyKey,
         },
@@ -190,9 +222,9 @@ export class StripeAdapter implements PaymentProviderAdapter {
       throw await toHttpPaymentError("stripe", response);
     }
 
-    let payload: StripePaymentIntentResponse;
+    let payload: StripeCheckoutSessionResponse;
     try {
-      payload = (await response.json()) as StripePaymentIntentResponse;
+      payload = (await response.json()) as StripeCheckoutSessionResponse;
     } catch (error) {
       throw new PaymentProviderError({
         provider: "stripe",
@@ -206,7 +238,7 @@ export class StripeAdapter implements PaymentProviderAdapter {
       throw new PaymentProviderError({
         provider: "stripe",
         code: "invalid_response",
-        message: "Stripe PaymentIntent response did not include an id",
+        message: "Stripe Checkout Session response did not include an id",
       });
     }
 
@@ -214,11 +246,11 @@ export class StripeAdapter implements PaymentProviderAdapter {
       status: "created",
       provider: "stripe",
       externalId: payload.id,
-      clientSecret: payload.client_secret ?? null,
-      redirectUrl: null,
-      amountInCents: payload.amount ?? order.totalInCents,
+      clientSecret: null,
+      redirectUrl: payload.url ?? null,
+      amountInCents: payload.amount_total ?? order.totalInCents,
       currency: (payload.currency ?? order.currency).toUpperCase(),
-      providerStatus: payload.status ?? "unknown",
+      providerStatus: payload.status ?? payload.payment_status ?? "unknown",
       raw: payload as Record<string, unknown>,
     };
   }
