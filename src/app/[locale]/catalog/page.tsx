@@ -4,7 +4,7 @@ import { db } from "@/infrastructure/db/client";
 import { products, productVariants, inventoryLevels, categories } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { CurrencyCode } from "@/modules/pricing/types";
-import { ProductCardFallback } from "@/components/catalog/product-card";
+import { ProductCardSlotFallback } from "@/components/catalog/product-card-slot";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toCatalogScreenProps } from "@/themes/screen-props";
 import { StoreSlot } from "@/themes/slot-registry";
@@ -137,7 +137,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
             <StoreSlot
               key={product.id}
               name="ProductCard"
-              fallback={ProductCardFallback}
+              fallback={ProductCardSlotFallback}
               slotProps={{
                 id: product.id,
                 slug: product.slug,
