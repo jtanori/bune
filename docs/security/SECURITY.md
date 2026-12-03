@@ -55,3 +55,12 @@ Evidence lives in the referenced modules and their tests; this document records 
 - LLM fallback warnings log `{provider, model, baseUrl, reason}` and never the API key.
 - Dependency audit baseline (12 findings: 7 moderate, 3 high, 2 critical) is recorded in
   `docs/planning/BASELINE.md`; remediation is tracked, not silently ignored.
+
+## Session tokens (ADR-031)
+
+The `commerce_session_user` cookie contains an opaque random token (`sessions.token`),
+never user identity fields. Validation joins `sessions` to `users`, rejects expired
+rows, and rejects `users.is_active = false`. Login rotates the token; logout deletes
+the row. TTL is 30 days for both the row and the cookie; the cookie is HTTP-only,
+SameSite=Lax, and `Secure` in production. Authorization is always re-checked
+server-side per page/action (`can(...)`), independent of layout guards.

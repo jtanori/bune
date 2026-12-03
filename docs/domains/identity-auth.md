@@ -41,3 +41,11 @@ Registration, credential login, session cookie issuance/validation, MFA settings
 ## Tests
 
 `tests/integration/auth.test.ts` (5), `tests/integration/auth-session.test.ts` (1), `tests/unit/totp.test.ts` (4).
+
+## Session transport
+
+Login and registration issue a DB-backed session token (`modules/identity/service.ts`)
+and store only that token in the `commerce_session_user` cookie. `getCurrentUser()`
+resolves the token through `sessions` + `users`, enforcing expiry and `is_active`.
+Forged legacy JSON cookies no longer authenticate. `logoutAction` invalidates the row
+before clearing the cookie.

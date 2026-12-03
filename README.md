@@ -204,3 +204,7 @@ Verified through **Batch 19** (`typecheck`, `lint`, unit suites including bookin
 - Current baseline: `docs/planning/BASELINE.md`
 
 *Never trust a claim without evidence.*
+
+## Sessions
+
+Authentication uses DB-backed session tokens stored in the `commerce_session_user` cookie (30-day TTL, rotated on login, inactive users rejected). See `docs/specs/ADMIN_SPEC.md` for the admin access matrix.

@@ -3,10 +3,22 @@ import { Link } from "@/i18n/navigation";
 import { db } from "@/infrastructure/db/client";
 import { productVariants } from "@/infrastructure/db/schema";
 import { adjustInventoryAction } from "@/app/actions/commerce";
+import { getCurrentUser } from "@/modules/auth/service";
+import { can } from "@/modules/auth/permissions";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminInventoryPage() {
+export default async function AdminInventoryPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "inventory:manage")) {
+    redirect(`/${locale}/login`);
+  }
   const t = await getTranslations("Admin");
 
   const variants = await db.query.productVariants.findMany({

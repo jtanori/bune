@@ -8,6 +8,9 @@ import { users } from "@/infrastructure/db/schema";
 import { authenticateUserCredentials, registerCustomerAccount } from "@/modules/identity/auth-session";
 import { verifyTOTPCode } from "@/modules/identity/totp";
 import { SESSION_COOKIE_NAME } from "@/modules/auth/service";
+import { createSessionToken, invalidateSession } from "@/modules/identity/service";
+
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export async function loginAction(formData: FormData): Promise<void> {
   const email = String(formData.get("email") || "").trim();
@@ -37,12 +40,14 @@ export async function loginAction(formData: FormData): Promise<void> {
     }
   }
 
+  const sessionToken = await createSessionToken(user.id);
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, JSON.stringify({ id: user.id, email: user.email, role: user.role }), {
+  cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_TTL_MS / 1000,
+    secure: process.env.NODE_ENV === "production",
   });
 
   if (user.role === "admin") {
@@ -67,12 +72,14 @@ export async function registerAction(formData: FormData): Promise<void> {
     redirect(`/${locale}/register?error=email_taken`);
   }
 
+  const sessionToken = await createSessionToken(user.id);
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, JSON.stringify({ id: user.id, email: user.email, role: user.role }), {
+  cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_TTL_MS / 1000,
+    secure: process.env.NODE_ENV === "production",
   });
 
   redirect(`/${locale}`);
@@ -81,6 +88,10 @@ export async function registerAction(formData: FormData): Promise<void> {
 export async function logoutAction(formData: FormData): Promise<void> {
   const locale = String(formData.get("locale") || "en");
   const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (token) {
+    await invalidateSession(token);
+  }
   cookieStore.delete(SESSION_COOKIE_NAME);
   redirect(`/${locale}`);
 }

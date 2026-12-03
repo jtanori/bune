@@ -84,6 +84,15 @@ export async function authenticateUser(
   };
 }
 
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export async function createSessionToken(userId: string): Promise<string> {
+  const token = randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  await db.insert(sessions).values({ userId, token, expiresAt });
+  return token;
+}
+
 export async function validateSessionToken(token: string): Promise<UserDTO | null> {
   if (!token) return null;
 

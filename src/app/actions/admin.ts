@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/infrastructure/db/client";
 import { products, productVariants, inventoryLevels } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
+import { getCurrentUser } from "@/modules/auth/service";
+import { can } from "@/modules/auth/permissions";
 
 export async function createProductAction(formData: FormData): Promise<void> {
   const title = String(formData.get("productTitle") || "").trim();
@@ -15,6 +17,10 @@ export async function createProductAction(formData: FormData): Promise<void> {
   const currency = String(formData.get("productCurrency") || "USD").trim();
   const initialStock = parseInt(String(formData.get("productInitialStock") || "0"), 10);
   const locale = String(formData.get("locale") || "en");
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "catalog:manage")) {
+    throw new Error("Forbidden: catalog:manage required");
+  }
 
   if (!title || !slug || !sku || priceInCents <= 0) {
     redirect(`/${locale}/admin/products/new?error=invalid_input`);

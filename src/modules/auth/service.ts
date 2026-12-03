@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { db } from "@/infrastructure/db/client";
-import { users } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
+import { sessions, users } from "@/infrastructure/db/schema";
+import { and, eq, gt } from "drizzle-orm";
 import { verifyPassword, hashPassword } from "@/modules/identity/password";
 
 export { hashPassword, verifyPassword };
@@ -14,40 +14,27 @@ export interface CurrentUser {
   role: "customer" | "collaborator" | "admin";
 }
 
+export async function getUserForSessionToken(token: string): Promise<CurrentUser | null> {
+  if (!token) return null;
+
+  const [row] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      role: users.role,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .where(and(eq(sessions.token, token), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)))
+    .limit(1);
+
+  if (!row) return null;
+  return { id: row.id, email: row.email, role: row.role as CurrentUser["role"] };
+}
+
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
-
-  if (!sessionCookie?.value) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(sessionCookie.value) as { id?: string; email?: string; role?: string };
-    if (!parsed.id || !parsed.email || !parsed.role) {
-      return null;
-    }
-
-    const [user] = await db
-      .select({
-        id: users.id,
-        email: users.email,
-        role: users.role,
-      })
-      .from(users)
-      .where(eq(users.id, parsed.id))
-      .limit(1);
-
-    if (!user) {
-      return null;
-    }
-
-    return {
-      id: user.id,
-      email: user.email,
-      role: user.role as "customer" | "collaborator" | "admin",
-    };
-  } catch {
-    return null;
-  }
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+  return getUserForSessionToken(token);
 }

@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { cartService } from "@/modules/cart/service";
+import { getCurrentUser } from "@/modules/auth/service";
+import { can } from "@/modules/auth/permissions";
 import { orderService } from "@/modules/orders/service";
 import { inventoryService } from "@/modules/inventory/service";
 
@@ -91,6 +93,11 @@ export async function checkoutAction(formData: FormData): Promise<{ orderNumber:
 export async function adjustInventoryAction(formData: FormData) {
   const variantId = formData.get("variantId") as string;
   const adjustment = parseInt(formData.get("adjustment") as string, 10);
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "inventory:manage")) {
+    throw new Error("Forbidden: inventory:manage required");
+  }
 
   if (!variantId || Number.isNaN(adjustment)) {
     throw new Error("Invalid variant or adjustment value");
