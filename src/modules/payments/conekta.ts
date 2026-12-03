@@ -1,5 +1,25 @@
 import crypto from "node:crypto";
-import { ParsedWebhookEvent, PaymentProviderAdapter } from "./types";
+import {
+  ParsedWebhookEvent,
+  PaymentIntentResult,
+  PaymentOrderInput,
+  PaymentProviderAdapter,
+  PaymentProviderError,
+  requireIdempotencyKey,
+  toHttpPaymentError,
+  toNetworkPaymentError,
+} from "./types";
+
+const CONEKTA_ORDERS_URL = "https://api.conekta.io/orders";
+const PROVIDER_TIMEOUT_MS = 30_000;
+
+interface ConektaOrderResponse {
+  id?: string;
+  amount?: number;
+  currency?: string;
+  payment_status?: string;
+  checkout?: { url?: string | null } | null;
+}
 
 export class ConektaAdapter implements PaymentProviderAdapter {
   readonly name = "conekta" as const;
@@ -79,6 +99,111 @@ export class ConektaAdapter implements PaymentProviderAdapter {
       currency: (obj.currency ?? "MXN").toUpperCase(),
       status,
       rawPayload: event as unknown as Record<string, unknown>,
+    };
+  }
+
+  /**
+   * Creates a Conekta order with a hosted-payment checkout through the REST API.
+   * Missing credentials report `not_configured`; configured providers fail
+   * closed with a structured PaymentProviderError on transport/HTTP errors.
+   */
+  async createPaymentIntent(
+    order: PaymentOrderInput,
+    idempotencyKey: string
+  ): Promise<PaymentIntentResult> {
+    const apiKey = process.env.CONEKTA_PRIVATE_KEY?.trim();
+    if (!apiKey) {
+      return { status: "not_configured", provider: "conekta" };
+    }
+
+    requireIdempotencyKey("conekta", idempotencyKey);
+
+    const lineItems =
+      order.items && order.items.length > 0
+        ? order.items.map((item) => ({
+            name: item.title,
+            unit_price: item.unitPriceInCents,
+            quantity: item.quantity,
+          }))
+        : [
+            {
+              name: `Order ${order.orderNumber}`,
+              unit_price: order.totalInCents,
+              quantity: 1,
+            },
+          ];
+
+    const customerInfo: Record<string, string> = {
+      name: order.customerName?.trim() || "Customer",
+    };
+    if (order.customerEmail) customerInfo.email = order.customerEmail;
+
+    const payload = {
+      currency: order.currency.toUpperCase(),
+      customer_info: customerInfo,
+      line_items: lineItems,
+      metadata: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+      },
+      checkout: {
+        type: "HostedPayment",
+        allowed_payment_methods: ["card", "cash", "bank_transfer"],
+      },
+    };
+
+    let response: Response;
+    try {
+      response = await fetch(CONEKTA_ORDERS_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/vnd.conekta-v2.1.0+json",
+          "Content-Type": "application/json",
+          "Accept-Language": "en",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw toNetworkPaymentError("conekta", error);
+    }
+
+    if (!response.ok) {
+      throw await toHttpPaymentError("conekta", response);
+    }
+
+    let body: ConektaOrderResponse;
+    try {
+      body = (await response.json()) as ConektaOrderResponse;
+    } catch (error) {
+      throw new PaymentProviderError({
+        provider: "conekta",
+        code: "invalid_response",
+        message: "Conekta returned a response that was not valid JSON",
+        cause: error,
+      });
+    }
+
+    if (!body.id) {
+      throw new PaymentProviderError({
+        provider: "conekta",
+        code: "invalid_response",
+        message: "Conekta order response did not include an id",
+      });
+    }
+
+    return {
+      status: "created",
+      provider: "conekta",
+      externalId: body.id,
+      clientSecret: null,
+      redirectUrl: body.checkout?.url ?? null,
+      amountInCents: body.amount ?? order.totalInCents,
+      currency: (body.currency ?? order.currency).toUpperCase(),
+      providerStatus: body.payment_status ?? "unknown",
+      raw: body as Record<string, unknown>,
     };
   }
 }
