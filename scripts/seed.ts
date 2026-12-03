@@ -27,16 +27,27 @@ async function seed() {
   }
 
   // 1. Seed Admin User
+  // ISS-121: persist the computed hash (previously dropped) and upsert so
+  // re-seeding repairs rows left with NULL password_hash by the old seed.
   const adminPasswordHash = await hashPassword("AdminPassword123!");
   const [adminUser] = await db
     .insert(users)
     .values({
       email: "admin@example.com",
+      passwordHash: adminPasswordHash,
       role: "admin",
       createdAt: new Date(),
       updatedAt: new Date(),
     })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: users.email,
+      // Intentionally narrow: never touch mfa_secret/mfa_enabled/is_active.
+      set: {
+        passwordHash: adminPasswordHash,
+        role: "admin",
+        updatedAt: new Date(),
+      },
+    })
     .returning();
 
   // 2. Seed Collaborator User & Profile
@@ -45,11 +56,19 @@ async function seed() {
     .insert(users)
     .values({
       email: "collaborator@example.com",
+      passwordHash: collabPasswordHash,
       role: "collaborator",
       createdAt: new Date(),
       updatedAt: new Date(),
     })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: users.email,
+      set: {
+        passwordHash: collabPasswordHash,
+        role: "collaborator",
+        updatedAt: new Date(),
+      },
+    })
     .returning();
 
   if (!collabUser) {
@@ -84,6 +103,27 @@ async function seed() {
         .onConflictDoNothing();
     }
   }
+
+  // 2b. Seed Customer User (ISS-121: previously absent from every seed script;
+  // tests/e2e/auth.spec.ts authenticates as this account)
+  const customerPasswordHash = await hashPassword("CustomerPassword123!");
+  await db
+    .insert(users)
+    .values({
+      email: "customer@example.com",
+      passwordHash: customerPasswordHash,
+      role: "customer",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: users.email,
+      set: {
+        passwordHash: customerPasswordHash,
+        role: "customer",
+        updatedAt: new Date(),
+      },
+    });
 
   // 3. Seed Physical Product
   let [hoodie] = await db
