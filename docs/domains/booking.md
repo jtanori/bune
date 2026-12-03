@@ -30,7 +30,14 @@ and honours duration/buffer.
   (`state-machine.ts`, unit-tested).
 - Meetings: `jitsi.ts` builds `cs-<sanitized-booking>-<8hex>` rooms, with a voice-only URL carrying
   `startWithVideoMuted=true` and `startAudioOnly=true`.
-- Notifications: `booking/email.ts` sends via `emailService.send` (Mailpit locally).
+- Notifications: `booking/email.ts` formats and sends via `emailService.send` (Mailpit locally,
+  Resend in production). Lifecycle dispatch (ISS-103): `confirmBookingForOrder` /
+  `rescheduleBooking` / `cancelBooking` in `service.ts` send `booking_confirmed` /
+  `booking_rescheduled` / `booking_cancelled` best-effort — a send failure is warn-logged and
+  never fails the committed state change (same posture as the reminder job). Recipient
+  resolution: booking row fields → linked order guest email → order/booking user email.
+  Confirming persists the Jitsi `voiceOnlyUrl` so later notifications carry the same links.
+  Reminders are still dispatched by `jobs.ts` (cron).
 
 ## Scheduling requirement
 
@@ -43,4 +50,5 @@ See `docs/guides/BACKGROUND-JOBS.md`.
 `tests/unit/booking-slots.test.ts` (2), `tests/unit/booking-state-machine.test.ts` (3),
 `tests/unit/jitsi.test.ts` (3), `tests/integration/booking-engine.test.ts` (1),
 `tests/integration/booking-expiry.test.ts` (1), `tests/integration/booking-reminders.test.ts` (1),
-`tests/unit/booking-email` is covered via Mailpit in integration.
+`tests/integration/booking-email.test.ts` (2 — Mailpit delivery for confirm/reschedule/cancel +
+recipient precedence, ISS-103).
