@@ -154,14 +154,24 @@ describe("Integration: Purchase-Time Customizations (ISS-115)", () => {
       })
     ).rejects.toThrow(/does not belong to option/);
 
-    // Oversized free text.
+    // Oversized free text is rejected by the Zod shape layer (max 200);
+    // whitespace-only text passes shape validation and is rejected by the
+    // semantic layer (normalizeSelections trims, then enforces 1-200).
     await expect(
       cartService.addItem(cartId, {
         variantId,
         quantity: 1,
         selectedOptions: { [engravingOptionId]: { text: "x".repeat(201) } },
       })
-    ).rejects.toThrow(/1-200 characters/);
+    ).rejects.toThrow(/200/);
+
+    await expect(
+      cartService.addItem(cartId, {
+        variantId,
+        quantity: 1,
+        selectedOptions: { [engravingOptionId]: { text: "   " } },
+      })
+    ).rejects.toThrow(InvalidOptionSelectionError);
   });
 
   it("merges identical selections and splits distinct ones into separate lines", async () => {
