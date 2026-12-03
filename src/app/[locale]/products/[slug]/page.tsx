@@ -7,8 +7,10 @@ import {
   productVariants,
   inventoryLevels,
   productImages,
+  productOptions,
+  productOptionValues,
 } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { ProductDetailClient } from "@/components/pdp/product-detail-client";
 import { BookingSlotPicker } from "@/components/pdp/booking-slot-picker";
 import { PdpMediaGalleryFallback } from "@/components/pdp/pdp-media-gallery";
@@ -66,6 +68,38 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .from(productImages)
     .where(eq(productImages.productId, product.id))
     .orderBy(productImages.sortOrder);
+
+  // Purchase-time customizations (ISS-115): option definitions with values,
+  // ordered for deterministic rendering. Deltas shown here are display-only;
+  // checkout re-resolves pricing server-side.
+  const optionRows = await db
+    .select()
+    .from(productOptions)
+    .where(eq(productOptions.productId, product.id))
+    .orderBy(productOptions.sortOrder);
+
+  const valueRows =
+    optionRows.length > 0
+      ? await db
+          .select()
+          .from(productOptionValues)
+          .where(inArray(productOptionValues.optionId, optionRows.map((o) => o.id)))
+          .orderBy(productOptionValues.sortOrder)
+      : [];
+
+  const customOptions = optionRows.map((option) => ({
+    id: option.id,
+    name: option.name,
+    type: option.type as "select" | "text" | "checkbox",
+    required: option.required,
+    values: valueRows
+      .filter((value) => value.optionId === option.id)
+      .map((value) => ({
+        id: value.id,
+        value: value.value,
+        priceDeltaInCents: value.priceDeltaInCents,
+      })),
+  }));
 
   const firstVariant = enrichedVariants[0];
   const slotProduct: PdpSlotProps["product"] = {
@@ -134,6 +168,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           attributes: product.attributes,
         }}
         variants={enrichedVariants}
+        customOptions={customOptions}
         mediaGallery={mediaGallery}
         bookingPicker={bookingPicker}
       />

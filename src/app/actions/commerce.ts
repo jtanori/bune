@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
 import { cartService } from "@/modules/cart/service";
+import {
+  SelectedOptionsInputSchema,
+  type SelectedOptionsInput,
+} from "@/modules/catalog/types";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { orderService } from "@/modules/orders/service";
@@ -45,13 +49,28 @@ async function getOrCreateSessionId(): Promise<string> {
 export async function addToCartAction(formData: FormData) {
   const variantId = formData.get("variantId") as string;
   const quantity = parseInt((formData.get("quantity") as string) || "1", 10);
+  const selectedOptionsRaw = formData.get("selectedOptions");
 
   if (!variantId) throw new Error("Variant ID is required");
+
+  // Purchase-time customizations (ISS-115): the client sends only option-id
+  // references / free text as JSON. Deltas and labels are resolved
+  // server-side in cartService.addItem — never from this payload.
+  let selectedOptions: SelectedOptionsInput = {};
+  if (typeof selectedOptionsRaw === "string" && selectedOptionsRaw.trim().length > 0) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(selectedOptionsRaw);
+    } catch {
+      throw new Error("selectedOptions must be a JSON object");
+    }
+    selectedOptions = SelectedOptionsInputSchema.parse(parsedJson);
+  }
 
   const sessionId = await getOrCreateSessionId();
   const cartId = await cartService.getOrCreateGuestCart(sessionId);
 
-  await cartService.addItem(cartId, { variantId, quantity });
+  await cartService.addItem(cartId, { variantId, quantity, selectedOptions });
   revalidatePath("/[locale]/cart", "page");
   revalidatePath("/[locale]", "layout");
 }

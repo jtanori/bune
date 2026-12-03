@@ -77,12 +77,22 @@ Every public and customer-facing route is wrapped in the localized root shell:
   compare-at price when the selected variant's `compare_at_price_in_cents` is strictly above its
   price (display-only; the cart charges `priceInCents`). Public `products.attributes` render as a
   spec list under the `pdp.specTitle` heading when non-empty.
+- **Purchase-time customizations (ISS-115):** When the product has `product_options`, the PDP
+  renders an input per option between the quantity stepper and Add to Cart — `select` (dropdown
+  with `(+amount)` delta chips), `text` (free text, max 200 chars), `checkbox` (single-value
+  add-on). Required options show a `pdp.requiredOptionHint` and gate the submit button until
+  satisfied. Only option-id references / free text are sent to `addToCartAction`; labels and
+  price deltas are re-resolved and re-priced server-side from `product_option_values`.
 
 ### 3.4 Checkout & Order Confirmation (`/[locale]/checkout` & `/[locale]/orders/[orderNumber]`)
 - **Files:** `src/app/[locale]/checkout/page.tsx`, `src/app/[locale]/orders/[orderNumber]/page.tsx`
 - **i18n Namespaces:** `Checkout`, `orders`
 - **Transactional Contract:**
   - Submits cart items to `checkoutAction(formData)`.
+  - Customization selections (ISS-115) are snapshotted into `order_items.options_snapshot`
+    (option name, purchased label/text, frozen price delta) during the checkout transaction;
+    order totals include the server-computed deltas via the effective unit price. The order
+    confirmation page and the confirmation email render the snapshot lines per item.
   - If cart contains a `booking` item (`bookingSlotStart`, `bookingSlotEnd`), `reserveSlotForCheckout` acquires a `SELECT ... FOR UPDATE` row lock on the specialist profile, verifies zero overlap, creates the `confirmed` booking with Jitsi video/voice URLs, and sends a confirmation email via Mailpit SMTP.
 - **Payment Navigation Contract (ISS-105):** `checkoutAction` results and thrown
   `CheckoutPaymentError`s resolve through `planCheckoutNavigation`

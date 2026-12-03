@@ -202,7 +202,9 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           variantId: item.variantId,
           title: item.variantName ? `${item.productTitle} — ${item.variantName}` : item.productTitle,
           quantity: item.quantity,
-          priceInCents: item.unitPriceInCents,
+          // Effective unit price: base + server-computed customization deltas
+          // (ISS-115), so line totals agree with the delta-inclusive subtotal.
+          priceInCents: item.unitPriceInCents + item.optionsDeltaInCents,
         })),
         subtotalInCents: cart.subtotalInCents,
         currency: cart.currency,

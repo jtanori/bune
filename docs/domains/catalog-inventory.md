@@ -6,6 +6,7 @@ Sources: `modules/catalog/*`, `modules/inventory/*`, `modules/pricing/*`, table 
 ## Tables
 
 - `categories`, `products`, `product_variants`, `product_images`, `inventory_levels`
+- `product_options`, `product_option_values` (ISS-115, purchase-time customizations)
 - Money is integer minor units (`price_in_cents`); no floating point.
 - `products.product_type` distinguishes `physical`, `digital`, `booking`.
 - Inventory lives in `inventory_levels(variant_id pk, total_stock, reserved_stock, available_stock)`.
@@ -21,10 +22,25 @@ Sources: `modules/catalog/*`, `modules/inventory/*`, `modules/pricing/*`, table 
 | `products.metadata` (existing) | Internal / system | Operational or integration data; never rendered as storefront filters | `{"erpId": "...", "taxCategory": "..."}` |
 | `products.attributes` (ISS-113) | Public product specs | Customer-facing, filterable specifications | `{"material": "Merino Wool", "fit": "Regular"}` |
 | `product_variants.options` (existing) | SKU-defining axes | Variant dimensions that map to a SKU and inventory row | `{"size": "M", "color": "Black"}` |
-| `product_options` + `product_option_values` (ISS-115, planned) | Purchase-time customizations | Per-item personalization/add-ons, no separate inventory SKU | "Engraving Text", "Gift Wrap (+$5.00)" |
+| `product_options` + `product_option_values` (ISS-115) | Purchase-time customizations | Per-item personalization/add-ons, no separate inventory SKU | "Engraving Text", "Gift Wrap (+$5.00)" |
 
-Planned snapshot for ISS-115: `order_items.options_snapshot` (JSONB); price deltas are computed
-server-side from `product_option_values`, never from client input.
+ISS-115 semantics (implemented):
+
+- Option `type` is `select` (≥1 value, pick one), `checkbox` (exactly one value — the add-on
+  label + delta), or `text` (no values; free text per line item, ≤200 chars after trim).
+  Rules are enforced by `CreateProductSchema`.
+- `cart_items.selected_options` stores option-id → `{ valueId } | { text }` references only.
+  The same variant with identical (normalized) selections merges into one cart line;
+  different selections are distinct lines (no DB uniqueness on `(cart_id, variant_id)`).
+- **Money rule:** price deltas are computed server-side from `product_option_values` only —
+  never from client input. Cart line totals and checkout totals use the effective unit price
+  (base + per-unit deltas); `order_items.unit_price_in_cents` stores that effective price, so
+  `unit * quantity === total` holds on every line.
+- Checkout freezes the resolved selections into `order_items.options_snapshot` (ordered array —
+  deliberate deviation from the original `default '{}'` sketch, which cannot express ordering):
+  `{ optionId, optionName, valueType, valueLabel? | text?, priceDeltaInCents }`.
+- Reads are defensive: a stored selection whose option/value no longer exists is skipped
+  (writes are gated by validation, so this only happens after merchant deletions).
 
 ## Concurrency-safe reservations
 
@@ -34,11 +50,13 @@ to avoid deadlocks, then moves `available_stock -> reserved_stock`. Commit reduc
 
 ## Public operations
 
-`catalogService.listCategories/listProducts/getProductBySlug/getProductById/createProduct/archiveProduct`;
+`catalogService.listCategories/listProducts/getProductBySlug/getProductById/createProduct/archiveProduct/loadOptionDefinitions`;
 `inventoryService.getStock/reserveStock/releaseReservation/commitStock/adjustStock`;
+`catalog/customizations` pure helpers (`normalizeSelections/resolveSelections/computeOptionsDeltaInCents/stableSelectionsKey`);
 `pricing` pure helpers (`calculateOrderTotals`, `formatMoney`).
 
 ## Tests
 
 `tests/integration/catalog.test.ts` (3), `tests/integration/inventory.test.ts` (3),
-`tests/integration/admin-product.test.ts` (1), `tests/unit/pricing.test.ts` (5).
+`tests/integration/admin-product.test.ts` (1), `tests/integration/product-customizations.test.ts` (5),
+`tests/unit/pricing.test.ts` (5), `tests/unit/product-customizations.test.ts` (10).
