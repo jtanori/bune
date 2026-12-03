@@ -101,16 +101,32 @@ Arena sandbox token lacks GitHub issues permission to file it.
 
 ## Acceptance Criteria
 
-- [ ] AC-1: With CI-parity env (`STRIPE_WEBHOOK_SECRET=whsec_test_ci_secret`,
+- [x] AC-1: With CI-parity env (`STRIPE_WEBHOOK_SECRET=whsec_test_ci_secret`,
       `CONEKTA_WEBHOOK_SECRET=whsec_conekta_ci_secret`, live Postgres),
       `npx vitest run tests/integration/webhooks.test.ts` passes for both provider route tests.
-- [ ] AC-2: No assertion was weakened, no signature verification relaxed, and no real secrets
-      were committed (fixtures remain dev-only values).
+      — **Evidence 2026-12-03**: CI run [47057686332](https://github.com/jtanori/com/actions/runs/47057686332)
+      (PR #27 head `468b897`), Gate 4 green with live containers + ci.yml env.
+- [x] AC-2: No assertion was weakened, no signature verification relaxed, and no real secrets
+      were committed (fixtures remain dev-only values). — Diff confined to
+      `tests/integration/webhooks.test.ts` (stubs + shared constants) and issue docs; handler
+      and adapter code untouched.
 - [ ] AC-3: The next push to `main` completes Gate 4 and Gate 5 + Gate 6 execute (not skipped);
-      the run URL is recorded in the evidence.
+      the run URL is recorded in the evidence. — Push-to-main run after the #27 merge:
+      [47060446286](https://github.com/jtanori/com/actions/runs/47060446286) (`bd66513`);
+      completion pending at time of writing (expected: Gate 4 green, Gates 5-6 execute,
+      Gate 6 red on the ISS-121 seed specs until the fix lands).
 - [ ] AC-4: Gate 6 results triaged: green, or every failure has its own linked issue.
-- [ ] AC-5: An evidence record per EVIDENCE-STANDARD (exact commands + captured output, local
-      and CI) is attached to the fix PR.
+      **Triaged 2026-12-03**: first-ever Gate 6 run = 5 passed / 3 failed / 1 skipped (skip is
+      by design: `theme-override.spec.ts` requires `THEME_PACKS`). All 3 failures
+      (`admin.spec.ts:4`, `admin-inventory.spec.ts:4`, `auth.spec.ts:4` — `waitForURL`
+      timeouts on login) share **one root cause**: `scripts/seed.ts` never persists the
+      password hashes it computes and never seeds `customer@example.com`. Filed as
+      **ISS-121** (`docs/planning/issues/ISS-121-seed-users-missing-password-hashes.md`,
+      fix in flight on the ISS-121 branch); closes when the GitHub issue is linked and the
+      fix PR's CI shows Gate 6 green (8 passed / 1 skipped).
+- [x] AC-5: An evidence record per EVIDENCE-STANDARD (exact commands + captured output, local
+      and CI) is attached to the fix PR. — PR #27 comment
+      (`issuecomment-7371079035`) + ISS-121 triage record above.
 
 ## Verification
 
@@ -173,9 +189,23 @@ accordingly. Scope step 1's CI-parity repro confirmation is subsumed by the PR's
 ## Completion Checklist
 
 - [x] Fix implemented (option A + rationale recorded in the PR)
-- [ ] Repro confirmed (CI-parity env fails pre-fix; green post-fix via PR CI run)
-- [ ] AC-1..AC-5 evidenced per EVIDENCE-STANDARD
-- [ ] Gate 6 triaged; distinct failures split into separate issues
+- [x] Repro confirmed — pre-fix: 100+ consecutive red runs with the identical
+      `webhooks.test.ts:84` annotation on `main` and PRs; post-fix: Gate 4 green on
+      run 47057686332 with the same ci.yml-parity env and containers
+- [x] AC-1, AC-2, AC-5 evidenced (see Acceptance Criteria + PR #27 evidence comment)
+- [ ] AC-3 (push-to-main run 47060446286 — completion pending) and AC-4 (ISS-121 GitHub
+      issue link + Gate 6 green on the fix PR) evidenced per EVIDENCE-STANDARD
+- [x] Gate 6 triaged — 3 failures, one root cause, filed as ISS-121 (spec committed;
+      GitHub issue pending); the ISS-121 fix PR is the closure evidence
 - [ ] `VERIFICATION-DEBT.md` updated
 - [ ] Related Conekta webhook-secret env-var finding filed as its own security issue
 - [ ] Status → Done with evidence, or Blocked with the reason documented
+
+### CI outcome — 2026-12-03 (run [47057686332](https://github.com/jtanori/com/actions/runs/47057686332))
+
+Gates 1-5 **PASS** (first run in observable history to clear Gate 4; Gates 5-6 executed
+instead of being skipped). Gate 6 (Playwright E2E) **FAILS** — the first true E2E signal the
+repo has had in CI: 5 passed / 3 failed / 1 skipped, all failures login-driven
+`waitForURL` timeouts. Triaged to a single root cause in the seed data and filed as
+**ISS-121** (see AC-4); the ISS-121 fix PR carries the remedy and its CI run is the
+closure evidence for both issues.
