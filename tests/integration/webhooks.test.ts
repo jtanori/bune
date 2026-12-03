@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST as stripeWebhookHandler } from "../../src/app/api/webhooks/stripe/route";
 import { POST as conektaWebhookHandler } from "../../src/app/api/webhooks/conekta/route";
@@ -10,6 +10,30 @@ import { orderService } from "../../src/modules/orders/service";
 
 describe("Integration: Live Webhook HTTP Route Handlers", () => {
   let testVariantId: string;
+
+  // Hermetic webhook secrets (ISS-120, option A): the route handlers call
+  // processWebhook without an explicit secret, so the adapters resolve the
+  // verification secret from the environment. CI sets distinct values
+  // (ci.yml: STRIPE_WEBHOOK_SECRET=whsec_test_ci_secret), which broke the
+  // Stripe fixture with a signature mismatch (400 vs 200) while local dev —
+  // where the vars are unset — fell back to the same dev defaults the
+  // fixtures use. Stubbing here makes both tests deterministic in every
+  // environment. Note: conekta.ts reads CONEKTA_SECRET_KEY while
+  // .env.example/ci.yml document CONEKTA_WEBHOOK_SECRET (nothing in src/
+  // reads the latter today); both are stubbed so this file stays hermetic
+  // regardless of which name the adapter settles on.
+  const STRIPE_FIXTURE_SECRET = "whsec_default_dev_secret";
+  const CONEKTA_FIXTURE_SECRET = "key_default_dev_secret";
+
+  beforeEach(() => {
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", STRIPE_FIXTURE_SECRET);
+    vi.stubEnv("CONEKTA_SECRET_KEY", CONEKTA_FIXTURE_SECRET);
+    vi.stubEnv("CONEKTA_WEBHOOK_SECRET", CONEKTA_FIXTURE_SECRET);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   beforeAll(async () => {
     const prod = await catalogService.createProduct({
@@ -55,7 +79,7 @@ describe("Integration: Live Webhook HTTP Route Handlers", () => {
       },
     });
 
-    const secret = "whsec_default_dev_secret";
+    const secret = STRIPE_FIXTURE_SECRET;
     const rawBody = JSON.stringify({
       id: `evt_route_stripe_${Date.now()}`,
       type: "payment_intent.succeeded",
@@ -114,7 +138,7 @@ describe("Integration: Live Webhook HTTP Route Handlers", () => {
       },
     });
 
-    const secret = "key_default_dev_secret";
+    const secret = CONEKTA_FIXTURE_SECRET;
     const rawBody = JSON.stringify({
       id: `evt_route_conekta_${Date.now()}`,
       type: "order.paid",
