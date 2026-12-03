@@ -69,3 +69,24 @@ Matrix rows for every subsystem touched are updated in the same commit:
 - LLM/AI -> docs/guides/LLM-PROVIDERS.md, .env.example, docs/domains/ai-deliverables.md
 - Jobs/cron -> docs/guides/BACKGROUND-JOBS.md, docs/architecture/ARCHITECTURE.md
 - Env/config -> .env.example, README.md, scripts/doctor.sh
+
+## 6. Multi-Agent / Concurrent Task Isolation (ISS-112)
+
+When more than one agent works at once, isolate git state with `git worktree`; never let two agents edit the
+same working tree.
+
+```bash
+git worktree add ../com-issue-104 -b feat/issue-104-theming main
+cd ../com-issue-104
+# implement, run gates, commit, open a PR (or return a clean patch)
+git worktree remove ../com-issue-104   # after merge
+```
+
+Rules:
+- One worktree/branch per issue; branch from `main`; do not edit the primary tree while another agent runs.
+- Do not assign the same files to two parallel agents (e.g. ISS-111 and ISS-112 both edit `AGENTS.md` and this
+  file, so they must run sequentially).
+- **Shared infrastructure:** all worktrees on one machine share Docker ports 5433/9002/1026 and Playwright port
+  3000. Concurrent edits, `typecheck`, `lint`, and `test:unit` are safe. `bash scripts/verify.sh` (integration +
+  E2E) and any `npm run start`/dev server must be serialized: one worktree at a time.
+- Clean up stale worktrees with `git worktree prune` and `git worktree remove`.

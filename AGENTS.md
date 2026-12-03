@@ -43,6 +43,7 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
 - Keep documentation, tests, and implementation synchronized.
 - Run `npm run verify` (or `bash scripts/verify.sh`) before reporting any work complete.
 - Update the ADR-030 Doc-Touch Matrix files for every subsystem touched.
+- When multiple agents run concurrently, use isolated `git worktree` directories per `docs/agent-workflow/WORKFLOW.md` section 6; serialize `bash scripts/verify.sh` because Docker ports and Playwright's server are shared.
 
 
 ## Documentation synchronization (ADR-030)
