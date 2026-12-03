@@ -5,6 +5,8 @@ import { products, productVariants, inventoryLevels, categories } from "@/infras
 import { eq } from "drizzle-orm";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
+import { CommerceScreen } from "@/themes/screen-registry";
+import { toCatalogScreenProps } from "@/themes/screen-props";
 
 interface CatalogPageProps {
   params: Promise<{ locale: string }>;
@@ -70,7 +72,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       return 0;
     });
 
-  return (
+  const content = (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="border-b border-zinc-200 pb-6">
         <h1 className="text-3xl font-bold tracking-tight text-zinc-900">{t("title")}</h1>
@@ -164,4 +166,26 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       )}
     </div>
   );
+
+  return (
+    <CommerceScreen
+      name="CatalogScreen"
+      props={toCatalogScreenProps({
+        locale,
+        products: enriched.map((product) => ({
+          id: product.id,
+          slug: product.slug,
+          title: product.title,
+          priceInCents: product.priceInCents,
+          currency: product.currency,
+          productType: product.productType,
+        })),
+        searchQuery: q,
+        selectedCategory: category,
+        totalCount: enriched.length,
+      })}
+      fallback={content}
+    />
+  );
 }
+
