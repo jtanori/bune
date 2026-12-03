@@ -17,13 +17,28 @@ interface CatalogPageProps {
     category?: string;
     inStock?: string;
     sort?: string;
+    /**
+     * ISS-113 facets: `?attr_<key>=<value>` filters products whose public
+     * `products.attributes[key]` matches (case-insensitive exact match).
+     */
+    [key: `attr_${string}`]: string | undefined;
   }>;
 }
 
 export default async function CatalogPage({ params, searchParams }: CatalogPageProps) {
   const { locale } = await params;
-  const { q = "", category = "", inStock = "", sort = "featured" } = await searchParams;
+  const searchParamsObj = await searchParams;
+  const { q = "", category = "", inStock = "", sort = "featured" } = searchParamsObj;
   const t = await getTranslations({ locale, namespace: "Catalog" });
+
+  // ISS-113 facet filters: every `attr_<key>=<value>` param narrows the grid to
+  // products whose public attributes match (case-insensitive exact match).
+  const attributeFilters: Array<{ key: string; value: string }> = [];
+  for (const [key, value] of Object.entries(searchParamsObj)) {
+    if (key.startsWith("attr_") && typeof value === "string" && value.trim() !== "") {
+      attributeFilters.push({ key: key.slice("attr_".length), value: value.trim() });
+    }
+  }
 
   const allCategories = await db.select().from(categories);
   const rawProducts = await db.select().from(products).where(eq(products.isArchived, false));
@@ -50,6 +65,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
         categorySlug: cat?.slug ?? "",
         priceInCents: firstVariant?.priceInCents ?? 0,
         currency: (firstVariant?.currency ?? "USD") as CurrencyCode,
+        compareAtPriceInCents: firstVariant?.compareAtPriceInCents ?? null,
         availableStock: stock,
       };
     })
@@ -65,6 +81,12 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       }
       if (inStock === "1" && p.availableStock <= 0) {
         return false;
+      }
+      for (const { key, value } of attributeFilters) {
+        const actual = p.attributes[key];
+        if (!actual || actual.toLowerCase() !== value.toLowerCase()) {
+          return false;
+        }
       }
       return true;
     })
@@ -83,6 +105,10 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
 
       {/* Filter Bar */}
       <form method="GET" className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:grid-cols-4">
+        {/* Preserve active attribute facets across GET submissions (ISS-113). */}
+        {attributeFilters.map((facet) => (
+          <input key={facet.key} type="hidden" name={`attr_${facet.key}`} value={facet.value} />
+        ))}
         <input
           type="search"
           name="q"
@@ -145,6 +171,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
                 description: product.description,
                 priceInCents: product.priceInCents,
                 currency: product.currency,
+                compareAtPriceInCents: product.compareAtPriceInCents,
                 productType: product.productType as ProductCardSlotProps["productType"],
                 availableStock: product.availableStock,
               }}

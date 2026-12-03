@@ -55,6 +55,12 @@ Every public and customer-facing route is wrapped in the localized root shell:
   - `?q=<string>`: Case-insensitive keyword search on title/description.
   - `?type=physical|digital|booking`: Filter by product type.
   - `?sort=featured|price-asc|price-desc|newest`: Deterministic ordering.
+  - `?attr_<key>=<value>` (ISS-113): Narrows the grid to products whose public
+    `products.attributes[key]` matches (case-insensitive exact match). Multiple `attr_` params
+    combine with AND; the filter bar preserves active facets as hidden inputs across GET submissions.
+- **Sale pricing (ISS-113):** Cards receive optional `compareAtPriceInCents` (display-only —
+  checkout and providers always charge `priceInCents`). When strictly above the current price the
+  fallback renders a `Catalog.sale` badge plus the strikethrough "was" price.
 - **Required Empty State:** Renders `Catalog.noProductsFound` with a reset filters link when 0 products match.
 
 ### 3.3 Interactive Product Detail Page (`/[locale]/products/[slug]`)
@@ -67,6 +73,10 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Slots:** The media gallery resolves through `<StoreSlot name="PdpMediaGallery">` on the server and is passed into
   the client PDP component as a node; the stock badge stays client-side. Booking products render
   `<StoreSlot name="BookingSlotPicker">` with `{ variantId, durationMinutes }`, falling back to the existing picker.
+- **Sale pricing & specs (ISS-113):** The price block renders a `pdp.sale` badge and a strikethrough
+  compare-at price when the selected variant's `compare_at_price_in_cents` is strictly above its
+  price (display-only; the cart charges `priceInCents`). Public `products.attributes` render as a
+  spec list under the `pdp.specTitle` heading when non-empty.
 
 ### 3.4 Checkout & Order Confirmation (`/[locale]/checkout` & `/[locale]/orders/[orderNumber]`)
 - **Files:** `src/app/[locale]/checkout/page.tsx`, `src/app/[locale]/orders/[orderNumber]/page.tsx`

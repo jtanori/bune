@@ -32,6 +32,14 @@ Merchants need per-item personalization/add-ons that do not create separate inve
 5. Checkout: snapshot validated selections into `order_items.options_snapshot`; pricing uses server deltas.
 6. UI: PDP option inputs; cart/drawer and order confirmation display selections; admin product form (ISS-117-P1) manages options.
 
+## Dependency status (2026-12-03)
+
+ISS-113 has landed (`products.attributes` JSONB + migration `0003`, sale/logistics variant
+columns); ISS-104 is merged (screens/slots live). With the ISS-113 AC-3 reassignment recorded in
+its spec, the custom-options tables (`product_options`, `product_option_values`) and
+`order_items.options_snapshot` are owned **exclusively** by this issue — no duplicate schema work
+is pending elsewhere.
+
 ## Pre-work (inspect-first)
 
 `cart_items` has `UNIQUE(cart_id, variant_id)`; inspect `modules/cart/service.ts` merge/update paths before

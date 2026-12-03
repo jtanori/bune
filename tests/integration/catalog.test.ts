@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { eq } from "drizzle-orm";
 import { runMigrations } from "../../src/infrastructure/db/migrate";
 import { runSeeds } from "../../src/infrastructure/db/seed";
 import { catalogService } from "../../src/modules/catalog/service";
+import { db } from "../../src/infrastructure/db/client";
+import { products, productVariants } from "../../src/infrastructure/db/schema";
 
 describe("Integration: Catalog Module", () => {
   beforeAll(async () => {
@@ -58,5 +61,92 @@ describe("Integration: Catalog Module", () => {
     const fetched = await catalogService.getProductById(created.id);
     expect(fetched).not.toBeNull();
     expect(fetched?.variants[0]?.inventoryLevel?.availableStock).toBe(25);
+  });
+
+  // --- ISS-113: product core schema fields (migration 0003) ---
+
+  it("round-trips public attributes on products, including the {} default", async () => {
+    const suffix = Date.now();
+    const [withAttrsRow] = await db
+      .insert(products)
+      .values({
+        title: `ISS-113 Facet Probe ${suffix}`,
+        slug: `iss113-facet-probe-${suffix}`,
+        productType: "physical",
+        attributes: { material: "Merino Wool", fit: "Regular" },
+      })
+      .returning();
+    const [bareRow] = await db
+      .insert(products)
+      .values({
+        title: `ISS-113 Facet Probe Bare ${suffix}`,
+        slug: `iss113-facet-probe-bare-${suffix}`,
+        productType: "physical",
+      })
+      .returning();
+    const withAttrs = withAttrsRow!;
+    const bare = bareRow!;
+
+    const [fetched] = await db
+      .select()
+      .from(products)
+      .where(eq(products.id, withAttrs.id))
+      .limit(1);
+    expect(fetched?.attributes).toEqual({ material: "Merino Wool", fit: "Regular" });
+
+    const [fetchedBare] = await db
+      .select()
+      .from(products)
+      .where(eq(products.id, bare.id))
+      .limit(1);
+    expect(fetchedBare?.attributes).toEqual({});
+  });
+
+  it("round-trips variant sale and logistics fields (nullable)", async () => {
+    const suffix = Date.now();
+    const [productRow] = await db
+      .insert(products)
+      .values({
+        title: `ISS-113 Variant Probe ${suffix}`,
+        slug: `iss113-variant-probe-${suffix}`,
+        productType: "physical",
+      })
+      .returning();
+    const product = productRow!;
+
+    await db
+      .insert(productVariants)
+      .values({
+        productId: product.id,
+        sku: `ISS113-SALE-${suffix}`,
+        name: "Sale variant",
+        priceInCents: 12000,
+        compareAtPriceInCents: 15000,
+        weightGrams: 450,
+        dimensionsJson: { lengthCm: 30, widthCm: 25, heightCm: 5 },
+      });
+    await db
+      .insert(productVariants)
+      .values({
+        productId: product.id,
+        sku: `ISS113-PLAIN-${suffix}`,
+        name: "Plain variant",
+        priceInCents: 9900,
+      });
+
+    const variants = await db
+      .select()
+      .from(productVariants)
+      .where(eq(productVariants.productId, product.id));
+    const sale = variants.find((v) => v.sku === `ISS113-SALE-${suffix}`);
+    const plain = variants.find((v) => v.sku === `ISS113-PLAIN-${suffix}`);
+
+    expect(sale?.compareAtPriceInCents).toBe(15000);
+    expect(sale?.weightGrams).toBe(450);
+    expect(sale?.dimensionsJson).toEqual({ lengthCm: 30, widthCm: 25, heightCm: 5 });
+
+    expect(plain?.compareAtPriceInCents).toBeNull();
+    expect(plain?.weightGrams).toBeNull();
+    expect(plain?.dimensionsJson).toBeNull();
   });
 });

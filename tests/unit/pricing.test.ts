@@ -4,6 +4,7 @@ import {
   applyDiscount,
   calculateOrderTotals,
   formatMoney,
+  isOnSale,
 } from "../../src/modules/pricing/calculator";
 
 describe("Pricing Engine (Integer Minor Units)", () => {
@@ -56,5 +57,14 @@ describe("Pricing Engine (Integer Minor Units)", () => {
     expect(formatMoney(1999, "USD", "")).toBe("$19.99");
     expect(() => formatMoney(1999, "us" as never, "en-US")).not.toThrow();
     expect(formatMoney(1999, "" as never, "en-US")).toBe("$19.99");
+  });
+
+  it("flags a sale only when the compare-at price is strictly higher (ISS-113)", () => {
+    expect(isOnSale(12000, 15000)).toBe(true);
+    expect(isOnSale(12000, 12000)).toBe(false); // equal is not a sale
+    expect(isOnSale(12000, 9900)).toBe(false); // compare-at below price is not a sale
+    expect(isOnSale(12000, null)).toBe(false);
+    expect(isOnSale(12000, undefined)).toBe(false);
+    expect(isOnSale(12000, Number.NaN)).toBe(false);
   });
 });
