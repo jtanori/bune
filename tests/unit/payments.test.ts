@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { StripeAdapter } from "../../src/modules/payments/stripe";
 import { ConektaAdapter } from "../../src/modules/payments/conekta";
 
@@ -72,5 +72,49 @@ describe("Payment Adapters Unit Tests", () => {
     expect(event.status).toBe("succeeded");
     expect(event.amountInCents).toBe(14500);
     expect(event.currency).toBe("MXN");
+  });
+});
+
+describe("Conekta webhook secret resolution (ISS-122)", () => {
+  const adapter = new ConektaAdapter();
+  const rawBody = JSON.stringify({ id: "evt_iss122_unit", type: "order.paid" });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("prefers CONEKTA_WEBHOOK_SECRET over CONEKTA_SECRET_KEY", () => {
+    vi.stubEnv("CONEKTA_WEBHOOK_SECRET", "whsec_preferred_abc");
+    vi.stubEnv("CONEKTA_SECRET_KEY", "key_legacy_xyz");
+
+    const preferred = ConektaAdapter.generateSignatureHeader(rawBody, "whsec_preferred_abc");
+    const legacy = ConektaAdapter.generateSignatureHeader(rawBody, "key_legacy_xyz");
+
+    expect(adapter.verifyWebhookSignature(rawBody, preferred)).toBe(true);
+    expect(adapter.verifyWebhookSignature(rawBody, legacy)).toBe(false);
+  });
+
+  it("falls back to CONEKTA_SECRET_KEY when CONEKTA_WEBHOOK_SECRET is unset", () => {
+    vi.stubEnv("CONEKTA_WEBHOOK_SECRET", "");
+    vi.stubEnv("CONEKTA_SECRET_KEY", "key_legacy_xyz");
+
+    const legacy = ConektaAdapter.generateSignatureHeader(rawBody, "key_legacy_xyz");
+    expect(adapter.verifyWebhookSignature(rawBody, legacy)).toBe(true);
+  });
+
+  it("uses the dev-only default when neither variable is set", () => {
+    vi.stubEnv("CONEKTA_WEBHOOK_SECRET", "");
+    vi.stubEnv("CONEKTA_SECRET_KEY", "");
+
+    const devDefault = ConektaAdapter.generateSignatureHeader(rawBody, "key_default_dev_secret");
+    expect(adapter.verifyWebhookSignature(rawBody, devDefault)).toBe(true);
+  });
+
+  it("an explicit secret parameter wins over environment resolution", () => {
+    vi.stubEnv("CONEKTA_WEBHOOK_SECRET", "whsec_env_value");
+
+    const explicit = ConektaAdapter.generateSignatureHeader(rawBody, "secret_explicit_param");
+    expect(adapter.verifyWebhookSignature(rawBody, explicit, "secret_explicit_param")).toBe(true);
+    expect(adapter.verifyWebhookSignature(rawBody, explicit)).toBe(false);
   });
 });

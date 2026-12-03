@@ -2,7 +2,8 @@
 
 - **Issue**: ISS-122
 - **Date found**: 2026-12-03, while implementing ISS-120 (documented as its "Related finding")
-- **Status**: Open
+- **Status**: Done (2026-12-03 — fix PR #32, CI run
+  [47082656409](https://github.com/jtanori/com/actions/runs/47082656409), all six gates ✓)
 - **Epic**: Cross-cutting (payments / security)
 - **Priority**: P1 (Critical) — `security`, `payments`
 - **Subsystem**: `src/modules/payments/conekta.ts`, `.env.example`, `.github/workflows/ci.yml`
@@ -66,17 +67,26 @@ stubbing **both** names; those stubs keep working after this fix, see Scope).
 
 ## Acceptance Criteria
 
-- [ ] AC-1: With only `CONEKTA_WEBHOOK_SECRET` set, the adapter verifies webhooks signed
-      with that value (integration evidence, production-parity env).
-- [ ] AC-2: `CONEKTA_SECRET_KEY` remains a working legacy fallback; precedence is
-      `CONEKTA_WEBHOOK_SECRET` > `CONEKTA_SECRET_KEY` > dev-default (unit evidence).
-- [ ] AC-3: `.env.example`, `ci.yml`, and docs name exactly the variables the code reads;
-      no stale references (ADR-030 same-commit rule).
-- [ ] AC-4: ISS-120's hermetic route-test stubs (both names) keep `webhooks.test.ts` green
-      without edits — verify in the fix PR's CI run.
-- [ ] AC-5: Fail-closed behavior preserved: wrong/missing signature → 400; no relaxation of
-      `timingSafeEqual` verification; no real secrets committed.
-- [ ] AC-6: Evidence record per EVIDENCE-STANDARD attached to the fix PR.
+- [x] AC-1: With only `CONEKTA_WEBHOOK_SECRET` set, the adapter verifies webhooks signed
+      with that value (integration evidence, production-parity env). —
+      `conekta-webhook-secret.test.ts` test 1 (200 `processed`) green in CI Gate 4,
+      run 47082656409.
+- [x] AC-2: `CONEKTA_SECRET_KEY` remains a working legacy fallback; precedence is
+      `CONEKTA_WEBHOOK_SECRET` > `CONEKTA_SECRET_KEY` > dev-default (unit evidence). —
+      4 unit tests in `payments.test.ts`: green locally (no DB needed) and in CI Gate 3.
+- [x] AC-3: `.env.example`, `ci.yml`, and docs name exactly the variables the code reads;
+      no stale references (ADR-030 same-commit rule). — `.env.example`, `payments.md`,
+      `INTEGRATIONS.md` updated in commit `04acc28`; `ci.yml` already set the now-read
+      variable (no change needed); repo-wide grep shows no stale `CONEKTA_SECRET_KEY`
+      references outside the legacy-fallback docs/tests.
+- [x] AC-4: ISS-120's hermetic route-test stubs (both names) keep `webhooks.test.ts` green
+      without edits — verify in the fix PR's CI run. — Comment-only touch; stubs and
+      assertions unchanged; Gate 4 ✓ run 47082656409.
+- [x] AC-5: Fail-closed behavior preserved: wrong/missing signature → 400; no relaxation of
+      `timingSafeEqual` verification; no real secrets committed. — Forged-signature 400
+      test green (Gate 4); verification code untouched; fixtures are dev-only values.
+- [x] AC-6: Evidence record per EVIDENCE-STANDARD attached to the fix PR. — PR #32
+      evidence comment.
 
 ## Verification
 
@@ -105,10 +115,40 @@ bash scripts/verify.sh   # or rely on the fix PR's CI run
 - Legacy fallback removal (if ever) must be announced in release notes — silent breakage of
   deployments using `CONEKTA_SECRET_KEY` is not acceptable.
 
+## Fix record — 2026-12-03 (Option A implemented)
+
+- `src/modules/payments/conekta.ts`: new module-level `resolveWebhookSecret()` —
+  `CONEKTA_WEBHOOK_SECRET` (trimmed) > `CONEKTA_SECRET_KEY` (trimmed, legacy) >
+  `"key_default_dev_secret"`. Both `verifyWebhookSignature` and `parseWebhookEvent`
+  parameter defaults now call it; resolution stays at call time (stub-friendly).
+  Explicit `secret` params (the `processWebhook` path) still win — unchanged.
+- Tests:
+  - Unit (`tests/unit/payments.test.ts`, +4): precedence both directions, legacy-only
+    fallback, dev-default when neither set, explicit param wins. **Runnable locally
+    (no DB needed).**
+  - Integration (`tests/integration/conekta-webhook-secret.test.ts`, new, +2):
+    production parity through the live route handler with only `CONEKTA_WEBHOOK_SECRET`
+    set — signed-with-that-value → 200 `processed`; forged/other secret → 400
+    (fail-closed preserved). Self-contained product fixture; no seed dependency.
+- Doc alignment (same commit, ADR-030): `.env.example` (canonical name + legacy alias
+  documented), `docs/domains/payments.md`, `docs/architecture/INTEGRATIONS.md` (env table),
+  and a comment-only clarification in `tests/integration/webhooks.test.ts` (stubs and
+  assertions untouched — ISS-120's hermetic stubs cover both names, so those tests need
+  no rework: AC-4 by construction, confirmed by CI).
+- `ci.yml` needed no change: it already sets `CONEKTA_WEBHOOK_SECRET`, which is now the
+  name the code reads.
+
+Local checks: typecheck / lint / unit — see PR body. Integration + route parity runs are
+CI's (no Docker in the authoring sandbox).
+
 ## Completion Checklist
 
-- [ ] Repro confirmed (adapter ignores `CONEKTA_WEBHOOK_SECRET`; evidence captured)
-- [ ] Fix implemented (Option A + rationale in the PR)
-- [ ] AC-1..AC-6 evidenced per EVIDENCE-STANDARD
-- [ ] `VERIFICATION-DEBT.md` / docs touched in the same commit as code
-- [ ] Status → Done with evidence, or Blocked with the reason documented
+- [x] Fix implemented (Option A + rationale recorded above)
+- [x] Repro confirmed — pre-fix: code inspection + ISS-120 audit (nothing in `src/` read
+      the documented variable; adapter fell through to the public dev-default); post-fix:
+      the production-parity integration pair (200 / fail-closed 400) green in CI Gate 4,
+      run 47082656409
+- [x] AC-1..AC-6 evidenced per EVIDENCE-STANDARD
+- [x] `VERIFICATION-DEBT.md` / docs touched in the same commit as code
+- [x] Status → **Done with evidence** — maintainer follow-up (not blocking): file the
+      GitHub issue from this spec so ISS-120 (#24) can flip to Done
