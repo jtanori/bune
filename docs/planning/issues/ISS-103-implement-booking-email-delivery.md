@@ -1,6 +1,6 @@
 # ISS-103: Replace stubbed booking email logger with real SMTP/Mailpit templates
 
-- **Status**: Open
+- **Status**: In progress
 - **Epic**: `EPIC-010`
 - **Priority**: P1 (High)
 - **Labels**: `booking`, `email`, `hardening`
@@ -20,12 +20,49 @@
 4. Add an integration test in `tests/integration/booking-email.test.ts` that queries Mailpit's `/api/v1/messages` endpoint to verify delivery and Jitsi link presence.
 
 ## Acceptance Criteria
-- [ ] `sendBookingEmail` contains zero stubbed `console.log`-only paths and uses the real email transport.
-- [ ] Confirming, rescheduling, or cancelling a booking delivers an email to Mailpit containing the booking number and Jitsi meeting link.
-- [ ] Integration test asserts message receipt in Mailpit (`http://localhost:8026/api/v1/messages`).
+- [x] `sendBookingEmail` contains zero stubbed `console.log`-only paths and uses the real email transport.
+- [ ] Confirming, rescheduling, or cancelling a booking delivers an email to Mailpit containing the booking number and Jitsi meeting link. (GAP: reminder path only — see audit note.)
+- [ ] Integration test asserts message receipt in Mailpit (`http://localhost:8026/api/v1/messages`). (Generic mail-service test exists; booking-flow test missing — see audit note.)
 
 ## Verification
 ~~~bash
 npm run typecheck
 npx vitest run tests/integration/booking-email.test.ts
 ~~~
+
+## Audit & Evidence — 2026-12-03 (tracker reconciliation)
+
+Status corrected Open → In progress. This issue is NOT fully stale: templates and the
+reminder delivery path are real and wired, but the confirm/reschedule/cancel paths never
+send. The `[x]` in the EPIC-010 checklist was premature and has been reverted with a note.
+
+Environment: Arena sandbox (Linux, Node v22.22.3). No Docker — Static + Unit only; the
+Mailpit integration level was NOT re-run here.
+
+Commands executed:
+- `npm run typecheck` → PASS
+- `npm run test:unit` → PASS (21 files, 76 tests)
+- `grep -c "console.log" src/modules/booking/email.ts` → `0`
+- `grep -rn "sendBookingEmail" src/` → only call site: `src/modules/booking/jobs.ts:51`
+
+Verified today:
+- AC1: PASS — `src/modules/booking/email.ts` builds subject/body per notification type and
+  dispatches through `emailService` (`src/modules/email/service`); zero `console.log` paths.
+- Reminder path wired: `processUpcomingBookingReminders` (ISS-110 sweep) calls
+  `sendBookingEmail` (jobs.ts:51).
+
+Gaps blocking Done:
+- AC2: `src/modules/booking/service.ts` imports `sendBookingEmail` (line 21) but has **no
+  call sites** — `confirmBookingForOrder` (:184), `rescheduleBooking` (:209), and
+  `cancelBooking` (:246) never dispatch. Booking-confirmed/rescheduled/cancelled emails are
+  not sent. Scope item 3 was never completed.
+- AC3: `tests/integration/email.test.ts` asserts Mailpit receipt for the generic
+  transactional mail service only; no booking-flow test asserts a booking email carrying the
+  booking number + Jitsi link for the confirm/reschedule/cancel paths.
+- Full integration run outstanding (no Docker in this sandbox).
+
+Remaining work:
+1. Wire `sendBookingEmail` into the three service.ts flows (with failure isolation so email
+   errors cannot roll back booking state changes — decide and document).
+2. Add the booking-specific Mailpit integration test (`tests/integration/booking-email.test.ts`).
+3. Run against Mailpit on a Docker-capable host and capture evidence per EVIDENCE-STANDARD.

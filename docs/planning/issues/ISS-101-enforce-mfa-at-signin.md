@@ -1,6 +1,6 @@
 # ISS-101: Enforce TOTP MFA verification during sign-in
 
-- **Status**: Open
+- **Status**: In progress
 - **Epic**: `EPIC-010`
 - **Priority**: P1 (Critical)
 - **Labels**: `security`, `auth`, `hardening`
@@ -29,3 +29,34 @@
 npm run typecheck
 npx vitest run tests/integration/auth-mfa.test.ts
 ~~~
+
+## Audit & Evidence — 2026-12-03 (tracker reconciliation)
+
+Status corrected Open → In progress. This issue is NOT fully stale: the implementation and
+login UI are on disk and verified, but the AC-4 integration test was never authored. The
+`[x]` in the EPIC-010 checklist was premature and has been reverted with a note.
+
+Environment: Arena sandbox (Linux, Node v22.22.3). No Docker — Static + Unit only; the
+integration level was NOT re-run here.
+
+Commands executed:
+- `npm run typecheck` → PASS
+- `npm run test:unit` → PASS (21 files, 76 tests; includes totp.test.ts, 4 tests)
+- `grep -il "mfa\|totp" tests/integration/*.ts` → no matches (only tests/unit/totp.test.ts
+  references TOTP anywhere in the suites)
+
+Verified today:
+- AC1-AC3 code paths exist: `loginAction` checks `mfaEnabled`/`mfaSecret` and rejects missing
+  or invalid codes (src/app/actions/auth.ts:30-39, redirect `error=invalid_totp`); the login
+  UI collects the code (src/app/[locale]/login/page.tsx:51-56, localized `totpLabel`).
+- Unit-level TOTP behavior (incl. ISS-109 ±1 drift tolerance) is green.
+
+Remaining work (blocks Done):
+1. Author `tests/integration/auth-mfa.test.ts` covering AC1-AC3 against live PostgreSQL:
+   mfaEnabled=false signs in with email+password; mfaEnabled=true rejected without a valid
+   code; mfaEnabled=true succeeds with a valid current TOTP.
+2. Run `npx vitest run tests/integration/auth-mfa.test.ts` on a Docker-capable host and
+   capture an evidence record per EVIDENCE-STANDARD.
+
+Note: per VERIFICATION-STANDARD §2, auth flows require real-infrastructure evidence — unit
+tests alone cannot close this issue.

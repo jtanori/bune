@@ -1,6 +1,6 @@
 # ISS-112: Standardize Multi-Agent Worktree Workflow for Parallel Development
 
-- **Status**: Open
+- **Status**: Done
 - **Epic**: `EPIC-010`
 - **Priority**: P3 (Low)
 - **Labels**: `agent-workflow`, `git`, `developer-experience`
@@ -24,5 +24,22 @@ When delegating tasks to multiple AI coding agents concurrently (e.g., one doing
 - **Cost**: Low. Purely documentation and behavioral instruction for the agents.
 
 ## Acceptance Criteria
-- [ ] `docs/agent-workflow/WORKFLOW.md` contains a dedicated "Multi-Agent / Concurrent Task" section prescribing `git worktree`.
-- [ ] `AGENTS.md` references the worktree requirement when multiple agents are instructed to work in parallel.
+- [x] `docs/agent-workflow/WORKFLOW.md` contains a dedicated "Multi-Agent / Concurrent Task" section prescribing `git worktree`.
+- [x] `AGENTS.md` references the worktree requirement when multiple agents are instructed to work in parallel.
+
+## Audit & Evidence — 2026-12-03 (tracker reconciliation)
+
+Status corrected Open → Done; the file was stale (EPIC-010 checklist already marked this `[x]`).
+
+Environment: Arena sandbox. Static (doc inspection) verification only.
+
+Results:
+- AC1: PASS — `docs/agent-workflow/WORKFLOW.md` §6 "Multi-Agent / Concurrent Task Isolation
+  (ISS-112)" (lines 73-92) prescribes `git worktree` with commands, one-worktree-per-issue
+  rule, shared Docker/Playwright port serialization (5433/9002/1026), verify.sh serialization,
+  and stale-worktree cleanup (`git worktree prune` / `remove`).
+- AC2: PASS — `AGENTS.md` (Always section) mandates isolated `git worktree` directories per
+  WORKFLOW.md §6 for concurrent agents, including serializing `bash scripts/verify.sh`.
+
+Limitations:
+- None. Documentation-only issue; verified by direct inspection on 2026-12-03.

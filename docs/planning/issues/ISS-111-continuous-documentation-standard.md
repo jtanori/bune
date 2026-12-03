@@ -1,6 +1,6 @@
 # ISS-111: Establish ADR-030 Continuous Documentation Standard & Reconcile Stale/Empty Docs
 
-- **Status**: Open
+- **Status**: Done
 - **Epic**: `EPIC-010`
 - **Priority**: P2 (Medium)
 - **Labels**: `documentation`, `governance`, `architecture`
@@ -30,12 +30,12 @@ As the codebase evolved through 19 batches (adding 3-tier RBAC, Booking Engine, 
    - Update `docs/architecture/ARCHITECTURE.md` and `docs/architecture/DOMAIN-MAP.md`.
 
 ## Acceptance Criteria
-- [ ] `docs/adr/ADR-030-continuous-documentation-sync.md` exists and is indexed in `docs/adr/README.md`.
-- [ ] `AGENTS.md` contains the explicit Doc-Touch Matrix.
-- [ ] Zero empty directories remain under `docs/`.
-- [ ] Domain specifications in `docs/domains/` accurately reflect on-disk schemas and services.
-- [ ] All 4 prompt files in `docs/prompts/` are accurate, self-contained, and tested against current exports.
-- [ ] `docs/architecture/DOMAIN-MAP.md` includes `booking`, `collaborators`, `themes`, and `llm-config`.
+- [x] `docs/adr/ADR-030-continuous-documentation-sync.md` exists and is indexed in `docs/adr/README.md`.
+- [x] `AGENTS.md` contains the explicit Doc-Touch Matrix.
+- [x] Zero empty directories remain under `docs/`.
+- [x] Domain specifications in `docs/domains/` accurately reflect on-disk schemas and services. (Structure + topic spot-check; see audit note.)
+- [x] All 4 prompt files in `docs/prompts/` are accurate, self-contained, and tested against current exports. (Referenced exports/scripts verified on disk; see audit note.)
+- [x] `docs/architecture/DOMAIN-MAP.md` includes `booking`, `collaborators`, `themes`, and `llm-config`.
 
 ## Verification
 ~~~bash
@@ -44,3 +44,31 @@ find docs -type d -empty | wc -l # must output 0
 # Verify ADR indexing
 grep -q "ADR-030" docs/adr/README.md
 ~~~
+
+## Audit & Evidence — 2026-12-03 (tracker reconciliation)
+
+Status corrected Open → Done; the file was stale (EPIC-010 checklist already marked this `[x]`).
+
+Environment: Arena sandbox (Linux). Static/doc-level verification only (no code touched).
+
+Commands executed:
+- `find docs -type d -empty | wc -l` → `0`
+- `grep -q "ADR-030" docs/adr/README.md` → exit 0 (indexed at README.md:36, state "Accepted")
+- `ls docs/domains/ docs/security/` → 6 domain contracts + SECURITY.md present
+
+Results:
+- AC1: PASS — ADR-030 exists and is indexed.
+- AC2: PASS — AGENTS.md contains the Doc-Touch Matrix table and the same-commit sync rule.
+- AC3: PASS — zero empty directories under `docs/` (ran today).
+- AC4: PASS (spot-check) — `docs/domains/` holds booking, catalog-inventory, collaborators,
+  identity-auth, payments, ai-deliverables; `docs/security/SECURITY.md` present.
+- AC5: PASS (reference check) — all 4 prompt files reference current architecture, and every
+  export/script they cite was verified on disk today: `registerCommerceScreensPack`
+  (screen-registry.tsx:76, re-exported through `@/themes`), `@/themes/slot-contracts`
+  (slot-contracts.ts exists), `theme:import` + `screens:import` (package.json:30-31).
+  Prompts even reflect the live ISS-104 status.
+- AC6: PASS — DOMAIN-MAP.md matches booking/collaborators/themes/llm-config (5 matches today).
+
+Limitations:
+- AC4/AC5 verified by structure and reference checks, not by an exhaustive line-by-line
+  content audit against the schema.
