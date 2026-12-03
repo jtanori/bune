@@ -18,3 +18,22 @@ Every external integration must report one of three explicit states:
 | **Stripe** | Payment Processor | Mock / Sandbox | Stripe Production | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
 | **Conekta** | Payment Processor | Mock / Sandbox | Conekta Production | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` |
 | **OpenAI / Anthropic** | AI Deliverables | Deterministic Test Provider | Real LLM Provider | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` |
+
+---
+
+## Outbound Payment Endpoints
+
+Payment adapters create payment sessions server-side with native `fetch`; no provider SDKs are
+installed.
+
+| Provider | Endpoint | Request encoding | Auth / required headers | Idempotency | Required env var |
+|---|---|---|---|---|---|
+| **Stripe** | `POST https://api.stripe.com/v1/payment_intents` | `application/x-www-form-urlencoded` | `Authorization: Bearer <secret>` | `Idempotency-Key` | `STRIPE_SECRET_KEY` |
+| **Conekta** | `POST https://api.conekta.io/orders` | `application/json` | `Authorization: Bearer <private key>`, `Accept: application/vnd.conekta-v2.1.0+json` | `Idempotency-Key` | `CONEKTA_PRIVATE_KEY` |
+
+Both adapters use a 30-second timeout and require a non-empty idempotency key. A missing key in
+`.env.local` returns `{ status: "not_configured" }` without making a request. A configured provider
+fails closed with a structured `PaymentProviderError`; it never falls back to the test provider.
+
+**Pending:** checkout wiring is not implemented yet (ISS-105). Checkout must persist the returned
+`externalId` / `clientSecret` / `redirectUrl` and redirect or confirm the client accordingly.
