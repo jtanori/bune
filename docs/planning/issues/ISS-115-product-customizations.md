@@ -1,6 +1,6 @@
 # ISS-115: Purchase-Time Product Customizations
 
-- **Status**: Open
+- **Status**: Done
 - **Epic**: `EPIC-011`
 - **Priority**: P1
 - **Depends on**: ISS-113 (product attributes/fields), ISS-104 (theming for PDP)
@@ -52,11 +52,21 @@ so the multi-line model cannot over-reserve. Checkout reservation was already va
 
 ## Acceptance Criteria
 
-- [ ] Migration applied; schema/types updated; no client-supplied price deltas accepted.
-- [ ] Cart rejects missing required options and invalid option/value pairs.
-- [ ] Checkout snapshots immutable selections; order totals include server-computed deltas.
-- [ ] Unit tests: validation + delta pricing. Integration: create product with options -> add to cart -> checkout snapshot.
-- [ ] i18n keys in both locales (ISS-106 scanner green); docs updated (catalog-inventory, orders/payments domain docs, PAGES_SPEC).
+- [x] Migration applied; schema/types updated; no client-supplied price deltas accepted.
+      — CI run 47095357863 "Run Database Migrations & Seed" success (migration `0004_legal_alex_power.sql`);
+      selections carry references/text only (`SelectedOptionsInputSchema`), deltas resolve from
+      `product_option_values` exclusively (unit + integration tests).
+- [x] Cart rejects missing required options and invalid option/value pairs.
+      — `tests/integration/product-customizations.test.ts` rejection cases green in CI Gate 4;
+      unit suite covers all five error codes.
+- [x] Checkout snapshots immutable selections; order totals include server-computed deltas.
+      — integration test asserts subtotal/tax/total with deltas and the frozen
+      `options_snapshot` (labels/text/deltas) + `unit × quantity === total` invariant.
+- [x] Unit tests: validation + delta pricing. Integration: create product with options -> add to cart -> checkout snapshot.
+      — `tests/unit/product-customizations.test.ts` (10) + `tests/integration/product-customizations.test.ts` (5),
+      both green in CI run 47095357863.
+- [x] i18n keys in both locales (ISS-106 scanner green); docs updated (catalog-inventory, orders/payments domain docs, PAGES_SPEC).
+      — Gate 3 i18n parity guard success; docs: `catalog-inventory.md`, `payments.md`, `PAGES_SPEC.md` §3.3/§3.4.
 
 ## Verification
 
@@ -97,3 +107,15 @@ bash scripts/verify.sh
   semantics section), `docs/domains/payments.md` (effective unit price in provider line items),
   `docs/specs/PAGES_SPEC.md` §3.3/§3.4.
 - **Out of scope (as specified):** admin product form for managing options → ISS-117.
+
+### CI evidence (PR #38)
+
+- **Run [47095357863](https://github.com/jtanori/com/actions/runs/47095357863)** on head `152717b`:
+  success — all six gates plus migrations/seed on the live Postgres 16 + MinIO + Mailpit stack.
+- First attempt (run 47094584723, head `98ecd7e`) failed Gate 4 on a wrong test expectation:
+  oversized text (>200 chars) is rejected by the Zod shape layer before the semantic validator;
+  `152717b` asserts both rejection layers.
+- Local real-stack reproduction (embedded PostgreSQL 16, no mocks): all commerce integration
+  files pass; page-level smoke test verified PDP option inputs (en + es-MX), delta-inclusive
+  cart subtotal ($128.00 = (5900+500)×2), and rendered `options_snapshot` lines on the order
+  confirmation. Evidence comment: PR #38 issuecomment-7376706246.
