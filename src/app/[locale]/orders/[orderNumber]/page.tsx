@@ -7,6 +7,8 @@ import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import DeliverableDownloadButton from "./download-button";
 import ClearCartOnMount from "./clear-cart-on-mount";
+import { CommerceScreen } from "@/themes/screen-registry";
+import { toOrderConfirmationScreenProps } from "@/themes/screen-props";
 
 interface OrderPageProps {
   params: Promise<{
@@ -33,7 +35,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
     .from(deliverables)
     .where(eq(deliverables.orderId, order.id));
 
-  return (
+  const content = (
     <div className="mx-auto max-w-3xl px-4 py-12">
       {placed === "1" && <ClearCartOnMount />}
       <div className="rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
@@ -115,4 +117,24 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
       </div>
     </div>
   );
+
+  return (
+    <CommerceScreen
+      name="OrderConfirmationScreen"
+      props={toOrderConfirmationScreenProps({
+        locale,
+        orderNumber: order.orderNumber,
+        totalInCents: order.totalInCents,
+        currency: order.currency,
+        status: order.status,
+        items: items.map((item) => ({
+          title: item.productTitle,
+          quantity: item.quantity,
+          unitPriceInCents: item.unitPriceInCents,
+        })),
+      })}
+      fallback={content}
+    />
+  );
 }
+
