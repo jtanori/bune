@@ -2,7 +2,8 @@
 
 - **Issue**: ISS-122
 - **Date found**: 2026-12-03, while implementing ISS-120 (documented as its "Related finding")
-- **Status**: Open
+- **Status**: Done (2026-12-03 — fix PR #32, CI run
+  [47082656409](https://github.com/jtanori/com/actions/runs/47082656409), all six gates ✓)
 - **Epic**: Cross-cutting (payments / security)
 - **Priority**: P1 (Critical) — `security`, `payments`
 - **Subsystem**: `src/modules/payments/conekta.ts`, `.env.example`, `.github/workflows/ci.yml`
@@ -66,17 +67,26 @@ stubbing **both** names; those stubs keep working after this fix, see Scope).
 
 ## Acceptance Criteria
 
-- [ ] AC-1: With only `CONEKTA_WEBHOOK_SECRET` set, the adapter verifies webhooks signed
-      with that value (integration evidence, production-parity env).
-- [ ] AC-2: `CONEKTA_SECRET_KEY` remains a working legacy fallback; precedence is
-      `CONEKTA_WEBHOOK_SECRET` > `CONEKTA_SECRET_KEY` > dev-default (unit evidence).
-- [ ] AC-3: `.env.example`, `ci.yml`, and docs name exactly the variables the code reads;
-      no stale references (ADR-030 same-commit rule).
-- [ ] AC-4: ISS-120's hermetic route-test stubs (both names) keep `webhooks.test.ts` green
-      without edits — verify in the fix PR's CI run.
-- [ ] AC-5: Fail-closed behavior preserved: wrong/missing signature → 400; no relaxation of
-      `timingSafeEqual` verification; no real secrets committed.
-- [ ] AC-6: Evidence record per EVIDENCE-STANDARD attached to the fix PR.
+- [x] AC-1: With only `CONEKTA_WEBHOOK_SECRET` set, the adapter verifies webhooks signed
+      with that value (integration evidence, production-parity env). —
+      `conekta-webhook-secret.test.ts` test 1 (200 `processed`) green in CI Gate 4,
+      run 47082656409.
+- [x] AC-2: `CONEKTA_SECRET_KEY` remains a working legacy fallback; precedence is
+      `CONEKTA_WEBHOOK_SECRET` > `CONEKTA_SECRET_KEY` > dev-default (unit evidence). —
+      4 unit tests in `payments.test.ts`: green locally (no DB needed) and in CI Gate 3.
+- [x] AC-3: `.env.example`, `ci.yml`, and docs name exactly the variables the code reads;
+      no stale references (ADR-030 same-commit rule). — `.env.example`, `payments.md`,
+      `INTEGRATIONS.md` updated in commit `04acc28`; `ci.yml` already set the now-read
+      variable (no change needed); repo-wide grep shows no stale `CONEKTA_SECRET_KEY`
+      references outside the legacy-fallback docs/tests.
+- [x] AC-4: ISS-120's hermetic route-test stubs (both names) keep `webhooks.test.ts` green
+      without edits — verify in the fix PR's CI run. — Comment-only touch; stubs and
+      assertions unchanged; Gate 4 ✓ run 47082656409.
+- [x] AC-5: Fail-closed behavior preserved: wrong/missing signature → 400; no relaxation of
+      `timingSafeEqual` verification; no real secrets committed. — Forged-signature 400
+      test green (Gate 4); verification code untouched; fixtures are dev-only values.
+- [x] AC-6: Evidence record per EVIDENCE-STANDARD attached to the fix PR. — PR #32
+      evidence comment.
 
 ## Verification
 
@@ -134,9 +144,11 @@ CI's (no Docker in the authoring sandbox).
 ## Completion Checklist
 
 - [x] Fix implemented (Option A + rationale recorded above)
-- [ ] Repro confirmed (adapter ignores `CONEKTA_WEBHOOK_SECRET`; evidence captured —
-      pre-fix behavior established by code inspection + ISS-120 audit; post-fix parity
-      test is the confirming evidence once CI runs)
-- [ ] AC-1..AC-6 evidenced per EVIDENCE-STANDARD
+- [x] Repro confirmed — pre-fix: code inspection + ISS-120 audit (nothing in `src/` read
+      the documented variable; adapter fell through to the public dev-default); post-fix:
+      the production-parity integration pair (200 / fail-closed 400) green in CI Gate 4,
+      run 47082656409
+- [x] AC-1..AC-6 evidenced per EVIDENCE-STANDARD
 - [x] `VERIFICATION-DEBT.md` / docs touched in the same commit as code
-- [ ] Status → Done with evidence, or Blocked with the reason documented
+- [x] Status → **Done with evidence** — maintainer follow-up (not blocking): file the
+      GitHub issue from this spec so ISS-120 (#24) can flip to Done
