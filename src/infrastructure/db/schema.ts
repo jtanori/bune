@@ -75,6 +75,9 @@ export const products = pgTable(
     productType: text("product_type").notNull().default("physical"),
     isArchived: boolean("is_archived").notNull().default(false),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    // Public, customer-facing, filterable product specs (ISS-113). Distinct from
+    // `metadata` (internal/operational) — see docs/domains/catalog-inventory.md.
+    attributes: jsonb("attributes").$type<Record<string, string>>().notNull().default({}),
     ...timestamps,
   },
   (table) => [
@@ -94,6 +97,12 @@ export const productVariants = pgTable(
     name: varchar("name", { length: 255 }).notNull(),
     priceInCents: integer("price_in_cents").notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+    // Sale pricing (ISS-113): display-only "was" price. Checkout and providers
+    // always charge `priceInCents`; this column never feeds money movement.
+    compareAtPriceInCents: integer("compare_at_price_in_cents"),
+    // Physical logistics (ISS-113): reserved for future carrier integrations.
+    weightGrams: integer("weight_grams"),
+    dimensionsJson: jsonb("dimensions_json").$type<Record<string, number> | null>(),
     options: jsonb("options").$type<Record<string, string>>().notNull().default({}),
     isActive: boolean("is_active").notNull().default(true),
     ...timestamps,

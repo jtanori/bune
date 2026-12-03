@@ -53,6 +53,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name: v.name,
         sku: v.sku,
         priceInCents: v.priceInCents,
+        // ISS-113: display-only sale price; checkout always charges priceInCents.
+        compareAtPriceInCents: v.compareAtPriceInCents ?? null,
         currency: v.currency,
         availableStock: inv?.availableStock ?? 0,
       };
@@ -128,6 +130,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
           title: product.title,
           slug: product.slug,
           description: product.description ?? "",
+          // ISS-113: public, filterable product specs rendered as a spec list.
+          attributes: product.attributes,
         }}
         variants={enrichedVariants}
         mediaGallery={mediaGallery}

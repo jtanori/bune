@@ -94,3 +94,19 @@ export function formatMoney(
     return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
   }
 }
+
+/**
+ * Sale-price predicate (ISS-113): true only when a strictly higher compare-at
+ * ("was") price exists. Display-only — checkout and providers always charge
+ * `priceInCents`; a compare-at equal to or below the current price is not a sale.
+ */
+export function isOnSale(
+  priceInCents: number,
+  compareAtPriceInCents?: number | null
+): boolean {
+  return (
+    typeof compareAtPriceInCents === "number" &&
+    Number.isFinite(compareAtPriceInCents) &&
+    compareAtPriceInCents > priceInCents
+  );
+}

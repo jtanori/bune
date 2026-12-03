@@ -17,6 +17,8 @@ export interface ProductCardSlotProps {
   description?: string | null;
   priceInCents: number;
   currency: string;
+  /** Display-only "was" price (ISS-113). Never feeds checkout or providers. */
+  compareAtPriceInCents?: number | null;
   thumbnailUrl?: string | null;
   productType?: "physical" | "digital" | "service" | "booking";
   availableStock?: number;

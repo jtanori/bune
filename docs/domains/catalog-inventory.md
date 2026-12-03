@@ -9,13 +9,17 @@ Sources: `modules/catalog/*`, `modules/inventory/*`, `modules/pricing/*`, table 
 - Money is integer minor units (`price_in_cents`); no floating point.
 - `products.product_type` distinguishes `physical`, `digital`, `booking`.
 - Inventory lives in `inventory_levels(variant_id pk, total_stock, reserved_stock, available_stock)`.
+- Sale pricing (ISS-113): `product_variants.compare_at_price_in_cents` is **display-only** — checkout,
+  the pricing engine, and payment providers always charge `price_in_cents`; it never feeds money
+  movement. `weight_grams` / `dimensions_json` (nullable) are reserved for future carrier
+  integrations and are not used by any pricing or inventory math.
 
 ## JSON boundaries (authoritative 4-way distinction)
 
 | Field / table | Scope | Purpose | Examples |
 |---|---|---|---|
 | `products.metadata` (existing) | Internal / system | Operational or integration data; never rendered as storefront filters | `{"erpId": "...", "taxCategory": "..."}` |
-| `products.attributes` (ISS-113, planned) | Public product specs | Customer-facing, filterable specifications | `{"material": "Merino Wool", "fit": "Regular"}` |
+| `products.attributes` (ISS-113) | Public product specs | Customer-facing, filterable specifications | `{"material": "Merino Wool", "fit": "Regular"}` |
 | `product_variants.options` (existing) | SKU-defining axes | Variant dimensions that map to a SKU and inventory row | `{"size": "M", "color": "Black"}` |
 | `product_options` + `product_option_values` (ISS-115, planned) | Purchase-time customizations | Per-item personalization/add-ons, no separate inventory SKU | "Engraving Text", "Gift Wrap (+$5.00)" |
 

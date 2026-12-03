@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCart } from "@/providers/cart-provider";
-import { formatMoney } from "@/modules/pricing/calculator";
+import { formatMoney, isOnSale } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 
 export interface PdpVariant {
@@ -12,6 +12,8 @@ export interface PdpVariant {
   name: string;
   sku: string;
   priceInCents: number;
+  /** Display-only "was" price (ISS-113); never feeds the cart or providers. */
+  compareAtPriceInCents?: number | null;
   currency: string;
   availableStock: number;
 }
@@ -23,6 +25,8 @@ interface ProductDetailClientProps {
     title: string;
     slug: string;
     description: string;
+    /** Public, filterable product specs (ISS-113), e.g. {"material": "Merino Wool"}. */
+    attributes?: Record<string, string>;
   };
   variants: PdpVariant[];
   /** Server-rendered <StoreSlot> for the gallery; keeps the stock badge client-side. */
@@ -97,10 +101,29 @@ export function ProductDetailClient({
           <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900">{product.title}</h1>
 
           {selectedVariant && (
-            <div className="mt-4 flex items-baseline gap-4">
+            <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <p className="text-2xl font-bold text-zinc-900">
                 {formatMoney(selectedVariant.priceInCents, selectedVariant.currency as CurrencyCode, locale)}
               </p>
+              {isOnSale(selectedVariant.priceInCents, selectedVariant.compareAtPriceInCents) && (
+                <>
+                  <span
+                    data-testid="sale-badge"
+                    className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700"
+                  >
+                    {t("sale")}
+                  </span>
+                  {selectedVariant.compareAtPriceInCents != null && (
+                    <p className="text-sm text-zinc-400 line-through" data-testid="compare-at-price">
+                      {formatMoney(
+                        selectedVariant.compareAtPriceInCents,
+                        selectedVariant.currency as CurrencyCode,
+                        locale
+                      )}
+                    </p>
+                  )}
+                </>
+              )}
               <p className="text-xs font-mono text-zinc-500">
                 {t("sku")}: {selectedVariant.sku}
               </p>
@@ -108,6 +131,26 @@ export function ProductDetailClient({
           )}
 
           <p className="mt-4 text-sm leading-relaxed text-zinc-600">{product.description}</p>
+
+          {/* ISS-113: public product specs (products.attributes) */}
+          {product.attributes && Object.keys(product.attributes).length > 0 && (
+            <section className="mt-8" data-testid="product-attributes">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                {t("specTitle")}
+              </h2>
+              <dl className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
+                {Object.entries(product.attributes).map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="flex items-baseline justify-between gap-4 border-b border-zinc-100 pb-1.5"
+                  >
+                    <dt className="text-xs font-medium text-zinc-500">{key}</dt>
+                    <dd className="text-sm font-medium text-zinc-800">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-6">
             <input type="hidden" name="variantId" value={selectedVariant?.id ?? ""} />

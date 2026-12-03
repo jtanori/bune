@@ -134,6 +134,8 @@ async function seed() {
       description: "Crafted from 100% merino wool for natural temperature regulation.",
       productType: "physical",
       isArchived: false,
+      // ISS-113 demo data: public, filterable specs (E2E asserts these).
+      attributes: { material: "Merino Wool", fit: "Regular" },
       createdAt: new Date(),
       updatedAt: new Date(),
     })
@@ -153,6 +155,11 @@ async function seed() {
         sku: "HOODIE-BLK-M",
         name: "Black / Medium",
         priceInCents: 12000,
+        // ISS-113 demo data: display-only sale price + logistics fields.
+        // Checkout always charges priceInCents (12000), never the compare-at.
+        compareAtPriceInCents: 15000,
+        weightGrams: 450,
+        dimensionsJson: { lengthCm: 30, widthCm: 25, heightCm: 5 },
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -183,6 +190,9 @@ async function seed() {
       description: "Deep-dive session with a principal architect to review infrastructure and resilience.",
       productType: "booking",
       isArchived: false,
+      // ISS-113 demo data: deliberately lacks `material` so catalog attribute
+      // filtering (E2E) can discriminate between the two seeded products.
+      attributes: { format: "Video call" },
       createdAt: new Date(),
       updatedAt: new Date(),
     })
