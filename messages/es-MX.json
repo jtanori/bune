@@ -15,7 +15,23 @@
     "footerShop": "Tienda",
     "footerCompany": "Compañía",
     "footerLegal": "Legal y Privacidad",
-    "manageCookies": "Preferencias de Cookies"
+    "manageCookies": "Preferencias de Cookies",
+    "footerTagline": "Comercio electrónico modular listo para producción",
+    "footerCopyright": "© {year} {brand}. Todos los derechos reservados.",
+    "footerLinks": {
+      "allProducts": "Todos los Productos",
+      "apparel": "Ropa",
+      "digitalGoods": "Productos Digitales",
+      "myAccount": "Mi Cuenta",
+      "shoppingCart": "Carrito de Compras",
+      "aboutUs": "Sobre Nosotros",
+      "contactUs": "Contáctanos",
+      "faq": "Preguntas Frecuentes",
+      "shippingReturns": "Envíos y Devoluciones",
+      "termsOfService": "Términos del Servicio",
+      "privacyPolicy": "Política de Privacidad",
+      "cookiePolicy": "Política de Cookies"
+    }
   },
   "Home": {
     "heroBadge": "Comercio Modular de Grado de Producción",
@@ -102,7 +118,10 @@
     "state": "Estado / Provincia",
     "postalCode": "Código Postal",
     "country": "País",
-    "placeOrder": "Realizar Pedido"
+    "placeOrder": "Realizar Pedido",
+    "paymentNotConfigured": "El pago en línea no está configurado en esta tienda. Tu pedido quedó registrado.",
+    "paymentFailed": "No pudimos iniciar el pago. Tu pedido fue cancelado y no se realizó ningún cargo.",
+    "paymentPending": "Aún no pudimos confirmar el pago. Tu pedido está pendiente; inténtalo de nuevo o espera la confirmación."
   },
   "Admin": {
     "title": "Administración de la Tienda",

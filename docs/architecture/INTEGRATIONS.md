@@ -35,9 +35,15 @@ Both adapters use a 30-second timeout and require a non-empty idempotency key. A
 `.env.local` returns `{ status: "not_configured" }` without making a request. A configured provider
 fails closed with a structured `PaymentProviderError`; it never falls back to the test provider.
 
-Stripe uses hosted Checkout Sessions with `success_url` / `cancel_url` built from `APP_URL`, locale,
-and the order number. Conekta uses its hosted checkout URL. Checkout verifies provider configuration
-before creating an order or reserving inventory, so `not_configured` fails without database mutation.
+Stripe uses hosted Checkout Sessions with `success_url` / `cancel_url` built from `APP_URL` (with
+`NEXT_PUBLIC_APP_URL` accepted as a fallback), locale, and the order number. Conekta uses its hosted
+checkout URL. Checkout still creates and reserves the order when the selected provider is
+unconfigured, but skips the outbound call and returns `not_configured` so local development, CI, and
+Playwright keep the deterministic flow; no fake provider keys are exported in CI.
+
+Provider idempotency is scoped per order (`checkout_<orderId>`). A definitive failure cancels the
+order and releases stock, and the next submit creates a fresh order attempt and a fresh provider
+session; ambiguous failures reuse the same order and session.
 
 Checkout and webhooks share an **update-or-insert by `payments.external_id`** path. The created
 session is stored with `payments.payload` as the only home for `clientSecret` / `redirectUrl`; no

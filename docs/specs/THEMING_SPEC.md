@@ -195,4 +195,6 @@ valid `StorefrontSlotName` values (`HeroSection`, `ProductCard`, ...); the pack 
 
 Current wiring: `HeroSection`, `FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, `NewsletterSection` on the
 landing page, plus `Header` and `Footer` in the locale layout. `SlotPropsMap` is keyed by `StorefrontSlotName`.
+`FooterSlotProps.policyLinks` entries carry an optional `labelKey` that resolves through the `Navigation` catalog
+(`footerLinks.*`); `label` remains the untranslated fallback for consumers that do not resolve i18n.
 Remaining: `FeaturedGrid`, `ProductCard`, `PdpMediaGallery`, `BookingSlotPicker`, and the ten `<CommerceScreen>` pages.

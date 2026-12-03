@@ -10,10 +10,12 @@ import { orderService } from "@/modules/orders/service";
 import { inventoryService } from "@/modules/inventory/service";
 import { paymentService } from "@/modules/payments/service";
 import {
-  assertProviderConfigured,
   checkoutErrorForPaymentFailure,
   CheckoutPaymentError,
+  nextOrderAttemptKey,
   paymentFailureDisposition,
+  planCheckoutReplay,
+  providerIdempotencyKey,
   stableCheckoutIdempotencyKey,
 } from "@/modules/payments/checkout";
 import {
@@ -83,20 +85,26 @@ function resolveCheckoutProvider(formData: FormData): PaymentProviderName {
 }
 
 function siteUrl(): string {
-  return (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+  const configured = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  return (configured || "http://localhost:3000").replace(/\/+$/, "");
 }
 
-async function cancelOrderAndReleaseStock(
-  orderId: string,
-  items: Array<{ variantId: string; quantity: number }>
-): Promise<void> {
-  await orderService.updateOrderStatus(orderId, "cancelled");
-  await inventoryService.releaseReservation(items);
+/** Fresh order attempts allowed for one submit after cancelled replays. */
+const MAX_CHECKOUT_ATTEMPTS = 3;
+
+export type CheckoutPaymentStatus =
+  | "session_created"
+  | "not_configured"
+  | "already_settled";
+
+export interface CheckoutActionResult {
+  orderNumber: string;
+  redirectUrl: string | null;
+  paymentStatus: CheckoutPaymentStatus;
+  provider: PaymentProviderName;
 }
 
-export async function checkoutAction(
-  formData: FormData
-): Promise<{ orderNumber: string; redirectUrl: string | null }> {
+export async function checkoutAction(formData: FormData): Promise<CheckoutActionResult> {
   const sessionId = await getOrCreateSessionId();
   const cartId = await cartService.getOrCreateGuestCart(sessionId);
 
@@ -114,30 +122,79 @@ export async function checkoutAction(
   }
 
   const provider = resolveCheckoutProvider(formData);
-  assertProviderConfigured(provider, paymentService.isConfigured(provider));
+  const providerConfigured = paymentService.isConfigured(provider);
 
-  const idempotencyKey = stableCheckoutIdempotencyKey(
+  const baseKey = stableCheckoutIdempotencyKey(
     cartId,
     cart.items.map((item) => ({ id: item.id, quantity: item.quantity }))
   );
 
-  const order = await orderService.checkout({
+  const checkoutInput = {
     cartId,
     guestEmail: email,
-    idempotencyKey,
     shippingAddress: { fullName, line1, city, state, postalCode, country },
     billingAddress: { fullName, line1, city, state, postalCode, country },
     shippingInCents: 500,
     taxRateBps: 1600,
-  });
+    // The cart is cleared only once a session exists (or the deterministic
+    // unconfigured flow completes), so a definitive failure stays retryable.
+    clearCart: false,
+  };
 
-  // A paid/cancelled order is a retry of an already-settled checkout. Do not
-  // create a second session for it.
-  if (order.status === "paid") {
-    return { orderNumber: order.orderNumber, redirectUrl: null };
+  let order = await orderService.checkout({ ...checkoutInput, idempotencyKey: baseKey });
+
+  // A cancelled order is a failed attempt, not a settled checkout: retry with a
+  // fresh order instead of replaying the cancellation forever.
+  for (
+    let attempt = 0;
+    planCheckoutReplay(order.status) === "retry_new_order";
+    attempt += 1
+  ) {
+    if (attempt >= MAX_CHECKOUT_ATTEMPTS) {
+      throw new CheckoutPaymentError("payment_failed", provider);
+    }
+
+    const latest = await orderService.getLatestOrderByIdempotencyPrefix(baseKey);
+    if (latest && latest.status !== "cancelled") {
+      // A concurrent submit already advanced this cart; follow its order.
+      order = latest;
+      break;
+    }
+
+    const cancelledOrderId = latest?.id ?? order.id;
+    order = await orderService.checkout({
+      ...checkoutInput,
+      idempotencyKey: nextOrderAttemptKey(baseKey, cancelledOrderId),
+    });
   }
-  if (order.status === "cancelled") {
+
+  const replayAction = planCheckoutReplay(order.status);
+  if (replayAction === "retry_new_order") {
     throw new CheckoutPaymentError("payment_failed", provider);
+  }
+
+  if (replayAction === "settled") {
+    return {
+      orderNumber: order.orderNumber,
+      redirectUrl: null,
+      paymentStatus: "already_settled",
+      provider,
+    };
+  }
+
+  // AC-3: an unconfigured environment keeps the deterministic flow. The order is
+  // recorded as pending_payment and no provider request is attempted.
+  if (!providerConfigured) {
+    await cartService.clearCart(cartId);
+    revalidatePath("/[locale]/cart", "page");
+    revalidatePath("/[locale]", "layout");
+
+    return {
+      orderNumber: order.orderNumber,
+      redirectUrl: null,
+      paymentStatus: "not_configured",
+      provider,
+    };
   }
 
   const fullOrder = await orderService.getOrderById(order.id);
@@ -169,27 +226,44 @@ export async function checkoutAction(
     paymentSession = await paymentService.createPaymentSession(
       provider,
       paymentOrder,
-      idempotencyKey
+      providerIdempotencyKey(order.id)
     );
   } catch (error) {
     if (error instanceof PaymentProviderError) {
       if (paymentFailureDisposition(error) === "cancel_and_release") {
-        await cancelOrderAndReleaseStock(
-          order.id,
-          cart.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity }))
-        );
+        const cancelled = await orderService.cancelPendingOrderAndReleaseStock(order.id);
+        if (!cancelled) {
+          // A webhook settled the order before compensation ran; never report a
+          // definitive failure for an order that is already paid.
+          const current = await orderService.getOrderById(order.id);
+          if (current && planCheckoutReplay(current.status) === "settled") {
+            return {
+              orderNumber: current.orderNumber,
+              redirectUrl: null,
+              paymentStatus: "already_settled",
+              provider,
+            };
+          }
+        }
       }
       throw checkoutErrorForPaymentFailure(error);
     }
     throw error;
   }
 
+  // The adapter can still report no configuration if the environment changed
+  // mid-request. Keep the deterministic flow rather than cancelling the order.
   if (paymentSession.status === "not_configured") {
-    await cancelOrderAndReleaseStock(
-      order.id,
-      cart.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity }))
-    );
-    throw new CheckoutPaymentError("payment_not_configured", provider);
+    await cartService.clearCart(cartId);
+    revalidatePath("/[locale]/cart", "page");
+    revalidatePath("/[locale]", "layout");
+
+    return {
+      orderNumber: order.orderNumber,
+      redirectUrl: null,
+      paymentStatus: "not_configured",
+      provider,
+    };
   }
 
   await paymentService.persistPaymentSession({
@@ -202,7 +276,12 @@ export async function checkoutAction(
   revalidatePath("/[locale]/cart", "page");
   revalidatePath("/[locale]", "layout");
 
-  return { orderNumber: order.orderNumber, redirectUrl: paymentSession.redirectUrl };
+  return {
+    orderNumber: order.orderNumber,
+    redirectUrl: paymentSession.redirectUrl,
+    paymentStatus: "session_created",
+    provider,
+  };
 }
 
 export async function adjustInventoryAction(formData: FormData) {

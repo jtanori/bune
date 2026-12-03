@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db, DrizzleTx } from "../../infrastructure/db/client";
 import {
   orders,
@@ -130,8 +130,11 @@ export class OrderService {
         },
       ]);
 
-      // 3f. Clear shopping cart
-      await cartService.clearCart(input.cartId);
+      // 3f. Clear shopping cart unless the caller defers it. Checkout defers
+      // clearing so a definitive payment failure keeps the cart retryable.
+      if (input.clearCart) {
+        await cartService.clearCart(input.cartId);
+      }
 
       return order;
     });
@@ -148,6 +151,62 @@ export class OrderService {
     });
 
     return order ?? null;
+  }
+
+  /**
+   * Finds the newest order for one checkout attempt family: the original cart
+   * key or any `key_r_<cancelledOrderId>` retry derived from it.
+   */
+  async getLatestOrderByIdempotencyPrefix(prefix: string) {
+    const retryPrefix = `${prefix}_r_`;
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(
+        or(
+          eq(orders.idempotencyKey, prefix),
+          sql`left(${orders.idempotencyKey}, ${retryPrefix.length}) = ${retryPrefix}`
+        )
+      )
+      .orderBy(desc(orders.createdAt))
+      .limit(1);
+
+    return order ?? null;
+  }
+
+  /**
+   * Cancels only a `pending_payment` order and releases its reserved stock in a
+   * single transaction. A webhook may have settled the order between the
+   * provider failure and this call; in that case nothing is cancelled or
+   * released.
+   */
+  async cancelPendingOrderAndReleaseStock(orderId: string): Promise<boolean> {
+    return db.transaction(async (tx) => {
+      const [cancelled] = await tx
+        .update(orders)
+        .set({ status: "cancelled", updatedAt: new Date() })
+        .where(and(eq(orders.id, orderId), eq(orders.status, "pending_payment")))
+        .returning({ id: orders.id });
+
+      if (!cancelled) return false;
+
+      const items = await tx
+        .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, orderId));
+
+      await inventoryService.releaseReservation(
+        items
+          .filter(
+            (item): item is typeof item & { variantId: string } =>
+              Boolean(item.variantId)
+          )
+          .map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+        tx
+      );
+
+      return true;
+    });
   }
 
   async getOrderByNumber(orderNumber: string) {

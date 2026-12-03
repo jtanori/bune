@@ -45,9 +45,18 @@ Provider-specific semantics:
 Both adapters require a non-empty idempotency key. A blank key throws a `PaymentProviderError` with
 code `invalid_idempotency_key` before any network call. Both enforce a 30-second request timeout.
 
-Checkout derives the idempotency key from cart state:
-`checkout_<sha256(cartId + sorted cart item ids + quantities)>`. Retrying the same cart contents reuses
-the order and provider request instead of creating duplicates.
+Checkout uses two different keys:
+
+- **Order attempt key**: `checkout_<sha256(cartId + sorted cart item ids + quantities)>`. It identifies
+  one checkout attempt. A cancelled attempt is not replayed forever: the next retry creates a fresh
+  order keyed `checkout_<hash>_r_<cancelledOrderId>` (id-based, so concurrent retries converge on the
+  same key and the UNIQUE constraint picks a winner).
+- **Provider idempotency key**: `checkout_<orderId>`, scoped per order. Retrying a `pending_payment`
+  order reuses its original Stripe session / Conekta order; a fresh order gets a fresh provider key,
+  so an expired session from a cancelled order can never be replayed.
+
+The cart is cleared only after a session exists (or after the deterministic unconfigured flow
+completes). A definitive provider failure therefore leaves the cart retryable with the same contents.
 
 ## Persistence contract
 
@@ -61,17 +70,32 @@ added. The payload also keeps the provider status and raw session/webhook body.
 
 ## Checkout failure handling
 
-Before creating an order or reserving stock, checkout verifies the selected provider is configured.
-`not_configured` fails with a `CheckoutPaymentError` and does not mutate the database. No test-provider
-fallback exists anywhere.
+### Unconfigured environments (AC-3)
+
+When the selected provider has no API key, checkout keeps the deterministic legacy flow: the order is
+created as `pending_payment`, **no provider request is made**, the cart is cleared, and the action
+returns `{ redirectUrl: null, paymentStatus: "not_configured", provider }`. No test-provider fallback
+exists; the order simply waits for an operator to configure payments or settle it out of band. A
+production deployment is expected to configure `STRIPE_SECRET_KEY` or `CONEKTA_PRIVATE_KEY`; the
+deterministic path exists for local development, `scripts/verify.sh`, and CI E2E.
+
+### Configured provider failures
 
 After an order is reserved:
 
 - Non-retryable provider errors (definitive 4xx other than `429`) cancel the order and release the
-  inventory reservation.
+  inventory reservation in one transaction. The conditional update only cancels a `pending_payment`
+  order, so a webhook that settled the order first wins. The cart stays intact for a retry.
 - Ambiguous outcomes (`timeout`, `network_error`, `5xx`, `429`) keep the order `pending_payment` and
   keep the reservation. The webhook or an idempotent retry settles the order; stock is never released
   on an ambiguous outcome.
+
+### Retry semantics
+
+A `cancelled` order is a failed attempt, not a settled checkout. Re-submitting the same cart creates a
+new order attempt and a new provider session. `paid` and later statuses are settled and never create
+another session. `pending_payment` replays reuse the per-order provider key, so the provider returns
+the original session instead of duplicating it.
 
 Checkout errors use stable message keys for the UI:
 
@@ -108,5 +132,5 @@ open until the client half redirects the buyer to Stripe/Conekta and shows the t
 
 `tests/unit/payments-outbound.test.ts`, `tests/unit/payments.test.ts`,
 `tests/integration/payments.test.ts`, `tests/integration/webhooks.test.ts`,
-`tests/integration/payments-checkout.test.ts` (checkout-then-webhook; written, not run in the
-secondary lane).
+`tests/integration/payments-checkout.test.ts` (checkout-persist → webhook upsert, and
+cancel → fresh order retry). Integration suites run in CI Gate 4; the checkout journey runs in Gate 6.

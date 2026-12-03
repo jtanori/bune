@@ -34,7 +34,8 @@ export interface FooterSlotProps {
   brandName: string;
   currentYear: number;
   socialLinks?: Array<{ label: string; href: string }>;
-  policyLinks?: Array<{ label: string; href: string }>;
+  /** `labelKey` resolves through the `Navigation` footer catalog when present. */
+  policyLinks?: Array<{ label: string; labelKey?: string; href: string }>;
 }
 
 export interface CartDrawerSlotProps {

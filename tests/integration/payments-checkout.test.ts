@@ -8,6 +8,10 @@ import { orderService } from "../../src/modules/orders/service";
 import { paymentService } from "../../src/modules/payments/service";
 import { StripeAdapter } from "../../src/modules/payments/stripe";
 import type { PaymentSessionCreated } from "../../src/modules/payments/types";
+import {
+  nextOrderAttemptKey,
+  stableCheckoutIdempotencyKey,
+} from "../../src/modules/payments/checkout";
 
 describe("Integration: checkout session persistence then webhook update", () => {
   let testVariantId: string;
@@ -132,5 +136,71 @@ describe("Integration: checkout session persistence then webhook update", () => 
       .from(inventoryLevels)
       .where(eq(inventoryLevels.variantId, testVariantId));
     expect(stock?.reservedStock).toBe(0);
+  });
+
+  it("creates a fresh order after a definitive failure cancels the attempt", async () => {
+    const cartId = await cartService.getOrCreateGuestCart(`checkout_retry_${Date.now()}`);
+    await cartService.addItem(cartId, { variantId: testVariantId, quantity: 1 });
+
+    const cart = await cartService.getCart(cartId);
+    if (!cart || cart.items.length === 0) {
+      throw new Error("Failed to prepare retry cart");
+    }
+
+    const baseKey = stableCheckoutIdempotencyKey(
+      cartId,
+      cart.items.map((item) => ({ id: item.id, quantity: item.quantity }))
+    );
+
+    const checkoutInput = {
+      cartId,
+      guestEmail: "checkout-retry@commerce.local",
+      shippingAddress: {
+        fullName: "Checkout Retry",
+        line1: "123 Main St",
+        city: "Austin",
+        state: "TX",
+        postalCode: "78701",
+        country: "US",
+      },
+      billingAddress: {
+        fullName: "Checkout Retry",
+        line1: "123 Main St",
+        city: "Austin",
+        state: "TX",
+        postalCode: "78701",
+        country: "US",
+      },
+      clearCart: false,
+    };
+
+    const first = await orderService.checkout({
+      ...checkoutInput,
+      idempotencyKey: baseKey,
+    });
+    expect(first.status).toBe("pending_payment");
+
+    // Deferred clearing keeps the same cart retryable after a cancel.
+    const cartAfterOrder = await cartService.getCart(cartId);
+    expect(cartAfterOrder?.items).toHaveLength(1);
+
+    const cancelled = await orderService.cancelPendingOrderAndReleaseStock(first.id);
+    expect(cancelled).toBe(true);
+
+    const second = await orderService.checkout({
+      ...checkoutInput,
+      idempotencyKey: nextOrderAttemptKey(baseKey, first.id),
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(second.status).toBe("pending_payment");
+
+    const latest = await orderService.getLatestOrderByIdempotencyPrefix(baseKey);
+    expect(latest?.id).toBe(second.id);
+
+    const [stock] = await db
+      .select()
+      .from(inventoryLevels)
+      .where(eq(inventoryLevels.variantId, testVariantId));
+    expect(stock?.reservedStock).toBe(1);
   });
 });

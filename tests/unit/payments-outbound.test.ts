@@ -11,9 +11,11 @@ import {
   type PaymentOrderInput,
 } from "../../src/modules/payments/types";
 import {
-  assertProviderConfigured,
   CheckoutPaymentError,
+  nextOrderAttemptKey,
   paymentFailureDisposition,
+  planCheckoutReplay,
+  providerIdempotencyKey,
   stableCheckoutIdempotencyKey,
 } from "../../src/modules/payments/checkout";
 
@@ -301,19 +303,40 @@ describe("Outbound payment session creation", () => {
 });
 
 describe("Checkout payment guards", () => {
-  it("fails before mutation when the selected provider is not configured", () => {
-    expect(() => assertProviderConfigured("stripe", false)).toThrowError(
-      CheckoutPaymentError
-    );
+  it("maps the not-configured state to a catalog key without throwing", () => {
+    const error = new CheckoutPaymentError("payment_not_configured", "stripe");
 
-    try {
-      assertProviderConfigured("stripe", false);
-    } catch (error) {
-      expect(error).toMatchObject({
-        code: "payment_not_configured",
-        messageKey: "Checkout.paymentNotConfigured",
-      });
-    }
+    expect(error).toMatchObject({
+      code: "payment_not_configured",
+      messageKey: "Checkout.paymentNotConfigured",
+      retryable: false,
+    });
+  });
+
+  it("treats a cancelled replay as a failed attempt, not a settled checkout", () => {
+    expect(planCheckoutReplay("cancelled")).toBe("retry_new_order");
+    expect(planCheckoutReplay("pending_payment")).toBe("create_session");
+    expect(planCheckoutReplay("paid")).toBe("settled");
+    expect(planCheckoutReplay("refunded")).toBe("settled");
+  });
+
+  it("derives a fresh, bounded order key for a cancelled attempt", () => {
+    const base = stableCheckoutIdempotencyKey("cart-1", [
+      { id: "item-a", quantity: 1 },
+    ]);
+    const first = nextOrderAttemptKey(base, "order-1");
+    const second = nextOrderAttemptKey(base, "order-2");
+
+    expect(first).toBe(`${base}_r_order-1`);
+    expect(first).not.toBe(second);
+    expect(first.length).toBeLessThanOrEqual(255);
+  });
+
+  it("scopes provider idempotency per order", () => {
+    expect(providerIdempotencyKey("order-1")).toBe("checkout_order-1");
+    expect(providerIdempotencyKey("order-1")).not.toBe(
+      providerIdempotencyKey("order-2")
+    );
   });
 
   it("keeps ambiguous failures pending and cancels definitive failures", () => {

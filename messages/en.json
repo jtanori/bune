@@ -15,7 +15,23 @@
     "footerShop": "Shop",
     "footerCompany": "Company",
     "footerLegal": "Legal & Privacy",
-    "manageCookies": "Manage Cookie Preferences"
+    "manageCookies": "Manage Cookie Preferences",
+    "footerTagline": "Production-ready modular e-commerce",
+    "footerCopyright": "© {year} {brand}. All rights reserved.",
+    "footerLinks": {
+      "allProducts": "All Products",
+      "apparel": "Apparel",
+      "digitalGoods": "Digital Goods",
+      "myAccount": "My Account",
+      "shoppingCart": "Shopping Cart",
+      "aboutUs": "About Us",
+      "contactUs": "Contact Us",
+      "faq": "FAQ",
+      "shippingReturns": "Shipping & Returns",
+      "termsOfService": "Terms of Service",
+      "privacyPolicy": "Privacy Policy",
+      "cookiePolicy": "Cookie Policy"
+    }
   },
   "Home": {
     "heroBadge": "Production-Grade Modular Commerce",
@@ -102,7 +118,10 @@
     "state": "State / Province",
     "postalCode": "Postal Code",
     "country": "Country",
-    "placeOrder": "Place Order"
+    "placeOrder": "Place Order",
+    "paymentNotConfigured": "Online payment is not configured for this store. Your order has been recorded.",
+    "paymentFailed": "We couldn't start the payment. Your order was cancelled and no charge was made.",
+    "paymentPending": "We couldn't confirm the payment yet. Your order is pending; please try again or wait for confirmation."
   },
   "Admin": {
     "title": "Store Administration",

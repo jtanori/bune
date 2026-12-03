@@ -43,6 +43,10 @@ export class CheckoutPaymentError extends Error {
 /**
  * Stable across retries for the same cart contents. Changing a line quantity or
  * adding/removing an item intentionally produces a new key and a new order.
+ *
+ * This key identifies one checkout *attempt*. It is deliberately not reused as
+ * the provider idempotency key: a definitive failure needs a fresh attempt,
+ * while an ambiguous failure must keep reusing the same provider session.
  */
 export function stableCheckoutIdempotencyKey(
   cartId: string,
@@ -55,12 +59,37 @@ export function stableCheckoutIdempotencyKey(
   return `checkout_${createHash("sha256").update(`${cartId}|${state}`).digest("hex")}`;
 }
 
-/** Fails before order creation/reservation when the chosen provider has no key. */
-export function assertProviderConfigured(
-  provider: PaymentProviderName,
-  configured: boolean
-): void {
-  if (!configured) throw new CheckoutPaymentError("payment_not_configured", provider);
+/**
+ * Provider idempotency is scoped per order, so retrying a `pending_payment`
+ * order reuses its original Stripe session/Conekta order. A fresh order after a
+ * definitive failure gets a fresh provider key.
+ */
+export function providerIdempotencyKey(orderId: string): string {
+  return `checkout_${orderId}`;
+}
+
+/**
+ * Derives the next order attempt key after a cancelled order. Keying off the
+ * cancelled order id keeps concurrent retries idempotent: both derive the same
+ * next key and the UNIQUE `orders.idempotency_key` constraint picks a winner.
+ */
+export function nextOrderAttemptKey(baseKey: string, cancelledOrderId: string): string {
+  return `${baseKey}_r_${cancelledOrderId}`;
+}
+
+export type CheckoutReplayAction =
+  | "settled"
+  | "create_session"
+  | "retry_new_order";
+
+/**
+ * A cancelled order is a failed checkout attempt, not a settled one. It must not
+ * be replayed forever: clearing the cart and retrying should create a new order.
+ */
+export function planCheckoutReplay(status: string): CheckoutReplayAction {
+  if (status === "cancelled") return "retry_new_order";
+  if (status === "pending_payment") return "create_session";
+  return "settled";
 }
 
 export type PaymentFailureDisposition = "cancel_and_release" | "keep_pending";
