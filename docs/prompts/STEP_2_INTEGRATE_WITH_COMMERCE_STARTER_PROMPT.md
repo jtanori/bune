@@ -10,13 +10,15 @@ INSTRUCTIONS:
 1. Validate the custom screens pack:
    npm run screens:import -- ./commerce-screens/index.ts
 
-2. Register the custom screens pack in the application startup / provider tree:
-   In `src/app/[locale]/layout.tsx` (or an initialization client module):
+2. Register the screens pack server-side (a layout/server module that runs in the Next process).
+   Registration in a Playwright spec will NOT mutate the server's in-memory registry.
    import { registerCommerceScreensPack } from "@/themes";
    import screensPack from "../../../commerce-screens";
    registerCommerceScreensPack(screensPack);
+   Rendering requires the `<CommerceScreen>` shell (ISS-104); until it lands registration has no visible effect.
 
 3. Verify that:
-   - The Storefront routes (`/[locale]`, `/[locale]/catalog`, `/[locale]/products/[slug]`, `/[locale]/checkout`) render your custom screens with the Commerce Starter engine powering state, cart, auth, booking, and checkout.
+   - Once ISS-104 is merged, the Storefront routes render your custom screens with the Commerce Starter
+     engine powering state, cart, auth, booking, and checkout.
    - The verification suite passes: `bash scripts/verify.sh`
 ~~~

@@ -21,15 +21,20 @@ INSTRUCTIONS:
        name: "<project-name>-screens",
        version: "1.0.0",
        description: "Tailored commerce screens for this project",
-       screens: { LandingScreen, CatalogScreen, ProductDetailScreen, CheckoutScreen, OrderConfirmationScreen }
+       screens: { LandingScreen, CatalogScreen, ProductDetailScreen, CheckoutScreen,
+                OrderConfirmationScreen, AboutScreen, ContactScreen, FaqScreen, TermsScreen, PrivacyScreen }
      }
 
-3. Ensure every screen component accepts props conforming to the contracts in `CommerceScreenPropsMap`:
+3. Screen names and props must match `CommerceScreenName` / `CommerceScreenPropsMap` in
+   `src/themes/screen-contracts.ts`. Current contracts include:
    - LandingScreenProps: { locale, heroBadge, featuredProducts, categories }
    - CatalogScreenProps: { locale, products, searchQuery, selectedCategory, totalCount }
    - ProductDetailScreenProps: { locale, product }
    - CheckoutScreenProps: { locale, items, subtotalInCents, currency, stripePublicKey, conektaPublicKey }
-   - OrderConfirmationScreenProps: { locale, orderNumber, totalInCents, currency, status, items }
+   - OrderConfirmationScreenProps: { locale, orderNumber, status, items, totals }
+   - About/Contact/Faq/Terms/Privacy screens use InstitutionalPageScreenProps (locale, title, sections)
+
+Note: rendering these screens requires `<CommerceScreen>` wiring (ISS-104); Step 1 only produces the pack.
 
 Do not implement payment gateway backend logic; focus on pixel-perfect presentation and clean component contracts ready for Step 2 integration.
 ~~~

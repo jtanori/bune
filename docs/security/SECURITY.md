@@ -1,0 +1,57 @@
+# Security Posture
+
+Scope: authentication, authorization, input validation, payments, background endpoints, secrets handling.
+Evidence lives in the referenced modules and their tests; this document records controls and known risks.
+
+## Authentication and sessions
+
+- scrypt password hashing (`scrypt:salt:key`, 16-byte salt, 64-byte key), timing-safe comparison,
+  legacy 2-part hash compatibility in `identity/auth-session.ts`.
+- Session cookie `commerce_session_user`: `httpOnly`, `sameSite=lax`, 7-day expiry. `getCurrentUser()`
+  re-validates the user id against PostgreSQL and rejects inactive users.
+- **Known risk:** the admin layout trusts the role in the cookie JSON without a database re-check.
+  A forged cookie cannot pass `getCurrentUser`, but it can satisfy the layout guard. Mitigation to track:
+  sign the cookie (HMAC) or call `getCurrentUser()` in the admin layout.
+
+## MFA
+
+- TOTP (RFC 6238, 30s step, 6 digits) with +/-1 step drift tolerance and constant-time comparison.
+- Enforced in `loginAction` when `users.mfa_enabled` is true.
+- No replay cache: a code remains valid for its whole window (~90s with drift).
+- No forced enrolment for privileged roles yet.
+
+## Authorization (RBAC)
+
+- Explicit capability matrix per role (`modules/auth/permissions.ts`); server actions call `assertCan`.
+- Collaborators receive **operational-only** data scoped to assigned orders/bookings; no financial totals.
+- Admin routes are guarded by `src/app/[locale]/admin/layout.tsx`.
+
+## Input validation
+
+- Zod schemas for checkout, product creation, cart input, and AI job payloads.
+- Integer minor units for all money; no floating-point currency math.
+
+## Payments
+
+- Stripe and Conekta webhooks verified with HMAC-SHA256 over the raw body.
+- Replay protection ledger `processed_webhook_events(unique provider,event_id)`.
+- **Known risk:** webhook secret defaults exist for development; production must set
+  `STRIPE_WEBHOOK_SECRET` / `CONEKYA_WEBHOOK_SECRET` (fail-closed guard is recommended when unset).
+- Checkout currently creates `pending_payment` orders; outbound intents are pending ISS-105.
+
+## Background endpoints
+
+- `/api/jobs/process` requires `Authorization: Bearer $CRON_SECRET` and returns **503 in production**
+  when the secret is unset (fail closed). It performs booking expiry/reminders and queue draining.
+
+## Storage
+
+- Presigned download URLs (default 1h TTL) via `@aws-sdk/s3-request-presigner`; the storage client never
+  exposes credentials to the browser. Local MinIO credentials are development-only.
+
+## Secrets and logging
+
+- `.env.local` is gitignored; `.env.example` documents required variables with empty values.
+- LLM fallback warnings log `{provider, model, baseUrl, reason}` and never the API key.
+- Dependency audit baseline (12 findings: 7 moderate, 3 high, 2 critical) is recorded in
+  `docs/planning/BASELINE.md`; remediation is tracked, not silently ignored.

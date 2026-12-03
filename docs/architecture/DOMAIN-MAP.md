@@ -1,16 +1,25 @@
 # Domain Map & Responsibilities
 
-| Domain | Primary Responsibilities | External Dependencies | Public Operations Exposed |
+Implemented modules live under `src/modules/`; empty scaffolding directories are not listed (see ARCHITECTURE.md §1).
+
+| Domain | Responsibilities | Key files | Public surface |
 |---|---|---|---|
-| **Identity & Auth** | Registration, login, sessions, password recovery, MFA | Database, Email Adapter | `authenticate()`, `getSession()`, `verifyMFA()` |
-| **Authorization** | Role checks (`customer`, `admin`), permission policies | Identity | `requireRole()`, `assertPermission()` |
-| **Catalog** | Category-agnostic products, variants, SKUs, attributes | Storage Adapter, DB | `getProductBySlug()`, `listProducts()`, `search()` |
-| **Pricing** | Integer currency calculation, tax, shipping, discounts | None (Pure domain) | `calculateCartTotals()`, `formatMoney()` |
-| **Inventory** | Stock levels, reservation, concurrency-safe decrements | Database (Locks) | `checkAvailability()`, `decrementStock()` |
-| **Cart** | Guest cart cookies, user cart DB persistence, cart merging | Pricing, Inventory | `getCart()`, `addItem()`, `mergeCart()` |
-| **Checkout** | Step validation, idempotency check, payment initialization | Cart, Payments, Inventory | `initializeCheckout()`, `completeCheckout()` |
-| **Orders** | Immutable order snapshots, state machine, history | DB, Notifications | `createOrder()`, `getOrder()`, `updateStatus()` |
-| **Payments** | Provider adapters (Stripe, Conekta), webhook validation | External APIs, DB | `createPaymentIntent()`, `handleWebhook()` |
-| **Fulfillment** | Physical tracking dispatch, digital deliverable routing | Orders, Storage | `createFulfillment()`, `dispatchDeliverable()` |
-| **Notifications** | Transactional templates (email/receipts) | Email Adapter | `sendOrderConfirmation()`, `sendAuthEmail()` |
-| **Generated Deliverables** | Optional AI deliverable contracts, async LLM jobs | LLM Provider, Storage | `composePrompt()`, `executeJob()`, `renderOutput()` |
+| **Identity & Auth** | Registration, scrypt credentials, sessions, TOTP MFA | `modules/identity/*`, `modules/auth/service.ts` | `registerUser`, `authenticateUser`, `getCurrentUser` |
+| **Authorization / RBAC** | Capability matrix, action guards, admin layout | `modules/auth/permissions.ts`, `modules/authorization/guards.ts` | `assertCan`, `assertAuthenticated` |
+| **Collaborators** | Profiles, weekly availability, exceptions, assigned-scope order views (no revenue) | `modules/collaborators/service.ts` | `collaboratorService.*` |
+| **Catalog** | Categories, products (physical/digital/booking), variants, images | `modules/catalog/*` | `catalogService.listProducts/getProductBySlug/createProduct/archiveProduct` |
+| **Pricing** | Integer minor units, totals, formatting | `modules/pricing/*` | `calculateOrderTotals`, `formatMoney` |
+| **Inventory** | Stock levels, row-locked reservations, commit/release | `modules/inventory/*` | `inventoryService.reserveStock/commitStock/releaseReservation/adjustStock` |
+| **Cart** | Guest cookie carts, user carts, merging | `modules/cart/*`, `providers/cart-provider.tsx` | `cartService.getCart/addItem/mergeGuestCart` |
+| **Orders & Checkout** | Idempotent checkout, immutable snapshots, order records | `modules/orders/*`, `actions/commerce.ts` | `orderService.checkout/getOrderById/updateOrderStatus` |
+| **Payments** | Stripe/Conekta webhook verification, replay ledger, stock effects (outbound intents pending ISS-105) | `modules/payments/*`, `api/webhooks/*` | `verifyWebhookSignature`, `handleWebhook` |
+| **Booking** | Weekly slots + exceptions, pending holds, expiry, 24h/1h reminders, state machine, Jitsi | `modules/booking/*`, `api/jobs/process` | `reserveSlotForCheckout`, `confirmBookingForOrder`, `processExpiredPendingBookings`, `processUpcomingBookingReminders` |
+| **Jobs** | Durable queue (SKIP LOCKED), retries/backoff, worker registry | `modules/jobs/*` | `jobService.enqueue/acquireNextJob/completeJob/failJob`, `defaultWorker` |
+| **Email** | Mailpit HTTP / Resend adapters, order + booking templates | `modules/email/*`, `modules/booking/email.ts` | `emailService.send`, `sendBookingEmail` |
+| **Storage** | S3/MinIO upload, presigned download, object info | `modules/storage/*` | `storageService.uploadFile/getSignedDownloadUrl/getObjectInfo` |
+| **AI Deliverables** | Generic LLM config, structured output + deterministic fallback, PDF render, async job | `modules/ai-deliverables/*` | `getLlmConfig`, `aiDeliverablesService.enqueueGenerationJob/processGenerationJob` |
+| **Themes / Slots / Screens** | Presets + CSS variables, slot/screen registries, pack loader, importers | `themes/*`, `scripts/import-*.ts` | `ThemeProvider`, `getSlotComponent`, `registerCommerceScreensPack` |
+| **i18n** | Locale routing, catalogs, parity + key scanner | `src/i18n/*`, `messages/*.json`, `tests/unit/i18n*` | `getMessages`, `routing` |
+
+Cross-cutting: `infrastructure/db` (schema/client/migrations), `config/store.config.ts`,
+`app/api/{health,ready}`.

@@ -12,7 +12,10 @@ Extract and produce a self-contained ThemePack object compatible with Commerce S
    - `name`: string identifier
    - `version`: "1.0.0"
    - `preset`: ThemePreset with tokens
-   - `slots`: (Optional) Custom React components for 'hero', 'product-card', 'navbar', 'footer'.
+   - `slots`: (Optional) React components keyed by `StorefrontSlotName`: PromoBar, Header, Footer,
+     HeroSection, FeaturedGrid, FeaturedCategories, TrustStrip, BrandStory, FaqPreview, NewsletterSection,
+     ProductCard, PdpMediaGallery, BookingSlotPicker. Prop contracts live in `@/themes/slot-contracts`.
 
-Ensure all components adhere to the contracts defined in `@/themes/slot-contracts`.
+Ensure all components adhere to `@/themes/slot-contracts`. A preset must supply `light`/`dark` token sets,
+`typography`, `shape` and `layout` (see `ThemePreset`); a flat `tokens` bag is accepted for imported packs.
 ~~~
