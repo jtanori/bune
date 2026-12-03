@@ -5,8 +5,9 @@ Sources: `modules/payments/{stripe,conekta,service,checkout}.ts`, `app/actions/c
 
 ## What is implemented
 
-- HMAC-SHA256 signature generation/verification for Stripe and Conekta (webhook secrets from env,
-  development defaults only when unset).
+- HMAC-SHA256 signature generation/verification for Stripe and Conekta (webhook secrets from env;
+  Conekta resolves `CONEKTA_WEBHOOK_SECRET` first with `CONEKTA_SECRET_KEY` as a legacy fallback,
+  development defaults only when neither is set — ISS-122).
 - Replay protection: each `(provider, event_id)` is recorded once in `processed_webhook_events`;
   duplicates are ignored.
 - On successful payment: order status update, `payments` row update, inventory commit.

@@ -69,6 +69,11 @@ reverse, per an explicit decision), align `.env.example`/`ci.yml`/docs in the sa
 and add a production-parity verification case. Must be filed as a dedicated issue — the
 Arena sandbox token lacks GitHub issues permission to file it.
 
+**Update 2026-12-03**: filed as **ISS-122**
+(`docs/planning/issues/ISS-122-conekta-webhook-secret-env-mismatch.md`); the recommended
+fix is implemented there (adapter line refs have since moved to `conekta.ts:44,63` after
+PR #23, then to `resolveWebhookSecret()`). GitHub issue filing still pending (maintainer).
+
 ## Scope & Implementation Plan
 
 1. **Confirm the repro on a Docker-capable host** (not reproducible in the filing sandbox — no

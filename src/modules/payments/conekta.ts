@@ -21,6 +21,22 @@ interface ConektaOrderResponse {
   checkout?: { url?: string | null } | null;
 }
 
+/**
+ * Resolves the Conekta webhook verification secret (ISS-122).
+ *
+ * Precedence: the documented `CONEKTA_WEBHOOK_SECRET` (the variable named by
+ * `.env.example` and CI) wins; `CONEKTA_SECRET_KEY` remains a legacy fallback
+ * for existing deployments; the dev-only default applies only when neither is
+ * set. Evaluated at call time so tests can stub the environment per case.
+ */
+function resolveWebhookSecret(): string {
+  return (
+    process.env.CONEKTA_WEBHOOK_SECRET?.trim() ||
+    process.env.CONEKTA_SECRET_KEY?.trim() ||
+    "key_default_dev_secret"
+  );
+}
+
 export class ConektaAdapter implements PaymentProviderAdapter {
   readonly name = "conekta" as const;
 
@@ -41,7 +57,7 @@ export class ConektaAdapter implements PaymentProviderAdapter {
   verifyWebhookSignature(
     rawBody: string,
     signatureHeader: string,
-    secret = process.env.CONEKTA_SECRET_KEY || "key_default_dev_secret"
+    secret = resolveWebhookSecret()
   ): boolean {
     if (!signatureHeader || !rawBody) return false;
 
@@ -60,7 +76,7 @@ export class ConektaAdapter implements PaymentProviderAdapter {
   parseWebhookEvent(
     rawBody: string,
     signatureHeader: string,
-    secret = process.env.CONEKTA_SECRET_KEY || "key_default_dev_secret"
+    secret = resolveWebhookSecret()
   ): ParsedWebhookEvent {
     if (!this.verifyWebhookSignature(rawBody, signatureHeader, secret)) {
       throw new Error("Invalid Conekta webhook signature");

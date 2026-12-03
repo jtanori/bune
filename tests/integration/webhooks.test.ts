@@ -18,10 +18,10 @@ describe("Integration: Live Webhook HTTP Route Handlers", () => {
   // Stripe fixture with a signature mismatch (400 vs 200) while local dev —
   // where the vars are unset — fell back to the same dev defaults the
   // fixtures use. Stubbing here makes both tests deterministic in every
-  // environment. Note: conekta.ts reads CONEKTA_SECRET_KEY while
-  // .env.example/ci.yml document CONEKTA_WEBHOOK_SECRET (nothing in src/
-  // reads the latter today); both are stubbed so this file stays hermetic
-  // regardless of which name the adapter settles on.
+  // environment. Note (ISS-122): conekta.ts now resolves CONEKTA_WEBHOOK_SECRET
+  // first with CONEKTA_SECRET_KEY as a legacy fallback; both remain stubbed to
+  // the same fixture value so this file stays hermetic regardless of which
+  // name resolves. (Comment-only update; stubs and assertions unchanged.)
   const STRIPE_FIXTURE_SECRET = "whsec_default_dev_secret";
   const CONEKTA_FIXTURE_SECRET = "key_default_dev_secret";
 

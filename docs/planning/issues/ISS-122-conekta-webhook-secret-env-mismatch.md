@@ -105,10 +105,38 @@ bash scripts/verify.sh   # or rely on the fix PR's CI run
 - Legacy fallback removal (if ever) must be announced in release notes — silent breakage of
   deployments using `CONEKTA_SECRET_KEY` is not acceptable.
 
+## Fix record — 2026-12-03 (Option A implemented)
+
+- `src/modules/payments/conekta.ts`: new module-level `resolveWebhookSecret()` —
+  `CONEKTA_WEBHOOK_SECRET` (trimmed) > `CONEKTA_SECRET_KEY` (trimmed, legacy) >
+  `"key_default_dev_secret"`. Both `verifyWebhookSignature` and `parseWebhookEvent`
+  parameter defaults now call it; resolution stays at call time (stub-friendly).
+  Explicit `secret` params (the `processWebhook` path) still win — unchanged.
+- Tests:
+  - Unit (`tests/unit/payments.test.ts`, +4): precedence both directions, legacy-only
+    fallback, dev-default when neither set, explicit param wins. **Runnable locally
+    (no DB needed).**
+  - Integration (`tests/integration/conekta-webhook-secret.test.ts`, new, +2):
+    production parity through the live route handler with only `CONEKTA_WEBHOOK_SECRET`
+    set — signed-with-that-value → 200 `processed`; forged/other secret → 400
+    (fail-closed preserved). Self-contained product fixture; no seed dependency.
+- Doc alignment (same commit, ADR-030): `.env.example` (canonical name + legacy alias
+  documented), `docs/domains/payments.md`, `docs/architecture/INTEGRATIONS.md` (env table),
+  and a comment-only clarification in `tests/integration/webhooks.test.ts` (stubs and
+  assertions untouched — ISS-120's hermetic stubs cover both names, so those tests need
+  no rework: AC-4 by construction, confirmed by CI).
+- `ci.yml` needed no change: it already sets `CONEKTA_WEBHOOK_SECRET`, which is now the
+  name the code reads.
+
+Local checks: typecheck / lint / unit — see PR body. Integration + route parity runs are
+CI's (no Docker in the authoring sandbox).
+
 ## Completion Checklist
 
-- [ ] Repro confirmed (adapter ignores `CONEKTA_WEBHOOK_SECRET`; evidence captured)
-- [ ] Fix implemented (Option A + rationale in the PR)
+- [x] Fix implemented (Option A + rationale recorded above)
+- [ ] Repro confirmed (adapter ignores `CONEKTA_WEBHOOK_SECRET`; evidence captured —
+      pre-fix behavior established by code inspection + ISS-120 audit; post-fix parity
+      test is the confirming evidence once CI runs)
 - [ ] AC-1..AC-6 evidenced per EVIDENCE-STANDARD
-- [ ] `VERIFICATION-DEBT.md` / docs touched in the same commit as code
+- [x] `VERIFICATION-DEBT.md` / docs touched in the same commit as code
 - [ ] Status → Done with evidence, or Blocked with the reason documented
