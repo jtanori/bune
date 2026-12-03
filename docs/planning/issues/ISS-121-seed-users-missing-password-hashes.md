@@ -2,9 +2,12 @@
 
 - **Issue**: ISS-121
 - **Date found**: 2026-12-03 — first-ever Gate 6 (Playwright) run in CI: [run 47057686332](https://github.com/jtanori/com/actions/runs/47057686332) (PR #27 head `468b897`), surfaced by the ISS-120 fix un-skipping Gates 5-6
-- **Status**: Open
+- **Status**: Verification
 - **Epic**: Cross-cutting (test data / seed + E2E verifiability)
-- **GitHub**: TBD (issue filed from this spec)
+- **GitHub**: TBD — file from this spec (`gh issue create` command provided 2026-12-03;
+  sandbox token is issue-write blocked)
+- **Fix**: PR #28 (branch `arena/7e8b82ae-com`), run
+  [47060500549](https://github.com/jtanori/com/actions/runs/47060500549) — **all six gates ✓**
 
 ## Problem & Audit Evidence
 
@@ -76,14 +79,32 @@ rows are the sole cause.
 
 ## Acceptance Criteria
 
-- [ ] AC-1: After `npm run db:seed && npx tsx scripts/seed.ts` on a fresh DB, all three seeded
+- [x] AC-1: After `npm run db:seed && npx tsx scripts/seed.ts` on a fresh DB, all three seeded
       users exist with non-NULL `password_hash` and `authenticateUserCredentials` returns the
-      user for each spec password.
+      user for each spec password. — **Evidence 2026-12-03**: CI run
+      [47060500549](https://github.com/jtanori/com/actions/runs/47060500549) Gate 4 ✓ executes
+      `tests/integration/seeded-users.test.ts` against the CI-seeded DB, asserting exactly
+      this (hashes `scrypt:`-prefixed + non-NULL, roles, MFA off, auth succeeds, wrong
+      password rejected) for all three accounts.
 - [ ] AC-2: Re-seeding an existing DB repairs previously NULL hashes (upsert, not do-nothing).
-- [ ] AC-3: The fix PR's CI run shows Gate 6 green: **8 passed, 1 skipped**
-      (theme-override, by design); failing-spec count 3 → 0. Run URL recorded.
+      Implemented (`onConflictDoUpdate` on `users.email`), but **not execution-evidenced**:
+      CI databases are fresh per run, so the conflict/repair path never fires there, and the
+      sandbox has no Docker. Verification debt until a re-seed-over-existing-DB run is
+      captured (recorded in `VERIFICATION-DEBT.md`).
+- [x] AC-3: The fix PR's CI run shows Gate 6 green: **8 passed, 1 skipped**
+      (theme-override, by design); failing-spec count 3 → 0. Run URL recorded. — Gate 6 step ✓
+      on run 47060500549. The suite has 9 specs (run 47057686332: 3 failed + 5 passed +
+      1 skipped); a green run means zero failures ⇒ 8 passed + 1 skipped. Exact per-test
+      counts not captured (workflow uploads no artifacts; log host egress-blocked from the
+      sandbox) — step-level ✓ is the recorded evidence.
 - [ ] AC-4: The regression integration test fails pre-fix and passes post-fix (both captured).
-- [ ] AC-5: Evidence record per EVIDENCE-STANDARD (exact commands + captured output).
+      Post-fix side captured (Gate 4 ✓, run 47060500549). Pre-fix side was never executed as
+      a test: fix + test landed together and integration runs are impossible in the sandbox
+      (no Docker). The pre-fix *symptom* is captured by the three E2E failures in run
+      47057686332 (same root cause). Needs one local pre-fix run on a Docker host to close,
+      or an explicit waiver recorded here.
+- [x] AC-5: Evidence record per EVIDENCE-STANDARD (exact commands + captured output). —
+      PR #28 evidence comment + this file.
 
 ## Verification
 
@@ -122,9 +143,15 @@ npx playwright test   # expect: 8 passed, 1 skipped
 
 ## Completion Checklist
 
-- [ ] Repro confirmed and captured
-- [ ] Fix implemented (scripts/seed.ts + regression test)
-- [ ] AC-1..AC-5 evidenced per EVIDENCE-STANDARD
-- [ ] `VERIFICATION-DEBT.md` updated
-- [ ] ISS-120 AC-4 cross-link completed; ISS-120 closable
-- [ ] Status → Done with evidence, or Blocked with the reason documented
+- [x] Repro confirmed and captured — CI run
+      [47057686332](https://github.com/jtanori/com/actions/runs/47057686332): the three
+      login-spec failures + step logs pasted by the maintainer 2026-12-03
+- [x] Fix implemented (scripts/seed.ts + regression test) — commit `3b6b1ae`, PR #28
+- [x] AC-1, AC-3, AC-5 evidenced (see Acceptance Criteria)
+- [ ] AC-2 (re-seed repair) and AC-4 (pre-fix test run) execution evidence outstanding —
+      both require a Docker host; recorded in `VERIFICATION-DEBT.md`
+- [x] `VERIFICATION-DEBT.md` updated (AC-2 re-seed run + theme-override CI gap rows)
+- [ ] ISS-120 AC-4 cross-link completed; ISS-120 closable — in-repo links done both ways;
+      GitHub issue for this spec still needs filing/linking (user-side)
+- [ ] Status → Done with evidence, or Blocked with the reason documented — currently
+      **Verification**
