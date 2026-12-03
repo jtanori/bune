@@ -1,6 +1,6 @@
 # ISS-101: Enforce TOTP MFA verification during sign-in
 
-- **Status**: In progress
+- **Status**: Done
 - **Epic**: `EPIC-010`
 - **Priority**: P1 (Critical)
 - **Labels**: `security`, `auth`, `hardening`
@@ -19,10 +19,15 @@
 3. Add integration tests in `tests/integration/auth-mfa.test.ts`.
 
 ## Acceptance Criteria
-- [ ] A user with `mfaEnabled = false` can sign in with email + password as before.
-- [ ] A user with `mfaEnabled = true` and a valid `mfaSecret` is rejected if they sign in without a valid TOTP code.
-- [ ] A user with `mfaEnabled = true` succeeds when providing a valid current TOTP code generated from `user.mfaSecret`.
-- [ ] Integration test suite `tests/integration/auth-mfa.test.ts` passes against live PostgreSQL.
+- [x] A user with `mfaEnabled = false` can sign in with email + password as before.
+      — `auth-mfa.test.ts` AC1 test; Gate 4 ✓ run 47062942666.
+- [x] A user with `mfaEnabled = true` and a valid `mfaSecret` is rejected if they sign in without a valid TOTP code.
+      — AC2 tests (no code / out-of-window code / missing-secret fail-closed); Gate 4 ✓ run 47062942666.
+- [x] A user with `mfaEnabled = true` succeeds when providing a valid current TOTP code generated from `user.mfaSecret`.
+      — AC3 test with real `generateTOTPCode`; Gate 4 ✓ run 47062942666.
+- [x] Integration test suite `tests/integration/auth-mfa.test.ts` passes against live PostgreSQL.
+      — CI run [47062942666](https://github.com/jtanori/com/actions/runs/47062942666),
+      Gate 4 ✓ (suite executed post-seed; 5 tests).
 
 ## Verification
 ~~~bash
@@ -60,3 +65,24 @@ Remaining work (blocks Done):
 
 Note: per VERIFICATION-STANDARD §2, auth flows require real-infrastructure evidence — unit
 tests alone cannot close this issue.
+
+## Resolution — 2026-12-03 (PR #30, closed)
+
+Both remaining items are done:
+
+1. **Suite authored**: `tests/integration/auth-mfa.test.ts` — 5 tests covering AC1-AC3:
+   MFA-disabled email+password sign-in (session cookie issued + validated via
+   `getUserForSessionToken`); MFA-enabled rejection without a code, with an out-of-window
+   (±1 step, `generateTOTPCodeAtStep(secret, -2)`) code, and fail-closed when enabled
+   without a secret (each asserting `error=invalid_totp`, zero session rows, no cookie);
+   MFA-enabled success with a real current `generateTOTPCode`.
+   Real infrastructure throughout — Postgres, scrypt, RFC 6238 module, the actual
+   `loginAction`, the actual `redirect()` throw (digest format probed empirically). The
+   only mock is `next/headers`' cookie sink (no request scope when invoking a server
+   action directly from vitest); it replaces plumbing, not behavior.
+2. **Executed on live PostgreSQL via CI** (no Docker in the authoring sandbox):
+   CI run [47062942666](https://github.com/jtanori/com/actions/runs/47062942666)
+   (PR #30 head `93e397d`) — **Gate 4 "Live Integration Tests" ✓** (runs the seeded-DB
+   integration suite including this file); all six gates ✓, first attempt.
+
+AC-1..AC-4 all evidenced → Status **Done**.

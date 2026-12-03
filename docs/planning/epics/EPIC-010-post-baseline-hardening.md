@@ -8,9 +8,10 @@
 Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseline Reality Audit (`Auth/MFA`, `Booking Lifecycle Jobs`, `Booking Emails`, `Theme Slot/Screen Wiring`, `Outbound Payment Intents`, and `Test Harness Hardening`) to `FINISHED` status with full automated test evidence.
 
 ## Child Issues
-- [ ] `ISS-101`: Enforce TOTP MFA verification during sign-in — audit 2026-12-03: implementation
-  + login UI verified on disk, but AC-4's `tests/integration/auth-mfa.test.ts` was never
-  authored. Was prematurely checked; see issue file.
+- [x] `ISS-101`: Enforce TOTP MFA verification during sign-in — 2026-12-03: AC-4 suite
+  authored (`tests/integration/auth-mfa.test.ts`, 5 tests, PR #30) and green against live
+  PostgreSQL on CI run 47062942666 (all six gates ✓). Was prematurely checked once before;
+  now genuinely closed — see issue file's Resolution section.
 - [ ] `ISS-102`: Schedule & wire booking lifecycle background jobs (slot expiry & reminders) —
   audit 2026-12-03: delivered via ISS-110's sweep design; AC-2 assertion gap; integration
   re-run pending. Was prematurely checked; see issue file.
