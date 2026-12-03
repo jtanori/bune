@@ -69,6 +69,17 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Transactional Contract:**
   - Submits cart items to `checkoutAction(formData)`.
   - If cart contains a `booking` item (`bookingSlotStart`, `bookingSlotEnd`), `reserveSlotForCheckout` acquires a `SELECT ... FOR UPDATE` row lock on the specialist profile, verifies zero overlap, creates the `confirmed` booking with Jitsi video/voice URLs, and sends a confirmation email via Mailpit SMTP.
+- **Payment Navigation Contract (ISS-105):** `checkoutAction` results and thrown
+  `CheckoutPaymentError`s resolve through `planCheckoutNavigation`
+  (`src/modules/payments/checkout.ts`). A created provider session redirects the buyer to the
+  provider `redirectUrl` (Stripe/Conekta hosted page). `payment_failed` / `payment_pending`
+  re-render `/checkout?payment=<code>` with the translated `Checkout.paymentFailed` /
+  `Checkout.paymentPending` banner (allowlisted codes only; the cart survives a failed attempt so
+  the buyer can retry). The unconfigured deterministic flow lands on
+  `/orders/<n>?placed=1&payment=payment_not_configured`, where the order page renders the
+  `Checkout.paymentNotConfigured` notice. A `session_created` result without a `redirectUrl`
+  routes to the order page *without* `placed=1` — an order that could not be sent for payment is
+  never presented as placed.
 
 ### 3.5 Institutional & Legal Pages
 All 7 institutional routes share a clean editorial layout under `Pages` i18n namespace:

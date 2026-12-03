@@ -5,12 +5,28 @@ import { cartService } from "@/modules/cart/service";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import { checkoutAction } from "@/app/actions/commerce";
+import {
+  CHECKOUT_FAILURE_TRANSLATION_KEYS,
+  planCheckoutNavigation,
+  type CheckoutPaymentErrorCode,
+} from "@/modules/payments/checkout";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toCheckoutScreenProps } from "@/themes/screen-props";
 
 export const dynamic = "force-dynamic";
 
-export default async function CheckoutPage() {
+/** `?payment=` values the page renders a banner for (allowlist — anything else is ignored). */
+const PAYMENT_ERROR_CODES: readonly CheckoutPaymentErrorCode[] = [
+  "payment_not_configured",
+  "payment_failed",
+  "payment_pending",
+];
+
+interface CheckoutPageProps {
+  searchParams: Promise<{ payment?: string }>;
+}
+
+export default async function CheckoutPage({ searchParams }: CheckoutPageProps) {
   const t = await getTranslations("Checkout");
   const locale = await getLocale();
   const cookieStore = await cookies();
@@ -22,15 +38,59 @@ export default async function CheckoutPage() {
     redirect("/cart");
   }
 
+  const { payment } = await searchParams;
+  const paymentError = PAYMENT_ERROR_CODES.includes(payment as CheckoutPaymentErrorCode)
+    ? (payment as CheckoutPaymentErrorCode)
+    : null;
+
   async function handleCheckout(formData: FormData) {
     "use server";
-    const res = await checkoutAction(formData);
-    redirect(`/orders/${res.orderNumber}?placed=1`);
+    // Capture both outcomes instead of try/catch: `redirect()` throws a control-
+    // flow error that must never be mistaken for a checkout failure, and the
+    // decision itself lives in the pure, unit-tested planner.
+    const outcome = await checkoutAction(formData).then(
+      (result) => ({ result }) as const,
+      (error: unknown) => ({ error }) as const
+    );
+    const plan = planCheckoutNavigation(outcome);
+    switch (plan.kind) {
+      case "provider_redirect":
+        redirect(plan.url);
+        break;
+      case "order_confirmation": {
+        const query = new URLSearchParams();
+        if (plan.placed) query.set("placed", "1");
+        if (plan.notice) query.set("payment", plan.notice);
+        const suffix = query.toString();
+        redirect(suffix ? `/orders/${plan.orderNumber}?${suffix}` : `/orders/${plan.orderNumber}`);
+        break;
+      }
+      case "payment_error":
+        redirect(`/checkout?payment=${plan.code}`);
+        break;
+      case "rethrow":
+        throw plan.error;
+    }
   }
 
   const content = (
     <div className="max-w-3xl mx-auto space-y-8">
       <h1 className="text-3xl font-extrabold text-slate-900">{t("title")}</h1>
+
+      {paymentError && (
+        <div
+          role="alert"
+          data-testid="payment-error"
+          data-code={paymentError}
+          className={
+            paymentError === "payment_failed"
+              ? "rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+              : "rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"
+          }
+        >
+          {t(CHECKOUT_FAILURE_TRANSLATION_KEYS[paymentError])}
+        </div>
+      )}
 
       <form action={handleCheckout} className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm space-y-6">
         <div className="space-y-4">
