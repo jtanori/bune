@@ -1,6 +1,6 @@
 # ISS-120: Fix CI Gate 4 — webhook route tests fail under CI webhook secrets, blocking Gates 5-6 repo-wide
 
-- **Status**: Open
+- **Status**: Verification
 - **Epic**: Cross-cutting (CI / verification infrastructure) — blocks honest verification closure for EPIC-010 and EPIC-011
 - **Priority**: P1 (High)
 - **Labels**: `ci`, `testing`, `payments`, `infrastructure`
@@ -29,9 +29,13 @@ tests/integration/webhooks.test.ts:84:29 — AssertionError: expected 400 to be 
    resolves `process.env.STRIPE_WEBHOOK_SECRET || "whsec_default_dev_secret"`
    (`src/modules/payments/stripe.ts:43,90`; Conekta analogous).
 3. CI sets `STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret` and
-   `CONEKTA_WEBHOOK_SECRET: whsec_conekta_ci_secret` (`.github/workflows/ci.yml:20-22`) →
-   signing/verification secret mismatch → `verifyWebhookSignature` fails → the handler's
-   fail-closed catch returns **400** (`route.ts:23-26`) → both route tests fail in CI.
+   `CONEKTA_WEBHOOK_SECRET: whsec_conekta_ci_secret` (`.github/workflows/ci.yml:20-22`).
+   The Stripe adapter reads `STRIPE_WEBHOOK_SECRET`, so in CI the Stripe route test hits a
+   signing/verification mismatch → `verifyWebhookSignature` fails → the handler's
+   fail-closed catch returns **400** (`route.ts:23-26`) — the observed `webhooks.test.ts:84`
+   failure. The Conekta adapter reads `CONEKTA_SECRET_KEY` — a variable CI never sets — so
+   its fixture passes in CI via the dev-default fallback, accidentally rather than by
+   design (see Related finding below).
 4. Local dev leaves the webhook-secret vars unset → the dev-default fallback matches the test
    fixtures → tests pass. A CI-vs-dev environment divergence, not a product bug.
 
@@ -49,7 +53,21 @@ tests/integration/webhooks.test.ts:84:29 — AssertionError: expected 400 to be 
 
 PR #23's new `tests/integration/payments-checkout.test.ts` passes `secret` explicitly to
 `processWebhook` and produced **no** failure annotation in CI Gate 4 — the env-coupled route
-tests are the outliers.
+tests are the outliers. `tests/integration/payments.test.ts` (already on `main`) likewise
+passes `secret` explicitly at every `processWebhook` call and needs no change.
+
+### Related finding — webhook-secret env var name mismatch (out of scope here; needs its own security issue)
+
+`.env.example:32` documents `CONEKTA_WEBHOOK_SECRET` and `ci.yml:22` sets it, but **nothing
+in `src/` reads it**: `src/modules/payments/conekta.ts:40,59` resolves
+`process.env.CONEKTA_SECRET_KEY || "key_default_dev_secret"`. A deployment configured per
+`.env.example` would verify Conekta webhooks against the public dev-default secret:
+legitimately signed webhooks would be rejected, and anyone knowing the default could forge
+"valid" signatures. Recommended fix (separate change, separate evidence): make the adapter
+read `CONEKTA_WEBHOOK_SECRET` first with `CONEKTA_SECRET_KEY` as a legacy fallback (or the
+reverse, per an explicit decision), align `.env.example`/`ci.yml`/docs in the same commit,
+and add a production-parity verification case. Must be filed as a dedicated issue — the
+Arena sandbox token lacks GitHub issues permission to file it.
 
 ## Scope & Implementation Plan
 
@@ -125,11 +143,39 @@ gh run watch
 - Fixture secrets (`whsec_default_dev_secret`, `key_default_dev_secret`) are dev-only values;
   never commit real provider secrets to `ci.yml`, tests, or docs.
 
+## Fix record — 2026-12-03 (option A implemented)
+
+Implemented per Scope step 2, option A, entirely within `tests/integration/webhooks.test.ts`:
+
+- Fixture secrets lifted into named constants (`STRIPE_FIXTURE_SECRET`,
+  `CONEKTA_FIXTURE_SECRET`) shared by the signing calls and the env stubs — removing the
+  fixture-vs-env drift that caused this issue by construction.
+- `beforeEach` stubs `STRIPE_WEBHOOK_SECRET`, `CONEKTA_SECRET_KEY`, and
+  `CONEKTA_WEBHOOK_SECRET` (the last defensively — the adapter does not read it today; see
+  Related finding); `afterEach` calls `vi.unstubAllEnvs()`. Same `vi.stubEnv` pattern
+  already used by `tests/unit/payments-outbound.test.ts`.
+- No assertion weakened; no signature verification or handler code touched (AC-2 respected).
+- Adapter default-params evaluate `process.env` at call time, so per-test stubbing is
+  sufficient; no product code changed.
+
+Local checks (Arena sandbox — **no Docker**, integration execution impossible here;
+recorded as SKIPPED locally, empirical confirmation deferred to the fix PR's CI run,
+which executes Gate 4 with ci.yml-parity env and live containers):
+
+- `npm run typecheck` → PASS (exit 0)
+- `npm run lint` → PASS
+- `npm run test:unit` → PASS (21 files, 76 tests)
+
+AC-1/AC-3/AC-4/AC-5 remain **unchecked** pending CI evidence; status set to Verification
+accordingly. Scope step 1's CI-parity repro confirmation is subsumed by the PR's CI run
+(pre-fix behavior is already documented by 100 consecutive red runs + annotations).
+
 ## Completion Checklist
 
-- [ ] Repro confirmed (CI-parity env fails; dev env passes)
-- [ ] Fix implemented (chosen option + rationale recorded in the PR)
+- [x] Fix implemented (option A + rationale recorded in the PR)
+- [ ] Repro confirmed (CI-parity env fails pre-fix; green post-fix via PR CI run)
 - [ ] AC-1..AC-5 evidenced per EVIDENCE-STANDARD
 - [ ] Gate 6 triaged; distinct failures split into separate issues
 - [ ] `VERIFICATION-DEBT.md` updated
+- [ ] Related Conekta webhook-secret env-var finding filed as its own security issue
 - [ ] Status → Done with evidence, or Blocked with the reason documented
