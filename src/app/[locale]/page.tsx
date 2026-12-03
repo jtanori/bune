@@ -7,7 +7,7 @@ import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import { HeroSection } from "@/components/sections/hero-section";
 import { StoreSlot } from "@/themes/slot-registry";
-import type { HeroSlotProps } from "@/themes/slot-contracts";
+import type { HeroSlotProps, SlotPropsMap } from "@/themes/slot-contracts";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { TrustStrip } from "@/components/sections/trust-strip";
 import { FeaturedCategories } from "@/components/sections/featured-categories";
@@ -85,6 +85,70 @@ export default async function HomePage({ params }: HomePageProps) {
     })),
   };
 
+  const featuredGridProducts = enrichedProducts.map((product) => ({
+    id: product.id,
+    slug: product.slug,
+    title: product.title,
+    description: product.description,
+    priceInCents: product.priceInCents,
+    currency: product.currency,
+    availableStock: product.availableStock,
+  }));
+
+  const FeaturedGridFallback = ({ products }: SlotPropsMap["FeaturedGrid"]) => (
+    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="flex items-end justify-between">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-zinc-900">{tHome("featuredTitle")}</h2>
+          <p className="mt-1 text-sm text-zinc-600">{tHome("featuredSubtitle")}</p>
+        </div>
+        <Link
+          href={`/${locale}/catalog`}
+          className="text-sm font-semibold text-zinc-900 hover:underline"
+        >
+          {tHome("viewAllProducts")} →
+        </Link>
+      </div>
+
+      <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {products.map((product) => (
+          <Link
+            key={product.id}
+            href={`/${locale}/products/${product.slug}`}
+            className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-xs transition hover:border-zinc-900 hover:shadow-md"
+          >
+            <div>
+              <div className="flex aspect-4/3 w-full items-center justify-center rounded-lg bg-zinc-100 text-2xl font-bold text-zinc-400 group-hover:bg-zinc-200 transition">
+                {product.title.charAt(0)}
+              </div>
+              <div className="mt-4 flex items-start justify-between gap-2">
+                <h3 className="text-base font-bold text-zinc-900 group-hover:underline">
+                  {product.title}
+                </h3>
+                <span className="text-sm font-semibold text-zinc-900">
+                  {formatMoney(product.priceInCents, product.currency as CurrencyCode, locale)}
+                </span>
+              </div>
+              <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{product.description}</p>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between">
+              {(product.availableStock ?? 0) > 0 ? (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                  {tCatalog("inStock", { count: product.availableStock ?? 0 })}
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
+                  {tCatalog("outOfStock")}
+                </span>
+              )}
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+
   const content = (
     <div>
       <StoreSlot
@@ -101,58 +165,11 @@ export default async function HomePage({ params }: HomePageProps) {
         }}
       />
 
-      {/* Featured Products Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-zinc-900">{tHome("featuredTitle")}</h2>
-            <p className="mt-1 text-sm text-zinc-600">{tHome("featuredSubtitle")}</p>
-          </div>
-          <Link
-            href={`/${locale}/catalog`}
-            className="text-sm font-semibold text-zinc-900 hover:underline"
-          >
-            {tHome("viewAllProducts")} →
-          </Link>
-        </div>
-
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {enrichedProducts.map((product) => (
-            <Link
-              key={product.id}
-              href={`/${locale}/products/${product.slug}`}
-              className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-xs transition hover:border-zinc-900 hover:shadow-md"
-            >
-              <div>
-                <div className="flex aspect-4/3 w-full items-center justify-center rounded-lg bg-zinc-100 text-2xl font-bold text-zinc-400 group-hover:bg-zinc-200 transition">
-                  {product.title.charAt(0)}
-                </div>
-                <div className="mt-4 flex items-start justify-between gap-2">
-                  <h3 className="text-base font-bold text-zinc-900 group-hover:underline">
-                    {product.title}
-                  </h3>
-                  <span className="text-sm font-semibold text-zinc-900">
-                    {formatMoney(product.priceInCents, product.currency, locale)}
-                  </span>
-                </div>
-                <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{product.description}</p>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between">
-                {product.availableStock > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                    {tCatalog("inStock", { count: product.availableStock })}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
-                    {tCatalog("outOfStock")}
-                  </span>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <StoreSlot
+        name="FeaturedGrid"
+        fallback={FeaturedGridFallback}
+        slotProps={{ products: featuredGridProducts }}
+      />
 
       <StoreSlot name="FeaturedCategories" fallback={FeaturedCategoriesFallback} slotProps={{ locale } } />
       <StoreSlot name="TrustStrip" fallback={TrustStripFallback} slotProps={{} } />

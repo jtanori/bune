@@ -14,10 +14,12 @@ export interface ProductCardSlotProps {
   id: string;
   slug: string;
   title: string;
+  description?: string | null;
   priceInCents: number;
   currency: string;
   thumbnailUrl?: string | null;
   productType?: "physical" | "digital" | "service" | "booking";
+  availableStock?: number;
   badge?: string;
   onAddToCart?: () => void;
 }
@@ -74,6 +76,8 @@ export type SlotPropsMap = {
       description?: string | null;
       priceInCents: number;
       currency: string;
+      thumbnailUrl?: string | null;
+      availableStock?: number;
     }>;
   };
   FeaturedCategories: { locale: string };

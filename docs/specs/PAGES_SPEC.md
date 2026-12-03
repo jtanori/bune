@@ -48,6 +48,8 @@ Every public and customer-facing route is wrapped in the localized root shell:
 
 ### 3.2 Filterable Catalog Page (`/[locale]/catalog`)
 - **File:** `src/app/[locale]/catalog/page.tsx`
+- **Slot:** Every result card renders through `<StoreSlot name="ProductCard">` with a client fallback
+  (`src/components/catalog/product-card.tsx`). Slot props are serializable (no callbacks or server-only objects).
 - **i18n Namespace:** `Catalog`
 - **Search Params Contract:**
   - `?q=<string>`: Case-insensitive keyword search on title/description.
