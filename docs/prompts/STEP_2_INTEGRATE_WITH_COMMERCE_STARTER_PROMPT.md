@@ -15,7 +15,7 @@ INSTRUCTIONS:
    import { registerCommerceScreensPack } from "@/themes";
    import screensPack from "../../../commerce-screens";
    registerCommerceScreensPack(screensPack);
-   Rendering requires the `<CommerceScreen>` shell (ISS-104); until it lands registration has no visible effect.
+   All ten storefront routes render through `<CommerceScreen>` (ISS-104), so a registered pack is visible immediately.
 
 3. Verify that:
    - Once ISS-104 is merged, the Storefront routes render your custom screens with the Commerce Starter

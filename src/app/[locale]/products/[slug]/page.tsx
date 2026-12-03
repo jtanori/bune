@@ -2,9 +2,18 @@ import { notFound } from "next/navigation";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toProductDetailScreenProps } from "@/themes/screen-props";
 import { db } from "@/infrastructure/db/client";
-import { products, productVariants, inventoryLevels } from "@/infrastructure/db/schema";
+import {
+  products,
+  productVariants,
+  inventoryLevels,
+  productImages,
+} from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { ProductDetailClient } from "@/components/pdp/product-detail-client";
+import { BookingSlotPicker } from "@/components/pdp/booking-slot-picker";
+import { PdpMediaGalleryFallback } from "@/components/pdp/pdp-media-gallery";
+import { StoreSlot } from "@/themes/slot-registry";
+import type { PdpSlotProps } from "@/themes/slot-contracts";
 
 interface ProductPageProps {
   params: Promise<{
@@ -50,6 +59,66 @@ export default async function ProductPage({ params }: ProductPageProps) {
     })
   );
 
+  const images = await db
+    .select()
+    .from(productImages)
+    .where(eq(productImages.productId, product.id))
+    .orderBy(productImages.sortOrder);
+
+  const firstVariant = enrichedVariants[0];
+  const slotProduct: PdpSlotProps["product"] = {
+    id: product.id,
+    slug: product.slug,
+    title: product.title,
+    description: product.description ?? "",
+    priceInCents: firstVariant?.priceInCents ?? 0,
+    currency: firstVariant?.currency ?? "USD",
+    productType: product.productType as PdpSlotProps["product"]["productType"],
+    images: images.map((image) => ({
+      url: image.url,
+      altText: image.altText ?? product.title,
+    })),
+  };
+
+  const mediaGallery = (
+    <StoreSlot
+      name="PdpMediaGallery"
+      fallback={PdpMediaGalleryFallback}
+      slotProps={{ product: slotProduct }}
+    />
+  );
+
+  // The booking picker needs variant copy that the slot contract does not
+  // carry, so the fallback closes over the resolved variant.
+  const BookingSlotFallback = ({
+    variantId,
+  }: {
+    variantId: string;
+    durationMinutes: number;
+  }) => {
+    const variant = enrichedVariants.find((v) => v.id === variantId) ?? firstVariant;
+    if (!variant) return null;
+    return (
+      <BookingSlotPicker
+        variantId={variantId}
+        variantName={variant.name}
+        productTitle={product.title}
+        priceInCents={variant.priceInCents}
+        sku={variant.sku}
+      />
+    );
+  };
+
+  const bookingPicker =
+    product.productType === "booking" && firstVariant ? (
+      // product_variants has no duration column; bookings default to 30 minutes.
+      <StoreSlot
+        name="BookingSlotPicker"
+        fallback={BookingSlotFallback}
+        slotProps={{ variantId: firstVariant.id, durationMinutes: 30 }}
+      />
+    ) : null;
+
   const content = (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <ProductDetailClient
@@ -61,11 +130,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
           description: product.description ?? "",
         }}
         variants={enrichedVariants}
+        mediaGallery={mediaGallery}
+        bookingPicker={bookingPicker}
       />
     </div>
   );
 
-  const firstVariant = enrichedVariants[0];
   return (
     <CommerceScreen
       name="ProductDetailScreen"
@@ -87,6 +157,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           priceInCents: variant.priceInCents,
           stockQuantity: variant.availableStock,
         })),
+        images: slotProduct.images,
       })}
       fallback={content}
     />

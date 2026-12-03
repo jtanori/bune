@@ -199,4 +199,15 @@ layout. All ten `<CommerceScreen>` routes are wired (landing, catalog, product d
 about, contact, FAQ, terms, privacy). `SlotPropsMap` is keyed by `StorefrontSlotName`.
 `FooterSlotProps.policyLinks` entries carry an optional `labelKey` that resolves through the `Navigation` catalog
 (`footerLinks.*`); `label` remains the untranslated fallback for consumers that do not resolve i18n.
-Remaining: `PdpMediaGallery` and `BookingSlotPicker`.
+
+All ISS-104 slot targets now render through `<StoreSlot>` (`Header`, `Footer`, `HeroSection`, `FeaturedGrid`,
+`FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, `NewsletterSection`, `ProductCard`,
+`PdpMediaGallery`, `BookingSlotPicker`), and all 10 `<CommerceScreen>` routes are wired. `PromoBar` still renders
+inside `Header` rather than through its own slot. Three integrations are worth calling out:
+
+- `ProductCard` is client-bound; its fallback lives in `src/components/catalog/product-card.tsx` and receives only
+  serializable product fields.
+- `PdpMediaGallery` is resolved on the server and passed into the client PDP component as a React node. The fallback
+  keeps the current letter placeholder; the stock badge stays client-side.
+- `BookingSlotPicker` renders on `productType === "booking"` and wraps the existing client picker
+  (`src/components/pdp/booking-slot-picker.tsx`) with the `{ variantId, durationMinutes }` slot contract.
