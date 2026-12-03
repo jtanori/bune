@@ -81,6 +81,10 @@ export async function checkoutAction(formData: FormData): Promise<{ orderNumber:
     taxRateBps: 1600,
   });
 
+  await cartService.clearCart(cartId);
+  revalidatePath("/[locale]/cart", "page");
+  revalidatePath("/[locale]", "layout");
+
   return { orderNumber: order.orderNumber };
 }
 

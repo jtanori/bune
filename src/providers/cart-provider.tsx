@@ -34,6 +34,7 @@ interface CartContextType {
   addItem: (input: AddCartItemInput) => Promise<void>;
   updateItem: (cartItemId: string, quantity: number) => Promise<void>;
   removeItem: (cartItemId: string) => Promise<void>;
+  clearCart: () => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -143,6 +144,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const clearCart = useCallback(() => {
+    setItems([]);
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotalInCents = items.reduce((sum, item) => sum + item.unitPriceInCents * item.quantity, 0);
 
@@ -159,6 +169,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         addItem,
         updateItem,
         removeItem,
+        clearCart,
       }}
     >
       {children}

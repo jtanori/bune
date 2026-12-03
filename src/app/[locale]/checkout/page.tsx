@@ -22,7 +22,7 @@ export default async function CheckoutPage() {
   async function handleCheckout(formData: FormData) {
     "use server";
     const res = await checkoutAction(formData);
-    redirect(`/orders/${res.orderNumber}`);
+    redirect(`/orders/${res.orderNumber}?placed=1`);
   }
 
   return (

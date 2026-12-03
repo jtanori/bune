@@ -50,4 +50,11 @@ describe("Pricing Engine (Integer Minor Units)", () => {
     expect(formatMoney(1999, "USD", "en-US")).toBe("$19.99");
     expect(formatMoney(35000, "MXN", "es-MX")).toContain("350.00");
   });
+
+  it("does not throw on missing or invalid locale/currency", () => {
+    expect(() => formatMoney(1999, "USD", "")).not.toThrow();
+    expect(formatMoney(1999, "USD", "")).toBe("$19.99");
+    expect(() => formatMoney(1999, "us" as never, "en-US")).not.toThrow();
+    expect(formatMoney(1999, "" as never, "en-US")).toBe("$19.99");
+  });
 });

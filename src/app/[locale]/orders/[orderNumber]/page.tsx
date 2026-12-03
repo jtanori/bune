@@ -6,16 +6,19 @@ import { getTranslations } from "next-intl/server";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import DeliverableDownloadButton from "./download-button";
+import ClearCartOnMount from "./clear-cart-on-mount";
 
 interface OrderPageProps {
   params: Promise<{
     locale: string;
     orderNumber: string;
   }>;
+  searchParams: Promise<{ placed?: string }>;
 }
 
-export default async function OrderPage({ params }: OrderPageProps) {
+export default async function OrderPage({ params, searchParams }: OrderPageProps) {
   const { locale, orderNumber } = await params;
+  const { placed } = await searchParams;
   const t = await getTranslations({ locale, namespace: "orders" });
 
   const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
@@ -32,6 +35,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
+      {placed === "1" && <ClearCartOnMount />}
       <div className="rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
         <div className="flex items-center justify-between border-b border-zinc-100 pb-6">
           <div>

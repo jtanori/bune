@@ -83,8 +83,14 @@ export function formatMoney(
   locale = "en-US"
 ): string {
   const amount = amountInCents / 100;
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-  }).format(amount);
+  const safeLocale = typeof locale === "string" && locale.trim() ? locale.trim() : "en-US";
+  const safeCurrency = /^[A-Za-z]{3}$/.test(currency ?? "") ? currency.toUpperCase() : "USD";
+  try {
+    return new Intl.NumberFormat(safeLocale, {
+      style: "currency",
+      currency: safeCurrency,
+    }).format(amount);
+  } catch {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
+  }
 }
