@@ -39,3 +39,4 @@ DB-backed prompt templates, LLM prompt enhancement, direct media generation.
 | ISS-117 | docs/planning/issues/ISS-117-minimal-commerce-dashboard.md | #19 |
 | ISS-104 (EPIC-010) | docs/planning/issues/ISS-104-wire-store-slots-and-commerce-screens.md | #5 |
 | ISS-105 (EPIC-010) | docs/planning/issues/ISS-105-outbound-payment-intent-creation.md | #6 |
+8. `ISS-119`: Headless HTTP API (`/api/v1/*`) & self-describing Agent Spec (`/spec`)
