@@ -114,3 +114,89 @@ export function checkoutErrorForPaymentFailure(
     error
   );
 }
+
+/**
+ * Translation-key suffixes (within the `Checkout` catalog namespace) for each
+ * checkout payment failure code. The catalogs themselves stay owned by the UI
+ * layer; this map pins the code→key contract so unit tests can verify the keys
+ * exist in every message catalog.
+ */
+export const CHECKOUT_FAILURE_TRANSLATION_KEYS: Record<CheckoutPaymentErrorCode, string> = {
+  payment_not_configured: "paymentNotConfigured",
+  payment_failed: "paymentFailed",
+  payment_pending: "paymentPending",
+};
+
+/** Structural subset of `CheckoutActionResult` the navigation planner consumes. */
+export interface CheckoutNavigationResult {
+  orderNumber: string;
+  redirectUrl: string | null;
+  paymentStatus: string;
+}
+
+export type CheckoutNavigationPlan =
+  | { kind: "provider_redirect"; url: string }
+  | {
+      kind: "order_confirmation";
+      orderNumber: string;
+      placed: boolean;
+      notice: CheckoutPaymentErrorCode | null;
+    }
+  | { kind: "payment_error"; code: CheckoutPaymentErrorCode }
+  | { kind: "rethrow"; error: unknown };
+
+/**
+ * Resolves a checkout outcome — the returned `CheckoutActionResult` or a thrown
+ * error — into a single navigation decision (ISS-105 client half). Pure: the
+ * page performs the redirects.
+ *
+ * - `CheckoutPaymentError` → re-render `/checkout?payment=<code>` so the page
+ *   shows the translated `Checkout.payment*` error state.
+ * - Created provider session with a `redirectUrl` → hand the buyer to the
+ *   Stripe/Conekta hosted payment page.
+ * - `session_created` **without** a `redirectUrl` (degenerate provider response):
+ *   the order exists but the buyer could not be sent for payment, so it routes
+ *   to order confirmation *without* `placed=1` — never a claimed payment
+ *   hand-off.
+ * - `not_configured` → the deterministic flow: order confirmation with
+ *   `placed=1` plus the `payment_not_configured` notice for the order page.
+ * - Anything else (`already_settled`) → plain placed confirmation.
+ * - Non-payment errors are rethrown unchanged for the framework error boundary.
+ */
+export function planCheckoutNavigation(
+  outcome: { result: CheckoutNavigationResult } | { error: unknown }
+): CheckoutNavigationPlan {
+  if ("error" in outcome) {
+    if (outcome.error instanceof CheckoutPaymentError) {
+      return { kind: "payment_error", code: outcome.error.code };
+    }
+    return { kind: "rethrow", error: outcome.error };
+  }
+
+  const { result } = outcome;
+  if (result.redirectUrl) {
+    return { kind: "provider_redirect", url: result.redirectUrl };
+  }
+  if (result.paymentStatus === "session_created") {
+    return {
+      kind: "order_confirmation",
+      orderNumber: result.orderNumber,
+      placed: false,
+      notice: null,
+    };
+  }
+  if (result.paymentStatus === "not_configured") {
+    return {
+      kind: "order_confirmation",
+      orderNumber: result.orderNumber,
+      placed: true,
+      notice: "payment_not_configured",
+    };
+  }
+  return {
+    kind: "order_confirmation",
+    orderNumber: result.orderNumber,
+    placed: true,
+    notice: null,
+  };
+}

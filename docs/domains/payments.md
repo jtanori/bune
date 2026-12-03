@@ -123,11 +123,16 @@ provider; transport, HTTP, and response-parsing failures throw instead.
 Known limitation: amounts are passed through as minor units and assume 2-decimal currencies
 (USD/MXN). Zero-decimal currencies such as JPY are not handled yet.
 
-## What is missing (ISS-105)
+## ISS-105 status
 
-The server-side checkout wiring is implemented: order → provider session → `payments.payload` →
-redirect/cancel URL. The checkout page/client does not consume `redirectUrl` yet, so ISS-105 remains
-open until the client half redirects the buyer to Stripe/Conekta and shows the translated error state.
+Server half (PR #23): order → provider session → `payments.payload` → redirect/cancel URL.
+Client half: every `checkoutAction` outcome and thrown `CheckoutPaymentError` resolves through
+`planCheckoutNavigation` (`src/modules/payments/checkout.ts`) — a created provider session
+redirects the buyer to the provider `redirectUrl`; `payment_failed` / `payment_pending` re-render
+`/checkout` with the translated `Checkout.payment*` banner; the unconfigured deterministic flow
+lands on the order confirmation with `?placed=1&payment=payment_not_configured` and renders the
+`Checkout.paymentNotConfigured` notice. A `session_created` result without a `redirectUrl` is never
+presented as a placed order.
 
 ## Tests
 

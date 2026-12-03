@@ -1,6 +1,6 @@
 # ISS-120: Fix CI Gate 4 — webhook route tests fail under CI webhook secrets, blocking Gates 5-6 repo-wide
 
-- **Status**: Verification
+- **Status**: Done
 - **Epic**: Cross-cutting (CI / verification infrastructure) — blocks honest verification closure for EPIC-010 and EPIC-011
 - **Priority**: P1 (High)
 - **Labels**: `ci`, `testing`, `payments`, `infrastructure`
@@ -122,7 +122,7 @@ PR #23, then to `resolveWebhookSecret()`). GitHub issue filing still pending (ma
       not skipped), Gate 6 failure = the ISS-121 seed specs (remedy verified separately on
       PR #28, run [47060500549](https://github.com/jtanori/com/actions/runs/47060500549):
       all six gates ✓).
-- [ ] AC-4: Gate 6 results triaged: green, or every failure has its own linked issue.
+- [x] AC-4: Gate 6 results triaged: green, or every failure has its own linked issue.
       **Triaged 2026-12-03**: first-ever Gate 6 run = 5 passed / 3 failed / 1 skipped (skip is
       by design: `theme-override.spec.ts` requires `THEME_PACKS`). All 3 failures
       (`admin.spec.ts:4`, `admin-inventory.spec.ts:4`, `auth.spec.ts:4` — `waitForURL`
@@ -130,9 +130,11 @@ PR #23, then to `resolveWebhookSecret()`). GitHub issue filing still pending (ma
       password hashes it computes and never seeds `customer@example.com`. Filed as
       **ISS-121** (`docs/planning/issues/ISS-121-seed-users-missing-password-hashes.md`).
       Fix verified: PR #28 run [47060500549](https://github.com/jtanori/com/actions/runs/47060500549)
-      shows **Gate 6 ✓** (9-test suite, zero failures ⇒ 8 passed / 1 skipped). Remaining for
-      AC-4 closure: the ISS-121 **GitHub issue** must be filed and linked (user-side step —
-      sandbox token is issue-write blocked).
+      shows **Gate 6 ✓** (9-test suite, zero failures ⇒ 8 passed / 1 skipped).
+      **Closed 2026-12-03**: the ISS-121 GitHub issue was filed —
+      [#29](https://github.com/jtanori/com/issues/29) — and Gate 6 has stayed green on
+      main since (run [47083900093](https://github.com/jtanori/com/actions/runs/47083900093),
+      post-PR-#32, all six gates ✓).
 - [x] AC-5: An evidence record per EVIDENCE-STANDARD (exact commands + captured output, local
       and CI) is attached to the fix PR. — PR #27 comment
       (`issuecomment-7371079035`) + ISS-121 triage record above.
@@ -202,13 +204,19 @@ accordingly. Scope step 1's CI-parity repro confirmation is subsumed by the PR's
       `webhooks.test.ts:84` annotation on `main` and PRs; post-fix: Gate 4 green on
       run 47057686332 with the same ci.yml-parity env and containers
 - [x] AC-1, AC-2, AC-3, AC-5 evidenced (see Acceptance Criteria + PR #27 evidence comment)
-- [ ] AC-4 remaining step: file + link the ISS-121 GitHub issue (triage done, fix verified
+- [x] AC-4 remaining step: file + link the ISS-121 GitHub issue — filed as
+      [#29](https://github.com/jtanori/com/issues/29) (triage done, fix verified
       green on PR #28 run 47060500549)
 - [x] Gate 6 triaged — 3 failures, one root cause, filed as ISS-121 (spec committed;
-      GitHub issue pending); the ISS-121 fix PR is the closure evidence
+      GitHub issue #29); the ISS-121 fix PR is the closure evidence
 - [x] `VERIFICATION-DEBT.md` updated (theme-override E2E never exercised in CI — new row)
-- [ ] Related Conekta webhook-secret env-var finding filed as its own security issue
-- [ ] Status → Done with evidence, or Blocked with the reason documented
+- [x] Related Conekta webhook-secret env-var finding filed as its own security issue —
+      [#31](https://github.com/jtanori/com/issues/31) (filed 2026-12-03; fix shipped in
+      PR #32, merged as `efcbc9a`)
+- [x] Status → Done with evidence (this commit): Gate 4 fix evidenced on PR #27
+      (evidence comment `issuecomment-7371079035`, run 47057686332); ISS-121 triage
+      closed via issue #29 + PR #28; the related security finding is issue #31 (fix
+      merged in PR #32); Gate 6 green on main through run 47083900093.
 
 ### CI outcome — 2026-12-03 (run [47057686332](https://github.com/jtanori/com/actions/runs/47057686332))
 

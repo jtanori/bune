@@ -15,13 +15,14 @@ interface OrderPageProps {
     locale: string;
     orderNumber: string;
   }>;
-  searchParams: Promise<{ placed?: string }>;
+  searchParams: Promise<{ placed?: string; payment?: string }>;
 }
 
 export default async function OrderPage({ params, searchParams }: OrderPageProps) {
   const { locale, orderNumber } = await params;
-  const { placed } = await searchParams;
+  const { placed, payment } = await searchParams;
   const t = await getTranslations({ locale, namespace: "orders" });
+  const tCheckout = await getTranslations({ locale, namespace: "Checkout" });
 
   const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
 
@@ -38,6 +39,15 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
   const content = (
     <div className="mx-auto max-w-3xl px-4 py-12">
       {placed === "1" && <ClearCartOnMount />}
+      {payment === "payment_not_configured" && (
+        <div
+          role="status"
+          data-testid="payment-notice"
+          className="mb-6 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-800"
+        >
+          {tCheckout("paymentNotConfigured")}
+        </div>
+      )}
       <div className="rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
         <div className="flex items-center justify-between border-b border-zinc-100 pb-6">
           <div>
