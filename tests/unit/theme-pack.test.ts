@@ -26,8 +26,8 @@ describe("Theme Pack Loader & Validator", () => {
 
   it("registers theme pack slot overrides successfully", () => {
     registerThemePack(atelierSampleThemePack);
-    const heroSlot = getSlotComponent("hero");
-    const productCardSlot = getSlotComponent("product-card");
+    const heroSlot = getSlotComponent("HeroSection");
+    const productCardSlot = getSlotComponent("ProductCard");
 
     expect(heroSlot).toBeDefined();
     expect(productCardSlot).toBeDefined();
