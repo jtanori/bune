@@ -3,10 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { db } from "@/infrastructure/db/client";
 import { products, productVariants, inventoryLevels, categories } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
-import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
+import { ProductCardSlotFallback } from "@/components/catalog/product-card-slot";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toCatalogScreenProps } from "@/themes/screen-props";
+import { StoreSlot } from "@/themes/slot-registry";
+import type { ProductCardSlotProps } from "@/themes/slot-contracts";
 
 interface CatalogPageProps {
   params: Promise<{ locale: string }>;
@@ -132,35 +134,21 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((product) => (
-            <Link
+            <StoreSlot
               key={product.id}
-              href={`/${locale}/products/${product.slug}`}
-              className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-6 shadow-xs transition hover:border-zinc-900"
-            >
-              <div>
-                <div className="flex aspect-4/3 w-full items-center justify-center rounded-lg bg-zinc-100 text-3xl font-bold text-zinc-400">
-                  {product.title.charAt(0)}
-                </div>
-                <div className="mt-4 flex items-start justify-between">
-                  <h2 className="text-base font-bold text-zinc-900 group-hover:underline">{product.title}</h2>
-                  <span className="text-sm font-bold text-zinc-900">
-                    {formatMoney(product.priceInCents, product.currency, locale)}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-zinc-600 line-clamp-2">{product.description}</p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-zinc-100">
-                {product.availableStock > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                    {t("inStock", { count: product.availableStock })}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
-                    {t("outOfStock")}
-                  </span>
-                )}
-              </div>
-            </Link>
+              name="ProductCard"
+              fallback={ProductCardSlotFallback}
+              slotProps={{
+                id: product.id,
+                slug: product.slug,
+                title: product.title,
+                description: product.description,
+                priceInCents: product.priceInCents,
+                currency: product.currency,
+                productType: product.productType as ProductCardSlotProps["productType"],
+                availableStock: product.availableStock,
+              }}
+            />
           ))}
         </div>
       )}

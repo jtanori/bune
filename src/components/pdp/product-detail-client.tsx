@@ -25,9 +25,19 @@ interface ProductDetailClientProps {
     description: string;
   };
   variants: PdpVariant[];
+  /** Server-rendered <StoreSlot> for the gallery; keeps the stock badge client-side. */
+  mediaGallery?: React.ReactNode;
+  /** Server-rendered <StoreSlot> for booking products. */
+  bookingPicker?: React.ReactNode;
 }
 
-export function ProductDetailClient({ locale, product, variants }: ProductDetailClientProps) {
+export function ProductDetailClient({
+  locale,
+  product,
+  variants,
+  mediaGallery,
+  bookingPicker,
+}: ProductDetailClientProps) {
   const t = useTranslations("pdp");
   const tCatalog = useTranslations("Catalog");
   const { addItem, isUpdating } = useCart();
@@ -58,7 +68,7 @@ export function ProductDetailClient({ locale, product, variants }: ProductDetail
       {/* Left Column: Media Gallery */}
       <div className="lg:col-span-7">
         <div className="relative flex aspect-4/3 w-full items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-6xl font-extrabold text-zinc-300">
-          {product.title.charAt(0)}
+          {mediaGallery ?? product.title.charAt(0)}
           <div className="absolute top-4 left-4">
             {availableStock > 0 ? (
               <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow-xs">
@@ -173,6 +183,8 @@ export function ProductDetailClient({ locale, product, variants }: ProductDetail
               {availableStock > 0 ? t("addToCart") : t("outOfStockButton")}
             </button>
           </form>
+
+          {bookingPicker}
 
           {/* Trust Callouts */}
           <div className="mt-6 grid grid-cols-3 gap-2 border-t border-b border-zinc-200 py-4 text-center text-xs text-zinc-600">

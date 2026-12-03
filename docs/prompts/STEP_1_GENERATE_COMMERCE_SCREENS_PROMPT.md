@@ -34,7 +34,7 @@ INSTRUCTIONS:
    - OrderConfirmationScreenProps: { locale, orderNumber, status, items, totals }
    - About/Contact/Faq/Terms/Privacy screens use InstitutionalPageScreenProps (locale, title, sections)
 
-Note: rendering these screens requires `<CommerceScreen>` wiring (ISS-104); Step 1 only produces the pack.
+Note: all ten screen routes render through `<CommerceScreen>` (ISS-104); Step 1 only produces the pack.
 
 Do not implement payment gateway backend logic; focus on pixel-perfect presentation and clean component contracts ready for Step 2 integration.
 ~~~
