@@ -11,7 +11,8 @@ import { emailService } from "../email/service";
 import { stripeAdapter } from "./stripe";
 import { conektaAdapter } from "./conekta";
 import {
-  ParsedWebhookEvent,
+  PaymentIntentResult,
+  PaymentOrderInput,
   PaymentProviderAdapter,
   PaymentProviderName,
 } from "./types";
@@ -30,6 +31,19 @@ export class PaymentService {
       throw new Error(`Payment provider adapter '${provider}' is not registered.`);
     }
     return adapter;
+  }
+
+  /**
+   * Opens an outbound payment intent/session through the selected adapter.
+   * Checkout wiring is intentionally out of scope here; callers own persistence
+   * of the returned externalId/clientSecret/redirectUrl.
+   */
+  async createPaymentIntent(
+    provider: PaymentProviderName,
+    order: PaymentOrderInput,
+    idempotencyKey: string
+  ): Promise<PaymentIntentResult> {
+    return this.getAdapter(provider).createPaymentIntent(order, idempotencyKey);
   }
 
   /**

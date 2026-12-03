@@ -1,5 +1,25 @@
 import crypto from "node:crypto";
-import { ParsedWebhookEvent, PaymentProviderAdapter } from "./types";
+import {
+  ParsedWebhookEvent,
+  PaymentIntentResult,
+  PaymentOrderInput,
+  PaymentProviderAdapter,
+  PaymentProviderError,
+  requireIdempotencyKey,
+  toHttpPaymentError,
+  toNetworkPaymentError,
+} from "./types";
+
+const STRIPE_PAYMENT_INTENTS_URL = "https://api.stripe.com/v1/payment_intents";
+const PROVIDER_TIMEOUT_MS = 30_000;
+
+interface StripePaymentIntentResponse {
+  id?: string;
+  client_secret?: string | null;
+  status?: string;
+  amount?: number;
+  currency?: string;
+}
 
 export class StripeAdapter implements PaymentProviderAdapter {
   readonly name = "stripe" as const;
@@ -123,6 +143,83 @@ export class StripeAdapter implements PaymentProviderAdapter {
       currency: (obj.currency ?? "USD").toUpperCase(),
       status,
       rawPayload: event as unknown as Record<string, unknown>,
+    };
+  }
+
+  /**
+   * Creates a Stripe PaymentIntent through the REST API using native fetch.
+   * Missing credentials report `not_configured`; configured providers fail
+   * closed with a structured PaymentProviderError on transport/HTTP errors.
+   */
+  async createPaymentIntent(
+    order: PaymentOrderInput,
+    idempotencyKey: string
+  ): Promise<PaymentIntentResult> {
+    const apiKey = process.env.STRIPE_SECRET_KEY?.trim();
+    if (!apiKey) {
+      return { status: "not_configured", provider: "stripe" };
+    }
+
+    requireIdempotencyKey("stripe", idempotencyKey);
+
+    const form = new URLSearchParams();
+    form.set("amount", String(order.totalInCents));
+    form.set("currency", order.currency.toLowerCase());
+    form.set("automatic_payment_methods[enabled]", "true");
+    form.set("metadata[orderId]", order.id);
+    form.set("metadata[orderNumber]", order.orderNumber);
+    if (order.customerEmail) form.set("receipt_email", order.customerEmail);
+
+    let response: Response;
+    try {
+      response = await fetch(STRIPE_PAYMENT_INTENTS_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: form.toString(),
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw toNetworkPaymentError("stripe", error);
+    }
+
+    if (!response.ok) {
+      throw await toHttpPaymentError("stripe", response);
+    }
+
+    let payload: StripePaymentIntentResponse;
+    try {
+      payload = (await response.json()) as StripePaymentIntentResponse;
+    } catch (error) {
+      throw new PaymentProviderError({
+        provider: "stripe",
+        code: "invalid_response",
+        message: "Stripe returned a response that was not valid JSON",
+        cause: error,
+      });
+    }
+
+    if (!payload.id) {
+      throw new PaymentProviderError({
+        provider: "stripe",
+        code: "invalid_response",
+        message: "Stripe PaymentIntent response did not include an id",
+      });
+    }
+
+    return {
+      status: "created",
+      provider: "stripe",
+      externalId: payload.id,
+      clientSecret: payload.client_secret ?? null,
+      redirectUrl: null,
+      amountInCents: payload.amount ?? order.totalInCents,
+      currency: (payload.currency ?? order.currency).toUpperCase(),
+      providerStatus: payload.status ?? "unknown",
+      raw: payload as Record<string, unknown>,
     };
   }
 }
