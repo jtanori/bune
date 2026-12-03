@@ -1,4 +1,5 @@
 import { ThemeProvider } from "@/themes/theme-provider";
+import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
@@ -33,6 +34,8 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
     notFound();
   }
 
+  activateThemePacks();
+  const activeTheme = getActiveThemePreset();
   const messages = await getMessages();
   const user = await getCurrentUser();
 
@@ -40,7 +43,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
     <html lang={locale} className="h-full bg-white text-zinc-900 antialiased">
       <body className="flex min-h-full flex-col font-sans">
         <NextIntlClientProvider messages={messages}>
-          <ThemeProvider defaultThemeId="minimal-mono">
+          <ThemeProvider defaultThemeId={activeTheme?.id ?? "minimal-mono"} preset={activeTheme}>
           <CookieConsentProvider>
             <CartProvider>
               <Header user={user} />

@@ -17,9 +17,11 @@ const THEME_STORAGE_KEY = "commerce_active_theme";
 
 export function ThemeProvider({
   defaultThemeId = "minimal-mono",
+  preset,
   children,
 }: {
   defaultThemeId?: ThemeId;
+  preset?: ThemePreset;
   children: React.ReactNode;
 }) {
   const [themeId, setThemeIdState] = useState<ThemeId>(defaultThemeId);
@@ -44,7 +46,7 @@ export function ThemeProvider({
     }
   };
 
-  const theme = getThemePreset(themeId);
+  const theme = preset && preset.id === themeId ? preset : getThemePreset(themeId);
   const cssVariables = generateThemeCssVariables(theme);
 
   return (
@@ -53,7 +55,9 @@ export function ThemeProvider({
         themeId,
         theme,
         setThemeId,
-        availableThemes: Object.values(THEME_PRESETS),
+        availableThemes: preset && !(preset.id in THEME_PRESETS)
+          ? [...Object.values(THEME_PRESETS), preset]
+          : Object.values(THEME_PRESETS),
       }}
     >
       <style id="commerce-theme-vars" dangerouslySetInnerHTML={{ __html: cssVariables }} />

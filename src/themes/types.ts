@@ -76,3 +76,10 @@ export type StorefrontSlotName =
   | "ProductCard"
   | "PdpMediaGallery"
   | "BookingSlotPicker";
+
+export const STOREFRONT_SLOT_NAMES = [
+  "PromoBar", "Header", "Footer", "HeroSection", "FeaturedGrid", "FeaturedCategories",
+  "TrustStrip", "BrandStory", "FaqPreview", "NewsletterSection", "ProductCard",
+  "PdpMediaGallery", "BookingSlotPicker",
+] as const satisfies readonly StorefrontSlotName[];
+

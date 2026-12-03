@@ -228,6 +228,10 @@ export function registerThemePreset(preset: ThemePreset): void {
   if (preset?.id) customThemePresets.set(preset.id, preset);
 }
 
+export function clearRegisteredThemePresets(): void {
+  customThemePresets.clear();
+}
+
 export function getThemePreset(themeId?: string): ThemePreset {
   if (themeId) {
     const custom = customThemePresets.get(themeId);

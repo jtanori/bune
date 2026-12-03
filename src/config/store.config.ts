@@ -86,4 +86,6 @@ export const storeConfig: StoreConfig = {
 export const activeThemeConfig = {
   activeTheme: "minimal-mono" as const,
   allowRuntimeThemePreview: true,
+  /** Bundled packs activated at server start; THEME_PACKS env overrides this for tests. */
+  themePacks: [] as string[],
 };

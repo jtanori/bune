@@ -28,7 +28,8 @@
     "db:seed:clean": "npx tsx scripts/seed.ts --clean",
     "admin:create": "npx tsx scripts/create-admin.ts",
     "theme:import": "tsx scripts/import-theme-pack.ts",
-    "screens:import": "tsx scripts/import-commerce-screens.ts"
+    "screens:import": "tsx scripts/import-commerce-screens.ts",
+    "test:e2e:theme": "THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

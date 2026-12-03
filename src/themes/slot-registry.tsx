@@ -40,7 +40,7 @@ export function getSlotComponent<P = Record<string, unknown>>(
 /**
  * Declarative wrapper for rendering a storefront slot with automatic override resolution.
  */
-export function StoreSlot<P extends Record<string, unknown>>({
+export function StoreSlot<P extends object>({
   name,
   fallback,
   slotProps,
@@ -50,5 +50,5 @@ export function StoreSlot<P extends Record<string, unknown>>({
   slotProps: P;
 }) {
   const ResolvedComponent = getSlotComponent(name, fallback);
-  return <ResolvedComponent {...slotProps} />;
+  return React.createElement(ResolvedComponent as React.ComponentType<P>, slotProps);
 }

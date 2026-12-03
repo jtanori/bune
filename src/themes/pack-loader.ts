@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { ThemePreset } from "./types";
 import type { StorefrontSlotName } from "./types";
+import { STOREFRONT_SLOT_NAMES } from "./types";
 import { registerSlotOverride } from "./slot-registry";
 import { registerThemePreset } from "./presets";
 
@@ -51,6 +52,9 @@ export function validateThemePack(pack: unknown): PackValidationResult {
       errors.push("ThemePack 'slots' must be a dictionary object of React components");
     } else {
       for (const [slotName, component] of Object.entries(p.slots)) {
+        if (!(STOREFRONT_SLOT_NAMES as readonly string[]).includes(slotName)) {
+          errors.push(`Slot '${slotName}' is not a StorefrontSlotName`);
+        }
         if (typeof component !== "function" && typeof component !== "object") {
           errors.push(`Slot '${slotName}' must be a valid React component function or object`);
         }

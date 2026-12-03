@@ -180,3 +180,18 @@ Components can consume theme tokens either via standard CSS variables or Tailwin
   </button>
 </section>
 ~~~
+
+## Runtime activation (ISS-104)
+
+Bundled packs are activated server-side by `src/themes/activate.ts`, imported from
+`src/app/[locale]/layout.tsx`. Selection:
+
+- `store.config.ts` -> `activeThemeConfig.themePacks` (default `[]`)
+- Env override `THEME_PACKS=atelier-sample[,editorial-reference]` (used by tests and CI)
+
+Activation registers the pack preset (CSS variables via `ThemeProvider`), slot overrides, and screen packs.
+Everything is cleared before registering, and registration happens once per server process. Pack slot keys must be
+valid `StorefrontSlotName` values (`HeroSection`, `ProductCard`, ...); the pack validator rejects anything else.
+
+Current wiring: `HeroSection` on the landing page. Remaining slots/screens are fallback-only and are wired in the
+rest of ISS-104.

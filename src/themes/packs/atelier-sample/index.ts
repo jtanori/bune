@@ -131,8 +131,8 @@ export const atelierSampleThemePack: ThemePack = {
     },
   },
   slots: {
-    hero: AtelierHero,
-    "product-card": AtelierProductCard,
+    HeroSection: AtelierHero,
+    ProductCard: AtelierProductCard,
   },
 };
 

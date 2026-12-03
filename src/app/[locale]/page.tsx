@@ -6,11 +6,15 @@ import { eq } from "drizzle-orm";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import { HeroSection } from "@/components/sections/hero-section";
+import { StoreSlot } from "@/themes/slot-registry";
+import type { HeroSlotProps } from "@/themes/slot-contracts";
 import { TrustStrip } from "@/components/sections/trust-strip";
 import { FeaturedCategories } from "@/components/sections/featured-categories";
 import { BrandStory } from "@/components/sections/brand-story";
 import { FaqPreview } from "@/components/sections/faq-preview";
 import { NewsletterSection } from "@/components/sections/newsletter-section";
+
+const HeroFallback = (_props: HeroSlotProps) => <HeroSection />;
 
 interface HomePageProps {
   params: Promise<{ locale: string }>;
@@ -56,7 +60,19 @@ export default async function HomePage({ params }: HomePageProps) {
 
   return (
     <div>
-      <HeroSection />
+      <StoreSlot
+        name="HeroSection"
+        fallback={HeroFallback}
+        slotProps={{
+          badge: tHome("heroBadge"),
+          title: tHome("heroTitle"),
+          subtitle: tHome("heroSubtitle"),
+          ctaText: tHome("shopCollection"),
+          ctaHref: `/${locale}/catalog`,
+          secondaryCtaText: tHome("ourStory"),
+          secondaryCtaHref: `/${locale}/about`,
+        }}
+      />
 
       {/* Featured Products Grid */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
