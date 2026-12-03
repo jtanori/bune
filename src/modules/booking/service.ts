@@ -6,6 +6,7 @@ import {
   availabilityExceptions,
   bookingConfigs,
   bookings,
+  orders,
   users,
 } from "@/infrastructure/db/schema";
 import { eq, and, gte, lte, asc } from "drizzle-orm";
@@ -181,6 +182,89 @@ export async function reserveSlotForCheckout(params: {
   return newBooking;
 }
 
+/**
+ * Resolves the customer recipient for booking notifications: prefer the fields
+ * on the booking row, then fall back to the linked order (guest email, or the
+ * registered user's email) and finally the booking's own user — the same
+ * resolution order `emailService.sendOrderConfirmation` uses. Returns null when
+ * no address is resolvable; callers skip the send (best-effort).
+ */
+async function resolveBookingRecipient(
+  booking: typeof bookings.$inferSelect
+): Promise<{ email: string; name: string } | null> {
+  const name = booking.customerName ?? "Customer";
+
+  if (booking.customerEmail) {
+    return { email: booking.customerEmail, name };
+  }
+
+  if (booking.orderId) {
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, booking.orderId))
+      .limit(1);
+    if (order?.guestEmail) {
+      return { email: order.guestEmail, name };
+    }
+    if (order?.userId) {
+      const [orderUser] = await db
+        .select()
+        .from(users)
+        .where(eq(users.id, order.userId))
+        .limit(1);
+      if (orderUser?.email) return { email: orderUser.email, name };
+    }
+  }
+
+  if (booking.userId) {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, booking.userId))
+      .limit(1);
+    if (user?.email) return { email: user.email, name };
+  }
+
+  return null;
+}
+
+/**
+ * Best-effort lifecycle notification (ISS-103). A notification failure must
+ * never roll back or fail an already-committed booking state change — the same
+ * posture as the reminder job and `PaymentService`'s order-confirmation email.
+ */
+async function dispatchBookingLifecycleEmail(
+  type: "booking_confirmed" | "booking_rescheduled" | "booking_cancelled",
+  booking: typeof bookings.$inferSelect
+): Promise<void> {
+  const recipient = await resolveBookingRecipient(booking);
+  if (!recipient) {
+    console.warn(
+      `[BookingService] No customer email resolvable for booking ${booking.bookingNumber}; skipping ${type} notification.`
+    );
+    return;
+  }
+
+  try {
+    await sendBookingEmail({
+      type,
+      recipientEmail: recipient.email,
+      recipientName: recipient.name,
+      bookingNumber: booking.bookingNumber,
+      scheduledStartAt: booking.scheduledStartAt,
+      scheduledEndAt: booking.scheduledEndAt,
+      meetingUrl: booking.meetingUrl ?? undefined,
+      voiceOnlyUrl: booking.voiceOnlyUrl ?? undefined,
+    });
+  } catch (error) {
+    console.warn(
+      `[BookingService] Failed to send ${type} email for ${booking.bookingNumber}:`,
+      error
+    );
+  }
+}
+
 export async function confirmBookingForOrder(bookingNumber: string, orderId: string) {
   const [booking] = await db
     .select()
@@ -198,10 +282,17 @@ export async function confirmBookingForOrder(bookingNumber: string, orderId: str
       orderId,
       status: "confirmed",
       meetingUrl: meeting.meetingUrl,
+      // Persist the generated meeting details on the row so later notifications
+      // (reschedule, reminders) carry the same links (ISS-103).
+      voiceOnlyUrl: meeting.voiceOnlyUrl,
       updatedAt: new Date(),
     })
     .where(eq(bookings.id, booking.id))
     .returning();
+
+  if (updated) {
+    await dispatchBookingLifecycleEmail("booking_confirmed", updated);
+  }
 
   return updated;
 }
@@ -240,6 +331,10 @@ export async function rescheduleBooking(params: {
     .where(eq(bookings.id, booking.id))
     .returning();
 
+  if (updated) {
+    await dispatchBookingLifecycleEmail("booking_rescheduled", updated);
+  }
+
   return updated;
 }
 
@@ -275,6 +370,10 @@ export async function cancelBooking(params: {
     })
     .where(eq(bookings.id, booking.id))
     .returning();
+
+  if (updated) {
+    await dispatchBookingLifecycleEmail("booking_cancelled", updated);
+  }
 
   return updated;
 }
