@@ -3,6 +3,15 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { addToCartAction, updateCartItemAction, removeCartItemAction } from "@/app/actions/commerce";
+import { stableSelectionsKey } from "@/modules/catalog/customizations";
+import type { SelectedOptionsInput } from "@/modules/catalog/types";
+
+/** Cosmetic per-line customization summaries for the drawer (ISS-115). */
+export interface CartItemOptionSummary {
+  name: string;
+  label: string;
+  priceDeltaInCents: number;
+}
 
 export interface CartItem {
   id: string;
@@ -12,6 +21,12 @@ export interface CartItem {
   sku: string;
   unitPriceInCents: number;
   quantity: number;
+  /** Option-id -> reference selections sent to the server action (ISS-115). */
+  selectedOptions?: SelectedOptionsInput;
+  /** Display-only summaries resolved on the PDP from server definitions. */
+  optionSummaries?: CartItemOptionSummary[];
+  /** Sum of per-unit deltas behind optionSummaries (display-only). */
+  optionsDeltaInCents?: number;
 }
 
 export interface AddCartItemInput {
@@ -21,6 +36,9 @@ export interface AddCartItemInput {
   sku: string;
   unitPriceInCents: number;
   quantity: number;
+  selectedOptions?: SelectedOptionsInput;
+  optionSummaries?: CartItemOptionSummary[];
+  optionsDeltaInCents?: number;
 }
 
 interface CartContextType {
@@ -75,9 +93,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const formData = new FormData();
       formData.append("variantId", input.variantId);
       formData.append("quantity", input.quantity.toString());
+      formData.append(
+        "selectedOptions",
+        JSON.stringify(input.selectedOptions ?? {})
+      );
       await addToCartAction(formData);
 
-      const existingIndex = items.findIndex((i) => i.variantId === input.variantId);
+      // Drawer lines merge on variant + identical customization selections
+      // (ISS-115), mirroring the server-side cart line rules.
+      const inputKey = stableSelectionsKey(input.selectedOptions ?? {});
+      const existingIndex = items.findIndex(
+        (i) => i.variantId === input.variantId && stableSelectionsKey(i.selectedOptions ?? {}) === inputKey
+      );
       if (existingIndex > -1) {
         const next = [...items];
         const current = next[existingIndex];
@@ -89,13 +116,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         persistItems([
           ...items,
           {
-            id: input.variantId,
+            // Composite id keeps drawer lines unique when the same variant
+            // appears with different customization selections (ISS-115).
+            id: `${input.variantId}::${inputKey}`,
             variantId: input.variantId,
             title: input.title,
             variantName: input.variantName,
             sku: input.sku,
             unitPriceInCents: input.unitPriceInCents,
             quantity: input.quantity,
+            selectedOptions: input.selectedOptions ?? {},
+            optionSummaries: input.optionSummaries ?? [],
+            optionsDeltaInCents: input.optionsDeltaInCents ?? 0,
           },
         ]);
       }
@@ -154,7 +186,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotalInCents = items.reduce((sum, item) => sum + item.unitPriceInCents * item.quantity, 0);
+  const subtotalInCents = items.reduce(
+    (sum, item) => sum + (item.unitPriceInCents + (item.optionsDeltaInCents ?? 0)) * item.quantity,
+    0
+  );
 
   return (
     <CartContext.Provider

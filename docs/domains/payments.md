@@ -13,6 +13,10 @@ Sources: `modules/payments/{stripe,conekta,service,checkout}.ts`, `app/actions/c
 - On successful payment: order status update, `payments` row update, inventory commit.
 - On failed payment: order cancelled and reserved stock released.
 - Checkout creates orders as `pending_payment`; webhooks are the source of truth.
+- Purchase-time customizations (ISS-115): `PaymentOrderInput.items[].unitPriceInCents` comes from
+  `order_items`, whose unit price is the variant base **plus server-computed option deltas**; the
+  frozen per-item breakdown lives in `order_items.options_snapshot`. Providers never see raw
+  client customization input.
 
 ## Outbound payment sessions
 

@@ -93,6 +93,21 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                   <p className="text-zinc-500">
                     {item.variantName} × {item.quantity}
                   </p>
+                  {/* Immutable customization snapshot (ISS-115) */}
+                  {item.optionsSnapshot.length > 0 && (
+                    <div className="mt-1 space-y-0.5">
+                      {item.optionsSnapshot.map((option) => (
+                        <p key={option.optionId} className="text-xs text-zinc-600">
+                          {option.optionName}: {option.text ?? option.valueLabel ?? ""}
+                          {option.priceDeltaInCents > 0 && (
+                            <span className="ml-1 font-semibold text-emerald-700">
+                              +{formatMoney(option.priceDeltaInCents, order.currency as CurrencyCode, locale)}
+                            </span>
+                          )}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <p className="font-medium text-zinc-900">
                   {formatMoney(item.totalPriceInCents, order.currency as CurrencyCode, locale)}

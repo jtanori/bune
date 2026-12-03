@@ -59,10 +59,12 @@ export class OrderService {
         tx
       );
 
-      // 3b. Calculate server-authoritative totals
+      // 3b. Calculate server-authoritative totals. Customization deltas
+      // (ISS-115) were resolved server-side when the cart was read; the
+      // effective unit price is base + per-unit deltas.
       const totals = calculateOrderTotals({
         items: cart.items.map((i) => ({
-          unitPriceInCents: i.unitPriceInCents,
+          unitPriceInCents: i.unitPriceInCents + i.optionsDeltaInCents,
           quantity: i.quantity,
         })),
         shippingInCents: input.shippingInCents,
@@ -90,7 +92,8 @@ export class OrderService {
 
       if (!order) throw new Error("Failed to create order record");
 
-      // 3d. Snapshot order line items immutably
+      // 3d. Snapshot order line items immutably (including resolved
+      // customization selections — ISS-115 options_snapshot)
       for (const item of cart.items) {
         await tx.insert(orderItems).values({
           orderId: order.id,
@@ -98,9 +101,10 @@ export class OrderService {
           productTitle: item.productTitle,
           variantName: item.variantName,
           sku: item.sku,
-          unitPriceInCents: item.unitPriceInCents,
+          unitPriceInCents: item.unitPriceInCents + item.optionsDeltaInCents,
           quantity: item.quantity,
           totalPriceInCents: item.totalPriceInCents,
+          optionsSnapshot: item.selectedOptions,
         });
       }
 

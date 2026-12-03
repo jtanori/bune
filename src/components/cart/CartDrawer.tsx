@@ -95,9 +95,33 @@ export function CartDrawer() {
                     <div className="ml-4 flex flex-1 flex-col">
                       <div className="flex justify-between text-sm font-semibold text-zinc-900">
                         <h3>{item.title}</h3>
-                        <p className="ml-4">{formatMoney(item.unitPriceInCents * item.quantity, "USD", locale)}</p>
+                        <p className="ml-4">
+                          {formatMoney(
+                            (item.unitPriceInCents + (item.optionsDeltaInCents ?? 0)) * item.quantity,
+                            "USD",
+                            locale
+                          )}
+                        </p>
                       </div>
                       <p className="mt-0.5 text-xs text-zinc-500">{item.variantName}</p>
+                      {/* Purchase-time customizations (ISS-115), display-only */}
+                      {(item.optionSummaries ?? []).length > 0 && (
+                        <div className="mt-1 space-y-0.5">
+                          {(item.optionSummaries ?? []).map((option) => (
+                            <p
+                              key={`${item.id}-${option.name}`}
+                              className="text-xs text-zinc-600"
+                            >
+                              {option.name}: {option.label}
+                              {option.priceDeltaInCents > 0 && (
+                                <span className="ml-1 font-semibold text-emerald-700">
+                                  +{formatMoney(option.priceDeltaInCents, "USD", locale)}
+                                </span>
+                              )}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                       <div className="mt-2 flex items-center justify-between text-xs">
                         <div className="flex items-center rounded border border-zinc-200">
                           <button

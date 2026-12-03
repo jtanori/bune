@@ -29,6 +29,13 @@
       "when": 1796294714039,
       "tag": "0003_minor_micromax",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796296549966,
+      "tag": "0004_legal_alex_power",
+      "breakpoints": true
     }
   ]
 }

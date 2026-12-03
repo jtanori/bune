@@ -124,6 +124,45 @@ export const productImages = pgTable("product_images", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Purchase-time customizations (ISS-115): per-item personalization/add-ons that
+// do not create separate inventory SKUs ("Engraving Text", "Gift Wrap (+$5.00)").
+// Distinct from `products.attributes` (public specs), `product_variants.options`
+// (SKU-defining axes) and `products.metadata` (internal) — see
+// docs/domains/catalog-inventory.md. Price deltas live ONLY on value rows and
+// are always computed server-side, never from client input.
+export const productOptions = pgTable(
+  "product_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 255 }).notNull(),
+    // "select" | "text" | "checkbox" — kept as text like products.product_type;
+    // the union is enforced in src/modules/catalog/types.ts (zod).
+    type: text("type").notNull(),
+    required: boolean("required").notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [index("idx_product_options_product").on(table.productId)]
+);
+
+export const productOptionValues = pgTable(
+  "product_option_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    optionId: uuid("option_id")
+      .notNull()
+      .references(() => productOptions.id, { onDelete: "cascade" }),
+    value: varchar("value", { length: 255 }).notNull(),
+    priceDeltaInCents: integer("price_delta_in_cents").notNull().default(0),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [index("idx_product_option_values_option").on(table.optionId)]
+);
+
 // ---------------------------------------------------------------------------
 // 3. Inventory
 // ---------------------------------------------------------------------------
@@ -170,6 +209,14 @@ export const cartItems = pgTable(
       .notNull()
       .references(() => productVariants.id, { onDelete: "cascade" }),
     quantity: integer("quantity").notNull().default(1),
+    // Purchase-time customization selections (ISS-115), keyed by option id:
+    // `{ "<optionId>": { valueId } | { text } }`. Written only after
+    // server-side validation against product_options/product_option_values;
+    // the same variant with different selections is stored as separate rows.
+    selectedOptions: jsonb("selected_options")
+      .notNull()
+      .default({})
+      .$type<Record<string, { valueId: string } | { text: string }>>(),
     ...timestamps,
   },
   (table) => [
@@ -221,6 +268,23 @@ export const orderItems = pgTable(
     unitPriceInCents: integer("unit_price_in_cents").notNull(),
     quantity: integer("quantity").notNull(),
     totalPriceInCents: integer("total_price_in_cents").notNull(),
+    // Immutable purchase-time customization snapshot (ISS-115): resolved
+    // option names, purchased labels/text and the server-computed price
+    // deltas frozen at checkout time. unitPriceInCents already includes the
+    // per-unit deltas, so unit * quantity === totalPriceInCents holds.
+    optionsSnapshot: jsonb("options_snapshot")
+      .notNull()
+      .default([])
+      .$type<
+        Array<{
+          optionId: string;
+          optionName: string;
+          valueType: string;
+          valueLabel?: string;
+          text?: string;
+          priceDeltaInCents: number;
+        }>
+      >(),
   },
   (table) => [index("idx_order_items_order").on(table.orderId)]
 );
@@ -332,6 +396,19 @@ export const productsRelations = relations(products, ({ one, many }) => ({
   category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
   variants: many(productVariants),
   images: many(productImages),
+  options: many(productOptions),
+}));
+
+export const productOptionsRelations = relations(productOptions, ({ one, many }) => ({
+  product: one(products, { fields: [productOptions.productId], references: [products.id] }),
+  values: many(productOptionValues),
+}));
+
+export const productOptionValuesRelations = relations(productOptionValues, ({ one }) => ({
+  option: one(productOptions, {
+    fields: [productOptionValues.optionId],
+    references: [productOptions.id],
+  }),
 }));
 
 export const productImagesRelations = relations(productImages, ({ one }) => ({

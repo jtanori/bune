@@ -1,13 +1,20 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { db } from "../../infrastructure/db/client";
 import {
   categories,
   products,
   productVariants,
   productImages,
+  productOptions,
+  productOptionValues,
   inventoryLevels,
 } from "../../infrastructure/db/schema";
-import { CreateProductInput, CreateProductSchema } from "./types";
+import {
+  CreateProductInput,
+  CreateProductSchema,
+  type OptionDefinition,
+  type ProductOptionType,
+} from "./types";
 
 export class CatalogService {
   async listCategories() {
@@ -68,6 +75,14 @@ export class CatalogService {
         images: {
           orderBy: (img, { asc }) => [asc(img.sortOrder)],
         },
+        options: {
+          orderBy: (o, { asc }) => [asc(o.sortOrder)],
+          with: {
+            values: {
+              orderBy: (v, { asc }) => [asc(v.sortOrder)],
+            },
+          },
+        },
       },
     });
 
@@ -83,10 +98,48 @@ export class CatalogService {
           with: { inventoryLevel: true },
         },
         images: true,
+        options: {
+          orderBy: (o, { asc }) => [asc(o.sortOrder)],
+          with: {
+            values: {
+              orderBy: (v, { asc }) => [asc(v.sortOrder)],
+            },
+          },
+        },
       },
     });
 
     return product ?? null;
+  }
+
+  /**
+   * Loads the purchase-time customization definitions (ISS-115) for a
+   * product, ordered for deterministic validation and rendering.
+   */
+  async loadOptionDefinitions(productId: string): Promise<OptionDefinition[]> {
+    const options = await db.query.productOptions.findMany({
+      where: (o, { eq }) => eq(o.productId, productId),
+      orderBy: (o, { asc }) => [asc(o.sortOrder)],
+      with: {
+        values: {
+          orderBy: (v, { asc }) => [asc(v.sortOrder)],
+        },
+      },
+    });
+
+    return options.map((option) => ({
+      id: option.id,
+      name: option.name,
+      // The column is plain text (like products.product_type); the union is
+      // enforced by CreateProductSchema at write time.
+      type: option.type as ProductOptionType,
+      required: option.required,
+      values: option.values.map((value) => ({
+        id: value.id,
+        value: value.value,
+        priceDeltaInCents: value.priceDeltaInCents,
+      })),
+    }));
   }
 
   async createProduct(rawInput: CreateProductInput) {
@@ -138,6 +191,35 @@ export class CatalogService {
             sortOrder: img.sortOrder,
           }))
         );
+      }
+
+      // Purchase-time customizations (ISS-115): options and their values are
+      // created in the same transaction. Price deltas are stored only here —
+      // purchase-time pricing resolves them server-side from these rows.
+      for (const optionInput of input.options) {
+        const [option] = await tx
+          .insert(productOptions)
+          .values({
+            productId: product.id,
+            name: optionInput.name,
+            type: optionInput.type,
+            required: optionInput.required,
+            sortOrder: optionInput.sortOrder,
+          })
+          .returning();
+
+        if (!option) throw new Error("Failed to create product option");
+
+        if (optionInput.values.length > 0) {
+          await tx.insert(productOptionValues).values(
+            optionInput.values.map((value) => ({
+              optionId: option.id,
+              value: value.value,
+              priceDeltaInCents: value.priceDeltaInCents,
+              sortOrder: value.sortOrder,
+            }))
+          );
+        }
       }
 
       return product;

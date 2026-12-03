@@ -15,6 +15,13 @@ export interface OrderConfirmationData {
     quantity: number;
     unitPriceInCents: number;
     totalPriceInCents: number;
+    /** Frozen purchase-time customizations (ISS-115), when present. */
+    optionsSnapshot?: Array<{
+      optionName: string;
+      valueLabel?: string;
+      text?: string;
+      priceDeltaInCents: number;
+    }>;
   }>;
   shippingAddress?: {
     fullName: string;
@@ -35,18 +42,27 @@ export function renderOrderConfirmationEmail(data: OrderConfirmationData): {
   const subject = `Your Order Receipt [${data.orderNumber}]`;
 
   const itemRowsHtml = data.items
-    .map(
-      (item) => `
+    .map((item) => {
+      const optionsHtml = (item.optionsSnapshot ?? [])
+        .map(
+          (option) =>
+            `<div style="font-size: 12px; color: #6b7280;">${option.optionName}: ${
+              option.text ?? option.valueLabel ?? ""
+            }${option.priceDeltaInCents > 0 ? ` (+${formatMoney(option.priceDeltaInCents, currency)})` : ""}</div>`
+        )
+        .join("");
+      return `
       <tr>
         <td style="padding: 12px 0; border-bottom: 1px solid #e5e7eb;">
           <div style="font-weight: 600; color: #111827;">${item.productTitle}</div>
           <div style="font-size: 13px; color: #6b7280;">${item.variantName} × ${item.quantity}</div>
+          ${optionsHtml}
         </td>
         <td style="padding: 12px 0; border-bottom: 1px solid #e5e7eb; text-align: right; font-weight: 600; color: #111827;">
           ${formatMoney(item.totalPriceInCents, currency)}
         </td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
 
   const addressHtml = data.shippingAddress
@@ -120,10 +136,21 @@ export function renderOrderConfirmationEmail(data: OrderConfirmationData): {
 </html>`;
 
   const textItems = data.items
-    .map(
-      (item) =>
-        `- ${item.productTitle} (${item.variantName}) × ${item.quantity} = ${formatMoney(item.totalPriceInCents, currency)}`
-    )
+    .map((item) => {
+      const optionLines = (item.optionsSnapshot ?? [])
+        .map(
+          (option) =>
+            `  ${option.optionName}: ${option.text ?? option.valueLabel ?? ""}${
+              option.priceDeltaInCents > 0
+                ? ` (+${formatMoney(option.priceDeltaInCents, currency)})`
+                : ""
+            }`
+        )
+        .join("\n");
+      return `- ${item.productTitle} (${item.variantName}) × ${item.quantity} = ${formatMoney(item.totalPriceInCents, currency)}${
+        optionLines ? `\n${optionLines}` : ""
+      }`;
+    })
     .join("\n");
 
   const text = `Order Confirmation: ${data.orderNumber}

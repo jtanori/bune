@@ -41,6 +41,21 @@ export default async function CartPage() {
             <div>
               <h3 className="font-semibold text-slate-900">{item.productTitle}</h3>
               <p className="text-xs text-slate-500">{item.variantName} • SKU: {item.sku}</p>
+              {/* Purchase-time customizations (ISS-115), resolved server-side */}
+              {item.selectedOptions.length > 0 && (
+                <div className="mt-1 space-y-0.5">
+                  {item.selectedOptions.map((option) => (
+                    <p key={option.optionId} className="text-xs text-slate-600">
+                      {option.optionName}: {option.text ?? option.valueLabel ?? ""}
+                      {option.priceDeltaInCents > 0 && (
+                        <span className="ml-1 font-semibold text-emerald-700">
+                          +{formatMoney(option.priceDeltaInCents, item.currency as CurrencyCode)}
+                        </span>
+                      )}
+                    </p>
+                  ))}
+                </div>
+              )}
               <p className="mt-1 text-sm font-bold text-slate-900">
                 {formatMoney(item.unitPriceInCents, item.currency as CurrencyCode)}
               </p>

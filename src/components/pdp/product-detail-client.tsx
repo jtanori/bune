@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCart } from "@/providers/cart-provider";
 import { formatMoney, isOnSale } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
+import type { SelectedOptionsInput } from "@/modules/catalog/types";
 
 export interface PdpVariant {
   id: string;
@@ -16,6 +17,15 @@ export interface PdpVariant {
   compareAtPriceInCents?: number | null;
   currency: string;
   availableStock: number;
+}
+
+/** Purchase-time customization definition (ISS-115), server-rendered. */
+export interface PdpCustomOption {
+  id: string;
+  name: string;
+  type: "select" | "text" | "checkbox";
+  required: boolean;
+  values: Array<{ id: string; value: string; priceDeltaInCents: number }>;
 }
 
 interface ProductDetailClientProps {
@@ -29,6 +39,8 @@ interface ProductDetailClientProps {
     attributes?: Record<string, string>;
   };
   variants: PdpVariant[];
+  /** Purchase-time customizations (ISS-115); absent for most products. */
+  customOptions?: PdpCustomOption[];
   /** Server-rendered <StoreSlot> for the gallery; keeps the stock badge client-side. */
   mediaGallery?: React.ReactNode;
   /** Server-rendered <StoreSlot> for booking products. */
@@ -39,6 +51,7 @@ export function ProductDetailClient({
   locale,
   product,
   variants,
+  customOptions,
   mediaGallery,
   bookingPicker,
 }: ProductDetailClientProps) {
@@ -49,13 +62,85 @@ export function ProductDetailClient({
   const [selectedVariantId, setSelectedVariantId] = useState<string>(variants[0]?.id ?? "");
   const [quantity, setQuantity] = useState<number>(1);
   const [openAccordion, setOpenAccordion] = useState<string>("desc");
+  // Purchase-time customization selections (ISS-115): option id -> reference.
+  // Only references/text are collected here; labels and price deltas come
+  // from the server-rendered definitions and are re-resolved server-side.
+  const [selections, setSelections] = useState<
+    Record<string, { valueId?: string; text?: string }>
+  >({});
 
   const selectedVariant = variants.find((v) => v.id === selectedVariantId) ?? variants[0];
   const availableStock = selectedVariant?.availableStock ?? 0;
 
+  const setSelection = (
+    optionId: string,
+    selection: { valueId?: string; text?: string } | null
+  ) => {
+    setSelections((prev) => {
+      const next = { ...prev };
+      if (selection === null) {
+        delete next[optionId];
+      } else {
+        next[optionId] = selection;
+      }
+      return next;
+    });
+  };
+
+  const isValidSelection = (option: PdpCustomOption): boolean => {
+    const selection = selections[option.id];
+    if (!selection) return false;
+    if (option.type === "text") {
+      return typeof selection.text === "string" && selection.text.trim().length > 0;
+    }
+    return (
+      typeof selection.valueId === "string" &&
+      selection.valueId.length > 0 &&
+      option.values.some((value) => value.id === selection.valueId)
+    );
+  };
+
+  const missingRequiredOptions = (customOptions ?? []).filter(
+    (option) => option.required && !isValidSelection(option)
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedVariant || availableStock <= 0) return;
+    if (missingRequiredOptions.length > 0) return;
+
+    // Build the server payload (references/text only) plus cosmetic display
+    // summaries for the client-side cart drawer. The server re-validates and
+    // re-prices everything from product_option_values.
+    const selectedOptions: SelectedOptionsInput = {};
+    const optionSummaries: Array<{
+      name: string;
+      label: string;
+      priceDeltaInCents: number;
+    }> = [];
+    let optionsDeltaInCents = 0;
+
+    for (const option of customOptions ?? []) {
+      const selection = selections[option.id];
+      if (!selection || !isValidSelection(option)) continue;
+
+      if (option.type === "text" && selection.text) {
+        const text = selection.text.trim();
+        selectedOptions[option.id] = { text };
+        optionSummaries.push({ name: option.name, label: text, priceDeltaInCents: 0 });
+        continue;
+      }
+
+      const value = option.values.find((v) => v.id === selection.valueId);
+      if (!value) continue;
+      selectedOptions[option.id] = { valueId: value.id };
+      optionSummaries.push({
+        name: option.name,
+        label: value.value,
+        priceDeltaInCents: value.priceDeltaInCents,
+      });
+      optionsDeltaInCents += value.priceDeltaInCents;
+    }
 
     await addItem({
       variantId: selectedVariant.id,
@@ -64,6 +149,9 @@ export function ProductDetailClient({
       sku: selectedVariant.sku,
       unitPriceInCents: selectedVariant.priceInCents,
       quantity,
+      selectedOptions,
+      optionSummaries,
+      optionsDeltaInCents,
     });
   };
 
@@ -216,15 +304,115 @@ export function ProductDetailClient({
               </div>
             </div>
 
+            {/* Purchase-time customizations (ISS-115) */}
+            {customOptions && customOptions.length > 0 && (
+              <section className="space-y-3" data-testid="product-custom-options">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700">
+                  {t("customOptionsTitle")}
+                </h2>
+                {customOptions.map((option) => {
+                  const firstValue = option.values[0];
+                  return (
+                    <div
+                      key={option.id}
+                      className="rounded-lg border border-zinc-200 bg-white p-3.5"
+                    >
+                      <span className="block text-xs font-semibold text-zinc-800">
+                        {option.name}
+                        {option.required && (
+                          <span className="ml-1 text-rose-600" aria-hidden="true">
+                            *
+                          </span>
+                        )}
+                      </span>
+
+                      {option.type === "text" && (
+                        <input
+                          type="text"
+                          maxLength={200}
+                          value={selections[option.id]?.text ?? ""}
+                          onChange={(e) => setSelection(option.id, { text: e.target.value })}
+                          placeholder={t("textPlaceholder")}
+                          aria-label={option.name}
+                          className="mt-2 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                        />
+                      )}
+
+                      {option.type === "checkbox" && firstValue && (
+                        <label className="mt-2 flex items-center gap-2 text-sm text-zinc-800">
+                          <input
+                            type="checkbox"
+                            checked={selections[option.id]?.valueId === firstValue.id}
+                            onChange={(e) =>
+                              setSelection(
+                                option.id,
+                                e.target.checked ? { valueId: firstValue.id } : null
+                              )
+                            }
+                            className="h-4 w-4 rounded border-zinc-300"
+                          />
+                          <span>
+                            {firstValue.value}
+                            {firstValue.priceDeltaInCents > 0 && (
+                              <span className="ml-1 text-xs font-semibold text-emerald-700">
+                                +{formatMoney(firstValue.priceDeltaInCents, selectedVariant?.currency as CurrencyCode, locale)}
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      )}
+
+                      {option.type === "select" && (
+                        <select
+                          value={selections[option.id]?.valueId ?? ""}
+                          onChange={(e) =>
+                            setSelection(
+                              option.id,
+                              e.target.value ? { valueId: e.target.value } : null
+                            )
+                          }
+                          aria-label={option.name}
+                          className="mt-2 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                        >
+                          <option value="">{t("choosePlaceholder")}</option>
+                          {option.values.map((value) => (
+                            <option key={value.id} value={value.id}>
+                              {value.value}
+                              {value.priceDeltaInCents > 0
+                                ? ` (+${formatMoney(value.priceDeltaInCents, selectedVariant?.currency as CurrencyCode, locale)})`
+                                : ""}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+
+                      {option.required && !isValidSelection(option) && (
+                        <p className="mt-1.5 text-xs text-rose-600">
+                          {t("requiredOptionHint")}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+
             {/* Add to Cart Submit Button */}
             <button
               type="submit"
-              disabled={availableStock <= 0 || isUpdating}
+              disabled={
+                availableStock <= 0 || isUpdating || missingRequiredOptions.length > 0
+              }
               data-testid="add-to-cart-button"
               className="w-full rounded-xl bg-zinc-900 px-6 py-4 text-sm font-bold text-white shadow-md transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
             >
               {availableStock > 0 ? t("addToCart") : t("outOfStockButton")}
             </button>
+            {availableStock > 0 && missingRequiredOptions.length > 0 && (
+              <p className="text-xs text-rose-600" data-testid="missing-required-options">
+                {t("missingRequiredOptions")}
+              </p>
+            )}
           </form>
 
           {bookingPicker}
