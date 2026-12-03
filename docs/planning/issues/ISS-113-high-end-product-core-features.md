@@ -1,6 +1,6 @@
 # ISS-113: Expand Product Core for First-World E-Commerce Capabilities
 
-- **Status**: In progress (AC-1/AC-2 implemented 2026-12-03; flipping to Done once CI evidence lands; AC-3 reassigned to ISS-115)
+- **Status**: Done (2026-12-03)
 - **Epic**: `EPIC-010`
 - **Priority**: P1 (High)
 - **Labels**: `product`, `catalog`, `schema`
@@ -22,9 +22,18 @@ The current product model (`title`, `description`, `priceInCents`) is a function
    - Requires new tables (`product_options`, `product_option_values`) and updating the Cart / Order snapshot schema to store the selected options.
 
 ## Acceptance Criteria
-- [ ] `compareAtPriceInCents`, `weightGrams`, `dimensionsJson` added to schema and migrated cleanly via Drizzle.
-- [ ] JSONB `attributes` supported on `products` and filterable via the Catalog page query parameters.
+- [x] `compareAtPriceInCents`, `weightGrams`, `dimensionsJson` added to schema and migrated cleanly via Drizzle.
+      — Migration `drizzle/0003_minor_micromax.sql` (three additive nullable `ALTER TABLE` columns);
+      applied cleanly on a fresh Postgres 16 in CI run
+      [47089408381](https://github.com/jtanori/com/actions/runs/47089408381) (step "Run Database
+      Migrations & Seed" ✓); round-trip integration tests green in Gate 4.
+- [x] JSONB `attributes` supported on `products` and filterable via the Catalog page query parameters.
+      — `?attr_<key>=<value>` facets (case-insensitive exact match, AND-combined); round-trip +
+      `{}`-default integration tests in Gate 4; facet/filter/badge E2E suite
+      (`tests/e2e/catalog-sale-attributes.spec.ts`, 4 tests) green in Gate 6 of the same run.
 - [ ] Custom Options schema implemented; `order_items` successfully snapshots selected custom options at checkout.
+      — **Transferred to ISS-115** (see the AC-3 reassignment note below); intentionally not
+      implemented here to avoid building the same schema twice.
 
 > **AC-3 scope reassignment (transparent):** the custom-options tables (`product_options`,
 > `product_option_values`) and the `order_items.options_snapshot` column are fully specified by
@@ -61,6 +70,13 @@ The current product model (`title`, `description`, `priceInCents`) is a function
   fixture rows may coexist with seed data.
 - **Docs (ADR-030):** `docs/specs/PAGES_SPEC.md` §3.2/§3.3, `docs/domains/catalog-inventory.md`
   (boundary table + sale/logistics note).
+
+## CI evidence — 2026-12-03
+
+PR #36, run [47089408381](https://github.com/jtanori/com/actions/runs/47089408381) at head
+`19f96d2`: migrations+seed ✓, **Gates 1–6 all ✓** (Gate 3 unit 98/98 incl. `isOnSale` table;
+Gate 4 integration round-trips; Gate 6 includes the 4 new catalog-sale-attributes E2E tests).
+Evidence comment `issuecomment-7375823808`. Local pre-push: typecheck ✓, lint ✓, unit 98/98 ✓.
 
 ## Verification
 ~~~bash
