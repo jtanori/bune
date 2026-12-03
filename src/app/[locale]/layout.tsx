@@ -1,5 +1,8 @@
 import { ThemeProvider } from "@/themes/theme-provider";
 import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
+import { StoreSlot } from "@/themes/slot-registry";
+import { storeConfig } from "@/config/store.config";
+import type { NavbarSlotProps, FooterSlotProps } from "@/themes/slot-contracts";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
@@ -39,6 +42,9 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
   const messages = await getMessages();
   const user = await getCurrentUser();
 
+  const HeaderFallback = (_props: NavbarSlotProps) => <Header user={user} />;
+  const FooterFallback = (_props: FooterSlotProps) => <Footer />;
+
   return (
     <html lang={locale} className="h-full bg-white text-zinc-900 antialiased">
       <body className="flex min-h-full flex-col font-sans">
@@ -46,9 +52,25 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
           <ThemeProvider defaultThemeId={activeTheme?.id ?? "minimal-mono"} preset={activeTheme}>
           <CookieConsentProvider>
             <CartProvider>
-              <Header user={user} />
+              <StoreSlot
+                name="Header"
+                fallback={HeaderFallback}
+                slotProps={{
+                  brandName: storeConfig.brand.name,
+                  cartCount: 0,
+                  currentLocale: locale,
+                }}
+              />
               <main className="flex-1">{children}</main>
-              <Footer />
+              <StoreSlot
+                name="Footer"
+                fallback={FooterFallback}
+                slotProps={{
+                  brandName: storeConfig.brand.name,
+                  currentYear: new Date().getFullYear(),
+                  policyLinks: storeConfig.navigation.footerLegalLinks,
+                }}
+              />
               <CartDrawer />
               <CookieBanner />
               <CookiePreferencesModal />

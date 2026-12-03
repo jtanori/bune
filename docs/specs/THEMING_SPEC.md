@@ -193,5 +193,6 @@ Activation registers the pack preset (CSS variables via `ThemeProvider`), slot o
 Everything is cleared before registering, and registration happens once per server process. Pack slot keys must be
 valid `StorefrontSlotName` values (`HeroSection`, `ProductCard`, ...); the pack validator rejects anything else.
 
-Current wiring: `HeroSection` on the landing page. Remaining slots/screens are fallback-only and are wired in the
-rest of ISS-104.
+Current wiring: `HeroSection`, `FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, `NewsletterSection` on the
+landing page, plus `Header` and `Footer` in the locale layout. `SlotPropsMap` is keyed by `StorefrontSlotName`.
+Remaining: `FeaturedGrid`, `ProductCard`, `PdpMediaGallery`, `BookingSlotPicker`, and the ten `<CommerceScreen>` pages.

@@ -16,6 +16,13 @@ import { NewsletterSection } from "@/components/sections/newsletter-section";
 
 const HeroFallback = (_props: HeroSlotProps) => <HeroSection />;
 
+const FeaturedCategoriesFallback = (_props: { locale: string }) => <FeaturedCategories />;
+const TrustStripFallback = (_props: Record<string, never>) => <TrustStrip />;
+const BrandStoryFallback = (_props: Record<string, never>) => <BrandStory />;
+const FaqPreviewFallback = (_props: Record<string, never>) => <FaqPreview />;
+const NewsletterFallback = (_props: Record<string, never>) => <NewsletterSection />;
+
+
 interface HomePageProps {
   params: Promise<{ locale: string }>;
 }
@@ -127,11 +134,11 @@ export default async function HomePage({ params }: HomePageProps) {
         </div>
       </section>
 
-      <FeaturedCategories />
-      <TrustStrip />
-      <BrandStory />
-      <FaqPreview />
-      <NewsletterSection />
+      <StoreSlot name="FeaturedCategories" fallback={FeaturedCategoriesFallback} slotProps={{ locale } } />
+      <StoreSlot name="TrustStrip" fallback={TrustStripFallback} slotProps={{} } />
+      <StoreSlot name="BrandStory" fallback={BrandStoryFallback} slotProps={{} } />
+      <StoreSlot name="FaqPreview" fallback={FaqPreviewFallback} slotProps={{} } />
+      <StoreSlot name="NewsletterSection" fallback={NewsletterFallback} slotProps={{} } />
     </div>
   );
 }

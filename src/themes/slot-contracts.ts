@@ -61,11 +61,26 @@ export interface PdpSlotProps {
 }
 
 export type SlotPropsMap = {
-  hero: HeroSlotProps;
-  "product-card": ProductCardSlotProps;
-  navbar: NavbarSlotProps;
-  footer: FooterSlotProps;
-  "cart-drawer": CartDrawerSlotProps;
-  pdp: PdpSlotProps;
-  [customSlot: string]: unknown;
+  PromoBar: Record<string, unknown>;
+  Header: NavbarSlotProps;
+  Footer: FooterSlotProps;
+  HeroSection: HeroSlotProps;
+  FeaturedGrid: {
+    products: Array<{
+      id: string;
+      slug: string;
+      title: string;
+      description?: string | null;
+      priceInCents: number;
+      currency: string;
+    }>;
+  };
+  FeaturedCategories: { locale: string };
+  TrustStrip: Record<string, never>;
+  BrandStory: Record<string, never>;
+  FaqPreview: Record<string, never>;
+  NewsletterSection: Record<string, never>;
+  ProductCard: ProductCardSlotProps;
+  PdpMediaGallery: PdpSlotProps;
+  BookingSlotPicker: { variantId: string; durationMinutes: number };
 };
