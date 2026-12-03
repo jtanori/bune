@@ -1,15 +1,18 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { cartService } from "@/modules/cart/service";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import { checkoutAction } from "@/app/actions/commerce";
+import { CommerceScreen } from "@/themes/screen-registry";
+import { toCheckoutScreenProps } from "@/themes/screen-props";
 
 export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage() {
   const t = await getTranslations("Checkout");
+  const locale = await getLocale();
   const cookieStore = await cookies();
   const sessionId = cookieStore.get("commerce_guest_session")?.value;
 
@@ -25,7 +28,7 @@ export default async function CheckoutPage() {
     redirect(`/orders/${res.orderNumber}?placed=1`);
   }
 
-  return (
+  const content = (
     <div className="max-w-3xl mx-auto space-y-8">
       <h1 className="text-3xl font-extrabold text-slate-900">{t("title")}</h1>
 
@@ -129,4 +132,23 @@ export default async function CheckoutPage() {
       </form>
     </div>
   );
+
+  return (
+    <CommerceScreen
+      name="CheckoutScreen"
+      props={toCheckoutScreenProps({
+        locale,
+        items: cart.items.map((item) => ({
+          variantId: item.variantId,
+          title: item.variantName ? `${item.productTitle} — ${item.variantName}` : item.productTitle,
+          quantity: item.quantity,
+          priceInCents: item.unitPriceInCents,
+        })),
+        subtotalInCents: cart.subtotalInCents,
+        currency: cart.currency,
+      })}
+      fallback={content}
+    />
+  );
 }
+
