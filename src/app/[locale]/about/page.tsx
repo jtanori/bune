@@ -1,10 +1,12 @@
 import { getTranslations } from "next-intl/server";
+import { CommerceScreen } from "@/themes/screen-registry";
+import { toInstitutionalScreenProps } from "@/themes/screen-props";
 
 export default async function AboutPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Pages" });
 
-  return (
+  const content = (
     <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="max-w-3xl">
         <h1 className="text-4xl font-extrabold tracking-tight text-zinc-900">{t("aboutTitle")}</h1>
@@ -32,5 +34,17 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <CommerceScreen
+      name="AboutScreen"
+      props={toInstitutionalScreenProps({
+        locale,
+        title: t("aboutTitle"),
+        description: t("aboutSubtitle"),
+      })}
+      fallback={content}
+    />
   );
 }

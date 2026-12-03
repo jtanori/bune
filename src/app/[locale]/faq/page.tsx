@@ -1,4 +1,6 @@
 import { getTranslations } from "next-intl/server";
+import { CommerceScreen } from "@/themes/screen-registry";
+import { toInstitutionalScreenProps } from "@/themes/screen-props";
 
 export default async function FaqPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -11,7 +13,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
     { q: tHome("faq3Q"), a: tHome("faq3A") },
   ];
 
-  return (
+  const content = (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
       <h1 className="text-3xl font-extrabold text-zinc-900">{tPages("faqPageTitle")}</h1>
       <p className="mt-2 text-base text-zinc-600">{tPages("faqPageSubtitle")}</p>
@@ -25,5 +27,17 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
         ))}
       </div>
     </div>
+  );
+
+  return (
+    <CommerceScreen
+      name="FaqScreen"
+      props={toInstitutionalScreenProps({
+        locale,
+        title: tPages("faqPageTitle"),
+        description: tPages("faqPageSubtitle"),
+      })}
+      fallback={content}
+    />
   );
 }

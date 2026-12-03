@@ -71,7 +71,13 @@ Every public and customer-facing route is wrapped in the localized root shell:
   - If cart contains a `booking` item (`bookingSlotStart`, `bookingSlotEnd`), `reserveSlotForCheckout` acquires a `SELECT ... FOR UPDATE` row lock on the specialist profile, verifies zero overlap, creates the `confirmed` booking with Jitsi video/voice URLs, and sends a confirmation email via Mailpit SMTP.
 
 ### 3.5 Institutional & Legal Pages
-All 7 institutional routes share a clean editorial layout under `Pages` i18n namespace:
+All 7 institutional routes share a clean editorial layout under `Pages` i18n namespace.
+The about, contact, FAQ, terms, and privacy routes render through `<CommerceScreen>` with
+`toInstitutionalScreenProps` (`AboutScreen`, `ContactScreen`, `FaqScreen`, `TermsScreen`,
+`PrivacyScreen`); the existing server-rendered markup is passed as `fallback`, so a registered
+screen pack can replace it without changing the default output. The contact route keeps its
+interactive form in a client component (`src/components/sections/contact-content.tsx`) so screen
+resolution still happens on the server.
 - `/[locale]/about` — Brand story, mission, and architectural principles.
 - `/[locale]/contact` — Interactive support form wired to `submitContactAction` (dispatches SMTP email).
 - `/[locale]/faq` — Categorized accordion questions covering shipping, returns, and consultations.
