@@ -25,7 +25,7 @@ Every public and customer-facing route is wrapped in the localized root shell:
 | `PromoBar` (Slot) | `Header` top bar | Announces store-wide promotions (e.g. free shipping threshold) |
 | `Header` (Slot) | `src/components/layout/header.tsx` | `[BrandLogo] <-> [Nav Menu] <-> [Search, Locale, Cart, AccountPopover]` |
 | `CartDrawer` | `src/components/cart/cart-drawer.tsx` | Slide-over cart with free-shipping progress bar & checkout trigger |
-| `Footer` (Slot) | `src/components/layout/footer.tsx` | 4-column institutional links, newsletter, and copyright |
+| `Footer` (Slot) | `src/components/layout/footer.tsx` | 4-column institutional links, newsletter, and copyright; copy and link labels resolve through the `Navigation` catalog (`footerTagline`, `footerCopyright`, `footerLinks.*`) |
 | `CookieBanner` | `src/components/consent/cookie-banner.tsx` | Non-intrusive bottom consent banner + granular modal |
 
 ---

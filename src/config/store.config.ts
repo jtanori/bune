@@ -22,10 +22,20 @@ export interface StoreConfig {
   };
   navigation: {
     headerLinks: { label: string; href: string }[];
-    footerShopLinks: { label: string; href: string }[];
-    footerCompanyLinks: { label: string; href: string }[];
-    footerLegalLinks: { label: string; href: string }[];
+    footerShopLinks: FooterNavigationLink[];
+    footerCompanyLinks: FooterNavigationLink[];
+    footerLegalLinks: FooterNavigationLink[];
   };
+}
+
+/**
+ * `label` remains the untranslated fallback used by theme slot consumers.
+ * `labelKey` resolves footer copy through the `Navigation` catalog.
+ */
+export interface FooterNavigationLink {
+  label: string;
+  labelKey: string;
+  href: string;
 }
 
 export const storeConfig: StoreConfig = {
@@ -63,22 +73,38 @@ export const storeConfig: StoreConfig = {
       { label: "Contact", href: "/contact" },
     ],
     footerShopLinks: [
-      { label: "All Products", href: "/catalog" },
-      { label: "Apparel", href: "/catalog?category=apparel" },
-      { label: "Digital Goods", href: "/catalog?category=apparel&q=digital" },
-      { label: "My Account", href: "/account" },
-      { label: "Shopping Cart", href: "/cart" },
+      { label: "All Products", labelKey: "footerLinks.allProducts", href: "/catalog" },
+      { label: "Apparel", labelKey: "footerLinks.apparel", href: "/catalog?category=apparel" },
+      {
+        label: "Digital Goods",
+        labelKey: "footerLinks.digitalGoods",
+        href: "/catalog?category=apparel&q=digital",
+      },
+      { label: "My Account", labelKey: "footerLinks.myAccount", href: "/account" },
+      { label: "Shopping Cart", labelKey: "footerLinks.shoppingCart", href: "/cart" },
     ],
     footerCompanyLinks: [
-      { label: "About Us", href: "/about" },
-      { label: "Contact Us", href: "/contact" },
-      { label: "FAQ", href: "/faq" },
-      { label: "Shipping & Returns", href: "/shipping" },
+      { label: "About Us", labelKey: "footerLinks.aboutUs", href: "/about" },
+      { label: "Contact Us", labelKey: "footerLinks.contactUs", href: "/contact" },
+      { label: "FAQ", labelKey: "footerLinks.faq", href: "/faq" },
+      {
+        label: "Shipping & Returns",
+        labelKey: "footerLinks.shippingReturns",
+        href: "/shipping",
+      },
     ],
     footerLegalLinks: [
-      { label: "Terms of Service", href: "/terms" },
-      { label: "Privacy Policy", href: "/privacy" },
-      { label: "Cookie Policy", href: "/cookies" },
+      {
+        label: "Terms of Service",
+        labelKey: "footerLinks.termsOfService",
+        href: "/terms",
+      },
+      {
+        label: "Privacy Policy",
+        labelKey: "footerLinks.privacyPolicy",
+        href: "/privacy",
+      },
+      { label: "Cookie Policy", labelKey: "footerLinks.cookiePolicy", href: "/cookies" },
     ],
   },
 };

@@ -19,6 +19,12 @@ export const CheckoutInputSchema = z.object({
   billingAddress: AddressSchema,
   shippingInCents: z.number().int().nonnegative().default(0),
   taxRateBps: z.number().int().nonnegative().default(0),
+  /**
+   * Checkout defers clearing until a payment session exists, so a definitive
+   * provider failure can be retried with the same cart. Other callers keep the
+   * legacy clear-on-order behavior by default.
+   */
+  clearCart: z.boolean().optional().default(true),
 });
 
 export type AddressInput = z.infer<typeof AddressSchema>;

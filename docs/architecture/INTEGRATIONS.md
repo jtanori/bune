@@ -28,12 +28,28 @@ installed.
 
 | Provider | Endpoint | Request encoding | Auth / required headers | Idempotency | Required env var |
 |---|---|---|---|---|---|
-| **Stripe** | `POST https://api.stripe.com/v1/payment_intents` | `application/x-www-form-urlencoded` | `Authorization: Bearer <secret>` | `Idempotency-Key` | `STRIPE_SECRET_KEY` |
+| **Stripe** | `POST https://api.stripe.com/v1/checkout/sessions` | `application/x-www-form-urlencoded` | `Authorization: Bearer <secret>` | `Idempotency-Key` | `STRIPE_SECRET_KEY` |
 | **Conekta** | `POST https://api.conekta.io/orders` | `application/json` | `Authorization: Bearer <private key>`, `Accept: application/vnd.conekta-v2.1.0+json` | `Idempotency-Key` | `CONEKTA_PRIVATE_KEY` |
 
 Both adapters use a 30-second timeout and require a non-empty idempotency key. A missing key in
 `.env.local` returns `{ status: "not_configured" }` without making a request. A configured provider
 fails closed with a structured `PaymentProviderError`; it never falls back to the test provider.
 
-**Pending:** checkout wiring is not implemented yet (ISS-105). Checkout must persist the returned
-`externalId` / `clientSecret` / `redirectUrl` and redirect or confirm the client accordingly.
+Stripe uses hosted Checkout Sessions with `success_url` / `cancel_url` built from `APP_URL` (with
+`NEXT_PUBLIC_APP_URL` accepted as a fallback), locale, and the order number. Conekta uses its hosted
+checkout URL. Checkout still creates and reserves the order when the selected provider is
+unconfigured, but skips the outbound call and returns `not_configured` so local development, CI, and
+Playwright keep the deterministic flow; no fake provider keys are exported in CI.
+
+Provider idempotency is scoped per order (`checkout_<orderId>`). A definitive failure cancels the
+order and releases stock, and the next submit creates a fresh order attempt and a fresh provider
+session; ambiguous failures reuse the same order and session.
+
+Checkout and webhooks share an **update-or-insert by `payments.external_id`** path. The created
+session is stored with `payments.payload` as the only home for `clientSecret` / `redirectUrl`; no
+schema columns are added.
+
+**Implemented:** order → provider session → `payments.payload` → redirect/cancel URL, with
+non-retryable failures cancelling/releasing stock and ambiguous failures keeping the reservation.
+**Pending:** the checkout page/client does not consume `redirectUrl` yet; that client half remains
+ISS-105 work.

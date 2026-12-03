@@ -11,6 +11,21 @@ export function Footer() {
   const params = useParams();
   const locale = (params?.locale as string) || "en";
   const { openPreferences } = useCookieConsent();
+  // Literal keys keep the i18n scanner exhaustive (no dynamic key lookups).
+  const footerLinkLabels: Record<string, string> = {
+    "footerLinks.allProducts": t("footerLinks.allProducts"),
+    "footerLinks.apparel": t("footerLinks.apparel"),
+    "footerLinks.digitalGoods": t("footerLinks.digitalGoods"),
+    "footerLinks.myAccount": t("footerLinks.myAccount"),
+    "footerLinks.shoppingCart": t("footerLinks.shoppingCart"),
+    "footerLinks.aboutUs": t("footerLinks.aboutUs"),
+    "footerLinks.contactUs": t("footerLinks.contactUs"),
+    "footerLinks.faq": t("footerLinks.faq"),
+    "footerLinks.shippingReturns": t("footerLinks.shippingReturns"),
+    "footerLinks.termsOfService": t("footerLinks.termsOfService"),
+    "footerLinks.privacyPolicy": t("footerLinks.privacyPolicy"),
+    "footerLinks.cookiePolicy": t("footerLinks.cookiePolicy"),
+  };
 
   return (
     <footer className="border-t border-zinc-200 bg-white pt-12 pb-8">
@@ -26,7 +41,7 @@ export function Footer() {
                 {storeConfig.brand.name}
               </span>
             </div>
-            <p className="text-sm text-zinc-500">{storeConfig.brand.tagline}</p>
+            <p className="text-sm text-zinc-500">{t("footerTagline")}</p>
             <p className="text-sm text-zinc-500">{storeConfig.brand.address}</p>
             <p className="text-sm text-zinc-500">{storeConfig.brand.email}</p>
           </div>
@@ -38,7 +53,7 @@ export function Footer() {
               {storeConfig.navigation.footerShopLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={`/${locale}${link.href}`} className="text-sm text-zinc-500 hover:text-zinc-900">
-                    {link.label}
+                    {footerLinkLabels[link.labelKey] ?? link.label}
                   </Link>
                 </li>
               ))}
@@ -52,7 +67,7 @@ export function Footer() {
               {storeConfig.navigation.footerCompanyLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={`/${locale}${link.href}`} className="text-sm text-zinc-500 hover:text-zinc-900">
-                    {link.label}
+                    {footerLinkLabels[link.labelKey] ?? link.label}
                   </Link>
                 </li>
               ))}
@@ -66,7 +81,7 @@ export function Footer() {
               {storeConfig.navigation.footerLegalLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={`/${locale}${link.href}`} className="text-sm text-zinc-500 hover:text-zinc-900">
-                    {link.label}
+                    {footerLinkLabels[link.labelKey] ?? link.label}
                   </Link>
                 </li>
               ))}
@@ -85,7 +100,10 @@ export function Footer() {
 
         <div className="mt-12 flex flex-col items-center justify-between border-t border-zinc-200 pt-8 sm:flex-row">
           <p className="text-xs text-zinc-500">
-            © {new Date().getFullYear()} {storeConfig.brand.name}. All rights reserved.
+            {t("footerCopyright", {
+              year: new Date().getFullYear(),
+              brand: storeConfig.brand.name,
+            })}
           </p>
           <div className="mt-4 flex space-x-4 sm:mt-0">
             {storeConfig.merch.supportedPaymentBadges.map((badge) => (

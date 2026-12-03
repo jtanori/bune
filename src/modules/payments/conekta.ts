@@ -1,10 +1,10 @@
 import crypto from "node:crypto";
 import {
   ParsedWebhookEvent,
-  PaymentIntentResult,
   PaymentOrderInput,
   PaymentProviderAdapter,
   PaymentProviderError,
+  PaymentSessionResult,
   requireIdempotencyKey,
   toHttpPaymentError,
   toNetworkPaymentError,
@@ -23,6 +23,10 @@ interface ConektaOrderResponse {
 
 export class ConektaAdapter implements PaymentProviderAdapter {
   readonly name = "conekta" as const;
+
+  isConfigured(): boolean {
+    return Boolean(process.env.CONEKTA_PRIVATE_KEY?.trim());
+  }
 
   /**
    * Generates a Conekta digest signature for testing.
@@ -107,10 +111,10 @@ export class ConektaAdapter implements PaymentProviderAdapter {
    * Missing credentials report `not_configured`; configured providers fail
    * closed with a structured PaymentProviderError on transport/HTTP errors.
    */
-  async createPaymentIntent(
+  async createPaymentSession(
     order: PaymentOrderInput,
     idempotencyKey: string
-  ): Promise<PaymentIntentResult> {
+  ): Promise<PaymentSessionResult> {
     const apiKey = process.env.CONEKTA_PRIVATE_KEY?.trim();
     if (!apiKey) {
       return { status: "not_configured", provider: "conekta" };
@@ -149,6 +153,8 @@ export class ConektaAdapter implements PaymentProviderAdapter {
       checkout: {
         type: "HostedPayment",
         allowed_payment_methods: ["card", "cash", "bank_transfer"],
+        ...(order.successUrl ? { success_url: order.successUrl } : {}),
+        ...(order.cancelUrl ? { failure_url: order.cancelUrl } : {}),
       },
     };
 

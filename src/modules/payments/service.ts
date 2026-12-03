@@ -1,5 +1,5 @@
 import { eq, and } from "drizzle-orm";
-import { db } from "../../infrastructure/db/client";
+import { db, type Database, type DrizzleTx } from "../../infrastructure/db/client";
 import {
   payments,
   processedWebhookEvents,
@@ -11,11 +11,90 @@ import { emailService } from "../email/service";
 import { stripeAdapter } from "./stripe";
 import { conektaAdapter } from "./conekta";
 import {
-  PaymentIntentResult,
   PaymentOrderInput,
   PaymentProviderAdapter,
   PaymentProviderName,
+  PaymentSessionCreated,
+  PaymentSessionResult,
 } from "./types";
+
+export interface PaymentRecordValues {
+  orderId: string;
+  provider: PaymentProviderName;
+  status: string;
+  amountInCents: number;
+  currency: string;
+  payload: Record<string, unknown>;
+}
+
+export interface PaymentStoreRow {
+  id: string;
+  status: string;
+  payload: Record<string, unknown>;
+}
+
+export interface PaymentStore {
+  findPaymentByExternalId(externalId: string): Promise<PaymentStoreRow | null>;
+  updatePayment(id: string, values: PaymentRecordValues): Promise<void>;
+  insertPayment(values: PaymentRecordValues & { externalId: string }): Promise<void>;
+}
+
+const TERMINAL_PAYMENT_STATUSES = new Set(["succeeded", "failed", "refunded"]);
+
+export function createDrizzlePaymentStore(client: Database | DrizzleTx): PaymentStore {
+  return {
+    async findPaymentByExternalId(externalId) {
+      const [row] = await client
+        .select({ id: payments.id, status: payments.status, payload: payments.payload })
+        .from(payments)
+        .where(eq(payments.externalId, externalId))
+        .limit(1);
+
+      if (!row) return null;
+      return {
+        id: row.id,
+        status: row.status,
+        payload: (row.payload ?? {}) as Record<string, unknown>,
+      };
+    },
+    async updatePayment(id, values) {
+      await client.update(payments).set(values).where(eq(payments.id, id));
+    },
+    async insertPayment(values) {
+      await client.insert(payments).values(values);
+    },
+  };
+}
+
+/**
+ * Update-or-insert by external_id. This is the only write path for payment rows:
+ * checkout stores the created session, and webhooks update the same row rather
+ * than inserting a duplicate (external_id is UNIQUE).
+ */
+export async function upsertPaymentRecord(
+  input: PaymentRecordValues & { externalId: string },
+  store: PaymentStore
+): Promise<void> {
+  const existing = await store.findPaymentByExternalId(input.externalId);
+  if (!existing) {
+    await store.insertPayment(input);
+    return;
+  }
+
+  const status =
+    TERMINAL_PAYMENT_STATUSES.has(existing.status) && input.status === "pending"
+      ? existing.status
+      : input.status;
+
+  await store.updatePayment(existing.id, {
+    orderId: input.orderId,
+    provider: input.provider,
+    status,
+    amountInCents: input.amountInCents,
+    currency: input.currency,
+    payload: { ...existing.payload, ...input.payload },
+  });
+}
 
 export class PaymentService {
   private adapters = new Map<PaymentProviderName, PaymentProviderAdapter>();
@@ -33,17 +112,52 @@ export class PaymentService {
     return adapter;
   }
 
+  isConfigured(provider: PaymentProviderName): boolean {
+    return this.getAdapter(provider).isConfigured();
+  }
+
   /**
-   * Opens an outbound payment intent/session through the selected adapter.
-   * Checkout wiring is intentionally out of scope here; callers own persistence
-   * of the returned externalId/clientSecret/redirectUrl.
+   * Opens an outbound payment session through the selected adapter.
+   * Persistence is intentionally separate so checkout can decide when a session
+   * is ready to be recorded.
    */
-  async createPaymentIntent(
+  async createPaymentSession(
     provider: PaymentProviderName,
     order: PaymentOrderInput,
     idempotencyKey: string
-  ): Promise<PaymentIntentResult> {
-    return this.getAdapter(provider).createPaymentIntent(order, idempotencyKey);
+  ): Promise<PaymentSessionResult> {
+    return this.getAdapter(provider).createPaymentSession(order, idempotencyKey);
+  }
+
+  /**
+   * Persists the created session in payments.payload, keyed by external_id.
+   * clientSecret/redirectUrl live only in payload; no schema columns are added.
+   */
+  async persistPaymentSession(params: {
+    orderId: string;
+    provider: PaymentProviderName;
+    session: PaymentSessionCreated;
+  }): Promise<void> {
+    const { orderId, provider, session } = params;
+    await upsertPaymentRecord(
+      {
+        orderId,
+        provider,
+        externalId: session.externalId,
+        status: "pending",
+        amountInCents: session.amountInCents,
+        currency: session.currency,
+        payload: {
+          provider,
+          externalId: session.externalId,
+          providerStatus: session.providerStatus,
+          clientSecret: session.clientSecret,
+          redirectUrl: session.redirectUrl,
+          session: session.raw,
+        },
+      },
+      createDrizzlePaymentStore(db)
+    );
   }
 
   /**
@@ -97,16 +211,19 @@ export class PaymentService {
         payload: event.rawPayload,
       });
 
-      // 2b. Record payment transaction
-      await tx.insert(payments).values({
-        orderId: event.orderId,
-        provider: event.provider,
-        externalId: event.externalPaymentId,
-        status: event.status,
-        amountInCents: event.amountInCents,
-        currency: event.currency,
-        payload: event.rawPayload,
-      });
+      // 2b. Update-or-insert the payment row keyed by external_id
+      await upsertPaymentRecord(
+        {
+          orderId: event.orderId,
+          externalId: event.externalPaymentId,
+          provider: event.provider,
+          status: event.status,
+          amountInCents: event.amountInCents,
+          currency: event.currency,
+          payload: event.rawPayload,
+        },
+        createDrizzlePaymentStore(tx)
+      );
 
       // 2c. Fetch order items for inventory commit/release
       const items = await tx

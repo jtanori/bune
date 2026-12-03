@@ -16,9 +16,9 @@ env:
   SMTP_HOST: localhost
   SMTP_PORT: "1026"
   MAILPIT_URL: http://localhost:8026
-  STRIPE_SECRET_KEY: sk_test_ci_mock
+  # Provider secret keys are intentionally unset in CI: checkout must exercise
+  # the deterministic no-provider flow, never a real outbound call with a fake key.
   STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret
-  CONEKTA_PRIVATE_KEY: key_test_ci_mock
   CONEKTA_WEBHOOK_SECRET: whsec_conekta_ci_secret
   NEXT_PUBLIC_APP_URL: http://localhost:3000
 

@@ -27,6 +27,10 @@ export interface PaymentOrderInput {
   customerEmail?: string | null;
   customerName?: string | null;
   items?: PaymentOrderItem[];
+  /** Provider-hosted success URL (Stripe Checkout / Conekta hosted checkout). */
+  successUrl?: string;
+  /** Provider-hosted cancel/failure URL. */
+  cancelUrl?: string;
 }
 
 export interface PaymentOrderItem {
@@ -35,14 +39,14 @@ export interface PaymentOrderItem {
   quantity: number;
 }
 
-export interface PaymentIntentCreated {
+export interface PaymentSessionCreated {
   status: "created";
   provider: PaymentProviderName;
-  /** Provider-side payment intent / order identifier. */
+  /** Provider-side session/order identifier. */
   externalId: string;
-  /** Stripe client secret; null for providers that redirect instead. */
+  /** Reserved for providers that return a client secret; null for redirect flows. */
   clientSecret: string | null;
-  /** Hosted-checkout URL; null for providers that return a client secret. */
+  /** Hosted-checkout URL. */
   redirectUrl: string | null;
   amountInCents: number;
   currency: string;
@@ -50,12 +54,12 @@ export interface PaymentIntentCreated {
   raw: Record<string, unknown>;
 }
 
-export interface PaymentIntentNotConfigured {
+export interface PaymentSessionNotConfigured {
   status: "not_configured";
   provider: PaymentProviderName;
 }
 
-export type PaymentIntentResult = PaymentIntentCreated | PaymentIntentNotConfigured;
+export type PaymentSessionResult = PaymentSessionCreated | PaymentSessionNotConfigured;
 
 /**
  * Structured provider failure. Configured providers fail closed: callers get a
@@ -92,7 +96,7 @@ export function requireIdempotencyKey(
     throw new PaymentProviderError({
       provider,
       code: "invalid_idempotency_key",
-      message: `${provider} createPaymentIntent requires a non-empty idempotency key`,
+      message: `${provider} createPaymentSession requires a non-empty idempotency key`,
     });
   }
 }
@@ -169,10 +173,11 @@ export async function toHttpPaymentError(
 
 export interface PaymentProviderAdapter {
   readonly name: PaymentProviderName;
+  isConfigured(): boolean;
   verifyWebhookSignature(rawBody: string, signatureHeader: string, secret?: string): boolean;
   parseWebhookEvent(rawBody: string, signatureHeader: string, secret?: string): ParsedWebhookEvent;
-  createPaymentIntent(
+  createPaymentSession(
     order: PaymentOrderInput,
     idempotencyKey: string
-  ): Promise<PaymentIntentResult>;
+  ): Promise<PaymentSessionResult>;
 }
