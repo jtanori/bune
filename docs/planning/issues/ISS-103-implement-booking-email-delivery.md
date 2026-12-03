@@ -1,6 +1,6 @@
 # ISS-103: Replace stubbed booking email logger with real SMTP/Mailpit templates
 
-- **Status**: In progress (wire-ins + Mailpit test implemented 2026-12-03; flipping to Done once CI evidence lands)
+- **Status**: Done
 - **Epic**: `EPIC-010`
 - **Priority**: P1 (High)
 - **Labels**: `booking`, `email`, `hardening`
@@ -21,8 +21,15 @@
 
 ## Acceptance Criteria
 - [x] `sendBookingEmail` contains zero stubbed `console.log`-only paths and uses the real email transport.
-- [ ] Confirming, rescheduling, or cancelling a booking delivers an email to Mailpit containing the booking number and Jitsi meeting link. (GAP: reminder path only — see audit note.)
-- [ ] Integration test asserts message receipt in Mailpit (`http://localhost:8026/api/v1/messages`). (Generic mail-service test exists; booking-flow test missing — see audit note.)
+- [x] Confirming, rescheduling, or cancelling a booking delivers an email to Mailpit containing the booking number and Jitsi meeting link. ~~(GAP: reminder path only — see audit note.)~~ **Gap closed 2026-12-03**: `dispatchBookingLifecycleEmail` wired into all three service functions; CI run [47091895570](https://github.com/jtanori/com/actions/runs/47091895570) Gate 4 asserts delivered subject/recipient and body content (booking number + `meet.jit.si` links) for confirm, reschedule, and cancel.
+- [x] Integration test asserts message receipt in Mailpit (`http://localhost:8026/api/v1/messages`). ~~(Generic mail-service test exists; booking-flow test missing — see audit note.)~~ **Closed 2026-12-03**: `tests/integration/booking-email.test.ts` (2 tests) asserts receipt via the Mailpit list + single-message endpoints, including the guest-email fallback and booking-row precedence branches; green in the same run.
+
+## CI evidence — 2026-12-03
+
+PR #37, run [47091895570](https://github.com/jtanori/com/actions/runs/47091895570) at head
+`7275fcf`: **all six gates ✓**, including Gate 4 with the real Mailpit delivery assertions.
+Evidence comment `issuecomment-7376185633`. Local pre-push: typecheck ✓, lint ✓, unit 98/98 ✓,
+integration smoke-collected (no Docker in sandbox).
 
 ## Verification
 ~~~bash
