@@ -1,7 +1,7 @@
 # ISS-123: Neon/Vercel database compatibility and production migration safety
 
 - **Issue**: ISS-123
-- **Status**: In progress — §A.2/§B/§C/§E/§F implemented; Neon smoke pending; verification pending
+- **Status**: Verification — §A.2/§B/§C/§E/§F implemented; CI green; Neon smoke BLOCKED (no credentials)
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `database`, `deployment`, `security`
 - **Subsystem**: `src/infrastructure/db/*`, `drizzle.config.ts`, `.github/workflows/release.yml`,
@@ -327,10 +327,18 @@ Implemented:
   `DATABASE_URL_UNPOOLED`, and warns on a Neon URL without `sslmode=require`; doctor
   classifies remote pooled/direct URLs without printing passwords.
 
+Verification evidence (2026-12-04):
+
+- PR #63 CI green: https://github.com/jtanori/com/actions/runs/47368880902
+  (`Full System Verification` + GitGuardian).
+- Local targeted: 67 unit/integration tests, `npm run typecheck`, and
+  `npx tsx scripts/check-migration-safety.ts --no-db`.
+- `drizzle.config.ts` module load and `bash -n` on `setup.sh`/`doctor.sh`.
+
 Still pending:
 
-- **DBM-AC-10**: Neon branch smoke (requires credentials; record as `BLOCKED` if absent).
-- Applied-migration evidence against the production database and a green CI run.
+- **DBM-AC-10**: Neon branch smoke — `BLOCKED`; no Neon credentials in this environment.
+- Applied-migration evidence against the production database.
 
 ## Completion checklist
 
