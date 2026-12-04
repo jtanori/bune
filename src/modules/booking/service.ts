@@ -302,7 +302,7 @@ export async function rescheduleBooking(params: {
   newStartAt: Date;
   newEndAt: Date;
   userId: string;
-  role: "customer" | "collaborator" | "admin";
+  role: "customer" | "collaborator" | "admin" | "owner";
 }) {
   const [booking] = await db
     .select()
@@ -342,7 +342,7 @@ export async function cancelBooking(params: {
   bookingNumber: string;
   reason?: string;
   userId: string;
-  role: "customer" | "collaborator" | "admin";
+  role: "customer" | "collaborator" | "admin" | "owner";
 }) {
   const [booking] = await db
     .select()

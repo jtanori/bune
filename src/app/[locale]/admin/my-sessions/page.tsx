@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
+import { isStaff } from "@/modules/auth/permissions";
 import { collaboratorService } from "@/modules/collaborators/service";
 import { updateBookingSessionStatusAction } from "@/app/actions/portal";
 
@@ -75,7 +76,7 @@ export default async function CollaboratorSessionsPage({
                     server-side, so they are not offered. The current status stays
                     selectable as a no-op when it is not one of the two targets. */}
                 <select name="status" defaultValue={s.status} className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs">
-                  {user.role === "admin" ? (
+                  {isStaff(user.role) ? (
                     <>
                       <option value="confirmed">confirmed</option>
                       <option value="completed">{t("markCompleted")}</option>

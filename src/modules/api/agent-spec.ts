@@ -197,7 +197,7 @@ export interface ApiErrorBody { error: { code: string; message: string; details?
 export interface AuthSession {
   token: string;
   expiresAt: string;
-  user: { id: string; email: string; role: "customer" | "collaborator" | "admin" };
+  user: { id: string; email: string; role: "customer" | "collaborator" | "admin" | "owner" };
 }
 
 export interface CartItem {

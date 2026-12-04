@@ -99,6 +99,7 @@ describe("Unit: headless CORS + storefront toggle middleware", () => {
 
     expect(middleware(request("/en/admin")).status).not.toBe(404);
     expect(middleware(request("/en/login")).status).not.toBe(404);
+    expect(middleware(request("/en/owner-setup")).status).not.toBe(404);
     expect(middleware(request("/api/v1/catalog/products")).status).not.toBe(404);
     expect(middleware(request("/spec")).status).not.toBe(404);
   });

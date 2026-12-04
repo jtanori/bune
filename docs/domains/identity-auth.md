@@ -10,7 +10,11 @@ Registration, credential login, session cookie issuance/validation, MFA settings
 ## Tables
 
 - `users(id uuid pk, email unique, password_hash, role, is_active, mfa_secret, mfa_enabled, timestamps)`
+  - `role` is constrained to `customer`, `collaborator`, `admin`, `owner`.
 - `sessions(id uuid pk, user_id -> users cascade, token unique, expires_at, created_at)`
+- `app_settings(key varchar pk, value jsonb, updated_at)` — `owner_governance` is the lock row
+  for owner mutations.
+- `admin_audit_log(id uuid pk, actor_user_id -> users set null, action, entity_type, entity_id, before, after, created_at)` — append-only role/owner audit trail.
 
 ## Password hashing
 
@@ -24,9 +28,24 @@ Registration, credential login, session cookie issuance/validation, MFA settings
   fields), `httpOnly`, `sameSite=lax`, 30-day expiry (`Secure` in production).
 - `getCurrentUser()` resolves the token through `sessions` + `users` and rejects inactive/missing
   users and expired rows.
-- Known risk: the admin layout reads the role from the cookie payload. A forged cookie cannot pass
-  `getCurrentUser`, but it can satisfy the layout's local JSON parse. Follow-up: sign the cookie or validate
-  via `getCurrentUser` in the layout.
+- The cookie contains no identity fields and no role. `getCurrentUser()` is the only authority;
+  the admin layout calls it and rejects inactive/expired sessions. There is no trusted cookie JSON.
+- The actor's role is never read from a request body, form field, header, JWT claim, or client
+  state. The only form-supplied role is the target role in user management, validated against
+  `ASSIGNABLE_ROLES` and the actor's capabilities.
+
+## Roles and owner governance (ISS-124)
+
+- `customer` → no portal capabilities.
+- `collaborator` → assigned orders/bookings only; no financial totals.
+- `admin` → store operations, including `users:manage`; cannot touch owner rows.
+- `owner` → every admin capability plus `legal:manage` and `owners:manage`.
+- Only `owners:manage` may assign/revoke owner or modify an owner row. The last active owner
+  cannot be demoted or deactivated. Mutations lock `app_settings('owner_governance')` with
+  `SELECT ... FOR UPDATE`, re-check the owner count, and write `admin_audit_log`.
+- The first owner is established by the one-time `/[locale]/owner-setup` claim
+  (`OWNER_SETUP_TOKEN`, optional `OWNER_SETUP_EMAIL`) or the `scripts/promote-owner.ts`
+  break-glass CLI. Public registration always creates `customer`.
 
 ## MFA (TOTP)
 
@@ -38,7 +57,9 @@ Registration, credential login, session cookie issuance/validation, MFA settings
 ## Known limitations
 
 - No password reset flow, no login rate limiting, no TOTP replay cache (a code is valid for its window).
-- Admins cannot force MFA enrolment.
+- MFA enrolment is not forced for admins or owners yet (recommended follow-up).
+- The owner-claim rate limiter is per serverless instance; the 32+ byte token and zero-owner
+  invariant are the primary controls.
 
 ## Tests
 

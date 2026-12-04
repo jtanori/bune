@@ -74,7 +74,7 @@ export function isStorefrontPath(pathname: string): boolean {
   if (root === "api" || root === "spec" || root === "_next" || root === "_vercel") {
     return false;
   }
-  if (root === "admin" || root === "login") {
+  if (root === "admin" || root === "login" || root === "owner-setup") {
     return false;
   }
   return true;

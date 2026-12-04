@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { can, assertCan } from "@/modules/auth/permissions";
+import { can, assertCan, isStaff, isOwner } from "@/modules/auth/permissions";
 
 describe("RBAC Capability Matrix (Customer, Collaborator, Admin)", () => {
   it("restricts customers from portal and backoffice capabilities", () => {
@@ -31,5 +31,37 @@ describe("RBAC Capability Matrix (Customer, Collaborator, Admin)", () => {
     expect(can("admin", "users:manage")).toBe(true);
     expect(can("admin", "catalog:manage")).toBe(true);
     expect(can("admin", "jobs:manage")).toBe(true);
+  });
+
+  it("grants owners every admin capability plus owner-only governance (OWN-AC-01)", () => {
+    for (const capability of [
+      "portal:access",
+      "orders:view_all",
+      "orders:assign",
+      "users:manage",
+      "catalog:manage",
+      "inventory:manage",
+      "jobs:manage",
+    ] as const) {
+      expect(can("owner", capability), capability).toBe(true);
+    }
+
+    expect(can("owner", "legal:manage")).toBe(true);
+    expect(can("owner", "owners:manage")).toBe(true);
+
+    // Admins must not gain owner-only capabilities.
+    expect(can("admin", "legal:manage")).toBe(false);
+    expect(can("admin", "owners:manage")).toBe(false);
+    expect(can("collaborator", "owners:manage")).toBe(false);
+    expect(can("customer", "legal:manage")).toBe(false);
+  });
+
+  it("treats admin and owner as staff without widening collaborator scope", () => {
+    expect(isStaff("admin")).toBe(true);
+    expect(isStaff("owner")).toBe(true);
+    expect(isStaff("collaborator")).toBe(false);
+    expect(isStaff("customer")).toBe(false);
+    expect(isOwner("owner")).toBe(true);
+    expect(isOwner("admin")).toBe(false);
   });
 });

@@ -3,6 +3,7 @@ import { buildAgentSpec } from "@/modules/api/agent-spec";
 import { isSpecPublicEnabled } from "@/config/headless";
 import { getBaseUrl } from "@/app/api/v1/_lib/http";
 import { resolveApiUser } from "@/app/api/v1/_lib/auth";
+import { isStaff } from "@/modules/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
         { status: 401 },
       );
     }
-    if (user.role !== "admin") {
+    if (!isStaff(user.role)) {
       return NextResponse.json(
         { error: { code: "forbidden", message: "Admin access required" } },
         { status: 403 },

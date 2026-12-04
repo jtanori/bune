@@ -6,7 +6,12 @@ import { users, bookings, orders, jobs } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { hashPassword } from "@/modules/identity/password";
-import { assertCan } from "@/modules/auth/permissions";
+import { assertCan, isStaff, ASSIGNABLE_ROLES, type UserRole } from "@/modules/auth/permissions";
+import {
+  changeUserRole,
+  OwnerGovernanceError,
+  recordAuditEvent,
+} from "@/modules/authorization/owner-governance";
 import {
   validateBookingStatusTransition,
   type BookingStatus,
@@ -43,18 +48,38 @@ async function revalidateOrderSurfaces(orderId?: string): Promise<void> {
 export async function updateUserRoleAction(formData: FormData): Promise<void> {
   const actor = await getCurrentUser();
   assertCan(actor, "users:manage");
+  if (!actor) return;
 
   const targetUserId = String(formData.get("userId") || "");
-  const nextRole = String(formData.get("role") || "customer") as "customer" | "collaborator" | "admin";
+  const nextRole = String(formData.get("role") || "") as UserRole;
 
-  if (!targetUserId || !["customer", "collaborator", "admin"].includes(nextRole)) {
+  if (!targetUserId || !ASSIGNABLE_ROLES.includes(nextRole)) {
     return;
   }
 
-  await db
-    .update(users)
-    .set({ role: nextRole as any, updatedAt: new Date() })
-    .where(eq(users.id, targetUserId));
+  try {
+    await changeUserRole({
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      targetUserId,
+      nextRole,
+    });
+  } catch (error) {
+    if (
+      error instanceof OwnerGovernanceError &&
+      (error.code === "forbidden" || error.code === "last_owner")
+    ) {
+      await recordAuditEvent({
+        actorUserId: actor.id,
+        action: "user.role_change_denied",
+        entityType: "user",
+        entityId: targetUserId,
+        before: null,
+        after: { attemptedRole: nextRole, reason: error.message },
+      });
+    }
+    throw error;
+  }
 
   if (nextRole === "collaborator" || nextRole === "admin") {
     await collaboratorService.ensureCollaboratorProfile(targetUserId);
@@ -84,7 +109,8 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
   assertCan(actor, "orders:update_assigned");
 
   const orderId = String(formData.get("orderId") || "");
-  const status = String(formData.get("status") || "fulfilled") as "paid" | "fulfilled" | "cancelled";
+  const status = String(formData.get("status") || "fulfilled") as
+    "paid" | "fulfilled" | "cancelled";
 
   if (!orderId || !actor) return;
 
@@ -213,7 +239,7 @@ export async function updateBookingSessionStatusAction(formData: FormData): Prom
   const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
   if (!booking) return;
 
-  if (actor.role !== "admin" && booking.collaboratorId !== actor.id) {
+  if (!isStaff(actor.role) && booking.collaboratorId !== actor.id) {
     throw new Error("Forbidden: session belongs to another collaborator");
   }
 
@@ -333,10 +359,7 @@ export async function changeCustomerPasswordAction(formData: FormData): Promise<
   if (newPassword.length < 8) return;
 
   const passwordHash = await hashPassword(newPassword);
-  await db
-    .update(users)
-    .set({ passwordHash, updatedAt: new Date() })
-    .where(eq(users.id, actor.id));
+  await db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, actor.id));
 
   revalidatePath("/en/account");
   revalidatePath("/es-MX/account");

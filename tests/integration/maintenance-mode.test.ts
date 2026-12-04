@@ -65,6 +65,7 @@ describe("Integration: maintenance mode (DBM-AC-07)", () => {
       "/en/admin",
       "/es-MX/admin/orders",
       "/en/login",
+      "/en/owner-setup",
       "/spec",
       "/spec/agent",
     ]) {

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { useCart } from "@/providers/cart-provider";
 import { storeConfig } from "@/config/store.config";
+import { can } from "@/modules/auth/permissions";
 import { AccountPopover, HeaderUser } from "@/components/account/account-popover";
 import { BrandLogo } from "./brand-logo";
 import { PromoBar } from "./promo-bar";
@@ -69,7 +70,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
           >
             {t("contact")}
           </Link>
-          {((user?.role === "admin" || user?.role === "collaborator") || user?.role === "collaborator") && (
+          {can(user?.role, "portal:access") && (
             <Link
               href={`/${locale}/admin`}
               className="text-sm font-semibold text-emerald-700 transition-colors hover:text-emerald-900"

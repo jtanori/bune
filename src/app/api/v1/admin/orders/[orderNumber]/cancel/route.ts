@@ -1,6 +1,7 @@
 import { collaboratorService } from "@/modules/collaborators/service";
 import { getOrderForAdmin } from "@/modules/api/admin-orders";
 import { toOrderSummary } from "@/modules/api/projections";
+import { can } from "@/modules/auth/permissions";
 import { ApiError, handleApi, json } from "../../../../_lib/http";
 import { requireApiUser, requireCapability } from "../../../../_lib/auth";
 
@@ -16,5 +17,5 @@ export const POST = handleApi<{ orderNumber: string }>(async (request, context) 
 
   const updated = await collaboratorService.updateAssignedOrderStatus(user, order.id, "cancelled");
 
-  return json({ data: toOrderSummary(updated, { includeMoney: user.role === "admin" }) });
+  return json({ data: toOrderSummary(updated, { includeMoney: can(user.role, "orders:view_all") }) });
 });

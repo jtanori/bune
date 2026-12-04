@@ -46,7 +46,7 @@ export default async function AdminOrdersPage({ params, searchParams }: AdminOrd
   const staffUsers = await db
     .select({ id: users.id, email: users.email, role: users.role })
     .from(users)
-    .where(inArray(users.role, ["collaborator" as any, "admin" as any]));
+    .where(inArray(users.role, ["collaborator" as any, "admin" as any, "owner" as any]));
 
   const needle = q.trim().toLowerCase();
   const filtered = rows.filter((row) => {

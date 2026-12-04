@@ -1,7 +1,7 @@
 # ISS-124: Owner role, owner-only governance, and Vercel-safe owner bootstrap
 
 - **Issue**: ISS-124
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification — owner role/governance/bootstrap implemented; CI green
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `security`, `authorization`, `operations`
 - **Subsystem**: `src/modules/auth/permissions.ts`, `src/modules/authorization/guards.ts`,
@@ -306,6 +306,45 @@ bash scripts/verify.sh
 
 Use a dedicated worktree/branch off `main`. Serialize `bash scripts/verify.sh` and any
 dev server if another agent is running (shared Docker ports and Playwright port 3000).
+
+## Progress (2026-12-04)
+
+Implemented:
+
+- **§A**: `owner` role + `legal:manage`/`owners:manage`; owner inherits admin; `isStaff`,
+  `isOwner`, `assertStaff`; hard-coded admin checks replaced across layout, account/header,
+  login redirect, spec routes, booking/collaborator/API ownership checks, assignee filters.
+- **§B**: owner-only role changes; admins blocked from owner rows; last-owner protection;
+  `app_settings('owner_governance')` `FOR UPDATE` lock; `admin_audit_log` rows for changes and
+  denied attempts.
+- **§C**: `app_settings`, `admin_audit_log`, and `users_role_check`; migration
+  `0006_owner_governance.sql` with `-- migration-phase: expand` and the governance row seed.
+- **§D**: `/[locale]/owner-setup` claim page + action with SHA-256/`timingSafeEqual`, optional
+  email match, rate limiting, zero-owner re-check, audit; `scripts/promote-owner.ts` CLI on the
+  direct URL; break-glass SQL in `OPERATIONS.md`.
+- **§E**: owner badge; owner option only for `owners:manage`; owner rows read-only for admins;
+  owner sees all admin navigation.
+- **§F**: `owner@commerce.local` (integration seed) and `owner@example.com` (E2E seed);
+  production seed guard; `.env.example` owner variables.
+
+Verification evidence (2026-12-04):
+
+- PR #64 CI green: https://github.com/jtanori/com/actions/runs/47385299957
+  (`Full System Verification` + GitGuardian).
+- `npm run typecheck` passed during development.
+- 57 targeted unit/integration tests passed, including owner governance, claim, forged-role
+  registration, seeded users, auth, maintenance, and headless middleware.
+- Integration coverage records: admin→owner denial, owner→owner success, last-owner refusal,
+  concurrent demotion serialization, claim success/rejections, and audit rows.
+- `scripts/promote-owner.ts` local promote → idempotent no-op → demote sequence recorded.
+- `check-migration-safety` with the local DB reports all 7 migrations applied.
+- `npm run db:generate` reports no schema drift.
+
+Still pending before Done:
+
+- Claim-route screenshots/HTTP traces for the success and rejection paths (integration tests
+  cover the service, but the spec asks for a recorded route trace).
+- Optional E2E coverage for the owner claim page.
 
 ## Completion checklist
 

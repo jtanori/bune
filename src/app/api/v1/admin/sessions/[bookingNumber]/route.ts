@@ -7,6 +7,7 @@ import {
 import { toAdminSessionResponse } from "@/modules/api/projections";
 import { ApiError, handleApi, json, parseJsonBody } from "../../../_lib/http";
 import { requireApiUser, requireCapability } from "../../../_lib/auth";
+import { isStaff } from "@/modules/auth/permissions";
 
 const UpdateSessionSchema = z.object({
   status: SessionStatusSchema,
@@ -43,7 +44,7 @@ export const PATCH = handleApi<{ bookingNumber: string }>(async (request, contex
   if (!booking) {
     throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
   }
-  if (user.role !== "admin" && booking.collaboratorId !== user.id) {
+  if (!isStaff(user.role) && booking.collaboratorId !== user.id) {
     throw new ApiError(403, "forbidden", "Session belongs to another collaborator");
   }
 
