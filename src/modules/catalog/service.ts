@@ -307,6 +307,24 @@ export class CatalogService {
         }
       }
 
+      // --- Deactivate omitted existing variants (never delete) --------------
+      // Variants referenced by order_items / cart_items / bookings must stay
+      // addressable, so an admin removing a variant row from the edit form
+      // deactivates it instead of deleting it.
+      const existingRows = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(eq(productVariants.productId, id));
+      const omittedVariantIds = existingRows
+        .map((row) => row.id)
+        .filter((variantId) => !existingVariantIds.has(variantId));
+      if (omittedVariantIds.length > 0) {
+        await tx
+          .update(productVariants)
+          .set({ isActive: false, updatedAt: new Date() })
+          .where(inArray(productVariants.id, omittedVariantIds));
+      }
+
       // --- Options + values: update existing (by id) or insert new ---------
       for (const optionInput of input.options) {
         let optionId = optionInput.id;

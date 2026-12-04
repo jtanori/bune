@@ -95,6 +95,20 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
                   {tAdmin("jobs")}
                 </Link>
                 <Link
+                  href={`/${locale}/admin/products`}
+                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
+                  data-testid="nav-products"
+                >
+                  {tAdmin("products")}
+                </Link>
+                <Link
+                  href={`/${locale}/admin/inventory`}
+                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
+                  data-testid="nav-inventory"
+                >
+                  {tAdmin("inventory")}
+                </Link>
+                <Link
                   href={`/${locale}/admin/products/new`}
                   className="rounded-md bg-zinc-900 px-3 py-1.5 text-white hover:bg-zinc-800"
                 >

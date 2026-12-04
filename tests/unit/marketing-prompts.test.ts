@@ -114,3 +114,17 @@ describe("Unit: marketing prompt builder (ISS-116)", () => {
     expect(fallback.map((d) => d.prompt)).toEqual(en.map((d) => d.prompt));
   });
 });
+
+describe("Unit: marketing prompt snapshots (ISS-116 PRMPT-AC-05)", () => {
+  it("matches the en snapshot for a fully-loaded product", () => {
+    expect(buildMarketingPrompts(FULL_PRODUCT, "en")).toMatchSnapshot();
+  });
+
+  it("matches the es-MX snapshot for a fully-loaded product", () => {
+    expect(buildMarketingPrompts(FULL_PRODUCT, "es-MX")).toMatchSnapshot();
+  });
+
+  it("matches the snapshot for a bare product (fallback path)", () => {
+    expect(buildMarketingPrompts(BARE_PRODUCT, "en")).toMatchSnapshot();
+  });
+});

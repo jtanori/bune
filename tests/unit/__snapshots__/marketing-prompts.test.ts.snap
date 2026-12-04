@@ -1,0 +1,106 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Unit: marketing prompt snapshots (ISS-116 PRMPT-AC-05) > matches the en snapshot for a fully-loaded product 1`] = `
+[
+  {
+    "copyHint": "Keep it under 155 characters.",
+    "id": "seo-meta-description",
+    "prompt": "Write an SEO meta description for the product "Minimalist Wool Hoodie". Product context: Crafted from 100% merino wool for natural temperature regulation. Key specs: Fit: Relaxed, Material: Merino wool, Origin: Portugal. Mention that customers can personalize it (Embroidery and Gift wrap). Include the sale: now $120.00, originally $150.00. Reference pricing from $120.00. Return only the meta description text, under 155 characters, no quotes or markdown.",
+    "title": "SEO meta description",
+  },
+  {
+    "copyHint": "One or two punchy sentences for social.",
+    "id": "short-ad-copy",
+    "prompt": "Write a short, punchy social-media ad caption for "Minimalist Wool Hoodie". Use this as inspiration: Crafted from 100% merino wool for natural temperature regulation. It's on sale — create urgency (now $120.00, was $150.00). Note that it can be personalized (Embroidery and Gift wrap). Price starts at $120.00. Keep it under 280 characters, energetic, and end with a call to action. No hashtags unless asked.",
+    "title": "Short ad copy (social caption)",
+  },
+  {
+    "copyHint": "2-3 paragraphs for a marketplace listing.",
+    "id": "long-form-description",
+    "prompt": "Rewrite this product description as an engaging, benefit-led marketplace listing for "Minimalist Wool Hoodie". Original description: Crafted from 100% merino wool for natural temperature regulation. Incorporate these specs naturally: Fit: Relaxed, Material: Merino wool, Origin: Portugal. Available options: L and M. Highlight that buyers can personalize it with Embroidery and Gift wrap. Mention the current sale ($120.00, originally $150.00). Prices start at $120.00. Write 2-3 short paragraphs in clear, persuasive prose. No bullet lists, no markdown headings.",
+    "title": "Long-form description (marketplace listing)",
+  },
+  {
+    "copyHint": "Subject line + one-paragraph body.",
+    "id": "email-announcement",
+    "prompt": "Write a short email announcement introducing "Minimalist Wool Hoodie" to our subscribers. Product context: Crafted from 100% merino wool for natural temperature regulation. Lead with the sale: now $120.00 (was $150.00) — create a sense of urgency. Mention personalization options (Embroidery and Gift wrap). Include the starting price of $120.00. Provide a subject line on the first line, then a single friendly paragraph with a call to action. Under 120 words.",
+    "title": "Email announcement blurb",
+  },
+  {
+    "copyHint": "5-7 scannable bullets.",
+    "id": "bullet-features",
+    "prompt": "Create a bulleted feature list for the product detail page of "Minimalist Wool Hoodie" (a physical). Turn these specs into customer-facing bullets: Fit: Relaxed, Material: Merino wool, Origin: Portugal. Mention the available options: L and M. Add a bullet noting personalization (Embroidery and Gift wrap). Add a bullet highlighting the sale price ($120.00). Return 5-7 short bullets, one per line, each starting with '- '. Benefit-focused, no full sentences.",
+    "title": "Bullet feature list (PDP / spec block)",
+  },
+]
+`;
+
+exports[`Unit: marketing prompt snapshots (ISS-116 PRMPT-AC-05) > matches the es-MX snapshot for a fully-loaded product 1`] = `
+[
+  {
+    "copyHint": "Mantenla por debajo de 155 caracteres.",
+    "id": "seo-meta-description",
+    "prompt": "Escribe una meta descripción SEO para el producto "Minimalist Wool Hoodie". Contexto del producto: Crafted from 100% merino wool for natural temperature regulation. Especificaciones clave: Fit: Relaxed, Material: Merino wool, Origin: Portugal. Menciona que puede personalizarse (Embroidery y Gift wrap). Incluye la oferta: ahora $120.00, antes $150.00. Menciona precios desde $120.00. Devuelve solo el texto de la meta descripción, menos de 155 caracteres, sin comillas ni markdown.",
+    "title": "Meta descripción SEO",
+  },
+  {
+    "copyHint": "Una o dos frases con gancho para redes.",
+    "id": "short-ad-copy",
+    "prompt": "Escribe un caption corto y con gancho para redes sociales del producto "Minimalist Wool Hoodie". Úsalo como inspiración: Crafted from 100% merino wool for natural temperature regulation. Está en oferta — crea urgencia (ahora $120.00, antes $150.00). Indica que se puede personalizar (Embroidery y Gift wrap). El precio desde $120.00. Mantenlo debajo de 280 caracteres, con energía y termina con una llamada a la acción. Sin hashtags salvo que se pidan.",
+    "title": "Copy publicitario corto (caption social)",
+  },
+  {
+    "copyHint": "2-3 párrafos para un listing de marketplace.",
+    "id": "long-form-description",
+    "prompt": "Reescribe esta descripción como un listing de marketplace atractivo y enfocado en beneficios para "Minimalist Wool Hoodie". Descripción original: Crafted from 100% merino wool for natural temperature regulation. Integra estas especificaciones de forma natural: Fit: Relaxed, Material: Merino wool, Origin: Portugal. Opciones disponibles: L y M. Destaca que puede personalizarse con Embroidery y Gift wrap. Menciona la oferta vigente ($120.00, antes $150.00). Los precios desde $120.00. Escribe 2-3 párrafos cortos en prosa clara y persuasiva. Sin listas ni encabezados de markdown.",
+    "title": "Descripción larga (listing de marketplace)",
+  },
+  {
+    "copyHint": "Asunto + un párrafo.",
+    "id": "email-announcement",
+    "prompt": "Escribe un correo corto anunciando "Minimalist Wool Hoodie" a nuestros suscriptores. Contexto del producto: Crafted from 100% merino wool for natural temperature regulation. Encabeza con la oferta: ahora $120.00 (antes $150.00) — crea urgencia. Menciona las opciones de personalización (Embroidery y Gift wrap). Incluye el precio inicial de $120.00. Escribe el asunto en la primera línea y luego un solo párrafo amable con una llamada a la acción. Menos de 120 palabras.",
+    "title": "Aviso de correo electrónico",
+  },
+  {
+    "copyHint": "5-7 bullets fáciles de escanear.",
+    "id": "bullet-features",
+    "prompt": "Crea una lista de beneficios para la ficha del producto "Minimalist Wool Hoodie" (un/a physical). Convierte estas especificaciones en bullets para el cliente: Fit: Relaxed, Material: Merino wool, Origin: Portugal. Menciona las opciones disponibles: L y M. Agrega un bullet sobre la personalización (Embroidery y Gift wrap). Agrega un bullet destacando el precio de oferta ($120.00). Devuelve 5-7 bullets cortos, uno por línea, cada uno empezando con '- '. Enfocados en beneficios, sin frases completas.",
+    "title": "Lista de beneficios (PDP / bloque de specs)",
+  },
+]
+`;
+
+exports[`Unit: marketing prompt snapshots (ISS-116 PRMPT-AC-05) > matches the snapshot for a bare product (fallback path) 1`] = `
+[
+  {
+    "copyHint": "Keep it under 155 characters.",
+    "id": "seo-meta-description",
+    "prompt": "Write an SEO meta description for the product "Sticker Pack". Return only the meta description text, under 155 characters, no quotes or markdown.",
+    "title": "SEO meta description",
+  },
+  {
+    "copyHint": "One or two punchy sentences for social.",
+    "id": "short-ad-copy",
+    "prompt": "Write a short, punchy social-media ad caption for "Sticker Pack". Keep it under 280 characters, energetic, and end with a call to action. No hashtags unless asked.",
+    "title": "Short ad copy (social caption)",
+  },
+  {
+    "copyHint": "2-3 paragraphs for a marketplace listing.",
+    "id": "long-form-description",
+    "prompt": "Rewrite this product description as an engaging, benefit-led marketplace listing for "Sticker Pack". No original description is available — infer benefits from the specs below. Write 2-3 short paragraphs in clear, persuasive prose. No bullet lists, no markdown headings.",
+    "title": "Long-form description (marketplace listing)",
+  },
+  {
+    "copyHint": "Subject line + one-paragraph body.",
+    "id": "email-announcement",
+    "prompt": "Write a short email announcement introducing "Sticker Pack" to our subscribers. Provide a subject line on the first line, then a single friendly paragraph with a call to action. Under 120 words.",
+    "title": "Email announcement blurb",
+  },
+  {
+    "copyHint": "5-7 scannable bullets.",
+    "id": "bullet-features",
+    "prompt": "Create a bulleted feature list for the product detail page of "Sticker Pack" (a product). No specs are available — derive concise benefit bullets from the product name and type. Return 5-7 short bullets, one per line, each starting with '- '. Benefit-focused, no full sentences.",
+    "title": "Bullet feature list (PDP / spec block)",
+  },
+]
+`;
