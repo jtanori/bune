@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
@@ -22,7 +23,10 @@ async function getOrCreateSessionId(): Promise<string> {
   const cookieStore = await cookies();
   let session = cookieStore.get(CART_COOKIE_NAME)?.value;
   if (!session) {
-    session = `guest_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    // Cryptographically random: the guest-cart possession model relies on the
+    // session id being unguessable. (Pre-existing cookie values in the older
+    // `guest_<timestamp>_<rand>` format keep resolving — lookup is by value.)
+    session = `guest_${randomUUID()}`;
     cookieStore.set(CART_COOKIE_NAME, session, {
       path: "/",
       httpOnly: true,
@@ -127,8 +131,7 @@ export async function checkoutAction(formData: FormData): Promise<CheckoutAction
     guestEmail: email,
     shippingAddress: { fullName, line1, city, state, postalCode, country },
     billingAddress: { fullName, line1, city, state, postalCode, country },
-    shippingInCents: 500,
-    taxRateBps: 1600,
+    // Shipping/tax are server-side policy applied inside createCheckoutSession.
     paymentProvider: resolveCheckoutProvider(formData),
     locale: await getLocale(),
     baseUrl: siteUrl(),

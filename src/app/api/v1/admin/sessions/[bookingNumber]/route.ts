@@ -48,10 +48,15 @@ export const PATCH = handleApi<{ bookingNumber: string }>(async (request, contex
   }
 
   const input = await parseJsonBody(request, UpdateSessionSchema);
-  const updated = await updateSessionStatus(bookingNumber, input.status, input.collaboratorNotes);
-  if (!updated) {
-    throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
+  const result = await updateSessionStatus(bookingNumber, input.status, input.collaboratorNotes, {
+    role: user.role,
+  });
+  if ("error" in result) {
+    if (result.error === "not_found") {
+      throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
+    }
+    throw new ApiError(422, "transition_denied", result.reason);
   }
 
-  return json({ data: toAdminSessionResponse(updated) });
+  return json({ data: toAdminSessionResponse(result.booking) });
 });

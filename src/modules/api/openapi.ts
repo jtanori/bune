@@ -776,10 +776,14 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
             },
             shippingAddress: { $ref: "#/components/schemas/Address" },
             billingAddress: { $ref: "#/components/schemas/Address" },
-            shippingInCents: { type: "integer", minimum: 0, default: 0 },
-            taxRateBps: { type: "integer", minimum: 0, default: 0 },
             paymentProvider: { type: "string", enum: ["stripe", "conekta"] },
-            locale: { type: "string", default: "en" },
+            locale: {
+              type: "string",
+              enum: ["en", "es-MX"],
+              default: "en",
+              description:
+                "Shipping and tax are server-side store policy and are deliberately not part of this request contract.",
+            },
           },
         },
         CheckoutResult: {

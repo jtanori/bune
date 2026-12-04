@@ -70,11 +70,27 @@ export default async function CollaboratorSessionsPage({
                   placeholder={t("sessionNotes")}
                   className="flex-1 rounded border border-zinc-300 px-2.5 py-1 text-xs"
                 />
+                {/* Option list mirrors the booking state machine (F7): collaborators
+                    may only complete or no-show; other transitions are denied
+                    server-side, so they are not offered. The current status stays
+                    selectable as a no-op when it is not one of the two targets. */}
                 <select name="status" defaultValue={s.status} className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs">
-                  <option value="confirmed">confirmed</option>
-                  <option value="completed">{t("markCompleted")}</option>
-                  <option value="no_show">{t("markNoShow")}</option>
-                  <option value="cancelled">cancelled</option>
+                  {user.role === "admin" ? (
+                    <>
+                      <option value="confirmed">confirmed</option>
+                      <option value="completed">{t("markCompleted")}</option>
+                      <option value="no_show">{t("markNoShow")}</option>
+                      <option value="cancelled">cancelled</option>
+                    </>
+                  ) : (
+                    <>
+                      {s.status !== "completed" && s.status !== "no_show" && (
+                        <option value={s.status}>{s.status}</option>
+                      )}
+                      <option value="completed">{t("markCompleted")}</option>
+                      <option value="no_show">{t("markNoShow")}</option>
+                    </>
+                  )}
                 </select>
                 <button type="submit" className="rounded bg-zinc-900 px-3 py-1 text-xs font-semibold text-white">
                   Save

@@ -18,18 +18,36 @@ import {
   type PaymentSessionResult,
 } from "@/modules/payments/types";
 import { AddressSchema, type AddressInput } from "@/modules/orders/types";
+import { routing } from "@/i18n/routing";
 
 /** Fresh order attempts allowed for one submit after cancelled replays. */
 const MAX_CHECKOUT_ATTEMPTS = 3;
+
+/**
+ * Server-side checkout pricing policy (single source of truth for both the
+ * storefront action and the headless API). These are store-policy constants,
+ * never client input: an API caller must not be able to zero out tax or
+ * shipping by omitting or overriding them in the request body.
+ */
+export const CHECKOUT_SHIPPING_IN_CENTS = 500;
+export const CHECKOUT_TAX_RATE_BPS = 1600;
 
 export const ApiCheckoutSchema = z.object({
   guestEmail: z.string().email().optional(),
   shippingAddress: AddressSchema,
   billingAddress: AddressSchema.optional(),
-  shippingInCents: z.number().int().nonnegative().default(0),
-  taxRateBps: z.number().int().nonnegative().default(0),
   paymentProvider: z.enum(["stripe", "conekta"]).optional(),
-  locale: z.string().min(2).max(10).default("en"),
+  // Shipping and tax are server-side policy (CHECKOUT_* constants above); they
+  // are deliberately NOT part of the request contract.
+  locale: z
+    .string()
+    .min(2)
+    .max(10)
+    .refine(
+      (value) => (routing.locales as readonly string[]).includes(value),
+      `Unsupported locale; expected one of: ${routing.locales.join(", ")}`,
+    )
+    .default("en"),
 });
 
 export type ApiCheckoutRequest = z.infer<typeof ApiCheckoutSchema>;
@@ -94,8 +112,9 @@ export async function createCheckoutSession(
     guestEmail: input.guestEmail,
     shippingAddress,
     billingAddress,
-    shippingInCents: input.shippingInCents,
-    taxRateBps: input.taxRateBps,
+    // Server-side policy — never client input (see CHECKOUT_* constants).
+    shippingInCents: CHECKOUT_SHIPPING_IN_CENTS,
+    taxRateBps: CHECKOUT_TAX_RATE_BPS,
     // Clearing is deferred until a payment session exists (or the deterministic
     // unconfigured flow completes), keeping definitive failures retryable.
     clearCart: false,

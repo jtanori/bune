@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import {
   bookingConfigs,
@@ -19,6 +19,9 @@ import { GET as productDetailGET } from "@/app/api/v1/catalog/products/[slug]/ro
 import { GET as slotsGET } from "@/app/api/v1/booking/slots/route";
 import { POST as reservePOST } from "@/app/api/v1/booking/reserve/route";
 import { POST as checkoutPOST } from "@/app/api/v1/checkout/route";
+import { POST as reassignPOST } from "@/app/api/v1/admin/sessions/[bookingNumber]/reassign/route";
+import { PATCH as sessionPATCH } from "@/app/api/v1/admin/sessions/[bookingNumber]/route";
+import { ApiCheckoutSchema } from "@/modules/checkout/service";
 import { POST as newsletterPOST } from "@/app/api/v1/newsletter/route";
 import { GET as accountOrdersGET } from "@/app/api/v1/account/orders/route";
 import { GET as accountOrderGET } from "@/app/api/v1/account/orders/[orderNumber]/route";
@@ -57,7 +60,12 @@ interface CheckoutData {
   redirectUrl: string | null;
   paymentStatus: string;
   provider: string;
-  order: { totalInCents: number } | null;
+  order: {
+    totalInCents: number;
+    subtotalInCents?: number;
+    taxInCents?: number;
+    shippingInCents?: number;
+  } | null;
 }
 
 interface OrderDetailData {
@@ -151,6 +159,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
   let productId: string;
   let cartId: string;
   let orderNumber: string;
+  let sessionBookingNumber: string;
 
   beforeAll(async () => {
     // Deterministic provider flow: no outbound payment call, no fake keys.
@@ -357,6 +366,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     }>;
     expect(booking.data.bookingNumber).toBeTruthy();
     expect(booking.data.status).toBe("pending");
+    sessionBookingNumber = booking.data.bookingNumber;
 
     const bookingsResponse = await accountBookingsGET(
       request("/api/v1/account/bookings", { token: customerToken }),
@@ -383,6 +393,10 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
             country: "US",
           },
           paymentProvider: "stripe",
+          // F1 pin: hostile client-supplied pricing fields must be ignored —
+          // the schema does not accept them and server policy applies instead.
+          shippingInCents: 0,
+          taxRateBps: 0,
         },
       }),
       emptyContext,
@@ -394,6 +408,12 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     expect(checkout.data.paymentStatus).toBe("not_configured");
     expect(checkout.data.redirectUrl).toBeNull();
     expect(checkout.data.order?.totalInCents).toBeGreaterThan(0);
+    // Server-side policy: 2 × 2500 subtotal + 500 flat shipping + 16% tax.
+    // A client sending shippingInCents: 0 / taxRateBps: 0 must NOT get those.
+    expect(checkout.data.order?.subtotalInCents).toBe(5000);
+    expect(checkout.data.order?.shippingInCents).toBe(500);
+    expect(checkout.data.order?.taxInCents).toBe(800);
+    expect(checkout.data.order?.totalInCents).toBe(6300);
 
     const clearedCart = await cartGET(
       request("/api/v1/cart", { token: customerToken, cartId }),
@@ -420,6 +440,113 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     expect(ordersResponse.status).toBe(200);
     const ordersBody = (await ordersResponse.json()) as Envelope<Array<{ orderNumber: string }>>;
     expect(ordersBody.data.some((entry) => entry.orderNumber === orderNumber)).toBe(true);
+  });
+
+  it("validates the checkout locale against the routing config (F3)", () => {
+    const address = {
+      fullName: "API Buyer",
+      line1: "1 Test Way",
+      city: "Austin",
+      state: "TX",
+      postalCode: "78701",
+      country: "US",
+    };
+    const bad = ApiCheckoutSchema.safeParse({ shippingAddress: address, locale: "xx" });
+    expect(bad.success).toBe(false);
+
+    const ok = ApiCheckoutSchema.safeParse({ shippingAddress: address });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.locale).toBe("en");
+
+    const esmx = ApiCheckoutSchema.safeParse({ shippingAddress: address, locale: "es-MX" });
+    expect(esmx.success).toBe(true);
+  });
+
+  it("reassign validates assignee eligibility: active collaborator only (F2)", async () => {
+    const adminTokenLocal = await login(adminEmail, PASSWORD);
+    const reassignTo = (targetUserId: string) =>
+      reassignPOST(
+        request(`/api/v1/admin/sessions/${sessionBookingNumber}/reassign`, {
+          method: "POST",
+          token: adminTokenLocal,
+          body: { collaboratorId: targetUserId },
+        }),
+        { params: Promise.resolve({ bookingNumber: sessionBookingNumber }) },
+      );
+
+    // 1. Deactivated user holding a collaborator profile → 422.
+    const deactivated = await registerUser({
+      email: `api-inactive-${unique}@example.com`,
+      password: PASSWORD,
+    });
+    await db.update(users).set({ role: "collaborator", isActive: false }).where(eq(users.id, deactivated.id));
+    await db.insert(collaboratorProfiles).values({
+      userId: deactivated.id,
+      displayName: "Inactive Specialist",
+    });
+    const deniedResponse = await reassignTo(deactivated.id);
+    expect(deniedResponse.status, await deniedResponse.clone().text()).toBe(422);
+    const deniedBody = (await deniedResponse.json()) as { error: { code: string } };
+    expect(deniedBody.error.code).toBe("invalid_collaborator");
+
+    // 2. User without a collaborator profile → 404.
+    const plainUser = await registerUser({
+      email: `api-plain-${unique}@example.com`,
+      password: PASSWORD,
+    });
+    expect((await reassignTo(plainUser.id)).status).toBe(404);
+
+    // 3. Active collaborator → 200 and the booking moves to them.
+    const active = await registerUser({
+      email: `api-active-${unique}@example.com`,
+      password: PASSWORD,
+    });
+    await db.update(users).set({ role: "collaborator" }).where(eq(users.id, active.id));
+    await db.insert(collaboratorProfiles).values({
+      userId: active.id,
+      displayName: "Active Specialist",
+    });
+    const okResponse = await reassignTo(active.id);
+    expect(okResponse.status, await okResponse.clone().text()).toBe(200);
+    const okBody = (await okResponse.json()) as Envelope<{ collaboratorId: string }>;
+    expect(okBody.data.collaboratorId).toBe(active.id);
+
+    // Restore the booking to the fixture collaborator, then clean up the
+    // inserted users (profiles cascade; the bookings FK requires the restore).
+    const restore = await reassignTo(collaboratorUserId);
+    expect(restore.status).toBe(200);
+    await db.delete(users).where(inArray(users.id, [deactivated.id, plainUser.id, active.id]));
+  });
+
+  it("enforces the booking state machine on session status PATCHes (F7)", async () => {
+    const collabTok = await login(collaboratorEmail, PASSWORD);
+    const adminTok = await login(adminEmail, PASSWORD);
+    const patch = (token: string, body: unknown) =>
+      sessionPATCH(
+        request(`/api/v1/admin/sessions/${sessionBookingNumber}`, {
+          method: "PATCH",
+          token,
+          body,
+        }),
+        { params: Promise.resolve({ bookingNumber: sessionBookingNumber }) },
+      );
+
+    // The journey booking is pending and assigned to the fixture collaborator.
+    // A collaborator may not touch a pending booking at all.
+    const collabDenied = await patch(collabTok, { status: "completed" });
+    expect(collabDenied.status, await collabDenied.clone().text()).toBe(422);
+    const collabBody = (await collabDenied.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(collabBody.error.code).toBe("transition_denied");
+    expect(collabBody.error.message).toMatch(/only update confirmed bookings/i);
+
+    // Admin confirms, then the collaborator may complete it (confirmed → completed).
+    expect((await patch(adminTok, { status: "confirmed" })).status).toBe(200);
+    expect((await patch(collabTok, { status: "completed" })).status).toBe(200);
+
+    // Admin remains unrestricted for cleanup.
+    expect((await patch(adminTok, { status: "cancelled" })).status).toBe(200);
   });
 
   it("enforces collaborator revenue opacity and capability denial", async () => {

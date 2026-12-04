@@ -7,6 +7,10 @@ import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { hashPassword } from "@/modules/identity/password";
 import { assertCan } from "@/modules/auth/permissions";
+import {
+  validateBookingStatusTransition,
+  type BookingStatus,
+} from "@/modules/booking/state-machine";
 import { collaboratorService, WeeklyWindowInput } from "@/modules/collaborators/service";
 import { defaultWorker } from "@/modules/jobs/worker";
 import { jobService } from "@/modules/jobs/service";
@@ -195,11 +199,35 @@ export async function updateBookingSessionStatusAction(formData: FormData): Prom
 
   if (!bookingId) return;
 
+  const BOOKING_STATUSES: BookingStatus[] = [
+    "pending",
+    "confirmed",
+    "completed",
+    "cancelled",
+    "no_show",
+  ];
+  if (!BOOKING_STATUSES.includes(status as BookingStatus)) {
+    throw new Error(`Invalid booking status: ${status}`);
+  }
+
   const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
   if (!booking) return;
 
   if (actor.role !== "admin" && booking.collaboratorId !== actor.id) {
     throw new Error("Forbidden: session belongs to another collaborator");
+  }
+
+  // The booking state machine owns transition policy (review finding F7):
+  // collaborators may only move confirmed sessions to completed/no_show,
+  // admins are unrestricted. Previously this action wrote any status string
+  // straight to the column.
+  const transition = validateBookingStatusTransition(
+    booking.status as BookingStatus,
+    status as BookingStatus,
+    { role: actor.role, scheduledStartAt: booking.scheduledStartAt },
+  );
+  if (!transition.allowed) {
+    throw new Error(transition.reason ?? "Transition not allowed");
   }
 
   await db

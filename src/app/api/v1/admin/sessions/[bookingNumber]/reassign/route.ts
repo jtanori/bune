@@ -18,6 +18,13 @@ export const POST = handleApi<{ bookingNumber: string }>(async (request, context
     if (result.error === "collaborator_not_found") {
       throw new ApiError(404, "collaborator_not_found", "Collaborator profile not found");
     }
+    if (result.error === "invalid_collaborator") {
+      throw new ApiError(
+        422,
+        "invalid_collaborator",
+        "Assignee must be an active user with the collaborator role",
+      );
+    }
     throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
   }
 
