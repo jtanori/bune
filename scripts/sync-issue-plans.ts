@@ -22,12 +22,15 @@
  *   npx tsx scripts/sync-issue-plans.ts --all --apply      # apply after review
  *   npx tsx scripts/sync-issue-plans.ts ISS-114 --apply --force   # override drift guard
  *
- * Env: GITHUB_TOKEN or GH_TOKEN (a token with repo scope; issues:write for --apply).
- *      SYNC_ISSUE_PLAN_BASE (default $GITHUB_REPOSITORY or jtanori/com) — repo slug.
+ * Transport: prefers the `gh` CLI (uses its auth + TLS; works in environments where Node's
+ *            fetch cannot verify the network chain). Falls back to raw fetch when gh is absent.
+ * Env: GITHUB_TOKEN or GH_TOKEN — only required for the fetch fallback (gh provides its own
+ *      auth). SYNC_ISSUE_PLAN_BASE (default $GITHUB_REPOSITORY or jtanori/com) — repo slug.
  */
 
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 const SPECS_DIR = "docs/planning/issues";
 const MARKER = "<!-- synced-by: sync-issue-plans -->";
@@ -124,20 +127,81 @@ function repoSlug(): string {
   return process.env.SYNC_ISSUE_PLAN_BASE || process.env.GITHUB_REPOSITORY || DEFAULT_REPO;
 }
 
-async function ghFetch(
-  token: string,
+interface ApiResult {
+  ok: boolean;
+  status: number;
+  json: unknown;
+  text: string;
+}
+
+/** Cached gh availability check (gh handles auth + TLS in environments where raw fetch cannot). */
+let ghAvailable: boolean | null = null;
+function hasGh(): boolean {
+  if (ghAvailable !== null) return ghAvailable;
+  try {
+    execFileSync("gh", ["--version"], { stdio: "ignore" });
+    ghAvailable = true;
+  } catch {
+    ghAvailable = false;
+  }
+  return ghAvailable;
+}
+
+/**
+ * Unified GitHub API request. Prefers the `gh` CLI (works wherever gh is authenticated,
+ * including environments where Node's fetch cannot verify the network's TLS chain); falls
+ * back to raw `fetch` with a bearer token when gh is unavailable.
+ */
+async function apiRequest(
   apiPath: string,
-  init?: RequestInit,
-): Promise<{ ok: boolean; status: number; json: any | null; text: string }> {
+  opts: { method?: "GET" | "PATCH"; body?: unknown; token?: string } = {},
+): Promise<ApiResult> {
+  const method = opts.method ?? "GET";
+
+  if (hasGh()) {
+    const args = ["api", apiPath];
+    if (method !== "GET") args.push("-X", method);
+    let input = "";
+    if (opts.body !== undefined) {
+      args.push("--input", "-");
+      input = JSON.stringify(opts.body);
+    }
+    try {
+      const stdout = execFileSync("gh", args, {
+        input,
+        encoding: "utf8",
+        maxBuffer: 32 * 1024 * 1024,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let json: unknown = null;
+      try {
+        json = stdout.trim() ? JSON.parse(stdout) : null;
+      } catch {
+        /* non-JSON (e.g. 204 No Content) */
+      }
+      return { ok: true, status: 200, json, text: stdout };
+    } catch (err) {
+      const e = err as { stderr?: string; stdout?: string; status?: number };
+      const text = (e.stderr || e.stdout || String(err)).trim();
+      // gh surfaces the HTTP status in its error text ("HTTP 404: ...").
+      const statusMatch = text.match(/HTTP (\d{3})/);
+      return { ok: false, status: statusMatch ? Number(statusMatch[1]) : (e.status ?? 0), json: null, text };
+    }
+  }
+
+  // Fallback: raw fetch with a bearer token.
+  if (!opts.token) {
+    return { ok: false, status: 0, json: null, text: "gh CLI not available and no GITHUB_TOKEN/GH_TOKEN set." };
+  }
   const res = await fetch(`https://api.github.com${apiPath}`, {
-    ...init,
+    method,
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${opts.token}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
       "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
     },
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   const text = await res.text();
   let json: unknown = null;
@@ -154,7 +218,8 @@ async function ghFetch(
 // ---------------------------------------------------------------------------
 
 interface Plan {
-  spec: SpecMeta;
+  // Plans are only built for specs that carry a GitHub issue number, so githubIssue is non-null.
+  spec: Omit<SpecMeta, "githubIssue"> & { githubIssue: number };
   markdown: string;
   remoteBody: string;
   drift: boolean;
@@ -182,9 +247,10 @@ async function main(): Promise<void> {
     return;
   }
 
+  // Token is only required for the raw-fetch fallback; the gh CLI provides its own auth.
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
-  if (!token) {
-    console.error("[sync] Error: GITHUB_TOKEN or GH_TOKEN must be set.");
+  if (!hasGh() && !token) {
+    console.error("[sync] Error: gh CLI not available — set GITHUB_TOKEN or GH_TOKEN for the fetch fallback.");
     process.exit(1);
   }
   if (!fs.existsSync(SPECS_DIR)) {
@@ -193,7 +259,9 @@ async function main(): Promise<void> {
   }
 
   const slug = repoSlug();
-  console.log(`[sync] Repo: ${slug} | mode: ${apply ? "APPLY" : "DRY-RUN"}${force ? " (force)" : ""}`);
+  console.log(
+    `[sync] Repo: ${slug} | mode: ${apply ? "APPLY" : "DRY-RUN"}${force ? " (force)" : ""} | transport: ${hasGh() ? "gh api" : "fetch"}`,
+  );
 
   // Collect targets.
   let specFiles: string[] = [];
@@ -227,12 +295,12 @@ async function main(): Promise<void> {
       skipped++;
       continue;
     }
-    const res = await ghFetch(token, `/repos/${slug}/issues/${issue}`);
+    const res = await apiRequest(`/repos/${slug}/issues/${issue}`, { token });
     if (!res.ok) {
       console.error(`[sync] ERROR fetching issue #${issue}: HTTP ${res.status} ${res.text.slice(0, 200)}`);
       process.exit(1);
     }
-    const remoteBody = String(res.json?.body ?? "");
+    const remoteBody = String((res.json as { body?: unknown } | null)?.body ?? "");
     const drift = hasDrift(remoteBody);
     const newBody = buildSyncBody(markdown, specId, parseStatus(markdown));
     plans.push({
@@ -251,6 +319,7 @@ async function main(): Promise<void> {
 
   // Report.
   let blocked = 0;
+  const driftIssues: number[] = [];
   for (const p of plans) {
     const delta = p.newBody.length - p.remoteBody.length;
     console.log(
@@ -260,14 +329,19 @@ async function main(): Promise<void> {
     );
     if (p.drift) {
       blocked++;
+      driftIssues.push(p.spec.githubIssue);
+      if (apply) {
+        console.log(
+          `[sync]   DRIFT-BLOCKED: remote body was not written by this tool. Not overwriting (use --force to override).`,
+        );
+        continue;
+      }
       console.log(
-        `[sync]   DRIFT: remote body was not written by this tool and differs from any synced copy.` +
-          ` Refusing to overwrite${apply ? " (use --force to override)" : ""}.`,
+        `[sync]   would be DRIFT-BLOCKED on --apply: remote body was not written by this tool.` +
+          ` Inspect it (gh issue view ${p.spec.githubIssue}); re-run with --force once you confirm it is safe to replace.`,
       );
-      if (apply) continue;
-    }
-    if (!apply) {
-      console.log("[sync]   dry-run: no changes written. Re-run with --apply to push.");
+    } else if (!apply) {
+      console.log("[sync]   ready to sync. Re-run with --apply to push.");
     }
   }
 
@@ -275,6 +349,10 @@ async function main(): Promise<void> {
     console.log(
       `\n[sync] Dry-run complete: ${plans.length} spec(s) reviewed, ${blocked} drift-blocked, ${skipped} skipped.`,
     );
+    if (driftIssues.length > 0) {
+      const ids = driftIssues.map((n) => String(n)).join(" ");
+      console.log(`[sync] To force-sync the drift-blocked issue(s): npx tsx scripts/sync-issue-plans.ts ${ids} --apply --force`);
+    }
     return;
   }
 
@@ -284,9 +362,10 @@ async function main(): Promise<void> {
       console.log(`[sync] #${p.spec.githubIssue}: SKIPPED (drift, no --force)`);
       continue;
     }
-    const res = await ghFetch(token, `/repos/${slug}/issues/${p.spec.githubIssue}`, {
+    const res = await apiRequest(`/repos/${slug}/issues/${p.spec.githubIssue}`, {
       method: "PATCH",
-      body: JSON.stringify({ body: p.newBody }),
+      body: { body: p.newBody },
+      token,
     });
     if (!res.ok) {
       console.error(`[sync] ERROR updating #${p.spec.githubIssue}: HTTP ${res.status} ${res.text.slice(0, 300)}`);
@@ -298,11 +377,12 @@ async function main(): Promise<void> {
   console.log(`\n[sync] Done: ${pushed} pushed, ${blocked} drift-blocked, ${skipped} skipped.`);
 }
 
-// Run the CLI only when executed directly (vitest imports this module for unit tests).
-const isDirectRun =
-  process.argv[1] !== undefined &&
-  (process.argv[1].endsWith("sync-issue-plans.ts") ||
-    import.meta.url === `file://${path.resolve(process.argv[1])}`);
-if (isDirectRun) {
-  await main();
+// Run the CLI only when executed directly. When vitest imports this module for unit
+// tests, process.argv[1] is the vitest binary, not this script, so main() is skipped.
+// Uses the repo's `main().catch()` convention (no top-level await — tsx emits CJS here).
+if (process.argv[1]?.endsWith("sync-issue-plans.ts")) {
+  main().catch((err) => {
+    console.error("[sync] Fatal error:", err);
+    process.exit(1);
+  });
 }
