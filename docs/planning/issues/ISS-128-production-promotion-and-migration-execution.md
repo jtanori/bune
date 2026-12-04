@@ -28,7 +28,7 @@ itself has to supply the safety that a soak environment would normally provide.
 | `release.yml` deploy step                          | Prints that no provider is configured                                                                                       | The sole production environment is never exercised                                                                                                              |
 | `scripts/release-audit.sh`                         | Runs `verify.sh`, env, security, migration safety, debt                                                                     | The applied-migration check runs before any migration, so a pending migration fails the audit                                                                   |
 | `scripts/check-migration-safety.ts`                | Reads applied migrations through `DATABASE_URL`                                                                             | With a pooled runtime URL, the audit queries through PgBouncer instead of the direct endpoint (ISS-123 corrects the runner; this issue corrects the audit path) |
-| `src/infrastructure/db/migrate.ts`                 | Uses `DATABASE_URL`; no advisory lock                                                                                       | ISS-123 fixes the URL/lock; this issue adds release sequencing, backup, and phase-aware execution                                                               |
+| `src/infrastructure/db/migrate.ts`                 | Uses `DATABASE_URL`; no advisory lock                                                                                       | ISS-123 fixes the URL; this issue adds the advisory lock + timeouts, release sequencing, backup, and phase-aware execution                                                               |
 | No backup step                                     | A migration runs without a recovery point                                                                                   | A bad expand migration or a data backfill has no restore path                                                                                                   |
 | No contract workflow                               | Contract DDL would run inline with a code deploy                                                                            | Old code can break against the new schema; rollback becomes unsafe                                                                                              |
 | No post-deploy smoke                               | A release is never checked after deployment                                                                                 | Environment, routing, auth, legal, and header regressions ship silently                                                                                         |
@@ -41,8 +41,9 @@ itself has to supply the safety that a soak environment would normally provide.
 | No release evidence                                | Reports are local and not attached to a release                                                                             | Promotion is not auditable                                                                                                                                      |
 
 The target design is in `ADR-021` (amended) and `ADR-029`. ISS-123 owns the pooled/direct
-split, the advisory lock, the expand/contract checker, and maintenance mode. This issue owns
-the release workflow that uses them.
+split, the expand/contract checker, and maintenance mode. This issue owns the advisory lock
+and timeouts on the migration runner, release sequencing, backups, and the release workflow
+that uses them.
 
 ## Scope
 
@@ -52,13 +53,21 @@ the release workflow that uses them.
    - `release: types: [published]` for a `v*` tag, or
    - `workflow_dispatch` with a `tag` or `sha` input.
 2. Reject the run unless the tag/SHA is reachable from `main` and is not a pre-release.
-3. Query the GitHub check-runs API for the exact SHA. Require the `Full System Verification`
-   job (the six gates), the drift and migration-phase jobs, and the migration rehearsal job
-   (plus the N-1 job for contract PRs). Fail if any required check is missing, queued, or
-   failed.
+3. Query the GitHub check-runs API for the exact SHA. Require at least one successful run
+   per required check: the `Full System Verification` job (the six gates), the drift and
+   migration-phase jobs, and the migration rehearsal job. Fail if any required check is
+   missing, queued, failed, `skipped`, or `neutral` — a gate-skipped run is not a pass.
+   The N-1 job gates contract PRs inside the contract workflow (§I); it is not a
+   release-time assertion.
 4. Keep `RELEASE_GATE_ENABLED` as an explicit kill switch. Document that the operator sets it
-   to `true` only after the `production` environment and secrets exist.
+   to `true` only after the `production` environment and secrets exist — and (owner decision
+   2026-12-04) not before this issue's implementation, including the tag-trigger CI fix, has
+   merged; flipping it earlier silently skips push-to-main verification.
 5. Concurrency: `group: production-release`, `cancel-in-progress: false`.
+6. Check-run source for the promoted SHA: `ci.yml` must trigger on `v*` tag pushes in
+   addition to push/PR to `main`, and its `RELEASE_GATE_ENABLED` gate-skip condition must
+   exempt tag pushes. Drift/phase/rehearsal and Full System Verification check-runs must
+   exist for every release tag regardless of gate state.
 
 ### B. Preflight and audit ordering
 
@@ -81,8 +90,12 @@ the release workflow that uses them.
    - any pending `contract` migration,
    - a live-mode legal readiness failure,
    - a non-empty verification-debt table.
+
+   Before ISS-126 merges, the legal checker does not exist: the legal step reports
+   `skipped — ISS-126 not merged` and does not block.
 4. In `demo` compliance mode, legal readiness is reported as a warning; it does not block the
-   first production deploy.
+   first production deploy. Before ISS-125/126 merge there is no `legal_settings` or
+   checker: the legal step reports `not applicable — skipped`.
 
 ### C. Drift and phase gates
 
@@ -109,9 +122,9 @@ the release workflow that uses them.
 1. Create a Neon branch before every production migration and wait until it is ready. Use the
    Neon API/CLI with `NEON_API_KEY` and `NEON_PROJECT_ID` from the protected `production`
    environment.
-2. If Neon branch creation is unavailable, take a verified `pg_dump`, encrypt it, and upload
-   it as a workflow artifact with restricted retention. Record the method, identifier, and
-   timestamp.
+2. If Neon branch creation is unavailable, take a `pg_dump`, verify it with a successful
+   catalog read (`pg_restore --list` or equivalent), then encrypt it and upload it as a
+   workflow artifact with restricted retention. Record the method, identifier, and timestamp.
 3. Fail closed when neither path succeeds. No backup, no migration.
 4. The release record carries the backup identifier. Contract releases require the same
    backup and cannot proceed without it.
@@ -127,7 +140,8 @@ the release workflow that uses them.
 3. Only expand migrations run here. Contract migrations are rejected by the phase plan.
 4. After migration, compare `drizzle.__drizzle_migrations` count with the journal entry count
    and record the journal hash.
-5. Run only the production-safe legal seed (`db:seed:legal`, ISS-125). Never run demo seeds.
+5. Run only the production-safe legal seed (`db:seed:legal`, ISS-125) when it exists; skip
+   with a recorded warning before ISS-125 merges. Never run demo seeds.
 6. For a breaking change that cannot be made backward compatible, verify `MAINTENANCE_MODE` is
    active before migration (storefront 503, admin/health/ready reachable). The env toggle is a
    documented manual step in v1.
@@ -153,8 +167,9 @@ the release workflow that uses them.
 
 1. `/api/health` returns 200 (liveness).
 2. `/api/ready` returns 200 with `checks.database = ok`.
-3. `/en`, `/es-MX`, `/en/privacy`, `/es-MX/privacy`, and the legal routes from ISS-125 return
-   200 with the expected page shell.
+3. `/en`, `/es-MX`, `/en/privacy`, `/es-MX/privacy` return 200 with the expected page
+   shell; the ISS-125 legal routes (`/refunds`, `/accessibility`) are asserted once
+   ISS-125 has merged, and skipped with a recorded warning before that.
 4. `/admin` unauthenticated redirects to login; it does not 500.
 5. `/api/jobs/process` rejects unauthenticated GET and POST with 401, or 503 when `CRON_SECRET`
    is unset in production (fail-closed).
@@ -186,9 +201,13 @@ the release workflow that uses them.
 ### I. Contract migration workflow
 
 1. New `.github/workflows/contract-migration.yml`, `workflow_dispatch` only, with
-   `confirm_contract=true`.
+   `confirm_contract=true`. It binds the protected `production` environment for secrets
+   and approvals but never deploys code; the single-workflow deploy rule in the
+   `release.yml` header comment is amended accordingly by this issue.
 2. Preconditions:
    - the code release that stopped reading the legacy fields is live,
+   - the contract PR's N-1 job is green (the previous release tag's test suite run
+     against the contract-migrated schema),
    - a backup exists and its identifier is recorded,
    - `MAINTENANCE_MODE` is active and verified,
    - the actor is an owner or release maintainer.
@@ -200,14 +219,25 @@ the release workflow that uses them.
 
 ### J. Seed and admin guards
 
-1. `npm run db:seed` and `scripts/seed.ts` refuse to run when the environment is production,
-   unless `ALLOW_DEMO_SEED=true` is explicitly set.
-2. `scripts/seed.ts --clean` is always blocked in production, regardless of
-   `ALLOW_DEMO_SEED`.
-3. `scripts/create-admin.ts` is blocked in production. It also loses its default password and
-   must reject a role outside the allowlist.
+In the CLI scripts, "production" means the target `DATABASE_URL` classifies as production
+(non-local; ISS-123's classification — Neon pooled hostnames end in `-pooler`) or
+`NODE_ENV=production`. The URL classification takes precedence, so a laptop or runner
+invocation against the production database is blocked too.
+
+1. `npm run db:seed` and `scripts/seed.ts` refuse to run against a production-classified
+   database, unless `ALLOW_DEMO_SEED=true` is explicitly set.
+2. `scripts/seed.ts --clean` is always blocked against a production-classified database,
+   regardless of `ALLOW_DEMO_SEED`.
+3. `scripts/create-admin.ts` is blocked against a production-classified database. It also
+   loses its default password and must reject a role outside the allowlist.
 4. Production bootstraps the first owner through the ISS-124 claim flow. The only production
    seed allowed is `db:seed:legal`.
+5. `scripts/promote-owner.ts` (ISS-124) stays allowed against production as a documented
+   break-glass: it creates no credential, flips only the role of an existing active user
+   to `owner`, always writes `admin_audit_log`, and is reversible through the admin UI
+   (owner inherits `owners:manage`). Hardening: an explicit confirmation flag is required,
+   inactive targets are refused, and the OPERATIONS.md break-glass runbook documents it.
+   The line J.1–J.4 draw is credentials-creating or data-destroying scripts.
 
 ### K. Evidence and runbooks
 
@@ -223,7 +253,8 @@ the release workflow that uses them.
    - environment setup and secret placement,
    - first production release,
    - owner claim and token removal,
-   - legal seed and compliance-mode switch,
+   - break-glass owner promotion (`promote-owner.ts`),
+   - legal seed and compliance-mode switch (after ISS-125/126 merge),
    - rollback,
    - backup restore,
    - maintenance window,
@@ -291,7 +322,10 @@ the release workflow that uses them.
       Deployment, attaches the summary to the release, and the runbooks are complete.
 - [ ] **REL2-AC-13**: Negative fixtures cover stale SHA, failed CI, missing direct URL,
       pooled-only URL, pending contract, destructive DDL without annotation, drift, backup
-      failure, smoke failure, and blocked rollback. A rollback-selection drill and a
+      failure, smoke failure, blocked rollback, migration failure mid-apply (abort before
+      deploy; restore path), Vercel deployment `ERROR`/timeout, contract-workflow
+      precondition failures (missing backup, unverified maintenance mode, non-owner actor),
+      live-mode legal failure, and verification debt. A rollback-selection drill and a
       backup/restore drill are recorded.
 - [ ] **REL2-AC-14**: ADR-030 Doc-Touch Matrix files are updated in the same commit.
 
@@ -397,7 +431,7 @@ workflow and a staging/local migration against the same database.
 
 ## Completion checklist
 
-- [ ] Release trigger and exact-SHA CI assertion implemented
+- [ ] Release trigger, exact-SHA CI assertion, and the `ci.yml` tag trigger implemented
 - [ ] Preflight ordering and `--no-db` migration check implemented
 - [ ] Drift, phase, and N-1 gates implemented
 - [ ] Backup guard implemented and recorded
