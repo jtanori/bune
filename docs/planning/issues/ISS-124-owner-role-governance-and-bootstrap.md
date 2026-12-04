@@ -1,7 +1,7 @@
 # ISS-124: Owner role, owner-only governance, and Vercel-safe owner bootstrap
 
 - **Issue**: ISS-124
-- **Status**: Verification — owner role/governance/bootstrap implemented; CI pending
+- **Status**: Verification — owner role/governance/bootstrap implemented; CI green
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `security`, `authorization`, `operations`
 - **Subsystem**: `src/modules/auth/permissions.ts`, `src/modules/authorization/guards.ts`,
@@ -327,19 +327,24 @@ Implemented:
 - **§F**: `owner@commerce.local` (integration seed) and `owner@example.com` (E2E seed);
   production seed guard; `.env.example` owner variables.
 
-Verification so far:
+Verification evidence (2026-12-04):
 
-- `npm run typecheck` passes.
-- 44 targeted unit/integration tests pass, including owner governance, claim, forged-role,
-  seeded users, auth, maintenance, and headless.
+- PR #64 CI green: https://github.com/jtanori/com/actions/runs/47385299957
+  (`Full System Verification` + GitGuardian).
+- `npm run typecheck` passed during development.
+- 57 targeted unit/integration tests passed, including owner governance, claim, forged-role
+  registration, seeded users, auth, maintenance, and headless middleware.
+- Integration coverage records: admin→owner denial, owner→owner success, last-owner refusal,
+  concurrent demotion serialization, claim success/rejections, and audit rows.
 - `scripts/promote-owner.ts` local promote → idempotent no-op → demote sequence recorded.
 - `check-migration-safety` with the local DB reports all 7 migrations applied.
-- CI run pending.
+- `npm run db:generate` reports no schema drift.
 
-Still pending:
+Still pending before Done:
 
-- CI six-gate run.
-- E2E coverage for the owner claim page (if not covered by the existing admin E2E paths).
+- Claim-route screenshots/HTTP traces for the success and rejection paths (integration tests
+  cover the service, but the spec asks for a recorded route trace).
+- Optional E2E coverage for the owner claim page.
 
 ## Completion checklist
 
