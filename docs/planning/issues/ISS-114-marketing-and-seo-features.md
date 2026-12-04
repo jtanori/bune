@@ -1,6 +1,6 @@
 # ISS-114: Implement System-Wide Marketing & SEO Features
 
-- **Status**: Ready
+- **Status**: Done (2026-12-04) — CI evidence: run [47254192103](https://github.com/jtanori/com/actions/runs/47254192103) (all six gates ✓; Gate 4 newsletter integration, Gate 6 SEO E2E), PR #42
 - **Epic**: `EPIC-011`
 - **Priority**: P1 (High)
 - **Labels**: `marketing`, `seo`, `frontend`
@@ -85,22 +85,22 @@ E2E spec, i18n parity, Doc-Touch (below). No new dependencies.
   (ISS-117 Phase 3 viewer lists subscribers; removal is manual SQL until then).
 
 ## Acceptance criteria (stable IDs)
-- [ ] **SEO-AC-01**: `sitemap.xml` is generated at runtime from DB state (non-archived
+- [x] **SEO-AC-01**: `sitemap.xml` is generated at runtime from DB state (non-archived
       products, both routed locales, `lastModified` set) and `robots.txt` serves the policy
       above; both honor `NEXT_PUBLIC_APP_URL`.
-- [ ] **SEO-AC-02**: PDP renders Product+Offer+BreadcrumbList JSON-LD that validates
+- [x] **SEO-AC-02**: PDP renders Product+Offer+BreadcrumbList JSON-LD that validates
       (rich-snippets test); Offer `price` equals `price_in_cents` (sale price never emitted
       as the offer price).
-- [ ] **SEO-AC-03**: PDP and catalog emit OG + Twitter card metadata and canonical URLs via
+- [x] **SEO-AC-03**: PDP and catalog emit OG + Twitter card metadata and canonical URLs via
       `generateMetadata`, locale-aware.
-- [ ] **SEO-AC-04**: Newsletter submission persists to `newsletter_subscribers` with
+- [x] **SEO-AC-04**: Newsletter submission persists to `newsletter_subscribers` with
       case-insensitive duplicate protection (DB unique index + upsert), duplicate-safe UX,
       and honeypot drop.
-- [ ] **SEO-AC-05**: The form respects `storeConfig.features.enableNewsletter` (hidden when
+- [x] **SEO-AC-05**: The form respects `storeConfig.features.enableNewsletter` (hidden when
       false) and all new copy exists in en + es-MX (ISS-106 scanner green).
-- [ ] **SEO-AC-06**: `siteUrl()` is extracted to a shared module with `commerce.ts` refactored
+- [x] **SEO-AC-06**: `siteUrl()` is extracted to a shared module with `commerce.ts` refactored
       to import it (no duplicated base-URL logic).
-- [ ] **SEO-AC-07**: Unit + integration + E2E tests below are green; CI run recorded per
+- [x] **SEO-AC-07**: Unit + integration + E2E tests below are green; CI run recorded per
       EVIDENCE-STANDARD.
 
 ## Test requirements
@@ -128,6 +128,23 @@ Prerequisites: none beyond the standard CI stack (Postgres 16 + MinIO + Mailpit)
 - Captured `sitemap.xml`/`robots.txt` output snippet in the PR evidence comment.
 - Rich-snippet validation screenshot or parsed-JSON assertion output for the PDP JSON-LD.
 
+### Evidence (recorded 2026-12-04)
+- **CI**: run [47254192103](https://github.com/jtanori/com/actions/runs/47254192103) on PR #42 —
+  all steps `success`, including Gate 4 (newsletter integration, live Postgres/MinIO/Mailpit) and
+  Gate 6 (Playwright, `tests/e2e/seo-metadata.spec.ts`). Local gates: typecheck ✓, lint ✓,
+  unit 137/137 ✓ (18 new SEO unit tests), integration newsletter 5/5 + seeded-users 4/4 on local
+  Postgres 16 ✓, production build ✓ (`/sitemap.xml` dynamic `ƒ`, `/robots.txt` static `○`).
+- **robots.txt** (prod smoke, excerpt): `User-Agent: *` / `Allow: /` / locale-expanded
+  `Disallow: /en/admin`, `/es-MX/admin`, `/admin`, … / `Sitemap: http://localhost:3000/sitemap.xml`.
+- **sitemap.xml** (prod smoke, excerpt): `/en` + `/es-MX` + `/en|es-MX/catalog` + per-product
+  entries for both locales with `xhtml:link hreflang` alternates and `<lastmod>` on product URLs.
+- **PDP JSON-LD** (parsed-JSON assertion, prod smoke): `@context: https://schema.org`,
+  `@graph` = Product (`Minimalist Wool Hoodie`, sku `HOODIE-BLK-M`, Offer `price: 120`,
+  `priceCurrency: USD`, `availability: .../InStock` — derived from `price_in_cents` only; sale
+  price never emitted) + BreadcrumbList (positions 1,2,3). Catalog emits ItemList (33 entries,
+  absolute locale-prefixed URLs). OG/canonical verified: `og:locale` `en_US`/`es_MX`, canonical +
+  `hreflang` alternates incl. `x-default`. Full snippets in the PR #42 body.
+
 ## Doc-Touch (ADR-030, same commit)
 - `docs/specs/PAGES_SPEC.md` — SEO section (metadata contract, JSON-LD placement).
 - `docs/domains/catalog-inventory.md` — newsletter table cross-reference (or new
@@ -136,7 +153,8 @@ Prerequisites: none beyond the standard CI stack (Postgres 16 + MinIO + Mailpit)
 - `docs/architecture/DOMAIN-MAP.md` — new `modules/seo` entry.
 
 ## Completion checklist
-- [ ] Phase 1 merged with SEO-AC-01/02/03/06 evidenced.
-- [ ] Phase 2 merged with SEO-AC-04/05 evidenced.
-- [ ] Phase 3 E2E + docs green; `scripts/verify.sh` captured on a CI run.
-- [ ] Spec flipped to Done with the CI run URL; GitHub #15 synced + closed.
+- [x] Phase 1 merged with SEO-AC-01/02/03/06 evidenced.
+- [x] Phase 2 merged with SEO-AC-04/05 evidenced.
+- [x] Phase 3 E2E + docs green; `scripts/verify.sh` captured on a CI run.
+- [x] Spec flipped to Done with the CI run URL (run 47254192103); GitHub #15 body synced.
+- [ ] GitHub #15 **closed** — deferred to the maintainer (standing order: agent does not close issues).
