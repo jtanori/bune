@@ -1,38 +1,44 @@
-name: Production Release Gate
+name: Production Release
 
-# The ONLY workflow permitted to use `environment: production`.
-# Any future deployment step MUST live in this job; no other workflow may
-# receive production secrets.
+# Sole production deploy path (ADR-021, ISS-128). Triggers only from a published
+# v* GitHub Release or a manual dispatch of a tag/SHA reachable from main.
+# Plain main pushes do not deploy.
 #
-# Enable after configuring the `production` environment secrets and setting the
-# repository variable RELEASE_GATE_ENABLED=true:
+# Enable after the `production` environment, secrets, and CI gates exist:
 #   gh variable set RELEASE_GATE_ENABLED --body true
-#
-# The six verification gates run against ephemeral CI containers. The audit
-# step then receives the production secrets and checks the real env contract,
-# security posture, and applied migrations without migrating/seeding production.
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (v*), e.g. v0.1.0"
+        required: false
+        type: string
+      sha:
+        description: "Commit SHA reachable from main"
+        required: false
+        type: string
 
 concurrency:
   group: production-release
   cancel-in-progress: false
 
+permissions:
+  contents: write
+  actions: read
+  deployments: write
+
 jobs:
   release:
-    name: Production release audit
+    name: Production release
     if: vars.RELEASE_GATE_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
-    permissions:
-      contents: read
 
     env:
-      # Ephemeral verification stack (never used by the audit step).
+      # Ephemeral verification stack. Production steps override these.
       DATABASE_URL: postgres://commerce:commerce@localhost:5433/commerce
       S3_ENDPOINT: http://localhost:9002
       S3_REGION: us-east-1
@@ -49,6 +55,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
@@ -56,11 +64,49 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Start Infrastructure Containers
-        run: docker compose up -d
+      - name: Resolve release target
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            SHA="${GITHUB_SHA}"
+            PRE="${{ github.event.release.prerelease }}"
+          else
+            TAG="${{ inputs.tag }}"
+            SHA="${{ inputs.sha }}"
+            PRE="false"
+            if [ -z "$TAG" ] && [ -z "$SHA" ]; then
+              echo "A tag or sha input is required" >&2
+              exit 1
+            fi
+            if [ -n "$TAG" ]; then
+              git fetch --tags --force
+              SHA="$(git rev-parse "${TAG}^{commit}")"
+            fi
+            if [ -z "$TAG" ]; then
+              TAG="manual-$(printf '%s' "$SHA" | cut -c1-12)"
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRE" >> "$GITHUB_OUTPUT"
+          {
+            echo "RELEASE_TAG=$TAG"
+            echo "RELEASE_SHA=$SHA"
+            echo "RELEASE_PRERELEASE=$PRE"
+          } >> "$GITHUB_ENV"
+
+      - name: Checkout exact release SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          fetch-depth: 0
 
       - name: Install Dependencies
         run: npm ci
+
+      - name: Start Infrastructure Containers
+        run: docker compose up -d
 
       - name: Wait for PostgreSQL Readiness
         run: |
@@ -76,7 +122,7 @@ jobs:
           for i in {1..30}; do curl -sf http://localhost:9002/minio/health/live && break; sleep 1; done
           for i in {1..30}; do curl -sf http://localhost:8026/api/v1/info && break; sleep 1; done
 
-      - name: Run Database Migrations & Seed
+      - name: Run Database Migrations & Seed (ephemeral)
         run: |
           npm run db:migrate
           npm run db:seed
@@ -88,45 +134,159 @@ jobs:
       - name: Six Verification Gates
         run: bash scripts/verify.sh
 
-      - name: Production Release Audit
+      - name: Assert exact-SHA CI
         env:
-          # Production secrets come from the `production` environment.
-          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
-          # Direct/unpooled endpoint for the applied-migration audit (ISS-123 §B/§D.5).
-          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
-          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
-          APP_URL: ${{ secrets.PROD_APP_URL }}
-          STRIPE_SECRET_KEY: ${{ secrets.PROD_STRIPE_SECRET_KEY }}
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.PROD_STRIPE_WEBHOOK_SECRET }}
-          CONEKTA_PRIVATE_KEY: ${{ secrets.PROD_CONEKTA_PRIVATE_KEY }}
-          CONEKTA_WEBHOOK_SECRET: ${{ secrets.PROD_CONEKTA_WEBHOOK_SECRET }}
-          CRON_SECRET: ${{ secrets.PROD_CRON_SECRET }}
-          S3_ENDPOINT: ${{ secrets.PROD_S3_ENDPOINT }}
-          S3_ACCESS_KEY_ID: ${{ secrets.PROD_S3_ACCESS_KEY_ID }}
-          S3_SECRET_ACCESS_KEY: ${{ secrets.PROD_S3_SECRET_ACCESS_KEY }}
-          S3_BUCKET_NAME: ${{ secrets.PROD_S3_BUCKET_NAME }}
-          SMTP_HOST: ${{ secrets.PROD_SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.PROD_SMTP_PORT }}
-          LLM_API_KEY: ${{ secrets.PROD_LLM_API_KEY }}
-          LLM_MODEL: ${{ secrets.PROD_LLM_MODEL }}
-          LLM_BASE_URL: ${{ secrets.PROD_LLM_BASE_URL }}
-          SENTRY_DSN: ${{ secrets.PROD_SENTRY_DSN }}
-          ANALYTICS_ID: ${{ secrets.PROD_ANALYTICS_ID }}
-          RELEASE_AUDIT_SKIP_VERIFY: "1"
-          RELEASE_AUDIT_VERIFY_STATUS: pass
-        run: bash scripts/release-audit.sh
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          ARGS="--tag ${RELEASE_TAG} --sha ${RELEASE_SHA}"
+          if [ "${RELEASE_PRERELEASE}" = "true" ]; then ARGS="$ARGS --prerelease"; fi
+          npx tsx scripts/deploy/ci-assert.ts $ARGS
 
-      - name: Upload Release Audit Report
+      - name: Preflight
+        env:
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          PROD_DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          PROD_NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          PROD_APP_URL: ${{ secrets.PROD_APP_URL }}
+          PROD_STRIPE_SECRET_KEY: ${{ secrets.PROD_STRIPE_SECRET_KEY }}
+          PROD_STRIPE_WEBHOOK_SECRET: ${{ secrets.PROD_STRIPE_WEBHOOK_SECRET }}
+          PROD_CONEKTA_PRIVATE_KEY: ${{ secrets.PROD_CONEKTA_PRIVATE_KEY }}
+          PROD_CONEKTA_WEBHOOK_SECRET: ${{ secrets.PROD_CONEKTA_WEBHOOK_SECRET }}
+          PROD_CRON_SECRET: ${{ secrets.PROD_CRON_SECRET }}
+          PROD_S3_ENDPOINT: ${{ secrets.PROD_S3_ENDPOINT }}
+          PROD_S3_ACCESS_KEY_ID: ${{ secrets.PROD_S3_ACCESS_KEY_ID }}
+          PROD_S3_SECRET_ACCESS_KEY: ${{ secrets.PROD_S3_SECRET_ACCESS_KEY }}
+          PROD_S3_BUCKET_NAME: ${{ secrets.PROD_S3_BUCKET_NAME }}
+          PROD_SMTP_HOST: ${{ secrets.PROD_SMTP_HOST }}
+          PROD_SMTP_PORT: ${{ secrets.PROD_SMTP_PORT }}
+          PROD_LLM_API_KEY: ${{ secrets.PROD_LLM_API_KEY }}
+          PROD_LLM_MODEL: ${{ secrets.PROD_LLM_MODEL }}
+          PROD_LLM_BASE_URL: ${{ secrets.PROD_LLM_BASE_URL }}
+          PROD_SENTRY_DSN: ${{ secrets.PROD_SENTRY_DSN }}
+          PROD_ANALYTICS_ID: ${{ secrets.PROD_ANALYTICS_ID }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: npx tsx scripts/deploy/preflight.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
+      - name: Backup before migration
+        id: backup
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: npx tsx scripts/deploy/backup.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
+      - name: Apply expand migrations
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          if [ -z "${DATABASE_URL_UNPOOLED}" ]; then
+            echo "PROD_DATABASE_URL_UNPOOLED is required" >&2
+            exit 1
+          fi
+          unset DATABASE_URL
+          npm run db:migrate
+
+      - name: Legal seed (when available)
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          if node -e "process.exit(require('./package.json').scripts['db:seed:legal'] ? 0 : 1)"; then
+            unset DATABASE_URL
+            npm run db:seed:legal
+          else
+            echo "db:seed:legal not present yet (ISS-125); skipping"
+          fi
+
+      - name: Verify applied migration count
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          unset DATABASE_URL
+          npx tsx scripts/check-migration-safety.ts
+
+      - name: Deploy exact SHA to Vercel
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        run: npx tsx scripts/deploy/vercel.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
+      - name: Post-deploy smoke
+        id: smoke
+        continue-on-error: true
+        env:
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          LEGAL_ROUTES_ENABLED: ${{ vars.LEGAL_ROUTES_ENABLED }}
+        run: |
+          sleep 10
+          npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+
+      - name: Preserve failed smoke state
+        if: steps.smoke.outcome == 'failure'
+        run: cp "reports/releases/${RELEASE_TAG}/state.json" "reports/releases/${RELEASE_TAG}/state-before-rollback.json"
+
+      - name: Roll back schema-compatible release
+        id: rollback
+        if: steps.smoke.outcome == 'failure'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        run: npx tsx scripts/deploy/rollback.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --auto
+
+      - name: Smoke after rollback
+        if: steps.rollback.outcome == 'success'
+        env:
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+
+      - name: Write release evidence
+        if: always()
+        run: npx tsx scripts/deploy/evidence.ts --tag "${RELEASE_TAG}"
+
+      - name: Upload release evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-audit
-          path: reports/release-audit.md
+          name: release-evidence-${{ steps.target.outputs.tag }}
+          path: reports/releases/
           if-no-files-found: warn
+          retention-days: 90
 
-      - name: Deployment Hook (sole deploy path)
-        if: success() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      - name: Attach evidence to GitHub Release
+        if: always() && github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "No deploy provider is configured for this starter."
-          echo "Add the production deploy command to this step; this job is the only"
-          echo "workflow permitted to use environment: production."
+          if [ -f "reports/releases/${RELEASE_TAG}.md" ]; then
+            gh release upload "${RELEASE_TAG}" "reports/releases/${RELEASE_TAG}.md" --clobber
+          fi
+
+      - name: Record GitHub Deployment status
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        run: |
+          URL="$(node -e "try{const s=require('./reports/releases/${RELEASE_TAG}/state.json');process.stdout.write(s.deployment?.url||'')}catch{}" 2>/dev/null || true)"
+          if [ -z "$URL" ]; then exit 0; fi
+          STATE=success
+          if [ "${SMOKE_OUTCOME}" != "success" ]; then STATE=failure; fi
+          DEP_ID="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?ref=${RELEASE_SHA}&environment=production&per_page=1" --jq '.[0].id' 2>/dev/null || true)"
+          if [ -n "$DEP_ID" ] && [ "$DEP_ID" != "null" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/deployments/${DEP_ID}/statuses" \
+              -f state="$STATE" \
+              -f environment_url="$URL" \
+              -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >/dev/null
+          fi
+
+      - name: Fail the release when smoke failed
+        if: steps.smoke.outcome == 'failure'
+        run: exit 1

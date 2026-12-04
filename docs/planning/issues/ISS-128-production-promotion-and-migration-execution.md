@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification — release pipeline implemented; CI green; production evidence pending
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new
@@ -428,6 +428,62 @@ Use a dedicated worktree/branch off `main`. This issue touches workflows, script
 migration runner, so serialize `bash scripts/verify.sh` and any dev server with other agents
 (Docker ports 5433/9002/1026 and Playwright port 3000 are shared). Do not run the release
 workflow and a staging/local migration against the same database.
+
+## Progress (2026-12-04)
+
+Implemented:
+
+- **§A**: `release.yml` triggers only from a published `v*` release or a manual tag/SHA
+  dispatch; `ci.yml` runs on `v*` tags and exempts tags from the gate-skip condition;
+  `scripts/deploy/ci-assert.ts` requires completed/success check-runs for Full System
+  Verification, Schema drift, Migration phase, and Migration rehearsal and rejects
+  missing/skipped/neutral/failed checks and unreachable SHAs.
+- **§B/§C**: `scripts/migrations/plan.ts` classifies expand/contract/missing-phase;
+  `ci.yml` adds schema-drift, migration-phase, and migration-rehearsal jobs;
+  `scripts/deploy/preflight.ts` blocks missing/local/pooled DB, drift, unphased or
+  destructive DDL, pending contract, verification debt, and legal readiness when the
+  checker exists.
+- **§D**: `scripts/deploy/backup.ts` creates a Neon branch or a verified, encrypted
+  pg_dump and fails closed.
+- **§E**: `migrate.ts` uses the direct URL, an advisory lock, and timeouts; the release
+  verifies the applied count/journal hash after migration.
+- **§F**: `scripts/deploy/vercel.ts` creates an exact-SHA production deployment through
+  the API, polls to `READY`, records the previous deployment, and supports dry-run.
+- **§G**: `smoke.ts` checks health/readiness, pages, admin redirect, cron GET/POST,
+  security headers, migration count, and no-localhost; `/api/jobs/process` now supports
+  GET with `force-dynamic` and `no-store`; baseline security headers added in
+  `next.config.ts`.
+- **§H**: `rollback-policy.ts`, `rollback.ts`, and `rollback.yml` block contract/DB-outage
+  rollbacks, support dry-run, and re-run smoke.
+- **§I**: `contract-migration.yml` is manual-only, requires `confirm_contract` and
+  `n1_verified`, verifies maintenance mode, backs up, applies contract migrations, and
+  never deploys or auto-rolls back.
+- **§J**: production-classified DB guards cover both seeders, `--clean`, and
+  `create-admin.ts`; `promote-owner.ts` remains the documented break-glass.
+- **§K**: `evidence.ts` writes JSON/Markdown, the workflow uploads it, attaches the
+  summary to the release, and records the GitHub Deployment status; runbooks updated.
+
+Verification evidence (2026-12-04):
+
+- PR #65 CI green: https://github.com/jtanori/com/actions/runs/47394665930
+  - Full System Verification (3m8s)
+  - Schema drift (29s)
+  - Migration phase (23s)
+  - Migration rehearsal (38s)
+  - GitGuardian
+- 31 targeted unit tests for the phase plan, CI assertion, Vercel requests, rollback
+  policy, preflight env mapping, production guards, and cron auth pass.
+- `ci-assert --dry-run`, `plan.ts --json --applied 7`, and
+  `scripts/deploy/release.ts --tag v0.0.0-dry-run` produce the expected output.
+- All workflows parse as YAML.
+
+Still pending before Done:
+
+- Real production release evidence (deployment ID, backup ID, smoke output).
+- Vercel API preview-target validation before first production use.
+- Contract N-1 job (currently a manual `n1_verified` precondition).
+- Rollback-selection and backup/restore drills.
+- Negative-path fixtures beyond the unit-level decision tables.
 
 ## Completion checklist
 

@@ -95,9 +95,19 @@ docs in `OPERATIONS.md`):
   contract phase and an `-- allow-destructive: <reason>` annotation.
 - **Verification debt:** `docs/planning/VERIFICATION-DEBT.md` must have no open rows before the
   final release gate.
-- **Sole deploy path:** `.github/workflows/release.yml` is the only workflow allowed to use
-  `environment: production`; it reads production secrets only in the audit step and uploads
-  `reports/release-audit.md`.
+- **Sole deploy path:** `.github/workflows/release.yml` is the only workflow allowed to
+  deploy code and use `environment: production` for the release. The contract workflow may
+  bind the same protected environment for secrets/approvals but never deploys. The release
+  reads production secrets only in the preflight/migration/deploy/smoke steps and uploads
+  evidence under `reports/releases/`.
+- **Token scope and masking:** `VERCEL_TOKEN` is project-scoped; `NEON_API_KEY` and the
+  database URL live in the protected environment. `vercel pull` is never run on
+  `pull_request` events, and logs never print database URLs, tokens, cookies, or full env
+  files. The backup artifact is encrypted and access-controlled.
+- **Release guards:** exact-SHA CI assertion (including skipped/neutral checks), direct
+  migration URL, drift/phase/contract gates, mandatory backup, applied-count check,
+  post-deploy smoke, and conservative rollback. Contract migrations are manual and
+  forward-only.
 
 ## Session tokens
 

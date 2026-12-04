@@ -1,19 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
 import { defaultWorker } from "@/modules/jobs/worker";
-import { processExpiredPendingBookings, processUpcomingBookingReminders } from "@/modules/booking/jobs";
+import {
+  processExpiredPendingBookings,
+  processUpcomingBookingReminders,
+} from "@/modules/booking/jobs";
 
-export async function POST(request: NextRequest) {
+export const dynamic = "force-dynamic";
+
+function noStore(response: NextResponse): NextResponse {
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+async function handleWorkerRequest(request: NextRequest): Promise<NextResponse> {
   try {
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret) {
       if (process.env.NODE_ENV === "production") {
-        return NextResponse.json(
-          { error: "CRON_SECRET is not configured; worker endpoint is disabled in production" },
-          { status: 503 }
+        return noStore(
+          NextResponse.json(
+            {
+              error: "CRON_SECRET is not configured; worker endpoint is disabled in production",
+            },
+            { status: 503 },
+          ),
         );
       }
     } else if (request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized worker invocation" }, { status: 401 });
+      return noStore(
+        NextResponse.json({ error: "Unauthorized worker invocation" }, { status: 401 }),
+      );
     }
 
     // Maintenance sweep: release pending booking slots older than 15 minutes and
@@ -28,21 +44,30 @@ export async function POST(request: NextRequest) {
 
     if (queueParam) {
       const result = await defaultWorker.drainQueue(queueParam, maxJobs);
-      return NextResponse.json({
-        status: "ok",
-        maintenance: { expiredBookings, reminders },
-        results: [result],
-      });
+      return noStore(
+        NextResponse.json({
+          status: "ok",
+          maintenance: { expiredBookings, reminders },
+          results: [result],
+        }),
+      );
     }
 
     const results = await defaultWorker.drainAllQueues(maxJobs);
-    return NextResponse.json({
-      status: "ok",
-      maintenance: { expiredBookings, reminders },
-      results,
-    });
+    return noStore(
+      NextResponse.json({
+        status: "ok",
+        maintenance: { expiredBookings, reminders },
+        results,
+      }),
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown worker error";
-    return NextResponse.json({ status: "error", error: message }, { status: 500 });
+    return noStore(NextResponse.json({ status: "error", error: message }, { status: 500 }));
   }
 }
+
+// Vercel Cron sends GET; external pingers may use either verb. Both share the
+// same CRON_SECRET check and no-store response (ISS-128 §G.6).
+export const GET = handleWorkerRequest;
+export const POST = handleWorkerRequest;

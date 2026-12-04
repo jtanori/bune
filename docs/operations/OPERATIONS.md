@@ -207,8 +207,9 @@ allowlist (`check-migration-safety.ts`), and an empty `VERIFICATION-DEBT.md`
 
 ### Release workflow (`.github/workflows/release.yml`)
 
-- It is the **only** workflow permitted to use `environment: production`; any future deploy step
-  must live in this job.
+- It is the **only** workflow permitted to deploy code; the contract and rollback workflows
+  may bind the same protected `production` environment for secrets and approvals, but they
+  never deploy.
 - The six verification gates run against ephemeral Docker services. The audit step then receives
   the production secrets (`PROD_*`) and checks the real env contract, security posture, and
   applied migrations. It never migrates or seeds production.
@@ -226,6 +227,71 @@ allowlist (`check-migration-safety.ts`), and an empty `VERIFICATION-DEBT.md`
   `PROD_SMTP_PORT`, and optionally `PROD_LLM_API_KEY`, `PROD_LLM_MODEL`, `PROD_LLM_BASE_URL`,
   `PROD_SENTRY_DSN`, `PROD_ANALYTICS_ID`.
 - `reports/release-audit.md` is uploaded as the `release-audit` artifact.
+
+## Production release pipeline (ISS-128)
+
+Production deploys only from a published `v*` GitHub Release or a manual dispatch of a
+tag/SHA reachable from `main`. A plain push to `main` does not deploy. The release
+workflow is the sole production deploy path.
+
+| Stage | Command | Evidence |
+| --- | --- | --- |
+| Exact-SHA CI | `npx tsx scripts/deploy/ci-assert.ts` | `ci.json` |
+| Preflight | `npx tsx scripts/deploy/preflight.ts` | `preflight.json` |
+| Backup | `npx tsx scripts/deploy/backup.ts` | `state.json` backup id |
+| Expand migration | `npm run db:migrate` | applied count + journal hash |
+| Exact-SHA deploy | `npx tsx scripts/deploy/vercel.ts` | deployment id/URL |
+| Smoke | `npx tsx scripts/deploy/smoke.ts` | `smoke.json` |
+| Evidence | `npx tsx scripts/deploy/evidence.ts` | `reports/releases/<tag>.json/.md` |
+
+Release order is fixed: six gates → exact-SHA CI assertion → preflight → backup →
+expand migration → applied-count check → Vercel API deploy → smoke → evidence. The
+applied-migration check never runs before the migration.
+
+**Required GitHub `production` environment secrets:** `PROD_*` audit/runtime values,
+`PROD_DATABASE_URL_UNPOOLED`, `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_ORG_ID`,
+`NEON_API_KEY`, `NEON_PROJECT_ID`, and `BACKUP_PASSPHRASE` (dump fallback only). Runtime
+values live in Vercel; the GitHub copies are for the audit and migration steps.
+
+**Required Vercel runtime variables:** pooled `DATABASE_URL`, `APP_URL`,
+`NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, S3/SMTP/payment provider values, and
+`OWNER_SETUP_TOKEN` only until the first owner claims. Never put production secrets in
+Preview scope.
+
+### Contract migrations (separate, manual)
+
+Contract migrations run only through `.github/workflows/contract-migration.yml` with
+`confirm_contract=true` and `n1_verified=true`, after the dual-write code release is live,
+a backup exists, and maintenance mode is active and verified. Label the contract PR
+`migration:contract` and merge it only after the dual-write release has soaked. The workflow
+never deploys and never auto-rolls back. Recovery is a restore from the recorded backup.
+
+### Rollback
+
+`Production Rollback` accepts `previous` or a deployment ID. It refuses contract releases
+and database outages. Auto-rollback in the release workflow is limited to schema-compatible
+(smoke-failed) releases; it promotes the previous READY deployment and re-runs smoke.
+Evidence records the rollback target and post-rollback smoke.
+
+### First production release checklist
+
+1. Configure Neon, Vercel, and the GitHub `production` environment (see the deployment
+   setup guide in ISS-129 when it lands).
+2. Ensure the tag's CI run has the four required check-runs: Full System Verification,
+   Schema drift, Migration phase, Migration rehearsal.
+3. Publish the `v*` GitHub Release or dispatch the tag.
+4. Approve the `production` environment.
+5. Confirm the preflight, backup id, migration plan, deployment id, and smoke result in
+   the evidence artifact.
+6. Set `OWNER_SETUP_TOKEN`, claim the owner at `/[locale]/owner-setup`, remove the token,
+   and redeploy.
+
+### Secret rotation
+
+Rotate `VERCEL_TOKEN`, `NEON_API_KEY`, `CRON_SECRET`, and `BACKUP_PASSPHRASE` after the
+first successful release and on a schedule. Rotate provider webhook secrets in the
+provider dashboard and Vercel together; update the GitHub `PROD_*` copies in the same
+change so the audit matches runtime.
 
 ## Troubleshooting
 

@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { hashPassword } from "../../modules/identity/password";
+import { assertDemoSeedAllowed } from "./production-guard";
 
 const connectionString =
   process.env.DATABASE_URL || "postgres://commerce:commerce@localhost:5433/commerce";
@@ -18,11 +19,7 @@ const IDS = {
 } as const;
 
 export async function runSeeds(): Promise<void> {
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
-    throw new Error(
-      "[db:seed] Refusing to run the development seed in production. Use the owner claim flow or db:seed:legal."
-    );
-  }
+  assertDemoSeedAllowed("[db:seed]");
   console.log("[db:seed] connecting to database...");
   const sql = postgres(connectionString, { max: 1, onnotice: () => {} });
 
