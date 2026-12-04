@@ -55,3 +55,19 @@ Playwright needs `npx playwright install --with-deps chromium` once per machine/
 PostgreSQL data lives in the `commerce-pgdata` Docker volume; MinIO in `commerce-minio`. For a portable dump:
 `docker compose exec -T db pg_dump -U commerce commerce > backup.sql`. Never automate destructive resets
 without an explicit development-environment guard.
+
+## Admin commerce operations (ISS-117)
+
+- **Low-stock threshold**: `storeConfig.inventory.lowStockThreshold`
+  (`src/config/store.config.ts`, default `5`). Drives the dashboard low-stock KPI,
+  the inventory-table row highlight, and the products-list stock badges. Change it
+  there — it is read at render time, no migration needed.
+- **Refunds**: the order detail page fulfills/cancels only; money movement back to
+  the customer is manual at the payment provider (Stripe/Conekta dashboards) until
+  the payout/refund integration lands (ISS-105 follow-up). Cancelling an order does
+  not refund.
+- **Variant retirement**: admin product edits deactivate omitted variants
+  (`isActive = false`); nothing is hard-deleted, so historical order snapshots and
+  in-flight carts keep resolving. To fully retire a product use the archive toggle.
+- **Jobs KPI**: the dashboard counts `status = 'failed'` jobs; drain/retry via
+  `/admin/jobs` (`drainJobsAction`) or the worker route.

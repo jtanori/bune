@@ -69,19 +69,19 @@ screen from ISS-117-P1.
 
 ## Acceptance criteria (stable IDs)
 
-- [ ] **PRMPT-AC-01**: Prompts tab renders deterministic drafts for a product inside the
+- [x] **PRMPT-AC-01**: Prompts tab renders deterministic drafts for a product inside the
       ISS-117-P1 edit screen; copy-to-clipboard and download .txt work in E2E.
-- [ ] **PRMPT-AC-02**: Drafts include `attributes` (ISS-113) and customization `options`
+- [x] **PRMPT-AC-02**: Drafts include `attributes` (ISS-113) and customization `options`
       (ISS-115) when present, and reflect sale pricing when `compareAtPriceInCents` is
       strictly above `priceInCents`.
-- [ ] **PRMPT-AC-03**: No network/LLM call, no new DB tables or migrations, no changes to
+- [x] **PRMPT-AC-03**: No network/LLM call, no new DB tables or migrations, no changes to
       `ai-deliverables` module.
-- [ ] **PRMPT-AC-04**: Capability (`catalog:manage`) enforced server-side on the page; a
+- [x] **PRMPT-AC-04**: Capability (`catalog:manage`) enforced server-side on the page; a
       collaborator session cannot retrieve drafts (integration test asserts denial).
-- [ ] **PRMPT-AC-05**: Unit tests pin the builder: stable output for fixed input (snapshot),
+- [x] **PRMPT-AC-05**: Unit tests pin the builder: stable output for fixed input (snapshot),
       locale switch (en/es-MX templates), empty-attribute fallbacks, sale/no-sale branches.
-- [ ] **PRMPT-AC-06**: i18n keys in both locales (ISS-106 scanner green).
-- [ ] **PRMPT-AC-07**: Docs per ADR-030: `docs/specs/ADMIN_SPEC.md` (created by ISS-117) +
+- [x] **PRMPT-AC-06**: i18n keys in both locales (ISS-106 scanner green).
+- [x] **PRMPT-AC-07**: Docs per ADR-030: `docs/specs/ADMIN_SPEC.md` (created by ISS-117) +
       `docs/specs/PAGES_SPEC.md` admin section; CI run recorded per EVIDENCE-STANDARD.
 
 ## Out of scope (deferred)
@@ -111,6 +111,32 @@ bash scripts/verify.sh
 CI run URL with all six gates ✓; unit snapshot output captured in the PR; E2E step ✓ for the
 admin journey.
 
+### Evidence (recorded 2026-12-04)
+- **CI**: run [47270504452](https://github.com/jtanori/com/actions/runs/47270504452) on PR #43 —
+  all six steps `success`. Local: typecheck ✓, lint ✓, unit 147/147 ✓ (incl. 3 prompt
+  snapshots), production build ✓.
+- **AC-01**: `tests/e2e/admin-product-prompts.spec.ts` — Prompts tab renders exactly the 5
+  drafts (`seo-meta-description`, `short-ad-copy`, `long-form-description`,
+  `email-announcement`, `bullet-features`); clipboard copy asserts the payload on localhost
+  (secure context, `navigator.clipboard.readText()`); download yields `<prompt-id>.txt`.
+- **AC-02**: `tests/unit/marketing-prompts.test.ts` pins attribute/option inclusion and the
+  sale-urgency branch (`compareAtPriceInCents` strictly above `priceInCents`); snapshots
+  committed at `tests/unit/__snapshots__/marketing-prompts.test.ts.snap`.
+- **AC-03**: `buildMarketingPrompts` (`src/modules/catalog/marketing-prompts.ts`) is pure —
+  no DB, Next, network, or LLM imports; no migrations; `ai-deliverables` untouched.
+- **AC-04**: `catalog:manage` enforced server-side on the edit page and in
+  `updateProductAction`/`archiveProductAction`; `tests/integration/admin-rbac.test.ts`
+  (the spec's `admin-prompts-rbac` intent) asserts collaborator + anonymous denial; the E2E
+  asserts collaborators are redirected off the products screens.
+- **AC-05**: 10 unit tests — determinism, locale switch (en/es-MX), empty-input fallbacks,
+  sale/no-sale branches, and 3 committed snapshots.
+- **AC-06**: `promptsTab`/`promptsHeading`/`promptsDescription`/`copyPrompt`/`copiedPrompt`/
+  `downloadPrompt`/`copyHintLabel` + the 5 draft titles exist in en + es-MX; ISS-106 scanner
+  green (Gate 3).
+- **AC-07**: `ADMIN_SPEC.md` (Prompts tab contract) + `PAGES_SPEC.md` §7.3 + DOMAIN-MAP
+  "Marketing Prompts (ISS-116)" row + SECURITY/OPERATIONS/README Doc-Touch; CI run recorded
+  above.
+
 ## Doc-Touch (ADR-030, same commit)
 
 `docs/specs/ADMIN_SPEC.md` (Prompts tab contract), `docs/specs/PAGES_SPEC.md`,
@@ -118,7 +144,8 @@ admin journey.
 
 ## Completion checklist
 
-- [ ] ISS-117 Phase 1 merged (edit screen + tab container exist).
-- [ ] Template module + tab + RBAC merged with PRMPT-AC-01..04 evidenced.
-- [ ] Tests (unit/integration/E2E) + i18n + docs green (PRMPT-AC-05..07).
-- [ ] Spec flipped to Done with CI run URL; GitHub #18 synced + closed.
+- [x] ISS-117 Phase 1 merged (edit screen + tab container exist).
+- [x] Template module + tab + RBAC merged with PRMPT-AC-01..04 evidenced.
+- [x] Tests (unit/integration/E2E) + i18n + docs green (PRMPT-AC-05..07).
+- [x] Spec flipped to Done with CI run URL (run 47270504452, PR #43).
+- [ ] GitHub #18 **closed** — deferred to the maintainer (standing order: agent does not close issues; sandbox token gets 403 on issue writes).

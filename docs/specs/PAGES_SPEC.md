@@ -244,3 +244,35 @@ submits to `subscribeNewsletterAction` (`src/app/actions/newsletter.ts`), which:
 The section respects `storeConfig.features.enableNewsletter` (SEO-AC-05) and all
 copy (`Home.newsletter*`) exists in en + es-MX. One-click unsubscribe is out of
 scope for v1; removal is manual SQL until the ISS-117 Phase 3 admin viewer ships.
+
+## 7. Admin Commerce Screens (`ISS-117` Phase 1 + `ISS-116` Prompts tab)
+
+Shipped admin surfaces (all server components; capability re-checked per page —
+see `ADMIN_SPEC.md`):
+
+### 7.1 Orders (`/admin/orders`, `/admin/orders/[orderNumber]`)
+List: status filter + search over order number and customer email; per-row
+assign (`assignOrderAction`) and status (`updateOrderStatusAction`) controls.
+Detail: the immutable purchase snapshot — line items with `options_snapshot`
+(ISS-115 selections + price deltas), shipping/billing address snapshots, payment
+records (provider/status/amount), and linked bookings — plus mark-fulfilled,
+cancel, and assign actions. Refunds remain manual at the payment provider until
+the payout integration lands; the detail page says so.
+
+### 7.2 Products (`/admin/products`, `/admin/products/[id]/edit`)
+List: search, productType/archive filters, stock badges highlighted at or below
+`storeConfig.inventory.lowStockThreshold`. Edit: tab container with
+*Details* (scalars, attributes, variants, customization options — nested rows
+serialized as JSON hidden fields consumed by `updateProductAction`) and
+*Prompts* (§7.3). Variants are reconciled, never deleted; omitted variants are
+deactivated.
+
+### 7.3 Prompts tab (`ISS-116`)
+Renders the 5 deterministic drafts from `buildMarketingPrompts`
+(`seo-meta-description`, `short-ad-copy`, `long-form-description`,
+`email-announcement`, `bullet-features`) in the active locale (en / es-MX), each
+with copy-to-clipboard (secure-context API + select-all fallback) and
+download-as-`.txt`. Drafts embed merchant-supplied product text verbatim and are
+rendered as plain text (no `dangerouslySetInnerHTML`); no LLM, no network, no new
+tables. Capability: `catalog:manage`, enforced server-side in the page and the
+actions.

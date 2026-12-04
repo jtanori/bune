@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/infrastructure/db/client";
-import { users, bookings } from "@/infrastructure/db/schema";
+import { users, bookings, orders } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { hashPassword } from "@/modules/identity/password";
@@ -10,6 +10,30 @@ import { assertCan } from "@/modules/auth/permissions";
 import { collaboratorService, WeeklyWindowInput } from "@/modules/collaborators/service";
 import { defaultWorker } from "@/modules/jobs/worker";
 import crypto from "crypto";
+
+/**
+ * Revalidate the admin order surfaces (list + detail, both locales) after an
+ * order mutation. The detail route is keyed by orderNumber, so resolve it from
+ * the orderId when available. Shared by assign/status actions (ISS-117).
+ */
+async function revalidateOrderSurfaces(orderId?: string): Promise<void> {
+  for (const locale of ["en", "es-MX"]) {
+    revalidatePath(`/${locale}/admin/orders`);
+    revalidatePath(`/${locale}/admin/my-orders`);
+  }
+  if (orderId) {
+    const [order] = await db
+      .select({ orderNumber: orders.orderNumber })
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1);
+    if (order) {
+      for (const locale of ["en", "es-MX"]) {
+        revalidatePath(`/${locale}/admin/orders/${order.orderNumber}`);
+      }
+    }
+  }
+}
 
 export async function updateUserRoleAction(formData: FormData): Promise<void> {
   const actor = await getCurrentUser();
@@ -47,10 +71,7 @@ export async function assignOrderAction(formData: FormData): Promise<void> {
 
   await collaboratorService.assignOrder(actor, orderId, collaboratorId);
 
-  revalidatePath("/en/admin/orders");
-  revalidatePath("/es-MX/admin/orders");
-  revalidatePath("/en/admin/my-orders");
-  revalidatePath("/es-MX/admin/my-orders");
+  await revalidateOrderSurfaces(orderId);
 }
 
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
@@ -64,10 +85,7 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
 
   await collaboratorService.updateAssignedOrderStatus(actor, orderId, status);
 
-  revalidatePath("/en/admin/orders");
-  revalidatePath("/es-MX/admin/orders");
-  revalidatePath("/en/admin/my-orders");
-  revalidatePath("/es-MX/admin/my-orders");
+  await revalidateOrderSurfaces(orderId);
 }
 
 export async function saveCollaboratorProfileAction(formData: FormData): Promise<void> {
