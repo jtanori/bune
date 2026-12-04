@@ -153,7 +153,8 @@ transport. `EMAIL_PROVIDER=resend|mailpit` is explicit; production fails closed 
 Resend is selected without `RESEND_API_KEY`. Mailpit is rejected in production unless
 an explicit staging override is set. No Postmark adapter, provider contract, console
 provider, or `List-Unsubscribe` headers are introduced in this scope. Newsletter
-messages carry a visible signed unsubscribe link.
+messages carry a visible unsubscribe link: an HMAC-SHA256 token over the normalized
+email, consent version, and issue timestamp, with a server-side maximum age.
 
 ### 8. Database changes are expand/contract and deploy-safe
 
