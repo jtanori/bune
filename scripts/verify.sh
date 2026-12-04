@@ -87,6 +87,16 @@ else
   exit 1
 fi
 
+# Gate 6b: Themed override E2E (pays off the theme-override verification debt)
+echo "--> Running Gate 6b: Themed End-to-End Suite (THEME_PACKS=atelier-sample)..."
+if THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts; then
+  echo "    ✓ Themed E2E Passed"
+  log_report "| 6b. Themed Override E2E | E2E | \`THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts\` | PASS |"
+else
+  echo "    ❌ Themed E2E Failed"
+  exit 1
+fi
+
 cat << 'FOOTER' >> "$REPORT_FILE"
 
 ## Architecture & Infrastructure Compliance
