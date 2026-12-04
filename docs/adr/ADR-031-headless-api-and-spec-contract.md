@@ -102,25 +102,29 @@ Two constraints shape the solution:
 
 ## Cross-stream deferrals and known follow-ups
 
-- `POST /api/v1/newsletter` requires the ISS-114 `newsletter_subscribers` table (Stream A).
-- `POST /api/v1/admin/products/{id}/prompts` requires the ISS-116
-  `src/modules/catalog/marketing-prompts.ts` module (Stream A).
-  Both are recorded in the OpenAPI document's `x-deferred-endpoints` and the agent pack.
-- `src/app/actions/commerce.ts` and `src/app/actions/contact.ts` are owned by Stream A for
-  ISS-114. The API therefore uses new shared modules (`modules/checkout/service.ts`,
-  `modules/contact/service.ts`). **Follow-up:** after ISS-114 merges, refactor both actions to
-  delegate to those modules so the orchestration exists in exactly one place.
+- `POST /api/v1/newsletter` shipped once ISS-114 landed: the API route and the storefront
+  action share `src/modules/marketing/newsletter-service.ts` (case-insensitive dedupe via the
+  `lower(email)` unique index + `ON CONFLICT DO NOTHING`, honeypot handled at the transport).
+- `POST /api/v1/admin/products/{id}/prompts` remains deferred until the ISS-116
+  `src/modules/catalog/marketing-prompts.ts` module lands. It is the only entry in the OpenAPI
+  `x-deferred-endpoints` list and the agent pack.
+- After ISS-114 merged, `src/app/actions/commerce.ts`, `src/app/actions/contact.ts`, and
+  `src/app/actions/newsletter.ts` delegate to the shared modules
+  (`modules/checkout/service.ts`, `modules/contact/service.ts`,
+  `modules/marketing/newsletter-service.ts`). The temporary duplication noted during the
+  parallel window is gone.
 
 ## Consequences
 
 - External clients can complete browse → cart → reserve → checkout → order with Bearer +
-  `X-Cart-Id` only; proven by `tests/integration/headless-api.test.ts`.
+  `X-Cart-Id` only; proven by `tests/integration/headless-api.test.ts`. Newsletter signup is
+  available without auth and shares the ISS-114 persistence path.
 - The spec is discoverable by agents at `GET /spec` and `GET /spec/agent` without adding a
   dependency or a code-generation step.
-- The built-in storefront keeps working unchanged; the headless mode is opt-in.
+- The built-in storefront keeps working unchanged; the headless mode is opt-in. Storefront
+  checkout/contact/newsletter actions now delegate to the same services the API uses, so the
+  orchestration exists in one place.
 - No new tables, migrations, message-catalog edits, or admin-UI edits are required.
-- Temporary duplication remains between the two storefront actions and the new shared services
-  until the coordinated follow-up (documented above).
 
 ## Alternatives considered
 

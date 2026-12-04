@@ -113,7 +113,7 @@ Branch: `feat/iss-119-headless-api` (off `main` `aba60e4`; PR pending).
 
 Shipped surface:
 
-- Public: catalog list/detail, booking slots/reserve, cart CRUD, checkout, contact.
+- Public: catalog list/detail, booking slots/reserve, cart CRUD, checkout, contact, newsletter.
 - Auth/customer: register, login (password + TOTP), logout, me; account orders/bookings/
   deliverables with ownership guards.
 - Admin: orders list/detail/fulfill/cancel, products list/create/detail/update/archive,
@@ -121,8 +121,8 @@ Shipped surface:
 - Spec: `GET /spec` (OpenAPI 3.1 JSON) and `GET /spec/agent` (Markdown builder pack).
 - Transport: Bearer-first auth, `X-Cart-Id` carts, CORS allowlist, `HEADLESS_STOREFRONT_ONLY`
   404 guard, `SPEC_PUBLIC_ENABLED` visibility toggle.
-- Shared services: `src/modules/checkout/service.ts` (API checkout orchestration) and
-  `src/modules/contact/service.ts`.
+- Shared services: `src/modules/checkout/service.ts` (API checkout orchestration),
+  `src/modules/contact/service.ts`, and `src/modules/marketing/newsletter-service.ts`.
 
 Local evidence (2026-12-04):
 
@@ -136,11 +136,11 @@ npx vitest run tests/integration/headless-api.test.ts   # 6/6 passed
 Deferred (coordination with Stream A, recorded in `x-deferred-endpoints` and
 `docs/guides/HEADLESS-API.md`):
 
-- `POST /api/v1/newsletter` — needs the ISS-114 `newsletter_subscribers` table.
 - `POST /api/v1/admin/products/{id}/prompts` — needs the ISS-116 `marketing-prompts.ts` module.
 
-Known follow-up: after ISS-114 merges, refactor `actions/commerce.ts` and `actions/contact.ts`
-to delegate to the new shared services (Stream A owns those files during the parallel window).
+ISS-114 merged during this work, so the newsletter endpoint is shipped and the storefront
+`commerce.ts` / `contact.ts` / `newsletter.ts` actions now delegate to the shared services
+(the parallel-window duplication is removed).
 
 ## Verification
 ~~~bash
@@ -171,4 +171,4 @@ New `docs/adr/ADR-031-headless-api-and-spec-contract.md`,
 - [x] `/spec/agent` recipes validated against the shipped contracts (API-AC-02).
 - [x] `HEADLESS_STOREFRONT_ONLY` toggle + docs (API-AC-07).
 - [ ] Spec flipped to Done with CI run URL; GitHub #21 synced + closed. — pending the PR's
-      six-gate run; newsletter/prompts endpoints deferred to ISS-114/116 (documented above).
+      six-gate run; the admin prompts endpoint remains deferred to ISS-116 (documented above).

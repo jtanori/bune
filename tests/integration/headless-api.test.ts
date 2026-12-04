@@ -19,6 +19,7 @@ import { GET as productDetailGET } from "@/app/api/v1/catalog/products/[slug]/ro
 import { GET as slotsGET } from "@/app/api/v1/booking/slots/route";
 import { POST as reservePOST } from "@/app/api/v1/booking/reserve/route";
 import { POST as checkoutPOST } from "@/app/api/v1/checkout/route";
+import { POST as newsletterPOST } from "@/app/api/v1/newsletter/route";
 import { GET as accountOrdersGET } from "@/app/api/v1/account/orders/route";
 import { GET as accountOrderGET } from "@/app/api/v1/account/orders/[orderNumber]/route";
 import { GET as accountBookingsGET } from "@/app/api/v1/account/bookings/route";
@@ -472,6 +473,53 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
   it("rejects unauthenticated account access", async () => {
     const response = await accountOrdersGET(request("/api/v1/account/orders"), emptyContext);
     expect(response.status).toBe(401);
+  });
+
+  it("subscribes to the newsletter with case-insensitive dedupe", async () => {
+    const email = `api-newsletter-${unique}@example.com`;
+
+    const first = await newsletterPOST(
+      request("/api/v1/newsletter", {
+        method: "POST",
+        body: { email, source: "api-test" },
+      }),
+      emptyContext
+    );
+    expect(first.status, await first.clone().text()).toBe(201);
+    const firstBody = (await first.json()) as Envelope<{ status: string }>;
+    expect(firstBody.data.status).toBe("subscribed");
+
+    const duplicate = await newsletterPOST(
+      request("/api/v1/newsletter", {
+        method: "POST",
+        body: { email: email.toUpperCase() },
+      }),
+      emptyContext
+    );
+    expect(duplicate.status).toBe(200);
+    const duplicateBody = (await duplicate.json()) as Envelope<{ status: string }>;
+    expect(duplicateBody.data.status).toBe("duplicate");
+
+    const invalid = await newsletterPOST(
+      request("/api/v1/newsletter", {
+        method: "POST",
+        body: { email: "not-an-email" },
+      }),
+      emptyContext
+    );
+    expect(invalid.status).toBe(400);
+
+    const honeypot = await newsletterPOST(
+      request("/api/v1/newsletter", {
+        method: "POST",
+        body: {
+          email: `api-honeypot-${unique}@example.com`,
+          website: "https://bot.example",
+        },
+      }),
+      emptyContext
+    );
+    expect(honeypot.status).toBe(202);
   });
 
   it("keeps the customer's order scoped to their own account", async () => {

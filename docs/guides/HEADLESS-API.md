@@ -106,6 +106,23 @@ Collaborators receive assigned orders only with **no monetary fields**. Product,
 reassignment endpoints require admin capabilities and return `403` otherwise. Account resources
 verify ownership and return `404` for non-owned identifiers.
 
+## Newsletter and contact
+
+```bash
+curl -s http://localhost:3000/api/v1/newsletter \
+  -H 'content-type: application/json' \
+  -d '{"email":"subscriber@example.com","source":"footer"}'
+
+curl -s http://localhost:3000/api/v1/contact \
+  -H 'content-type: application/json' \
+  -d '{"name":"Ada","email":"ada@example.com","message":"Hello"}'
+```
+
+Newsletter signup is idempotent: a new address returns `201 { status: "subscribed" }`, a repeat
+(case-insensitive) returns `200 { status: "duplicate" }`, and invalid emails return `400`.
+The optional `website` field is a honeypot dropped silently. Contact delivery is best-effort via
+the configured mail transport.
+
 ## CORS behavior
 
 - Allowlisted origin → reflected `Access-Control-Allow-Origin`, credentials allowed,
@@ -131,11 +148,13 @@ return `404`. Point external clients at `https://api.mydomain.com/spec`.
 
 ## Deferred endpoints
 
-These are not shipped yet and are recorded in `/spec` under `x-deferred-endpoints`:
+One endpoint is not shipped yet and is recorded in `/spec` under `x-deferred-endpoints`:
 
-- `POST /api/v1/newsletter` — waits for the ISS-114 `newsletter_subscribers` table.
 - `POST /api/v1/admin/products/{id}/prompts` — waits for the ISS-116
   `src/modules/catalog/marketing-prompts.ts` module.
+
+`POST /api/v1/newsletter` shipped with the ISS-114 newsletter backend and shares its persistence
+path.
 
 ## Troubleshooting
 

@@ -25,21 +25,22 @@ src/
 ├── providers/               # cart-provider, cookie-consent-provider
 └── themes/                  # types, presets, theme-provider, slot/screen contracts + registries,
                              # pack-loader, sample packs, importers live in scripts/
-drizzle/                     # journaled migrations 0000–0002 + meta snapshots
+drizzle/                     # journaled migrations 0000–0005 + meta snapshots
 scripts/                     # verify.sh, doctor.sh, setup.sh, seed.ts, migrate-16a.ts,
                              # import-theme-pack.ts, import-commerce-screens.ts, create-admin.ts
 tests/                       # unit (18 files), integration (21 files), e2e (7 specs)
 ```
 
 Reserved but **unimplemented** scaffolding directories (empty on disk):
-`src/modules/{content,customers,fulfillment,generated-deliverables,notifications,seo,store-config}`.
+`src/modules/{content,customers,fulfillment,generated-deliverables,notifications,store-config}`.
 Do not describe them as working code; either implement them or remove them in a dedicated issue.
 
 ## 2. Implemented domains
 
 `ai-deliverables`, `api` (transport projections/spec), `auth`, `authorization`, `booking`, `cart`,
 `catalog`, `checkout` (headless orchestration), `collaborators`, `contact`, `deliverables`, `email`,
-`identity`, `inventory`, `jobs`, `orders`, `payments`, `pricing`, `storage`.
+`identity`, `inventory`, `jobs`, `marketing` (newsletter), `orders`, `payments`, `pricing`, `seo`,
+`storage`.
 
 Details per domain: `docs/domains/*.md`; map in `DOMAIN-MAP.md`.
 

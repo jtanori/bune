@@ -134,8 +134,8 @@ ISS-105 orchestration as the storefront action (order attempt/retry keys, determ
 `not_configured` flow, definitive-failure compensation, ambiguous-pending retention, cart cleared
 only after an outcome). The API returns only `orderNumber`, `redirectUrl`, `paymentStatus`,
 `provider`, and a money-safe order summary; `payments.payload` (client secrets/redirect internals)
-is never serialized. The storefront action will delegate to the same service after the Stream-A
-ownership window closes (documented in ADR-031).
+is never serialized. The storefront `checkoutAction` delegates to the same service, so the
+orchestration exists in one place (ADR-031).
 
 ## ISS-105 status
 

@@ -77,11 +77,6 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
     ],
     "x-deferred-endpoints": [
       {
-        path: "/api/v1/newsletter",
-        reason:
-          "Requires the newsletter_subscribers table from ISS-114 (Stream A). Ships after that migration lands.",
-      },
-      {
         path: "/api/v1/admin/products/{id}/prompts",
         reason:
           "Requires src/modules/catalog/marketing-prompts.ts from ISS-116 (Stream A). Ships after that module lands.",
@@ -224,6 +219,21 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           security: [],
           requestBody: { required: true, content: jsonSchema("ContactMessage") },
           responses: { 202: jsonResponse("Accepted") },
+        },
+      },
+      "/api/v1/newsletter": {
+        post: {
+          tags: ["Content"],
+          summary: "Subscribe to the newsletter",
+          description:
+            "Case-insensitive duplicate protection; a repeat signup returns 200 with status=duplicate. The honeypot field is dropped silently.",
+          security: [],
+          requestBody: { required: true, content: jsonSchema("NewsletterRequest") },
+          responses: {
+            201: jsonResponse("NewsletterResult", "Subscribed"),
+            200: jsonResponse("NewsletterResult", "Duplicate subscription"),
+            ...errorResponses(["400", "Invalid email"], ["503", "Newsletter unavailable"]),
+          },
         },
       },
       "/api/v1/auth/register": {
@@ -1026,6 +1036,29 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
             subject: { type: "string" },
             orderNumber: { type: "string" },
             message: { type: "string" },
+          },
+        },
+        NewsletterRequest: {
+          type: "object",
+          required: ["email"],
+          properties: {
+            email: { type: "string", format: "email" },
+            source: { type: "string", description: "Optional acquisition source, e.g. footer" },
+            website: {
+              type: "string",
+              description: "Honeypot; any non-empty value is dropped silently",
+            },
+          },
+        },
+        NewsletterResult: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                status: { type: "string", enum: ["subscribed", "duplicate"] },
+              },
+            },
           },
         },
         DownloadUrlEnvelope: {

@@ -69,10 +69,11 @@ describe("Unit: OpenAPI 3.1 contract coverage", () => {
     expect(document.components.schemas.OrderItem).toBeDefined();
   });
 
-  it("records the Stream-A dependent endpoints as deferred", () => {
+  it("records the remaining Stream-A dependent endpoint as deferred", () => {
     const deferred = document["x-deferred-endpoints"].map((entry) => entry.path);
-    expect(deferred).toContain("/api/v1/newsletter");
     expect(deferred).toContain("/api/v1/admin/products/{id}/prompts");
+    expect(deferred).not.toContain("/api/v1/newsletter");
+    expect(document.paths["/api/v1/newsletter"]).toBeDefined();
   });
 
   it("builds an agent pack with the dynamic base URL and all three recipes", () => {
@@ -80,6 +81,7 @@ describe("Unit: OpenAPI 3.1 contract coverage", () => {
     expect(markdown).toContain("Base URL: `https://api.example.com`");
     expect(markdown).toContain("Authorization: Bearer");
     expect(markdown).toContain("X-Cart-Id");
+    expect(markdown).toContain("/api/v1/newsletter");
     expect(markdown).toContain("Option 1 — Public storefront only");
     expect(markdown).toContain("Option 2 — Public storefront + customer portal");
     expect(markdown).toContain("Option 3 — Full public + customer + admin UI");

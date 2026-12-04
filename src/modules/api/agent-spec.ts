@@ -78,6 +78,18 @@ curl -s ${baseUrl}/api/v1/cart \\
 - \`DELETE /api/v1/cart\` with \`{ itemId }\` removes a line; \`{ clear: true }\` empties the cart.
 - Prices are always server-authoritative; client input never carries labels or deltas.
 
+## Newsletter
+
+\`\`\`bash
+curl -s ${baseUrl}/api/v1/newsletter \\
+  -H 'content-type: application/json' \\
+  -d '{"email":"subscriber@example.com","source":"footer"}'
+\`\`\`
+
+Returns \`201 { data: { status: "subscribed" } }\` for a new address and
+\`200 { data: { status: "duplicate" } }\` for a repeat (case-insensitive). Invalid emails return
+\`400 invalid_email\`. The optional \`website\` honeypot field is dropped silently.
+
 ## Booking hold → checkout
 
 \`\`\`bash
@@ -123,6 +135,7 @@ account pages. Staff use the built-in admin at \`${baseUrl}/en/admin\`.
 3. \`GET /api/v1/booking/slots\`, then \`POST /api/v1/booking/reserve\` when authenticated.
 4. \`POST /api/v1/checkout\` and handle the three \`paymentStatus\` states.
 5. \`POST /api/v1/auth/login\` for the customer portal.
+6. \`POST /api/v1/newsletter\` and \`POST /api/v1/contact\` for lead capture.
 
 ### Option 2 — Public storefront + customer portal
 
@@ -170,11 +183,9 @@ without an \`Origin\` header are unaffected.
 
 ## Deferred endpoints
 
-These are intentionally absent until their Stream-A dependencies land:
-
-- \`POST /api/v1/newsletter\` — needs the ISS-114 \`newsletter_subscribers\` table.
 - \`POST /api/v1/admin/products/{id}/prompts\` — needs the ISS-116
-  \`src/modules/catalog/marketing-prompts.ts\` module.
+  \`src/modules/catalog/marketing-prompts.ts\` module. It is recorded in \`/spec\` under
+  \`x-deferred-endpoints\` and will appear here once that module lands.
 
 ## TypeScript types
 
