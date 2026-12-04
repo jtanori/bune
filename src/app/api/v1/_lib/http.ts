@@ -115,8 +115,27 @@ export function toErrorResponse(error: unknown): NextResponse {
   );
 }
 
+/** Generous cap: real API payloads (checkout, product edits) are a few KB. */
+const MAX_JSON_BODY_BYTES = 1_000_000;
+
 export async function readJson(request: NextRequest): Promise<unknown> {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BODY_BYTES) {
+    throw new ApiError(
+      413,
+      "payload_too_large",
+      `Request body exceeds the ${MAX_JSON_BODY_BYTES} byte limit`,
+    );
+  }
+
   const text = await request.text();
+  if (Buffer.byteLength(text, "utf8") > MAX_JSON_BODY_BYTES) {
+    throw new ApiError(
+      413,
+      "payload_too_large",
+      `Request body exceeds the ${MAX_JSON_BODY_BYTES} byte limit`,
+    );
+  }
   if (!text.trim()) return {};
   try {
     return JSON.parse(text) as unknown;

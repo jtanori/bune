@@ -11,6 +11,9 @@ cd "$(dirname "$0")/.."
 
 REPORT="reports/release-audit.md"
 SKIP_VERIFY="${RELEASE_AUDIT_SKIP_VERIFY:-0}"
+# Explicit exemption for the applied-migrations check when the production
+# database is not reachable from the runner (see docs/operations/OPERATIONS.md).
+SKIP_DB_CHECK="${RELEASE_AUDIT_SKIP_DB_CHECK:-0}"
 mkdir -p reports
 FAILED=0
 
@@ -29,7 +32,7 @@ EOF
 
 if [ "$SKIP_VERIFY" = "1" ]; then
   VERIFY_STATUS="${RELEASE_AUDIT_VERIFY_STATUS:-skip}"
-  printf '| verify.sh | block | %s | run separately in the release workflow |\n' "$VERIFY_STATUS" >> "$REPORT"
+  printf '| verify.sh | block | %s | not re-run by the audit; caller asserts the six gates (the release workflow runs them earlier in the same job) |\n' "$VERIFY_STATUS" >> "$REPORT"
 else
   echo "== Release audit 1/5: verify.sh =="
   if bash scripts/verify.sh; then
@@ -42,16 +45,24 @@ fi
 
 run_checker() {
   local title="$1"
-  local script="$2"
+  shift
+  local script="$1"
+  shift
   echo "== Release audit: ${title} =="
-  if ! npx tsx "scripts/${script}" --report "$REPORT"; then
+  if ! npx tsx "scripts/${script}" --report "$REPORT" "$@"; then
     FAILED=1
   fi
 }
 
 run_checker "Environment contract" "check-env-contract.ts"
 run_checker "Security smoke" "check-security-smoke.ts"
-run_checker "Migration safety" "check-migration-safety.ts"
+if [ "$SKIP_DB_CHECK" = "1" ]; then
+  # Applied-migrations check exempted (unreachable prod DB); journal consistency
+  # and destructive-op scanning still run. See OPERATIONS.md before enabling.
+  run_checker "Migration safety" "check-migration-safety.ts" --no-db
+else
+  run_checker "Migration safety" "check-migration-safety.ts"
+fi
 run_checker "Verification debt" "check-verification-debt.ts"
 
 {

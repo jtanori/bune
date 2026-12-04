@@ -18,7 +18,10 @@ export function listOrdersForAdmin(options: AdminOrderListOptions = {}) {
     conditions.push(eq(orders.status, options.status));
   }
   if (options.search) {
-    const term = `%${options.search.trim()}%`;
+    // Escape LIKE metacharacters so a search for "%" or "_" matches literally
+    // (Postgres LIKE treats backslash as the default escape character).
+    const escaped = options.search.trim().replace(/[\\%_]/g, (char) => `\\${char}`);
+    const term = `%${escaped}%`;
     conditions.push(or(ilike(orders.orderNumber, term), ilike(orders.guestEmail, term))!);
   }
 

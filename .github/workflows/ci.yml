@@ -25,6 +25,10 @@ env:
 jobs:
   verify:
     name: Full System Verification (Static, Unit, Integration, Build)
+    # Once the production release gate is enabled, release.yml runs the same
+    # six gates on every push to main — skip the duplicate there. Pull request
+    # runs always verify (review finding F11).
+    if: github.event_name == 'pull_request' || vars.RELEASE_GATE_ENABLED != 'true'
     runs-on: ubuntu-latest
 
     steps:

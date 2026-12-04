@@ -86,9 +86,24 @@ recipes: `docs/guides/HEADLESS-API.md`.
 # Full local audit (runs verify.sh first)
 bash scripts/release-audit.sh
 
-# Audit-only (the release workflow runs verify.sh in a separate step)
+# Audit-only (the release workflow runs verify.sh in an earlier step of the same job)
 RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
 ```
+
+**Unreachable production database (review finding F8):** the `migration-applied`
+check connects to `DATABASE_URL` directly, so it fails if the production database
+is not reachable from the runner (private VPC, firewall). In that case run the
+audit with the explicit exemption and verify applied migrations through your
+normal deploy channel instead:
+
+```bash
+RELEASE_AUDIT_SKIP_VERIFY=1 RELEASE_AUDIT_SKIP_DB_CHECK=1 bash scripts/release-audit.sh
+```
+
+`RELEASE_AUDIT_SKIP_DB_CHECK=1` passes `--no-db` to `check-migration-safety.ts`,
+which reports `migration-applied` as `skip` (block-severity checks only fail the
+audit on `fail`). Journal/file/snapshot consistency and destructive-op scanning
+still run. Do not leave this exemption enabled permanently.
 
 ### Severity matrix
 

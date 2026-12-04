@@ -1,7 +1,11 @@
 import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/infrastructure/db/client";
-import { bookings, collaboratorProfiles } from "@/infrastructure/db/schema";
+import { bookings, collaboratorProfiles, users } from "@/infrastructure/db/schema";
+import {
+  validateBookingStatusTransition,
+  type BookingStatus,
+} from "@/modules/booking/state-machine";
 
 export const SessionStatusSchema = z.enum([
   "pending",
@@ -56,11 +60,41 @@ export async function getSessionForAdmin(bookingNumber: string) {
   return booking ?? null;
 }
 
+export type UpdateSessionResult =
+  | { booking: typeof bookings.$inferSelect }
+  | { error: "not_found" }
+  | { error: "transition_denied"; reason: string };
+
+/**
+ * Applies a status transition through the booking state machine (review
+ * finding F7): collaborators may only move confirmed sessions to
+ * completed/no_show, admins are unrestricted. The actor role is required so
+ * the policy is enforced server-side, not by UI option lists.
+ */
 export async function updateSessionStatus(
   bookingNumber: string,
   status: z.infer<typeof SessionStatusSchema>,
-  collaboratorNotes?: string,
-) {
+  collaboratorNotes: string | undefined,
+  actor: { role: "customer" | "collaborator" | "admin" },
+): Promise<UpdateSessionResult> {
+  const [booking] = await db
+    .select()
+    .from(bookings)
+    .where(eq(bookings.bookingNumber, bookingNumber))
+    .limit(1);
+  if (!booking) {
+    return { error: "not_found" };
+  }
+
+  const transition = validateBookingStatusTransition(
+    booking.status as BookingStatus,
+    status,
+    { role: actor.role, scheduledStartAt: booking.scheduledStartAt },
+  );
+  if (!transition.allowed) {
+    return { error: "transition_denied", reason: transition.reason ?? "Transition not allowed" };
+  }
+
   const [updated] = await db
     .update(bookings)
     .set({
@@ -70,18 +104,25 @@ export async function updateSessionStatus(
     })
     .where(eq(bookings.bookingNumber, bookingNumber))
     .returning();
-  return updated ?? null;
+  return updated ? { booking: updated } : { error: "not_found" };
 }
 
 export async function reassignSession(bookingNumber: string, collaboratorId: string) {
-  const [profile] = await db
-    .select({ userId: collaboratorProfiles.userId })
+  // Parity with the web `assignBookingAction`: the assignee must be an EXISTING,
+  // ACTIVE user whose role is collaborator. A profile row alone is not enough —
+  // deactivated or demoted users must not receive sessions through the API.
+  const [target] = await db
+    .select({ role: users.role, isActive: users.isActive })
     .from(collaboratorProfiles)
+    .innerJoin(users, eq(users.id, collaboratorProfiles.userId))
     .where(eq(collaboratorProfiles.userId, collaboratorId))
     .limit(1);
 
-  if (!profile) {
+  if (!target) {
     return { error: "collaborator_not_found" as const };
+  }
+  if (target.role !== "collaborator" || !target.isActive) {
+    return { error: "invalid_collaborator" as const };
   }
 
   const [updated] = await db

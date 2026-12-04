@@ -15,16 +15,33 @@ function check(status: AuditCheck["status"], detail: string): AuditCheck {
 
 /**
  * The debt file's own rule: no open rows before the final release gate.
- * Only the first (open-debt) table is inspected; the resolved log is ignored.
+ *
+ * Section-aware: only tables appearing BEFORE a "Resolved"-titled heading are
+ * open debt. Everything from that heading onward (the resolved log) is
+ * ignored, and a file without an open-debt table at all simply has zero open
+ * rows — deleting the intentionally-empty table can no longer make the parser
+ * fall through to the resolved log and false-fail the release.
  */
 export function checkVerificationDebt(markdown: string): AuditCheck {
   const lines = markdown.split(/\r?\n/);
   const rows: string[] = [];
   let inTable = false;
   let headerSkipped = false;
+  let inResolvedSection = false;
 
   for (const line of lines) {
     const trimmed = line.trim();
+
+    // Headings switch sections and end any in-progress table.
+    if (/^#{1,6}\s/.test(trimmed)) {
+      inTable = false;
+      headerSkipped = false;
+      inResolvedSection = /^#{1,6}\s*Resolved\b/i.test(trimmed);
+      continue;
+    }
+
+    if (inResolvedSection) continue;
+
     if (!trimmed.startsWith("|")) {
       if (inTable) break;
       continue;

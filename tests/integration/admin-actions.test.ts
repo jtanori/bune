@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/infrastructure/db/client";
 import {
   products,
@@ -46,7 +46,12 @@ vi.mock("next/cache", () => ({
 }));
 
 import { updateProductAction, archiveProductAction } from "@/app/actions/admin";
-import { updateOrderStatusAction, assignBookingAction, retryJobAction } from "@/app/actions/portal";
+import {
+  updateOrderStatusAction,
+  assignBookingAction,
+  retryJobAction,
+  updateBookingSessionStatusAction,
+} from "@/app/actions/portal";
 import { GET as newsletterExportGet } from "@/app/[locale]/admin/newsletter/export/route";
 
 function formData(fields: Record<string, string>): FormData {
@@ -447,5 +452,122 @@ describe("Integration: newsletter CSV export route (ISS-117 DASH-P3-AC-03)", () 
 
     getCurrentUserMock.mockResolvedValue(null);
     expect((await newsletterExportGet()).status).toBe(403);
+  });
+});
+
+describe("Integration: booking status transitions enforce the state machine (F7)", () => {
+  const stamp = `f7-${Date.now()}`;
+  let collaboratorId: string;
+  const bookingIds: string[] = [];
+
+  async function insertConfirmedBooking(startsAt: Date): Promise<string> {
+    const [booking] = await db
+      .insert(bookings)
+      .values({
+        bookingNumber: `BK-F7-${stamp}-${bookingIds.length}`,
+        collaboratorId,
+        scheduledStartAt: startsAt,
+        scheduledEndAt: new Date(startsAt.getTime() + 30 * 60 * 1000),
+        status: "confirmed",
+        customerEmail: `guest-f7-${stamp}-${bookingIds.length}@test.local`,
+      })
+      .returning({ id: bookings.id });
+    bookingIds.push(booking!.id);
+    return booking!.id;
+  }
+
+  beforeAll(async () => {
+    const [user] = await db
+      .insert(users)
+      .values({ email: `collab-f7-${stamp}@test.local`, role: "collaborator" })
+      .returning({ id: users.id });
+    collaboratorId = user!.id;
+  });
+
+  afterAll(async () => {
+    if (bookingIds.length > 0) {
+      await db.delete(bookings).where(inArray(bookings.id, bookingIds));
+    }
+    if (collaboratorId) {
+      await db.delete(users).where(eq(users.id, collaboratorId));
+    }
+  });
+
+  function collabActor() {
+    getCurrentUserMock.mockResolvedValue({
+      id: collaboratorId,
+      email: `collab-f7-${stamp}@test.local`,
+      role: "collaborator",
+    });
+  }
+
+  it("lets a collaborator complete a confirmed session", async () => {
+    const bookingId = await insertConfirmedBooking(new Date());
+    collabActor();
+    await updateBookingSessionStatusAction(formData({ bookingId, status: "completed" }));
+    const [row] = await db
+      .select({ status: bookings.status })
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .limit(1);
+    expect(row!.status).toBe("completed");
+  });
+
+  it("denies a collaborator cancelling, leaving the row unchanged", async () => {
+    const bookingId = await insertConfirmedBooking(new Date());
+    collabActor();
+    await expect(
+      updateBookingSessionStatusAction(formData({ bookingId, status: "cancelled" })),
+    ).rejects.toThrow(/completed or no_show/i);
+    const [row] = await db
+      .select({ status: bookings.status })
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .limit(1);
+    expect(row!.status).toBe("confirmed");
+  });
+
+  it("allows no_show only after the 10-minute grace period", async () => {
+    const past = await insertConfirmedBooking(new Date(Date.now() - 60 * 60 * 1000));
+    const now = await insertConfirmedBooking(new Date());
+
+    collabActor();
+    await updateBookingSessionStatusAction(formData({ bookingId: past, status: "no_show" }));
+    const [pastRow] = await db
+      .select({ status: bookings.status })
+      .from(bookings)
+      .where(eq(bookings.id, past))
+      .limit(1);
+    expect(pastRow!.status).toBe("no_show");
+
+    await expect(
+      updateBookingSessionStatusAction(formData({ bookingId: now, status: "no_show" })),
+    ).rejects.toThrow(/10 minutes past scheduled start/i);
+    const [nowRow] = await db
+      .select({ status: bookings.status })
+      .from(bookings)
+      .where(eq(bookings.id, now))
+      .limit(1);
+    expect(nowRow!.status).toBe("confirmed");
+  });
+
+  it("rejects a status string outside the enum", async () => {
+    const bookingId = await insertConfirmedBooking(new Date());
+    collabActor();
+    await expect(
+      updateBookingSessionStatusAction(formData({ bookingId, status: "exploded" })),
+    ).rejects.toThrow(/Invalid booking status/i);
+  });
+
+  it("lets an admin cancel any session (unrestricted)", async () => {
+    const bookingId = await insertConfirmedBooking(new Date());
+    getCurrentUserMock.mockResolvedValue(ADMIN);
+    await updateBookingSessionStatusAction(formData({ bookingId, status: "cancelled" }));
+    const [row] = await db
+      .select({ status: bookings.status })
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .limit(1);
+    expect(row!.status).toBe("cancelled");
   });
 });

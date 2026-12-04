@@ -69,6 +69,15 @@ describe("Unit: OpenAPI 3.1 contract coverage", () => {
     expect(document.components.schemas.OrderItem).toBeDefined();
   });
 
+  it("keeps shipping and tax out of the checkout request contract (F1)", () => {
+    const checkoutRequest = document.components.schemas["CheckoutRequest"] as {
+      properties: Record<string, { enum?: string[] }>;
+    };
+    expect(checkoutRequest.properties.shippingInCents).toBeUndefined();
+    expect(checkoutRequest.properties.taxRateBps).toBeUndefined();
+    expect(checkoutRequest.properties.locale?.enum).toEqual(["en", "es-MX"]);
+  });
+
   it("documents the complete surface with no deferred endpoints", () => {
     expect(document["x-deferred-endpoints"]).toEqual([]);
     expect(document.paths["/api/v1/newsletter"]).toBeDefined();
