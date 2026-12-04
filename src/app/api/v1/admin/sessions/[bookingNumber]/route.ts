@@ -1,0 +1,57 @@
+import { z } from "zod";
+import {
+  SessionStatusSchema,
+  getSessionForAdmin,
+  updateSessionStatus,
+} from "@/modules/api/admin-sessions";
+import { toAdminSessionResponse } from "@/modules/api/projections";
+import { ApiError, handleApi, json, parseJsonBody } from "../../../_lib/http";
+import { requireApiUser, requireCapability } from "../../../_lib/auth";
+
+const UpdateSessionSchema = z.object({
+  status: SessionStatusSchema,
+  collaboratorNotes: z.string().trim().max(5000).optional(),
+});
+
+export const GET = handleApi<{ bookingNumber: string }>(async (request, context) => {
+  const user = await requireApiUser(request);
+  const { bookingNumber } = await context.params;
+
+  const booking = await getSessionForAdmin(bookingNumber);
+  if (!booking) {
+    throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
+  }
+
+  if (user.role === "collaborator") {
+    requireCapability(user, "bookings:conduct_session");
+    if (booking.collaboratorId !== user.id) {
+      throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
+    }
+  } else {
+    requireCapability(user, "bookings:manage_all");
+  }
+
+  return json({ data: toAdminSessionResponse(booking) });
+});
+
+export const PATCH = handleApi<{ bookingNumber: string }>(async (request, context) => {
+  const user = await requireApiUser(request);
+  requireCapability(user, "bookings:conduct_session");
+  const { bookingNumber } = await context.params;
+
+  const booking = await getSessionForAdmin(bookingNumber);
+  if (!booking) {
+    throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
+  }
+  if (user.role !== "admin" && booking.collaboratorId !== user.id) {
+    throw new ApiError(403, "forbidden", "Session belongs to another collaborator");
+  }
+
+  const input = await parseJsonBody(request, UpdateSessionSchema);
+  const updated = await updateSessionStatus(bookingNumber, input.status, input.collaboratorNotes);
+  if (!updated) {
+    throw new ApiError(404, "session_not_found", `Session '${bookingNumber}' not found`);
+  }
+
+  return json({ data: toAdminSessionResponse(updated) });
+});
