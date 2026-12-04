@@ -347,3 +347,15 @@ any dev server if another agent is running.
 - [ ] ADR-030 Doc-Touch Matrix files updated
 - [ ] `bash scripts/verify.sh` green (or CI green with documented exception)
 - [ ] Status moved to Verification, not Done, until evidence is attached
+
+## Addendum — dependency relaxation (2026-12-04, owner-approved)
+
+The header's dependency on ISS-126 is relaxed for scheduling only:
+
+- Phases A–C may start once ISS-125 has merged: the only legal artifact they consume is
+  `CURRENT_LEGAL_VERSIONS`, and the contact/newsletter consent columns store versions and
+  timestamps, not the orders columns.
+- Phase D (consent-audit completion against the orders consent columns) still requires
+  ISS-126 merged; it is the final phase and may land as a follow-up commit on this issue's
+  branch.
+- Every acceptance criterion, in-phase ordering, and evidence requirement is unchanged.

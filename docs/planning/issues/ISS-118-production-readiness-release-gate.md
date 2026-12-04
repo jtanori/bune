@@ -220,3 +220,15 @@ npm run typecheck && npm run lint
 - [x] Docs + workflow comment headers updated (same commit).
 - [ ] Spec flipped to Done with the captured evidence; GitHub #20 synced + closed. — pending
       the PR CI run (Gate 6b theme evidence) and the production environment enablement.
+
+## Addendum — production promotion (2026-12-04, ISS-128)
+
+This spec remains the release-audit gate. Production deploy and migration execution are
+specified in `ISS-128` and the amended `ADR-021`; the acceptance criteria above are unchanged.
+
+`REL-AC-05` is satisfied when the first ISS-128 production release records the protected
+environment run, the exact-SHA deployment, the smoke result, and the evidence artifact. Until
+then, ISS-118 stays in Verification.
+
+ISS-126 remains gated on this issue until the `production` environment, `PROD_*` secrets, and
+`RELEASE_GATE_ENABLED=true` exist.

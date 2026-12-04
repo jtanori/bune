@@ -128,6 +128,11 @@ annotation. Expand migrations with destructive operations fail the audit.
    applied-migration check is meaningful.
 6. Do not run migrations from a Vercel build.
 
+> **2026-12-04 update (ISS-128, owner-approved):** the deploy mechanics of this section are
+> superseded — see the addendum at the end of this file. The principles remain in force:
+> auto-deploy disabled, the release workflow is the sole deploy path, the audit runs against
+> the unpooled URL, and migrations never run from a Vercel build.
+
 ### E. Maintenance mode
 
 1. Add `MAINTENANCE_MODE` (default `false`) to `.env.example` and the env contract.
@@ -313,3 +318,21 @@ Playwright port 3000 are shared.
 - [ ] ADR-030 Doc-Touch Matrix files updated in the same commit
 - [ ] `bash scripts/verify.sh` green (or CI green with the documented exception)
 - [ ] Status moved to Verification, not Done, until evidence is attached
+
+## Addendum — ISS-128 supersedes the §D deploy mechanics (2026-12-04, owner-approved)
+
+ISS-128 (`docs/planning/issues/ISS-128-production-promotion-and-migration-execution.md`,
+GitHub #57) supersedes the deploy mechanics of §D above. Supersession map:
+
+| §D item                                                    | Status                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| §D.1 disable Vercel Git auto-deploy; release workflow is the sole deploy path | **Remains** — amended ADR-021 and ISS-128 §A/§F                                                    |
+| §D.1 "preview deployments may remain automatic"            | **Superseded** — ISS-128 disables preview deployments for v1; they must never receive production secrets                                |
+| §D.2 `VERCEL_DEPLOY_HOOK_URL` deploy step                  | **Superseded** — exact-SHA deploys go through the Vercel API; a deploy hook is a documented fallback only (ISS-128 §F)                   |
+| §D.3 `run_migrations` / `maintenance_mode` dispatch inputs | **Superseded** — the tag/release trigger replaces dispatch-driven migrations (ISS-128 §A); maintenance mode remains the manual env toggle owned by §E below |
+| §D.4 migrate + legal seed on dispatch                      | **Superseded** — ISS-128 §B/§E sequencing (preflight → backup → expand-only → applied check)                                             |
+| §D.5 audit against `PROD_DATABASE_URL_UNPOOLED`            | **Remains**                                                                                                                              |
+| §D.6 never run migrations from a Vercel build              | **Remains**                                                                                                                              |
+
+The implementer of this issue (#50) builds §B (URL helpers), §C (checker), and §E
+(maintenance mode) as specced, and skips the §D.2–§D.4 deploy/dispatch mechanics.
