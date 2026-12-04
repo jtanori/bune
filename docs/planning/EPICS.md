@@ -1,46 +1,67 @@
 # Epic Definitions
 
 ## EPC-01: Foundation & Workflow Architecture (M0)
+
 - **Objective:** Establish the standard development rules, ADR catalog, and issue workflow.
 - **Affected Domains:** All / Infrastructure
 - **Verification Strategy:** Static lint, typecheck, documentation trace.
 
 ## EPC-02: Database & Core Persistence (M1)
+
 - **Objective:** Build Drizzle ORM schema, migrations, connection pool, and development seeds.
 - **Affected Domains:** All modules
 - **Verification Strategy:** Execute migrations against real PostgreSQL; run seed assertions.
 
 ## EPC-03: Identity, Authorization & Security (M2)
+
 - **Objective:** Implement customer registration, secure sessions, RBAC, and Admin MFA.
 - **Affected Domains:** Identity, Authorization, Customers
 - **Verification Strategy:** Integration test suite for login, session expiry, role barriers, and MFA.
 
 ## EPC-04: Commerce Core — Catalog, Pricing & Stock (M3)
+
 - **Objective:** Category-agnostic catalog, integer pricing calculations, concurrency-safe inventory.
 - **Affected Domains:** Catalog, Pricing, Inventory
 - **Verification Strategy:** Race condition tests for inventory (`SELECT FOR UPDATE`), price snapshot tests.
 
 ## EPC-05: Transactional Flow — Cart, Checkout & Orders (M4)
+
 - **Objective:** Guest/user cart management, idempotent checkout, immutable order preservation.
 - **Affected Domains:** Cart, Checkout, Orders
 - **Verification Strategy:** Integration test for cart merge, order creation, and address validation.
 
 ## EPC-06: Payment Processing & Webhooks (M5)
+
 - **Objective:** Provider adapters (Stripe, Conekta), webhook signatures, replay protection.
 - **Affected Domains:** Payments, Orders
 - **Verification Strategy:** Cryptographic signature tests, replay event deduplication tests.
 
 ## EPC-07: Storefront UI & Internationalization (M6)
+
 - **Objective:** Component catalog, design tokens, locale routing (`en`, `es-MX`), SEO metadata.
 - **Affected Domains:** Design System, Content, SEO, Storefront
 - **Verification Strategy:** Axe accessibility scans (WCAG 2.2 AA), missing translation key scanner.
 
 ## EPC-08: Admin Operations & Notifications (M7)
+
 - **Objective:** Backoffice catalog/order management, transactional emails via Mailpit.
 - **Affected Domains:** Administration, Notifications
 - **Verification Strategy:** Server-side admin role check tests, Mailpit SMTP receipt checks.
 
 ## EPC-09: Optional Deliverables & Release Readiness (M8)
+
 - **Objective:** Storage adapter, async LLM deliverable engine, Playwright E2E suite, final handoff.
 - **Affected Domains:** Generated Deliverables, Storage, Jobs
 - **Verification Strategy:** Async job execution, JSON schema validation, full E2E journeys.
+
+## EPIC-012: Legal, Compliance & Communications (M9)
+
+- **Objective:** DB-backed legal identity/documents with owner-only governance, a Mexico
+  jurisdiction pack, versioned consent, Resend production email, newsletter lifecycle, and a
+  persistent contact inbox.
+- **Affected Domains:** Compliance, Identity/Authorization, Communications, Operations, Database
+- **Verification Strategy:** Real PostgreSQL integration for legal/owner/contact flows, Mailpit
+  integration for email, Neon branch smoke for runtime/migrations, release-audit fixtures, and
+  CI six-gate runs.
+- **Tracker:** [EPIC-012](epics/EPIC-012-legal-compliance-and-communications.md)
+- **ADR:** [ADR-032](../adr/ADR-032-legal-data-model-owner-governance.md) (Proposed)

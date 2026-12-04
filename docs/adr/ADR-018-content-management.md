@@ -1,5 +1,6 @@
 # ADR-018: Content Management for Legal/Info Pages
-- **Status:** Accepted
+
+- **Status:** Superseded by ADR-032 for legal/compliance documents; remains valid for static informational pages.
 - **Context:** Standard pages (Privacy, Terms, Returns, About) must exist without mandating a heavy headless CMS.
-- **Decision:** Localized Markdown/MDX content files rendered through safe server-side components.
-- **Consequences:** High performance, Git-tracked legal text, zero external CMS dependency for core stores.
+- **Decision:** Localized Markdown/MDX content files rendered through safe server-side components for informational pages. Legal identity and legal/compliance documents move to the DB-backed owner-managed model in ADR-032.
+- **Consequences:** High performance, Git-tracked informational text, zero external CMS dependency for core stores. Legal text is no longer Git-only: it is versioned, owner-editable, and audited in the database.
