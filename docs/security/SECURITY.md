@@ -56,6 +56,31 @@ Evidence lives in the referenced modules and their tests; this document records 
 - Dependency audit baseline (12 findings: 7 moderate, 3 high, 2 critical) is recorded in
   `docs/planning/BASELINE.md`; remediation is tracked, not silently ignored.
 
+## Release audit (ISS-118)
+
+`scripts/release-audit.sh` enforces the production safety contract at release time (ADR-030
+docs in `OPERATIONS.md`):
+
+- **Env contract:** BLOCK on a missing/localhost `DATABASE_URL`, non-HTTPS/localhost public URL,
+  missing or dev-default Stripe/Conekta webhook secrets when the provider is enabled, missing
+  `CRON_SECRET`, dev-default S3 credentials, and localhost SMTP. Optional LLM/analytics gaps are
+  warnings.
+- **Log hygiene:** `check-security-smoke.ts` fails any `console.*` line referencing a
+  secret/password/API-key/token variable outside tests. `OPENAI_*` env access is confined to
+  `src/modules/ai-deliverables/llm-config.ts` (ISS-108 boundary).
+- **Committed credentials:** tracked `.env`, `.env.local`, `.env.production`, `*.pem`, `*.key`,
+  `id_rsa`, `id_ed25519`, and `credentials.json` fail the audit; `.env.example` is allowed.
+- **Config hygiene:** `src/config/**` must not hardcode localhost service URLs.
+- **Migration safety:** every `drizzle` journal entry must have its SQL + snapshot, no SQL file
+  may be orphaned, every journaled migration must be applied in the target database (read-only
+  count query), and `DROP TABLE`/`TRUNCATE`/`DELETE FROM` require an
+  `allow-destructive: <reason>` comment.
+- **Verification debt:** `docs/planning/VERIFICATION-DEBT.md` must have no open rows before the
+  final release gate.
+- **Sole deploy path:** `.github/workflows/release.yml` is the only workflow allowed to use
+  `environment: production`; it reads production secrets only in the audit step and uploads
+  `reports/release-audit.md`.
+
 ## Session tokens
 
 The `commerce_session_user` cookie contains an opaque random token (`sessions.token`),
