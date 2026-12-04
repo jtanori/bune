@@ -15,8 +15,8 @@ export const CreateProductSchema = z.object({
   slug: z.string().min(1).max(255).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
   description: z.string().optional(),
   categoryId: z.string().uuid().optional(),
-  /** `physical` | `digital` | `booking` (ISS-113). */
-  productType: z.enum(["physical", "digital", "booking"]).default("physical"),
+  /** `physical` | `digital` | `booking` | `service` (ISS-113/117). */
+  productType: z.enum(["physical", "digital", "booking", "service"]).default("physical"),
   /** Public, filterable product specs (ISS-113). */
   attributes: z.record(z.string()).default({}),
   variants: z

@@ -100,7 +100,9 @@ payloads/client secrets are never returned.
   `/account/bookings`, `POST .../cancel|reschedule`,
   `GET /account/deliverables/{id}/download`.
 - Admin: orders list/detail/fulfill/cancel, products CRUD (DELETE = archive), inventory adjust,
-  booking sessions list/status/reassign.
+  booking sessions list/status/reassign, and
+  `POST /api/v1/admin/products/{id}/prompts?locale=en|es-MX` for the five deterministic ISS-116
+  marketing drafts (no persistence, no LLM call).
 
 Collaborators receive assigned orders only with **no monetary fields**. Product, inventory, and
 reassignment endpoints require admin capabilities and return `403` otherwise. Account resources
@@ -148,13 +150,8 @@ return `404`. Point external clients at `https://api.mydomain.com/spec`.
 
 ## Deferred endpoints
 
-One endpoint is not shipped yet and is recorded in `/spec` under `x-deferred-endpoints`:
-
-- `POST /api/v1/admin/products/{id}/prompts` — waits for the ISS-116
-  `src/modules/catalog/marketing-prompts.ts` module.
-
-`POST /api/v1/newsletter` shipped with the ISS-114 newsletter backend and shares its persistence
-path.
+None. The full ISS-119 surface is shipped, including newsletter signup and the admin product
+prompt drafts.
 
 ## Troubleshooting
 

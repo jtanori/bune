@@ -69,11 +69,10 @@ describe("Unit: OpenAPI 3.1 contract coverage", () => {
     expect(document.components.schemas.OrderItem).toBeDefined();
   });
 
-  it("records the remaining Stream-A dependent endpoint as deferred", () => {
-    const deferred = document["x-deferred-endpoints"].map((entry) => entry.path);
-    expect(deferred).toContain("/api/v1/admin/products/{id}/prompts");
-    expect(deferred).not.toContain("/api/v1/newsletter");
+  it("documents the complete surface with no deferred endpoints", () => {
+    expect(document["x-deferred-endpoints"]).toEqual([]);
     expect(document.paths["/api/v1/newsletter"]).toBeDefined();
+    expect(document.paths["/api/v1/admin/products/{id}/prompts"]).toBeDefined();
   });
 
   it("builds an agent pack with the dynamic base URL and all three recipes", () => {

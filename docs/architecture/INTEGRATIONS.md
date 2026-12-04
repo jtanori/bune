@@ -69,6 +69,5 @@ existing domain services (no second commerce implementation) and add:
 | API-only mode   | `HEADLESS_STOREFRONT_ONLY=true` 404s public storefront pages, keeps admin/login/API/spec.                                             |
 | Revenue opacity | Collaborator `/api/v1/admin/*` responses omit all monetary fields; provider payloads are never exposed.                               |
 
-Deferred until its Stream-A dependency lands: `POST /api/v1/admin/products/{id}/prompts`
-(ISS-116 module). Newsletter signup shipped with ISS-114 and shares its persistence path. See
-`docs/guides/HEADLESS-API.md`.
+All scoped endpoints are shipped: newsletter signup uses the ISS-114 backend, and the admin
+product prompt drafts use the ISS-116 deterministic builder. See `docs/guides/HEADLESS-API.md`.

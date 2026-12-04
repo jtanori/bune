@@ -75,13 +75,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
       },
       { name: "Content", description: "Contact form" },
     ],
-    "x-deferred-endpoints": [
-      {
-        path: "/api/v1/admin/products/{id}/prompts",
-        reason:
-          "Requires src/modules/catalog/marketing-prompts.ts from ISS-116 (Stream A). Ships after that module lands.",
-      },
-    ],
+    "x-deferred-endpoints": [],
     paths: {
       "/api/v1/catalog/products": {
         get: {
@@ -444,6 +438,28 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           parameters: [pathParam("id", "Product id")],
           responses: {
             200: jsonResponse("ArchivedEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Product not found"]),
+          },
+        },
+      },
+      "/api/v1/admin/products/{id}/prompts": {
+        post: {
+          tags: ["Admin"],
+          summary: "Generate deterministic marketing prompt drafts",
+          description:
+            "Admin-only, no persistence, no LLM call. Returns the five ISS-116 drafts for the product in the requested locale.",
+          security: bearerSecurity,
+          parameters: [
+            pathParam("id", "Product id"),
+            {
+              name: "locale",
+              in: "query",
+              schema: { type: "string", enum: ["en", "es-MX"] },
+            },
+          ],
+          responses: {
+            200: jsonResponse("PromptDraftList"),
             ...authResponses,
             ...errorResponses(["404", "Product not found"]),
           },
@@ -1024,6 +1040,28 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
             data: {
               type: "object",
               properties: { id: { type: "string", format: "uuid" }, archived: { type: "boolean" } },
+            },
+          },
+        },
+        PromptDraft: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            title: { type: "string" },
+            prompt: { type: "string" },
+            copyHint: { type: "string" },
+          },
+        },
+        PromptDraftList: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                productId: { type: "string", format: "uuid" },
+                locale: { type: "string", enum: ["en", "es-MX"] },
+                drafts: { type: "array", items: { $ref: "#/components/schemas/PromptDraft" } },
+              },
             },
           },
         },

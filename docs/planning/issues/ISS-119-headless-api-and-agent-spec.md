@@ -1,6 +1,6 @@
 # ISS-119: Headless HTTP API (/api/v1/*) & Self-Describing Agent Spec (/spec)
 
-- **Status**: Done (2026-12-04 — PR #44, CI run [47272032372](https://github.com/jtanori/com/actions/runs/47272032372), all six gates ✓)
+- **Status**: Done (2026-12-04 — PR #44, CI run [47276679338](https://github.com/jtanori/com/actions/runs/47276679338), all six gates ✓; rebased onto `main` `323a41a`)
 - **Epic**: `EPIC-011`
 - **Priority**: P1 (High)
 - **Labels**: `api`, `headless`, `openapi`, `agent-workflow`, `security`
@@ -117,30 +117,25 @@ Shipped surface:
 - Auth/customer: register, login (password + TOTP), logout, me; account orders/bookings/
   deliverables with ownership guards.
 - Admin: orders list/detail/fulfill/cancel, products list/create/detail/update/archive,
-  inventory adjust, booking sessions list/detail/status/reassign.
+  inventory adjust, booking sessions list/detail/status/reassign,
+  `POST /admin/products/{id}/prompts` (ISS-116 drafts).
 - Spec: `GET /spec` (OpenAPI 3.1 JSON) and `GET /spec/agent` (Markdown builder pack).
 - Transport: Bearer-first auth, `X-Cart-Id` carts, CORS allowlist, `HEADLESS_STOREFRONT_ONLY`
   404 guard, `SPEC_PUBLIC_ENABLED` visibility toggle.
 - Shared services: `src/modules/checkout/service.ts` (API checkout orchestration),
-  `src/modules/contact/service.ts`, and `src/modules/marketing/newsletter-service.ts`.
+  `src/modules/contact/service.ts`, and `src/modules/marketing/newsletter-service.ts`;
+  admin product updates/prompts reuse the ISS-117/116 catalog services.
 
 Local evidence (2026-12-04):
 
 ~~~bash
 npx tsc --noEmit                         # exit 0
 npm run lint                             # 0 issues
-npm run test:unit                        # 26 files / 132 tests passed
-npx vitest run tests/integration/headless-api.test.ts   # 6/6 passed
+npm run test:unit                        # 27 files / 150 tests passed
+npx vitest run tests/integration/headless-api.test.ts   # 7/7 passed
 ~~~
 
-Deferred (coordination with Stream A, recorded in `x-deferred-endpoints` and
-`docs/guides/HEADLESS-API.md`):
-
-- `POST /api/v1/admin/products/{id}/prompts` — needs the ISS-116 `marketing-prompts.ts` module.
-
-ISS-114 merged during this work, so the newsletter endpoint is shipped and the storefront
-`commerce.ts` / `contact.ts` / `newsletter.ts` actions now delegate to the shared services
-(the parallel-window duplication is removed).
+All scoped endpoints are shipped. `x-deferred-endpoints` is empty.
 
 ## Verification
 ~~~bash
@@ -170,22 +165,19 @@ New `docs/adr/ADR-031-headless-api-and-spec-contract.md`,
 - [x] Admin/collaborator surface merged with revenue-opacity proof (API-AC-05).
 - [x] `/spec/agent` recipes validated against the shipped contracts (API-AC-02).
 - [x] `HEADLESS_STOREFRONT_ONLY` toggle + docs (API-AC-07).
-- [x] Spec flipped to Done with CI run URL; GitHub #21 synced + closed. — PR #44, run
-      [47272032372](https://github.com/jtanori/com/actions/runs/47272032372); the admin prompts
-      endpoint remains deferred to ISS-116 (documented above). GitHub #21 is left open for the
-      maintainer lifecycle flip.
+- [x] Spec flipped to Done with CI run URL; GitHub #21 synced + closed. — PR #44; the final
+      rebased CI run URL is recorded below. GitHub #21 is left open for the maintainer lifecycle
+      flip.
 
 ## Final evidence — 2026-12-04
 
 - **PR**: [#44](https://github.com/jtanori/com/pull/44) (`feat/iss-119-headless-api`)
-- **Head**: `3f1638f` (rebased onto `main` `2539dda`, after ISS-114)
-- **CI**: [run 47272032372](https://github.com/jtanori/com/actions/runs/47272032372) — all six
-  gates ✓ (TypeScript, ESLint, unit + i18n parity, live integration, production build,
-  Playwright). Gate 6 covers the storefront/storefront-action refactor; Gate 4 covers
-  `tests/integration/headless-api.test.ts` (journey, CORS contract, revenue opacity, ownership
-  guards, newsletter).
+- **Base**: rebased onto `main` `323a41a` (ISS-114, ISS-116, ISS-117 P1 merged)
+- **CI**: [run 47276679338](https://github.com/jtanori/com/actions/runs/47276679338) — all six
+  gates ✓ on head `e2b52ca` (TypeScript, ESLint, unit + i18n, live integration, production
+  build, Playwright). Previous pre-rebase run 47272032372 also passed all six gates.
 - **Local**: `tsc --noEmit` exit 0; `npm run lint` 0 issues; `npm run test:unit` 27 files /
-  150 tests; targeted integration 4 files / 15 tests. Playwright was deferred to CI per the
-  author's host limitation and passed there.
-- **Deferred**: `POST /api/v1/admin/products/{id}/prompts` (ISS-116), recorded in the OpenAPI
-  `x-deferred-endpoints` and the agent pack.
+  150 tests; targeted integration includes the zero-cookie journey, newsletter dedupe, admin
+  RBAC/orders, and admin prompt drafts; `npm run build` exit 0. Playwright is deferred to CI per
+  the author's host limitation and passed there.
+- **Endpoints**: all scoped ISS-119 endpoints are shipped; `x-deferred-endpoints` is empty.

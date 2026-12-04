@@ -152,7 +152,9 @@ Everything in Option 2, plus the admin/collaborator API:
 
 - Orders: \`GET /api/v1/admin/orders\`, \`GET /api/v1/admin/orders/{orderNumber}\`,
   \`POST .../fulfill\`, \`POST .../cancel\`.
-- Products: \`GET|POST /api/v1/admin/products\`, \`GET|PATCH|DELETE /api/v1/admin/products/{id}\`.
+- Products: \`GET|POST /api/v1/admin/products\`, \`GET|PATCH|DELETE /api/v1/admin/products/{id}\`,
+  \`POST /api/v1/admin/products/{id}/prompts?locale=en|es-MX\` for the five deterministic
+  marketing drafts.
 - Inventory: \`POST /api/v1/admin/inventory/{variantId}/adjust\`.
 - Sessions: \`GET /api/v1/admin/sessions\`, \`GET|PATCH /api/v1/admin/sessions/{bookingNumber}\`,
   \`POST .../reassign\`.
@@ -183,9 +185,8 @@ without an \`Origin\` header are unaffected.
 
 ## Deferred endpoints
 
-- \`POST /api/v1/admin/products/{id}/prompts\` — needs the ISS-116
-  \`src/modules/catalog/marketing-prompts.ts\` module. It is recorded in \`/spec\` under
-  \`x-deferred-endpoints\` and will appear here once that module lands.
+None. The full ISS-119 surface is shipped, including newsletter signup and the admin product
+prompt drafts.
 
 ## TypeScript types
 

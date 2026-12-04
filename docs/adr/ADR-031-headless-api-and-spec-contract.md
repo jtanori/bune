@@ -100,19 +100,19 @@ Two constraints shape the solution:
   non-owned resources return `404` so identifiers cannot be probed.
 - `payments.payload` is never exposed by any API response.
 
-## Cross-stream deferrals and known follow-ups
+## Cross-stream integration (no deferrals)
 
 - `POST /api/v1/newsletter` shipped once ISS-114 landed: the API route and the storefront
   action share `src/modules/marketing/newsletter-service.ts` (case-insensitive dedupe via the
   `lower(email)` unique index + `ON CONFLICT DO NOTHING`, honeypot handled at the transport).
-- `POST /api/v1/admin/products/{id}/prompts` remains deferred until the ISS-116
-  `src/modules/catalog/marketing-prompts.ts` module lands. It is the only entry in the OpenAPI
-  `x-deferred-endpoints` list and the agent pack.
-- After ISS-114 merged, `src/app/actions/commerce.ts`, `src/app/actions/contact.ts`, and
-  `src/app/actions/newsletter.ts` delegate to the shared modules
-  (`modules/checkout/service.ts`, `modules/contact/service.ts`,
-  `modules/marketing/newsletter-service.ts`). The temporary duplication noted during the
-  parallel window is gone.
+- `POST /api/v1/admin/products/{id}/prompts` shipped once ISS-116 landed: it calls the pure
+  `buildMarketingPrompts()` builder; no persistence and no LLM call.
+- The storefront `commerce.ts`, `contact.ts`, and `newsletter.ts` actions delegate to the shared
+  modules (`modules/checkout/service.ts`, `modules/contact/service.ts`,
+  `modules/marketing/newsletter-service.ts`), and the admin product PATCH delegates to the
+  ISS-117 `catalogService.updateProduct()`. The temporary duplication from the parallel window is
+  gone.
+- The OpenAPI `x-deferred-endpoints` list is empty.
 
 ## Consequences
 

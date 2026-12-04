@@ -26,6 +26,7 @@ import { GET as accountBookingsGET } from "@/app/api/v1/account/bookings/route";
 import { GET as adminOrdersGET } from "@/app/api/v1/admin/orders/route";
 import { GET as adminOrderGET } from "@/app/api/v1/admin/orders/[orderNumber]/route";
 import { GET as adminProductsGET } from "@/app/api/v1/admin/products/route";
+import { POST as adminPromptsPOST } from "@/app/api/v1/admin/products/[id]/prompts/route";
 import { GET as specGET } from "@/app/spec/route";
 import { GET as agentSpecGET } from "@/app/spec/agent/route";
 
@@ -147,6 +148,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
   let bookingVariantId: string;
   let productTitle: string;
   let productSlug: string;
+  let productId: string;
   let cartId: string;
   let orderNumber: string;
 
@@ -202,6 +204,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     });
     const fullProduct = await catalogService.getProductById(product.id);
     variantId = fullProduct!.variants[0]!.id;
+    productId = product.id;
 
     const bookingProduct = await catalogService.createProduct({
       title: `API Booking Session ${unique}`,
@@ -468,6 +471,54 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     expect(listBody.meta.revenueVisible).toBe(true);
     const matching = listBody.data.find((entry) => entry.orderNumber === orderNumber);
     expect(matching?.totalInCents).toBeGreaterThan(0);
+  });
+
+  it("generates admin prompt drafts and enforces catalog:manage", async () => {
+    const admin = await login(adminEmail, PASSWORD);
+    const context = { params: Promise.resolve({ id: productId }) };
+
+    const english = await adminPromptsPOST(
+      request(`/api/v1/admin/products/${productId}/prompts?locale=en`, {
+        method: "POST",
+        token: admin,
+      }),
+      context,
+    );
+    expect(english.status, await english.clone().text()).toBe(200);
+    const englishBody = (await english.json()) as Envelope<{
+      productId: string;
+      locale: string;
+      drafts: Array<{ id: string; prompt: string }>;
+    }>;
+    expect(englishBody.data.productId).toBe(productId);
+    expect(englishBody.data.drafts).toHaveLength(5);
+    expect(englishBody.data.drafts.map((draft) => draft.id)).toContain(
+      "seo-meta-description",
+    );
+    expect(englishBody.data.drafts.every((draft) => draft.prompt.includes(productTitle))).toBe(
+      true,
+    );
+
+    const spanish = await adminPromptsPOST(
+      request(`/api/v1/admin/products/${productId}/prompts?locale=es-MX`, {
+        method: "POST",
+        token: admin,
+      }),
+      context,
+    );
+    expect(spanish.status, await spanish.clone().text()).toBe(200);
+    const spanishBody = (await spanish.json()) as Envelope<{ locale: string }>;
+    expect(spanishBody.data.locale).toBe("es-MX");
+
+    const collaborator = await login(collaboratorEmail, PASSWORD);
+    const denied = await adminPromptsPOST(
+      request(`/api/v1/admin/products/${productId}/prompts`, {
+        method: "POST",
+        token: collaborator,
+      }),
+      context,
+    );
+    expect(denied.status).toBe(403);
   });
 
   it("rejects unauthenticated account access", async () => {
