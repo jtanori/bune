@@ -3,6 +3,7 @@ name: Commerce Starter Verification Gates
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -27,8 +28,9 @@ jobs:
     name: Full System Verification (Static, Unit, Integration, Build)
     # Once the production release gate is enabled, release.yml runs the same
     # six gates on every push to main — skip the duplicate there. Pull request
-    # runs always verify (review finding F11).
-    if: github.event_name == 'pull_request' || vars.RELEASE_GATE_ENABLED != 'true'
+    # and tag runs always verify so a promoted SHA has a check-run
+    # (ISS-128 §A.6).
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || vars.RELEASE_GATE_ENABLED != 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -89,3 +91,84 @@ jobs:
 
       - name: Gate 6b - Themed E2E (THEME_PACKS=atelier-sample)
         run: THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts
+
+  schema-drift:
+    name: Schema drift
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Generate from schema
+        env:
+          CI: "true"
+        run: npm run db:generate -- --name ci-drift-check
+
+      - name: Fail on tracked or untracked drift
+        run: |
+          git diff --exit-code -- drizzle/
+          test -z "$(git status --porcelain -- drizzle/)"
+
+  migration-phase:
+    name: Migration phase
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Classify migrations
+        run: npx tsx scripts/migrations/plan.ts --json
+
+  migration-rehearsal:
+    name: Migration rehearsal
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Start PostgreSQL
+        run: docker compose up -d db
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Wait for PostgreSQL Readiness
+        run: |
+          for i in {1..30}; do
+            if docker compose exec -T db pg_isready -U commerce -d commerce; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Apply migrations to a fresh database
+        run: npm run db:migrate
+
+      - name: Verify applied count and annotations
+        env:
+          DATABASE_URL: postgres://commerce:commerce@localhost:5433/commerce
+        run: npx tsx scripts/check-migration-safety.ts

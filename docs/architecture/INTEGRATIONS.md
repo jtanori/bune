@@ -27,6 +27,14 @@ Drizzle Kit, and admin scripts resolve `DATABASE_URL_UNPOOLED` (fallbacks
 for migrations is a configuration error; the migration-safety audit warns. See
 `docs/guides/DATABASE-MIGRATIONS.md`.
 
+**Deployment path (ISS-128):** production deploys only from a `v*` release or manual
+dispatch. The release workflow asserts CI for the exact SHA, creates a Neon branch (or
+verified encrypted dump), applies expand migrations through the direct URL, creates a
+Vercel deployment for that SHA through the API, polls to `READY`, smokes the production
+URL, and records evidence. Contract migrations use a separate manual workflow. Runtime
+variables live in Vercel; deploy/migration credentials live in the protected GitHub
+`production` environment.
+
 ---
 
 ## Outbound Payment Endpoints

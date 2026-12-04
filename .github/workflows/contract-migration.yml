@@ -1,0 +1,137 @@
+name: Contract Migration
+
+# Separate, manual-only contract migration workflow (ISS-128 §I).
+# Binds the protected `production` environment for secrets and approvals but
+# never deploys code and never auto-rolls back. Recovery is a restore from the
+# backup recorded by the pre-migration step.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag containing the contract migration (v*)"
+        required: true
+        type: string
+      confirm_contract:
+        description: "I confirm the dual-write code release is live"
+        required: true
+        type: boolean
+        default: false
+      n1_verified:
+        description: "I confirm the contract PR's N-1 job is green"
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: production-contract-migration
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  deployments: write
+
+jobs:
+  contract:
+    name: Contract migration
+    if: vars.RELEASE_GATE_ENABLED == 'true' && inputs.confirm_contract && inputs.n1_verified
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve tag
+        run: |
+          git fetch --tags --force
+          SHA="$(git rev-parse "${{ inputs.tag }}^{commit}")"
+          {
+            echo "RELEASE_TAG=${{ inputs.tag }}"
+            echo "RELEASE_SHA=$SHA"
+          } >> "$GITHUB_ENV"
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Preflight contract-only
+        env:
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          PROD_DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          PROD_NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          PROD_APP_URL: ${{ secrets.PROD_APP_URL }}
+          PROD_STRIPE_SECRET_KEY: ${{ secrets.PROD_STRIPE_SECRET_KEY }}
+          PROD_STRIPE_WEBHOOK_SECRET: ${{ secrets.PROD_STRIPE_WEBHOOK_SECRET }}
+          PROD_CONEKTA_PRIVATE_KEY: ${{ secrets.PROD_CONEKTA_PRIVATE_KEY }}
+          PROD_CONEKTA_WEBHOOK_SECRET: ${{ secrets.PROD_CONEKTA_WEBHOOK_SECRET }}
+          PROD_CRON_SECRET: ${{ secrets.PROD_CRON_SECRET }}
+          PROD_S3_ENDPOINT: ${{ secrets.PROD_S3_ENDPOINT }}
+          PROD_S3_ACCESS_KEY_ID: ${{ secrets.PROD_S3_ACCESS_KEY_ID }}
+          PROD_S3_SECRET_ACCESS_KEY: ${{ secrets.PROD_S3_SECRET_ACCESS_KEY }}
+          PROD_S3_BUCKET_NAME: ${{ secrets.PROD_S3_BUCKET_NAME }}
+          PROD_SMTP_HOST: ${{ secrets.PROD_SMTP_HOST }}
+          PROD_SMTP_PORT: ${{ secrets.PROD_SMTP_PORT }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: npx tsx scripts/deploy/preflight.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --contract-only
+
+      - name: Verify maintenance mode is active
+        env:
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+        run: npx tsx scripts/deploy/maintenance-check.ts --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+
+      - name: Backup before contract
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: npx tsx scripts/deploy/backup.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
+      - name: Apply contract migrations
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          if [ -z "${DATABASE_URL_UNPOOLED}" ]; then
+            echo "PROD_DATABASE_URL_UNPOOLED is required" >&2
+            exit 1
+          fi
+          unset DATABASE_URL
+          npm run db:migrate
+
+      - name: Verify applied migration count
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          unset DATABASE_URL
+          npx tsx scripts/check-migration-safety.ts
+
+      - name: Post-contract smoke
+        env:
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          LEGAL_ROUTES_ENABLED: ${{ vars.LEGAL_ROUTES_ENABLED }}
+        run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+
+      - name: Write evidence
+        if: always()
+        run: npx tsx scripts/deploy/evidence.ts --tag "${RELEASE_TAG}"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-evidence-${{ inputs.tag }}
+          path: reports/releases/
+          if-no-files-found: warn
+          retention-days: 90

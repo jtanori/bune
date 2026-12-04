@@ -42,6 +42,7 @@ logs/
 
 # Generated release audit report (uploaded as a CI artifact)
 reports/release-audit.md
+reports/releases/
 
 # AI
 .commandcode/

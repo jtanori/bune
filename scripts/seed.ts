@@ -10,24 +10,14 @@ import {
   bookingConfigs,
 } from "../src/infrastructure/db/schema";
 import { hashPassword } from "../src/modules/identity/password";
+import { assertDemoSeedAllowed } from "../src/infrastructure/db/production-guard";
 import { eq } from "drizzle-orm";
 
 async function seed() {
   console.log("[Seed] Starting idempotent database seed...");
 
-  const isProduction = process.env.NODE_ENV === "production";
-  if (isProduction && process.env.ALLOW_DEMO_SEED !== "true") {
-    console.error(
-      "[Seed] Refusing to run the development seed in production. Use the owner claim flow or db:seed:legal."
-    );
-    process.exit(1);
-  }
-
   const isClean = process.argv.includes("--clean");
-  if (isClean && isProduction) {
-    console.error("[Seed] --clean is always blocked in production.");
-    process.exit(1);
-  }
+  assertDemoSeedAllowed("[Seed]", { clean: isClean });
   if (isClean) {
     console.log("[Seed] --clean flag passed: clearing booking, catalog, and user data...");
     await db.delete(bookingConfigs);

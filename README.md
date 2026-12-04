@@ -124,8 +124,22 @@ Full guide: [`docs/guides/HEADLESS-API.md`](docs/guides/HEADLESS-API.md); decisi
 - `MAINTENANCE_MODE=true` provides a storefront 503 window while admin, health,
   readiness, and the spec stay reachable.
 
+### Production releases
+
+- Deploy only from a published `v*` GitHub Release or a manual dispatch of a tag/SHA
+  reachable from `main`. A plain `main` push does not deploy.
+- The exact SHA must have green check-runs for Full System Verification, Schema drift,
+  Migration phase, and Migration rehearsal.
+- The release backs up the database, applies **expand** migrations, deploys the exact SHA
+  through the Vercel API, runs smoke checks, and uploads a JSON/Markdown evidence record.
+- Contract migrations run only through the separate manual contract workflow, after the
+  dual-write code release is live and maintenance mode is verified.
+- Auto-rollback is limited to schema-compatible releases; contract releases and database
+  outages recover from the recorded backup.
+
 Full policy and runbooks:
-[`docs/guides/DATABASE-MIGRATIONS.md`](docs/guides/DATABASE-MIGRATIONS.md).
+[`docs/guides/DATABASE-MIGRATIONS.md`](docs/guides/DATABASE-MIGRATIONS.md) and
+[`docs/operations/OPERATIONS.md`](docs/operations/OPERATIONS.md).
 
 ### Roles and owner bootstrap (ISS-124)
 

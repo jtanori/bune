@@ -1,6 +1,7 @@
 import { db } from "../src/infrastructure/db/client";
 import { users } from "../src/infrastructure/db/schema";
 import { hashPassword } from "../src/modules/identity/password";
+import { assertAdminCreateAllowed } from "../src/infrastructure/db/production-guard";
 import { collaboratorService } from "../src/modules/collaborators/service";
 import { eq } from "drizzle-orm";
 
@@ -20,6 +21,8 @@ async function main() {
     console.error("Refusing to create an owner through create-admin. Use scripts/promote-owner.ts.");
     process.exit(1);
   }
+
+  assertAdminCreateAllowed("create-admin");
 
   const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   const passwordHash = await hashPassword(password);
