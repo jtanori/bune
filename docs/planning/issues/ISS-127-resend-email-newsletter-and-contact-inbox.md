@@ -90,7 +90,11 @@ criteria to keep it in one PR.
    - honeypot stays,
    - rate limit by IP and normalized email.
 4. Unsubscribe:
-   - stateless HMAC-SHA256 token over the normalized email + version,
+   - stateless token: payload is `normalized_email|consent_version|issued_at` (unix
+     seconds), `token = base64url(payload) + "." + base64url(HMAC-SHA256(payload,
+     UNSUBSCRIBE_SECRET))`; signature comparison uses `timingSafeEqual`,
+   - `issued_at` must be within the max token age (code constant, 180 days); older
+     tokens are expired and rejected,
    - `UNSUBSCRIBE_SECRET` required in production/live; missing secret fails closed,
    - `/[locale]/unsubscribe?token=...`:
      - `GET` shows a confirmation page and never mutates,
@@ -225,9 +229,10 @@ Modeled on common shared-inbox/helpdesk behavior:
       code rollback.
 - [ ] **COM-AC-05**: Subscribe requires explicit consent; duplicate subscribe is
       idempotent; re-subscribe clears `unsubscribed_at`; honeypot and rate limit work.
-- [ ] **COM-AC-06**: Unsubscribe token is HMAC-SHA256; tampered/expired tokens are
-      rejected; GET does not mutate; POST is idempotent; `UNSUBSCRIBE_SECRET` is
-      required in production/live. Integration test.
+- [ ] **COM-AC-06**: Unsubscribe token is HMAC-SHA256 over email + consent version +
+      issue timestamp; tampered tokens are rejected via `timingSafeEqual`; tokens older
+      than the max-age constant are rejected as expired; GET does not mutate; POST is
+      idempotent; `UNSUBSCRIBE_SECRET` is required in production/live. Integration test.
 - [ ] **COM-AC-07**: Newsletter admin list/CSV include status, consent version,
       subscribed/unsubscribed timestamps; status filter works.
 - [ ] **COM-AC-08**: Contact submission persists before email; a simulated mail failure
@@ -260,7 +265,7 @@ Modeled on common shared-inbox/helpdesk behavior:
   honeypot path.
 - Contact messages may contain personal data; admin access is staff-only, CSV export is
   audited, and delete is confirmed.
-- Unsubscribe tokens must not be guessable; use SHA-256 + `timingSafeEqual` and a
+- Unsubscribe tokens must not be guessable; use HMAC-SHA256 + `timingSafeEqual` and a
   server-side secret.
 - Do not add `List-Unsubscribe` headers in this scope; the visible link is the contract.
 

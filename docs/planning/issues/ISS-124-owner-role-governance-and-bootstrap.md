@@ -27,6 +27,7 @@ owner from an administrative employee.
 | No `admin_audit_log`                          | Role changes leave no durable trail                                                                                      | No evidence of who promoted/demoted whom.                                                                                |
 | No Vercel-safe bootstrap                      | A CLI script would require a terminal and direct DB access                                                               | The operator may not have shell access on Vercel.                                                                        |
 | `docs/security/SECURITY.md`                   | Claims the admin layout trusts cookie JSON                                                                               | The code actually calls `getCurrentUser()` and joins `sessions` + `users`; the doc is stale and must be corrected.       |
+| `docs/security/SECURITY.md:10`                | Session cookie documented as a 7-day expiry                                                                              | Second stale claim: `SESSION_TTL_MS` is 30 days (`src/modules/identity/service.ts`); correct in the same pass.           |
 
 ## Security invariant: the auth authority resolves the role
 
@@ -67,6 +68,20 @@ This issue makes the following invariant explicit and testable:
    - order/booking/deliverable ownership checks that currently allow admin
    - `src/modules/booking/state-machine.ts`
    - `src/modules/collaborators/service.ts`
+   - `src/app/[locale]/admin/my-sessions/page.tsx`
+   - `src/app/api/v1/**` role checks: `account/bookings/[bookingNumber]/cancel`,
+     `account/bookings/[bookingNumber]/reschedule`,
+     `account/deliverables/[id]/download`,
+     `admin/orders/[orderNumber]/cancel`,
+     `admin/orders/[orderNumber]/fulfill` (gates `includeMoney`),
+     `admin/sessions/[bookingNumber]`
+   - assignee filters in `src/app/[locale]/admin/orders/page.tsx` and
+     `src/app/[locale]/admin/orders/[orderNumber]/page.tsx`
+     (`inArray(users.role, ["collaborator", "admin"])`) must include `owner`
+
+   Note: `src/components/layout/header.tsx` and
+   `src/components/account/account-popover.tsx` both contain a redundant duplicate
+   `|| user.role === "collaborator"` clause; collapse it while replacing the checks.
 6. Keep collaborator revenue opacity: `can(role, "orders:view_all")` is true for
    admin/owner, false for collaborator. Do not replace it with `isStaff`.
 7. Add a `users.role` check constraint for the four allowed values.
@@ -217,8 +232,9 @@ row.
 - [ ] **OWN-AC-09**: Owner can access admin routes and financial order fields; a
       collaborator still receives no monetary fields.
 - [ ] **OWN-AC-10**: `users.role` rejects values outside the four allowed roles.
-- [ ] **OWN-AC-11**: `docs/security/SECURITY.md` no longer claims cookie JSON is trusted
-      and documents owner governance and the auth-authority invariant.
+- [ ] **OWN-AC-11**: `docs/security/SECURITY.md` no longer claims cookie JSON is trusted,
+      no longer claims a 7-day session expiry (`SESSION_TTL_MS` is 30 days), and documents
+      owner governance and the auth-authority invariant.
 - [ ] **OWN-AC-12**: Development seed creates an owner idempotently; production seed
       creates no users.
 
@@ -278,7 +294,7 @@ bash scripts/verify.sh
 
 | File                                                    | Change                                                                |
 | ------------------------------------------------------- | --------------------------------------------------------------------- |
-| `docs/security/SECURITY.md`                             | owner role, auth-authority invariant, correct cookie claim, bootstrap |
+| `docs/security/SECURITY.md`                             | owner role, auth-authority invariant, correct cookie claim, session-TTL correction, bootstrap |
 | `docs/domains/identity-auth.md`                         | roles, capabilities, owner governance                                 |
 | `README.md`                                             | owner bootstrap and role model                                        |
 | `.env.example`                                          | `OWNER_SETUP_TOKEN`, `OWNER_SETUP_EMAIL`                              |

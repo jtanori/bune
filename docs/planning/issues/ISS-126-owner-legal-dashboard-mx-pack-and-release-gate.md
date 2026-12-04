@@ -99,6 +99,13 @@ email, website, PROFECO/authority) when `mx` is active.
    - versions come from the active legal documents,
    - values flow through `checkoutAction` → `createCheckoutSession` →
      `ordersService.createOrder` and persist on the order.
+   - headless API parity: `POST /api/v1/checkout`
+     (`src/app/api/v1/checkout/route.ts`) also calls `createCheckoutSession`, so extend
+     `ApiCheckoutSchema` with the same required `acceptTerms` / `acceptPrivacy`
+     booleans; the server resolves versions from the active legal documents exactly like
+     the web path, and missing acceptance is a 422. The API has no production consumers
+     yet (production launch is this epic's goal), so this pre-launch contract change is
+     intentional, not breaking.
 3. Contact and newsletter consent fields are delivered in ISS-127 but use the same
    `CURRENT_LEGAL_VERSIONS` contract; do not hard-code version strings.
 4. Add a small reusable consent component with links to the legal documents; server-side
@@ -156,9 +163,11 @@ email, website, PROFECO/authority) when `mx` is active.
       overwriting a newer version.
 - [ ] **ADM-LEG-AC-05**: Enabling `mx` adds the required fields and Spanish-primary
       documents; disabling it restores `base` behavior without deleting content.
-- [ ] **ADM-LEG-AC-06**: Checkout requires terms/privacy acceptance; the server rejects
-      a missing acceptance; the order stores `privacy_version`, `terms_version`, and
-      `consent_accepted_at`.
+- [ ] **ADM-LEG-AC-06**: Checkout requires terms/privacy acceptance on both entry points;
+      the server rejects a missing acceptance; the order stores `privacy_version`,
+      `terms_version`, and `consent_accepted_at`. This covers `POST /api/v1/checkout`:
+      `ApiCheckoutSchema` requires consent acceptance, missing acceptance returns 422,
+      and API-created orders persist the same consent columns.
 - [ ] **ADM-LEG-AC-07**: `check-legal-compliance.ts` exits 1 in live mode for missing
       identity, placeholders, missing `mx` fields, or draft/unpublished active documents;
       exits 0 in demo mode with the same fixture.
@@ -195,7 +204,8 @@ email, website, PROFECO/authority) when `mx` is active.
   - identity/document CRUD + audit,
   - publish/version history,
   - optimistic concurrency,
-  - checkout consent persistence,
+  - checkout consent persistence (web action and `POST /api/v1/checkout`: 422 on missing
+    acceptance, consent columns persisted),
   - CLI exit codes with fixture DBs.
 - E2E:
   - owner edits identity and publishes a document; public page reflects it,
