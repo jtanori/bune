@@ -14,7 +14,7 @@ table below is intentionally empty and `scripts/check-verification-debt.ts` enfo
 | `tests/integration/payments.test.ts` + `webhooks.test.ts` after ISS-105 merge | Gate 4 on `main` run [47279223063](https://github.com/jtanori/com/actions/runs/47279223063): the full 28-file integration suite (including payments/webhooks) passed. |
 | Session/authz integration suite (`auth-session.test.ts` additions) | Gate 4 on `main` run [47279223063](https://github.com/jtanori/com/actions/runs/47279223063): `auth-session.test.ts` and the admin RBAC suites passed. |
 | `tsc` full run on `main` after the ISS-105 merge (killed under load) | Gate 1 has been green on every `main` push since, including run [47279223063](https://github.com/jtanori/com/actions/runs/47279223063). |
-| `theme-override` E2E spec never executed in CI (`test.skip` without `THEME_PACKS`) | ISS-118 adds Gate 6b to `scripts/verify.sh`: `THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts`. The PR CI run that introduces the step is recorded in the ISS-118 spec. |
+| `theme-override` E2E spec never executed in CI (`test.skip` without `THEME_PACKS`) | ISS-118 adds Gate 6b to `scripts/verify.sh` **and** `ci.yml`; PR run [47293840580](https://github.com/jtanori/com/actions/runs/47293840580) executed `THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts` — **1 passed (2.6s)**, not skipped. |
 
 ## Resolved earlier
 

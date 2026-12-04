@@ -1,6 +1,6 @@
 # ISS-118: Production-Readiness Release Gate
 
-- **Status**: Verification (implementation + local happy/negative evidence complete; CI + production-environment execution pending)
+- **Status**: Verification (implementation + PR CI evidence green; release workflow execution pending production-environment enablement)
 - **Epic**: `EPIC-010` (hardening) — but sequenced last
 - **Priority**: P1 (High)
 - **Labels**: `ci`, `release`, `security`, `operations`
@@ -166,7 +166,18 @@ npx vitest run tests/unit/release-audit-checks.test.ts tests/integration/release
 ```
 
 `docs/planning/VERIFICATION-DEBT.md` now has no open rows; the five deferred items are recorded
-in its Resolved table. The theme-override row's final CI evidence is the PR run that adds Gate 6b.
+in its Resolved table.
+
+### Final PR evidence — run [47293840580](https://github.com/jtanori/com/actions/runs/47293840580)
+
+- PR #46 (`feat/iss-118-release-gate`), base `main` `f1919ee`.
+- All PR gates passed: TypeScript, ESLint, unit, live integration, production build, Playwright,
+  **and Gate 6b** (`THEME_PACKS=atelier-sample npx playwright test
+  tests/e2e/theme-override.spec.ts` → **1 passed (2.6s)**, not skipped).
+- Gate 6 (normal suite) still skips the theme spec without `THEME_PACKS`, as designed; Gate 6b
+  is the explicit themed execution.
+- The release workflow itself remains gated by `RELEASE_GATE_ENABLED`; no `production`
+  environment/secrets exist yet, so REL-AC-05's GitHub execution is pending ops enablement.
 
 ## Verification
 ~~~bash
