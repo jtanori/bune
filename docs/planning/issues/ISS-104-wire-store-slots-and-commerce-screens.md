@@ -31,3 +31,22 @@ npm run typecheck
 npm run test:unit
 npm run test:e2e
 ~~~
+
+## Audit & evidence — 2026-12-03 (tracker reconciliation)
+
+Status corrected Open → **Verification** — same pattern as ISS-102: the scope landed (the
+theme system with packs is on `main`: `src/themes/activate.ts`,
+`src/themes/packs/atelier-sample/index.ts`, `src/themes/screens-packs/editorial-reference/index.ts`,
+plus the slot/screen wiring in storefront routes), but the spec was never flipped and the
+verification rows were never run:
+
+- AC1 (default storefront renders 100% identically): the E2E theme suite exists but has
+  **never executed in CI** — `test.skip` without `THEME_PACKS` (recorded in
+  `docs/planning/VERIFICATION-DEBT.md`). Unresolved.
+- AC2/AC3 (slot/screen overrides replace sections): `atelierSampleThemePack` +
+  `editorialReferenceScreensPack` exist; override execution evidence is the same gated run.
+- `theme-override` E2E spec needs `THEME_PACKS` set in a Gate 6 run (see VERIFICATION-DEBT).
+
+**Closure path:** one CI run with `THEME_PACKS` set (or a local themed server) executing
+`test:e2e:theme` + `test:e2e`; then flip Status → Done and close GitHub #5 (already closed —
+sync the issue body only).

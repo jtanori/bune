@@ -15,12 +15,34 @@ management, no customer lookup, no dashboard home, and no visibility into
 the jobs queue, deliverables, or newsletter subscribers. A merchant cannot
 run daily operations without SQL.
 
+## Current-state audit (2026-12-03, main @ 495a061) — RE-BASELINE
+
+The Problem statement above reflects the audit this spec was written from. The backoffice has
+moved since; the plan below is scoped against **today's** tree (12 admin route files):
+
+| Surface | State today | Gap vs. this spec |
+|---|---|---|
+| `admin/layout.tsx` | Server-side guard: `getCurrentUser()` + `can(role, "portal:access")` — the "unsigned role cookie" defect named in the Security section **no longer exists** (verified 2026-12-03) | Keep per-page/per-action checks; the defect-closure AC becomes a regression-guard AC |
+| `admin/page.tsx` (dashboard home) | Exists (204 lines), role-branched; collaborator branch explicitly shows **zero revenue** | Extend: low-stock count (threshold from `store.config.ts`), failed-jobs count, today's sessions |
+| `admin/orders/page.tsx` | Exists: list + status/assign actions (`portal.ts`) | Add **order detail** `[orderNumber]`: immutable snapshots incl. `options_snapshot` (ISS-115), addresses, payment status, linked booking; fulfill/cancel actions here |
+| `admin/inventory/page.tsx` | Exists: per-variant adjust via `adjustInventoryAction` | Low-stock highlight + threshold constant |
+| `admin/jobs/page.tsx` | Exists: queue list + `drainJobsAction` | Retry button per failed job (re-enqueue, no new queue semantics) |
+| `admin/products/new` | Creator exists (`createProductAction`) | **Product list + `[id]/edit` missing** — the P1 core gap; edit screen must carry the tab container ISS-116 needs and cover ISS-113/115 fields (`compareAtPriceInCents`, `weightGrams`, `dimensionsJson`, `attributes`, options) |
+| `admin/bookings`, `my-*` | Collaborator/booking surfaces exist | Sessions **management** (assign/reassign list) still missing (P2) |
+| Customers / newsletter / deliverables | Absent | P2/P3 as specified (newsletter viewer needs the ISS-114 table) |
+
+**Net effect:** Phase 1 shrinks to product list/edit + order detail + dashboard/inventory
+enrichment + authz regression guards; Phases 2-3 stand as written (minus already-present
+jobs list plumbing).
+
 ## Security & RBAC requirements (hard constraints)
 1. **Server-side authz on every admin page and action**: every
    `src/app/[locale]/admin/**` page and every admin server action MUST call
-   `getCurrentUser()` and the capability check server-side. The known defect
-   (admin layout trusting the unsigned role cookie) must be closed here, not
-   documented around: the layout guard alone is not authorization.
+   `getCurrentUser()` and the capability check server-side. The defect originally named here
+   (admin layout trusting the unsigned role cookie) was fixed before this re-baseline — the
+   layout now resolves the real user (`admin/layout.tsx:17`, verified 2026-12-03). The
+   requirement stands and gains a regression-guard AC: layout-cookie trust must never return,
+   and every new screen/action ships with its own server-side check.
 2. **Revenue opacity for collaborators**: the collaborator variant of the
    dashboard home and any order/session list MUST exclude
    `totalInCents`/`subtotalInCents` and all monetary aggregates. Queries
@@ -56,14 +78,22 @@ run daily operations without SQL.
   revenue.
 
 **Acceptance (Phase 1):**
-- [ ] Every admin page/action passes through server-side `getCurrentUser()` +
-      capability check; layout-cookie trust removed or demoted to pure UI
-      convenience with zero authz weight.
-- [ ] Admin can find, view, fulfill, and cancel an order end-to-end via UI.
-- [ ] Admin can list, edit, and save a product (incl. archive toggle) via UI.
-- [ ] Inventory adjustment persists and reflects on PDP availability.
-- [ ] Collaborator home shows zero monetary values (unit + integration proof).
-- [ ] New i18n keys in both `en.json`/`es-MX.json` (ISS-106 scanner green).
+- [ ] **DASH-P1-AC-01**: Every admin page/action passes through server-side
+      `getCurrentUser()` + capability check; layout-cookie trust stays removed (regression
+      guard: the layout resolves the session user, and an integration test asserts anonymous
+      + collaborator denial on the new screens).
+- [ ] **DASH-P1-AC-02**: Admin can find, view, fulfill, and cancel an order end-to-end via UI,
+      including the new order detail page rendering immutable snapshots (line items with
+      `options_snapshot` per ISS-115, addresses, payment status/provider, linked booking).
+- [ ] **DASH-P1-AC-03**: Admin can list, edit, and save a product (incl. archive toggle) via
+      UI; the edit screen covers all current fields and the ISS-113/115 additions that exist
+      at implementation time, and ships the tab container ISS-116 requires.
+- [ ] **DASH-P1-AC-04**: Inventory adjustment persists and reflects on PDP availability;
+      low-stock highlight uses a `store.config.ts` threshold constant (not hardcoded).
+- [ ] **DASH-P1-AC-05**: Dashboard home: admin variant adds low-stock count + failed-jobs
+      count + today's sessions to the existing metrics; collaborator variant shows zero
+      monetary values (unit + integration proof, extended to every new surface).
+- [ ] **DASH-P1-AC-06**: New i18n keys in both `en.json`/`es-MX.json` (ISS-106 scanner green).
 
 ## Phase 2 — Relationships
 - **Sessions** (`/[locale]/admin/sessions`): upcoming/past list, filter by
@@ -77,11 +107,24 @@ run daily operations without SQL.
 - **Jobs** (`/[locale]/admin/jobs`): read-only queue health — pending /
   processing / failed counts per queue, failed job list with last error and
   retry button (re-enqueue via existing jobs service; no new queue
-  semantics).
+  semantics). The list + drain already exist; add counts + retry.
 - **Deliverables** (`/[locale]/admin/deliverables`): per-order deliverable
   status, presigned download link, re-enqueue on failure.
 - **Newsletter** (`/[locale]/admin/newsletter`): subscriber list + CSV export
   (server route streaming `text/csv`). Requires ISS-114 table.
+
+**Acceptance (Phases 2-3):**
+- [ ] **DASH-P2-AC-01**: Sessions list with filters; assign/reassign via existing
+      `AdminBookingActions`; Jitsi + voice-only links copyable.
+- [ ] **DASH-P2-AC-02**: Customer lookup (list + detail: contact, order history, session
+      history, deliverables status); no analytics.
+- [ ] **DASH-P3-AC-01**: Jobs screen shows per-queue counts and per-failed-job retry that
+      re-enqueues through the existing jobs service.
+- [ ] **DASH-P3-AC-02**: Deliverables viewer shows status + presigned links + re-enqueue.
+- [ ] **DASH-P3-AC-03**: Newsletter viewer lists subscribers and streams a CSV export
+      (server route, `text/csv`); requires the ISS-114 table.
+- [ ] **DASH-P23-AC-04**: Collaborator revenue opacity holds on every new list/detail
+      surface (monetary fields absent at the query/projection level, integration-proven).
 
 ## Explicitly out of scope (v1)
 Store settings UI (stays in `store.config.ts`), discounts engine, shipping
@@ -106,5 +149,29 @@ bash scripts/verify.sh
 
 ## Doc-Touch (ADR-030)
 New `docs/specs/ADMIN_SPEC.md`; update `docs/architecture/DOMAIN-MAP.md`,
-`docs/security/SECURITY.md` (cookie-guard fix + revenue opacity),
+`docs/security/SECURITY.md` (authz regression guard + revenue opacity),
 `docs/operations/OPERATIONS.md`, README — same commit per phase.
+
+## Dependency status (2026-12-03)
+
+- ISS-104 (theming): **landed** (GitHub #5 closed; screens/slots live — spec file status is
+  stale, reconciliation tracked in the EPIC-010 plan).
+- ISS-113: **Done** (#14 closed, PR #36) — edit screen consumes sale/logistics/attributes.
+- ISS-115: **Done** (#38 merged, run 47095357863) — order detail must render
+  `options_snapshot`; edit screen covers customization options.
+- ISS-114: open — only Phase 3's newsletter viewer depends on it.
+- **Blocks**: ISS-116 (Prompts tab needs the Phase 1 edit screen + tab container).
+
+## Required evidence (per EVIDENCE-STANDARD)
+
+Per phase: CI run URL with all six gates ✓; integration assertions for collaborator revenue
+opacity (field-absence checks, not screenshots); E2E admin journey step ✓; `ADMIN_SPEC.md`
+diff in the same commit.
+
+## Completion checklist
+
+- [ ] Phase 1 merged (DASH-P1-AC-01..06 evidenced) — unblocks ISS-116.
+- [ ] Phase 2 merged (DASH-P2-AC-01/02).
+- [ ] Phase 3 merged (DASH-P3-AC-01..03; newsletter after ISS-114).
+- [ ] `ADMIN_SPEC.md` + Doc-Touch rows updated per phase.
+- [ ] Spec flipped to Done with CI run URLs; GitHub #19 synced + closed.

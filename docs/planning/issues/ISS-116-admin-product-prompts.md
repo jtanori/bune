@@ -1,33 +1,124 @@
 # ISS-116: Admin Product "Prompts" Tab (local templates)
 
-- **Status**: Open
+- **Status**: Ready (blocked on ISS-117 Phase 1 — see Dependencies)
 - **Epic**: `EPIC-011`
 - **Priority**: P2
-- **Depends on**: ISS-117 Phase 1 (product edit screen/tab container)
 - **Labels**: `admin`, `content`, `ai`
+- **GitHub**: #18
+- **Depends on**: ISS-117 Phase 1 (product edit screen + tab container)
+- **Related**: ISS-115 (prompt drafts must include customization options), ISS-113
+  (attributes feed the drafts)
 
 ## Problem
 
 Merchants want AI-assisted copy/media prompt drafts per product, but the starter must not add
-DB-backed prompt templates or make LLM calls from the admin UI in v1.
+DB-backed prompt templates or make LLM calls from the admin UI in v1. The merchant pastes the
+generated draft into their tool of choice (ChatGPT, Claude, a design tool) — the starter stays
+deterministic and offline.
+
+## Current-state audit (2026-12-03, main @ 495a061)
+
+| Piece | State today |
+|---|---|
+| Admin product edit screen | **Absent** — only `src/app/[locale]/admin/products/new/page.tsx` (creator). The list + `[id]/edit` screens (and their tab container) land in ISS-117 Phase 1 |
+| Existing prompt machinery | `src/modules/ai-deliverables/prompts.ts` composes *deliverable-generation* prompts (system+user for the structured JSON engine) — a different contract; **do not overload it** |
+| RBAC capabilities | `catalog:manage` exists in `src/modules/auth/permissions.ts` and is already enforced server-side on admin actions |
+| Product data available for drafts | `title`, `description`, `attributes` (ISS-113), `productType`, variants incl. `compareAtPriceInCents`, customization `options`/`option values` (ISS-115) |
+| Decision (template location) | **Dedicated local module** `src/modules/catalog/marketing-prompts.ts` — catalog owns product data; `ai-deliverables` stays untouched (runtime generation vs admin copy drafts are different domains) |
 
 ## Scope
 
-1. Add a `Prompts` tab to the ISS-117-P1 product edit screen (no layout surgery; tab container already required there).
-2. Render prompt drafts generated locally from product fields (title, description, attributes, productType)
-   using static templates in `src/modules/ai-deliverables/prompts.ts` or a dedicated local template module.
-3. Copy-to-clipboard buttons; optional "download .txt".
-4. No persistence, no LLM call, no new tables, no external network.
-5. RBAC: `catalog:manage` required server-side for the page/action; admin-only surfaces.
+1. **Template module** `src/modules/catalog/marketing-prompts.ts` (pure, no DB/Next imports):
+   `buildMarketingPrompts(product: ProductPromptInput, locale: "en" | "es-MX"): MarketingPromptDraft[]`
+   where the input carries `{ title, description, attributes, productType, variants (name,
+   priceInCents, compareAtPriceInCents), customOptions (name, type, values) }`.
+   Deterministic draft set (each `{ id, title, prompt, copyHint? }`):
+   - SEO meta description (≤155 chars guidance embedded in the prompt text)
+   - Short product ad copy (social caption)
+   - Long-form description rewrite (marketplace listing)
+   - Email announcement blurb
+   - Bullet-feature list for PDP/spec block
+   Drafts interpolate product fields verbatim; when `customOptions` is non-empty, drafts
+   mention personalization availability (ISS-115); sale pricing (`compareAtPriceInCents`
+   strictly above price) yields an urgency variant. Templates exist for both locales.
+2. **Prompts tab** on the ISS-117-P1 product edit screen: renders the drafts (read-only
+   `<pre>`/textarea cards), per-draft **copy-to-clipboard** button and **download .txt**
+   (client component; `navigator.clipboard` with a graceful fallback for non-secure contexts).
+3. **Server-side RBAC**: the edit page (and the server component that loads drafts) enforces
+   `getCurrentUser()` + `can(user.role, "catalog:manage")` — not layout-only. No server action
+   is required (drafts are computed at render); if a "refresh" action is added later it must
+   re-check the capability.
+4. **Hard constraints**: no persistence, no LLM call, no new tables/migrations, no external
+   network at runtime (clipboard/download are client-local).
 
-## Acceptance Criteria
+## Expected behavior
 
-- [ ] Prompts tab renders deterministic drafts for a product; copy works.
-- [ ] No network/LLM call; no new DB tables or migrations.
-- [ ] Capability check on the page and any action (server-side, not layout-only).
-- [ ] Unit test for the prompt builder (stable output, includes attributes/options).
-- [ ] i18n keys in both locales; docs touched per ADR-030 (`docs/specs/ADMIN_SPEC.md` once created by ISS-117, PAGES_SPEC).
+An admin opening a product's Prompts tab sees 5 deterministic drafts derived from the product's
+current fields (including attributes and customization options when present), in the admin's
+locale, each copyable/downloadable. A collaborator (or logged-out visitor) can never reach the
+tab or its data — the page redirects/denies server-side exactly like the rest of the edit
+screen from ISS-117-P1.
 
-## Explicitly deferred
+## Security considerations
 
-DB-backed templates, prompt history, LLM prompt enhancement, direct media generation.
+- Capability check server-side on the page and any future action (`catalog:manage`); the tab
+  renders no secrets and accepts no free-form input (pure function of stored product data).
+- Prompt drafts embed merchant-supplied product text — rendered as text (no `dangerouslySetInnerHTML`).
+- No network egress from the feature; clipboard API requires a secure context in production
+  (fallback: select-all textarea).
+
+## Acceptance criteria (stable IDs)
+
+- [ ] **PRMPT-AC-01**: Prompts tab renders deterministic drafts for a product inside the
+      ISS-117-P1 edit screen; copy-to-clipboard and download .txt work in E2E.
+- [ ] **PRMPT-AC-02**: Drafts include `attributes` (ISS-113) and customization `options`
+      (ISS-115) when present, and reflect sale pricing when `compareAtPriceInCents` is
+      strictly above `priceInCents`.
+- [ ] **PRMPT-AC-03**: No network/LLM call, no new DB tables or migrations, no changes to
+      `ai-deliverables` module.
+- [ ] **PRMPT-AC-04**: Capability (`catalog:manage`) enforced server-side on the page; a
+      collaborator session cannot retrieve drafts (integration test asserts denial).
+- [ ] **PRMPT-AC-05**: Unit tests pin the builder: stable output for fixed input (snapshot),
+      locale switch (en/es-MX templates), empty-attribute fallbacks, sale/no-sale branches.
+- [ ] **PRMPT-AC-06**: i18n keys in both locales (ISS-106 scanner green).
+- [ ] **PRMPT-AC-07**: Docs per ADR-030: `docs/specs/ADMIN_SPEC.md` (created by ISS-117) +
+      `docs/specs/PAGES_SPEC.md` admin section; CI run recorded per EVIDENCE-STANDARD.
+
+## Out of scope (deferred)
+
+DB-backed templates, prompt history, LLM prompt enhancement, direct media generation,
+per-draft regeneration controls.
+
+## Test requirements
+
+- **Unit** (`tests/unit/marketing-prompts.test.ts`): determinism/snapshot, field inclusion
+  (attributes, options, sale branch), locale coverage, empty-input fallbacks.
+- **Integration** (`tests/integration/admin-prompts-rbac.test.ts`): drafts page/action denial
+  for collaborator + anonymous; success for admin (uses the ISS-117-P1 edit route).
+- **E2E** (extend the ISS-117 admin spec): admin → product edit → Prompts tab → copy button
+  click asserts clipboard payload in a secure context.
+
+## Verification
+~~~bash
+npm run typecheck && npm run lint
+npm run test:unit && npm run test:integration
+npx playwright test   # admin journeys incl. Prompts tab
+bash scripts/verify.sh
+~~~
+
+## Required evidence (per EVIDENCE-STANDARD)
+
+CI run URL with all six gates ✓; unit snapshot output captured in the PR; E2E step ✓ for the
+admin journey.
+
+## Doc-Touch (ADR-030, same commit)
+
+`docs/specs/ADMIN_SPEC.md` (Prompts tab contract), `docs/specs/PAGES_SPEC.md`,
+`docs/architecture/DOMAIN-MAP.md` (catalog module addition), README admin section.
+
+## Completion checklist
+
+- [ ] ISS-117 Phase 1 merged (edit screen + tab container exist).
+- [ ] Template module + tab + RBAC merged with PRMPT-AC-01..04 evidenced.
+- [ ] Tests (unit/integration/E2E) + i18n + docs green (PRMPT-AC-05..07).
+- [ ] Spec flipped to Done with CI run URL; GitHub #18 synced + closed.
