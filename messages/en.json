@@ -1,6 +1,7 @@
 {
   "Navigation": {
     "store": "Commerce Starter",
+    "home": "Home",
     "catalog": "Catalog",
     "about": "About",
     "faq": "FAQ",
@@ -76,7 +77,11 @@
     "newsletterSubtitle": "Receive product drops and architecture updates directly in your inbox.",
     "newsletterPlaceholder": "Enter your email",
     "newsletterButton": "Subscribe",
-    "newsletterSuccess": "Thank you for subscribing!"
+    "newsletterSuccess": "Welcome aboard! You'll get product drops and store updates — no spam.",
+    "newsletterPending": "Subscribing…",
+    "newsletterInvalid": "Please enter a valid email address.",
+    "newsletterDuplicate": "You're already on the list — thanks for staying with us!",
+    "newsletterError": "Something went wrong. Please try again."
   },
   "Catalog": {
     "title": "Product Catalog",

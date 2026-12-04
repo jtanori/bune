@@ -13,6 +13,7 @@ import { can } from "@/modules/auth/permissions";
 import { orderService } from "@/modules/orders/service";
 import { inventoryService } from "@/modules/inventory/service";
 import { paymentService } from "@/modules/payments/service";
+import { siteUrl } from "@/modules/seo/site-url";
 import {
   checkoutErrorForPaymentFailure,
   CheckoutPaymentError,
@@ -101,11 +102,6 @@ function resolveCheckoutProvider(formData: FormData): PaymentProviderName {
   if (paymentService.isConfigured("stripe")) return "stripe";
   if (paymentService.isConfigured("conekta")) return "conekta";
   return "stripe";
-}
-
-function siteUrl(): string {
-  const configured = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
-  return (configured || "http://localhost:3000").replace(/\/+$/, "");
 }
 
 /** Fresh order attempts allowed for one submit after cancelled replays. */
