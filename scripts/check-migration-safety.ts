@@ -210,13 +210,15 @@ export async function runMigrationSafety(root: string, options: { noDb?: boolean
     const applied = await countAppliedMigrations(databaseUrl);
     checks.push(checkAppliedMigrations(applied, journal.entries.length));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown error";
+    // Raw driver errors can contain connection hosts; keep them out of the
+    // uploaded report artifact and log to stderr only.
+    console.error("[migration-safety] database check error:", error);
     checks.push(
       check(
         "migration-applied",
         "block",
         "fail",
-        `Could not read drizzle.__drizzle_migrations: ${message}`
+        "Could not read drizzle.__drizzle_migrations — verify DATABASE_URL is reachable from this runner and the role has SELECT access"
       )
     );
   }

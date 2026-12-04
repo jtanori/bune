@@ -173,6 +173,54 @@ describe("Unit: release audit security smoke (REL-AC-03)", () => {
       ]).status
     ).toBe("pass");
   });
+
+  it("ignores trailing and block comments but still flags real config URLs (F13)", () => {
+    expect(
+      scanLocalhostConfig([
+        {
+          path: "src/config/store.config.ts",
+          content: "const ok = 1; // http://localhost:9000 is dev-only",
+        },
+      ]).status
+    ).toBe("pass");
+    expect(
+      scanLocalhostConfig([
+        {
+          path: "src/config/store.config.ts",
+          content: "/* http://localhost:9000 */\nconst ok = 2;",
+        },
+      ]).status
+    ).toBe("pass");
+    // A URL inside a string literal survives comment stripping.
+    expect(
+      scanLocalhostConfig([
+        {
+          path: "src/config/store.config.ts",
+          content: 'const url = "http://localhost:9000"; // see above',
+        },
+      ]).status
+    ).toBe("fail");
+  });
+
+  it("catches secret-ish values across multi-line console calls and DATABASE_URL (F13)", () => {
+    const multiLine = scanLogHygiene([
+      {
+        path: "src/bad.ts",
+        content: 'console.log(\n  "db:",\n  process.env.DATABASE_URL,\n);',
+      },
+    ]);
+    expect(multiLine.status).toBe("fail");
+
+    const directUrl = scanLogHygiene([
+      { path: "src/bad.ts", content: "console.log(process.env.DATABASE_URL)" },
+    ]);
+    expect(directUrl.status).toBe("fail");
+
+    const dsn = scanLogHygiene([
+      { path: "src/bad.ts", content: 'console.log("sentry:", process.env.SENTRY_DSN)' },
+    ]);
+    expect(dsn.status).toBe("fail");
+  });
 });
 
 describe("Unit: release audit migration safety (REL-AC-04)", () => {
@@ -247,6 +295,22 @@ describe("Unit: verification-debt and report formatting", () => {
       "## Resolved",
     ].join("\n");
     expect(checkVerificationDebt(empty).status).toBe("pass");
+  });
+
+  it("still passes when the open-debt table is removed entirely (F9)", () => {
+    const removedOpenTable = [
+      "# Verification Debt",
+      "",
+      "No open items.",
+      "",
+      "## Resolved (2026-12-04)",
+      "",
+      "| Item | Paid off by |",
+      "|---|---|",
+      "| Theme E2E | Gate 6 run 47293840580 |",
+      "| payments tests | run 47279223063 |",
+    ].join("\n");
+    expect(checkVerificationDebt(removedOpenTable).status).toBe("pass");
   });
 
   it("renders a markdown section and detects block failures", () => {

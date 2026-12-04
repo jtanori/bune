@@ -15,7 +15,7 @@ export interface SourceFile {
 
 const LOG_CALL = /console\.(?:log|error|warn|info|debug)\s*\(/;
 const SECRET_WORD =
-  /(secret|password|passwd|api[_-]?key|apikey|token|totp|credential|authorization)/i;
+  /(secret|password|passwd|api[_-]?key|apikey|token|totp|credential|authorization|database_url|db_url|_dsn\b|connection_string)/i;
 const OPENAI_ENV = /process\.env\.OPENAI_[A-Z0-9_]+/;
 const LOCAL_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::|\/)/i;
 const LLM_CONFIG_PATH = "src/modules/ai-deliverables/llm-config.ts";
@@ -32,6 +32,15 @@ function normalize(filePath: string): string {
   return filePath.replace(/\\/g, "/");
 }
 
+function countParens(line: string): number {
+  let depth = 0;
+  for (const char of line) {
+    if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+  }
+  return depth;
+}
+
 /** Log-hygiene: console output must never include a secret-ish variable. */
 export function scanLogHygiene(files: SourceFile[]): AuditCheck {
   const violations: string[] = [];
@@ -39,7 +48,21 @@ export function scanLogHygiene(files: SourceFile[]): AuditCheck {
   for (const file of files) {
     const lines = file.content.split(/\r?\n/);
     lines.forEach((line, index) => {
-      if (LOG_CALL.test(line) && SECRET_WORD.test(line)) {
+      if (!LOG_CALL.test(line)) return;
+      // Multi-line calls: extend the window until parentheses balance (max
+      // five lines total) so a secret-ish word on a continuation line is
+      // still caught (review finding F13).
+      let windowText = line;
+      let depth = countParens(line);
+      let cursor = index;
+      while (depth > 0 && cursor - index < 4) {
+        cursor += 1;
+        const next = lines[cursor];
+        if (next === undefined) break;
+        windowText += `\n${next}`;
+        depth += countParens(next);
+      }
+      if (SECRET_WORD.test(windowText)) {
         violations.push(`${normalize(file.path)}:${index + 1}`);
       }
     });
@@ -100,6 +123,16 @@ export function scanCommittedCredentials(trackedFiles: string[]): AuditCheck {
       );
 }
 
+/**
+ * Strip comments before scanning, without touching URLs: a double slash
+ * preceded by a colon belongs to an http(s) literal and must survive; any
+ * other double-slash or block comment is removed. Fixes the trailing-comment
+ * false positive (review finding F13).
+ */
+function stripComments(line: string): string {
+  return line.replace(/\/\*.*?\*\//g, "").replace(/(^|[^:/])\/\/.*$/, "$1");
+}
+
 /** Production config must not hardcode localhost/127.0.0.1 service URLs. */
 export function scanLocalhostConfig(files: SourceFile[]): AuditCheck {
   const violations: string[] = [];
@@ -110,7 +143,7 @@ export function scanLocalhostConfig(files: SourceFile[]): AuditCheck {
     lines.forEach((line, index) => {
       const trimmed = line.trim();
       if (trimmed.startsWith("//") || trimmed.startsWith("*")) return;
-      if (LOCAL_URL.test(line)) {
+      if (LOCAL_URL.test(stripComments(line))) {
         violations.push(`${normalize(file.path)}:${index + 1}`);
       }
     });
