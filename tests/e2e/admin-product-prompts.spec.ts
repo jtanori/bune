@@ -64,12 +64,14 @@ test.describe("Admin product edit — Prompts tab E2E", () => {
   });
 
   test("denies collaborators the product edit screens", async ({ page }) => {
-    // 1. Log in as collaborator
+    // 1. Log in as collaborator. NOTE: only admins are redirected to /admin on
+    // login (auth.ts) — collaborators land on the storefront home, so wait for
+    // the login page to disappear rather than for /admin.
     await page.goto("/en/login", { waitUntil: "domcontentloaded" });
     await page.fill('input[name="email"]', "collaborator@example.com");
     await page.fill('input[name="password"]', "CollaboratorPassword123!");
     await page.click('button[type="submit"]');
-    await page.waitForURL(/\/en\/admin/, { timeout: 15000 });
+    await page.waitForURL((url) => !url.pathname.endsWith("/login"), { timeout: 15000 });
 
     // 2. The products list redirects back to the admin dashboard
     await page.goto("/en/admin/products", { waitUntil: "domcontentloaded" });
