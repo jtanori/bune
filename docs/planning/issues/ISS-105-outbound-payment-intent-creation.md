@@ -76,3 +76,23 @@ npm run typecheck
 npx vitest run tests/unit/payments-outbound.test.ts
 npm run test:integration
 ~~~
+
+## Closure & issue sync (2026-12-03)
+
+The implementation is **Done** (evidence above: PR #34 `96d5436` / client half, CI run
+[47086218425](https://github.com/jtanori/com/actions/runs/47086218425), all six gates), but
+GitHub **#6 is still open with the original pre-implementation body**. Closure plan:
+
+1. **Sync this spec to #6** — `npx tsx scripts/sync-issue-plans.ts 6` (or `ISS-105`) once the
+   sync tooling PR merges; the issue body then carries the Done record + evidence.
+2. **Close #6** (sandbox token cannot close issues; run locally):
+   ~~~bash
+   gh issue close 6 --comment "Implemented: PR #23 (server half) + PR #34 (client half), CI run 47086218425 all six gates. Remaining honest debt (live-provider hand-off) is operational, tracked in the spec's AC notes — it requires provider credentials, not code."
+   ~~~
+3. **EPIC-010 dependency**: ISS-105 is the last open child of EPIC-010; closing #6 unblocks the
+   epic's closure runbook (see `docs/planning/epics/EPIC-010-post-baseline-hardening.md`).
+
+**Residual debt (deliberate, recorded in AC notes):** the external hand-off to a *live* provider
+stays `Implemented (unverified)` until `STRIPE_SECRET_KEY` / `CONEKTA_PRIVATE_KEY` are configured
+in a credentialed environment. This is an ops/credentials task, not an issue-blocking one; the
+ISS-118 release gate's env-contract validator will check secret presence at release time.

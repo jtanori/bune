@@ -58,13 +58,46 @@ Users and AI coding agents should be free to deploy Commerce Starter at `api.myd
      - **Option 2**: Full Public + Customer + Admin UI.
    - Documents exact auth headers (`Authorization: Bearer`, `X-Cart-Id`), MFA login flow, booking slot hold -> checkout sequence, and TypeScript types.
 
-## Acceptance Criteria
-- [ ] `GET /spec` returns a valid OpenAPI 3.1.0 JSON document covering all `/api/v1/*` endpoints.
-- [ ] `GET /spec/agent` returns Markdown instructions with dynamic base URL and end-to-end recipes for Public-only, Public+Customer, and Admin builds.
-- [ ] External clients can complete the full journey using only `Authorization: Bearer <token>` and `X-Cart-Id` headers (zero cookie dependency): browse -> cart -> reserve booking slot -> checkout -> view order/session.
-- [ ] CORS middleware rejects non-allowlisted origins and reflects allowlisted origins with `Vary: Origin`.
-- [ ] Collaborator Bearer token calling `/api/v1/admin/*` receives zero monetary fields.
-- [ ] ADR-031 (`docs/adr/ADR-031-headless-api-and-spec-contract.md`) recorded and indexed.
+## Current-state audit & dependency status (2026-12-03, main @ 495a061)
+
+- Existing API surface: `src/app/api/{health,ready,jobs/process,webhooks/stripe,webhooks/conekta}`
+  only — no `/api/v1/*`, no `/spec`. The route-handler pattern (Zod → service → JSON) is
+  established by the webhook routes; `/api/v1/*` follows it.
+- ISS-113: **Done** (#14, PR #36) — product payloads must carry `attributes`,
+  `compareAtPriceInCents` (display-only), logistics columns.
+- ISS-115: **Done** (#17 issue open pending closure; PR #38 merged, run 47095357863) —
+  cart API accepts `selectedOptions` per line; checkout responses expose
+  `options_snapshot` on order items; the OpenAPI schemas must model both.
+- ISS-105: **Done** (spec + PR #34; #6 closure pending) — `/api/v1/checkout` reuses
+  `orderService.checkout` + the payment-session path, so headless checkout inherits the
+  provider-redirect contract (`redirectUrl`, `not_configured`, failure codes) — document it
+  in `/spec/agent`, don't reinvent it.
+- ISS-117 Phase 1: **open** — admin API surfaces (`/api/v1/admin/*`) are service-level and do
+  **not** block on the admin UI; ship them against the existing services + RBAC. The admin
+  *UI* stays separate (ISS-117).
+- Auth: `sessions` table + `getCurrentUser()` cookie flow exists; Bearer resolution is the new
+  piece (validate against `sessions` with expiry — no new auth system).
+
+## Acceptance Criteria (stable IDs)
+- [ ] **API-AC-01**: `GET /spec` returns a valid OpenAPI 3.1.0 JSON document covering all
+      `/api/v1/*` endpoints (structural unit test parses + asserts path/schema coverage;
+      no external validator dependency).
+- [ ] **API-AC-02**: `GET /spec/agent` returns Markdown with the dynamic base URL and
+      end-to-end recipes for Public-only, Public+Customer, and Admin builds — including the
+      Bearer/`X-Cart-Id` contract, MFA login flow, and booking hold → checkout sequence.
+- [ ] **API-AC-03**: External clients complete browse → cart → reserve slot → checkout →
+      view order using only `Authorization: Bearer <token>` and `X-Cart-Id` (zero cookie
+      dependency) — proven by an integration journey test.
+- [ ] **API-AC-04**: CORS middleware rejects non-allowlisted origins; reflects allowlisted
+      origins with `Vary: Origin`; never `*` with credentials; `OPTIONS` preflight handled on
+      all `/api/v1/*` and `/spec` routes.
+- [ ] **API-AC-05**: Collaborator Bearer token calling `/api/v1/admin/*` receives zero
+      monetary fields (query/projection-level absence, integration-proven); non-admin roles
+      get 403/404 per the existing capability model.
+- [ ] **API-AC-06**: Cart/checkout contracts carry ISS-115 `selectedOptions` /
+      `options_snapshot` in schemas + responses.
+- [ ] **API-AC-07**: ADR-031 (`docs/adr/ADR-031-headless-api-and-spec-contract.md`) recorded
+      and indexed; `HEADLESS_STOREFRONT_ONLY` toggle implemented + documented.
 
 ## Verification
 ~~~bash
@@ -78,3 +111,20 @@ New `docs/adr/ADR-031-headless-api-and-spec-contract.md`,
 `docs/guides/HEADLESS-API.md`, update `docs/architecture/ARCHITECTURE.md`,
 `docs/architecture/INTEGRATIONS.md`, `docs/security/SECURITY.md` (CORS + Bearer token),
 `docs/operations/OPERATIONS.md`, and `README.md`.
+
+## Required evidence (per EVIDENCE-STANDARD)
+
+- CI run URL with all six gates ✓ (Gate 4 carries `tests/integration/headless-api.test.ts`,
+  Gate 3 the OpenAPI structural unit test).
+- Captured `GET /spec` response head (valid JSON, `openapi: 3.1.0`) + a executed journey-test
+  transcript in the PR evidence comment.
+- CORS negative/positive capture (rejected origin vs reflected origin + `Vary: Origin`).
+
+## Completion checklist
+
+- [ ] ADR-031 recorded + indexed (same commit as the first `/api/v1/*` route).
+- [ ] Public surface + auth/customer surface merged (API-AC-01..04, 06).
+- [ ] Admin/collaborator surface merged with revenue-opacity proof (API-AC-05).
+- [ ] `/spec/agent` recipes validated against the shipped contracts (API-AC-02).
+- [ ] `HEADLESS_STOREFRONT_ONLY` toggle + docs (API-AC-07).
+- [ ] Spec flipped to Done with CI run URL; GitHub #21 synced + closed.

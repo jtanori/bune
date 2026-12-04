@@ -88,17 +88,38 @@ multi-region DR / load testing, SBOM/signing. Rationale: these are review
 or ops concerns, not deterministic code gates; they add false-positive
 noise and slow shipping without catching the failures above.
 
-## Acceptance Criteria
-- [ ] `release-audit.sh` exits 1 when a BLOCK-severity env var is missing or
+## Current-state audit (2026-12-03, main @ 495a061)
+
+- `scripts/verify.sh` exists and is the six-gate PR gate (typecheck, lint, unit, integration,
+  build, Playwright) — the release gate **adds** an audit layer, it does not replace it.
+- No `.github/workflows/release.yml` exists yet; `ci.yml` runs on PRs + main with container
+  services (Postgres/MinIO/Mailpit) — the release job must be separate and the only deploy path.
+- Dependency status: ISS-105 (outbound payment intents) is **Done** (spec + PR #34, client
+  half, run 47086218425); GitHub #6 closure is pending (body sync + close — see the ISS-105
+  spec's closure plan). The env-contract validator therefore audits a payment path that is
+  code-complete; the live-provider hand-off remains credential-gated ops debt, exactly the
+  class this gate exists to catch at release time.
+- `docs/planning/VERIFICATION-DEBT.md`: the ISS-121 AC-2 row was paid off 2026-12-03 (local
+  real-DB re-seed evidence) — this gate no longer needs to absorb that debt, but the
+  "file must be empty before the final release gate" rule now applies to its remaining rows.
+- Secret surface to audit is current: `STRIPE_WEBHOOK_SECRET`, `CONEKTA_WEBHOOK_SECRET`
+  (ISS-120/122 fixed the env-var contract), `CRON_SECRET` (ISS-110 fail-closed), S3 dev
+  defaults (`commerce`/`commerce-dev`), Mailpit `localhost` SMTP, `DATABASE_URL` compose
+  default, `NEXT_PUBLIC_APP_URL`.
+
+## Acceptance Criteria (stable IDs)
+- [ ] **REL-AC-01**: `release-audit.sh` exits 1 when a BLOCK-severity env var is missing or
       a dev-default/localhost value is present in production config.
-- [ ] `release-audit.sh` exits 0 with warnings when only optional
+- [ ] **REL-AC-02**: `release-audit.sh` exits 0 with warnings when only optional
       integrations (LLM, analytics) are absent.
-- [ ] Security smoke fails on a seeded `console.log(process.env.*SECRET*)`.
-- [ ] Migration safety fails on an unapplied pending migration and on a
-      destructive op without an allowlist comment.
-- [ ] CI `release` job runs in `environment: production`, reads prod
+- [ ] **REL-AC-03**: Security smoke fails on a seeded `console.log(process.env.*SECRET*)`
+      (fixture-based negative test, not a manual grep).
+- [ ] **REL-AC-04**: Migration safety fails on an unapplied pending migration and on a
+      destructive op without an allowlist comment (both negative paths fixture-tested).
+- [ ] **REL-AC-05**: CI `release` job runs in `environment: production`, reads prod
       secrets, and is the sole deploy path. PRs still run only `verify.sh`.
-- [ ] `reports/release-audit.md` lists every check with block/warn status.
+- [ ] **REL-AC-06**: `reports/release-audit.md` lists every check with block/warn status
+      and is uploaded as a workflow artifact.
 
 ## Verification
 ~~~bash
@@ -113,3 +134,28 @@ npm run typecheck && npm run lint
 `docs/operations/OPERATIONS.md` (release gate usage, severity matrix),
 `docs/security/SECURITY.md` (env contract + log hygiene enforcement),
 `.github/workflows/` comment header, README verification section.
+
+## Test requirements
+
+- **Unit** (`tests/unit/release-audit-checks.test.ts`): env-contract severity matrix
+  (each BLOCK rule: missing/dev-default/localhost/valid), log-hygiene scanner against seeded
+  fixtures (positive + negative), migration-safety parser (pending journal entry, destructive
+  op with/without `// allow-destructive:` comment). Pure functions — no network, no secrets.
+- **Negative-path integration**: run each checker as a subprocess against fixture env/files
+  in a temp dir; assert exit codes (1 for block failures, 0 with warnings).
+
+## Required evidence (per EVIDENCE-STANDARD)
+
+- CI run of the new `release.yml` (or a manually dispatched job) with `reports/release-audit.md`
+  artifact attached.
+- Captured negative-path outputs: `env -u DATABASE_URL bash scripts/release-audit.sh` → exit 1
+  with the failing check named; seeded secret-log fixture → security smoke failure.
+- The severity matrix table in `OPERATIONS.md` matching the implemented rules exactly.
+
+## Completion checklist
+
+- [ ] Checkers A/B/C implemented + unit/negative tests green.
+- [ ] `release-audit.sh` orchestrator + report writer green on happy and negative paths.
+- [ ] `release.yml` in `environment: production`, sole deploy path; PR workflow untouched.
+- [ ] Docs + workflow comment headers updated (same commit).
+- [ ] Spec flipped to Done with the captured evidence; GitHub #20 synced + closed.
