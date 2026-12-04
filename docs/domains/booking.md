@@ -39,6 +39,13 @@ and honours duration/buffer.
   Confirming persists the Jitsi `voiceOnlyUrl` so later notifications carry the same links.
   Reminders are still dispatched by `jobs.ts` (cron).
 
+## Headless API (ADR-031)
+
+`GET /api/v1/booking/slots` and `POST /api/v1/booking/reserve` expose the same slot engine and
+15-minute pending hold. Reservation requires a Bearer/cookie session and uses the existing
+`reserveSlotForCheckout`; account cancellation/reschedule routes verify booking ownership before
+calling the state machine. No new booking tables or lifecycle rules were added.
+
 ## Scheduling requirement
 
 No in-process scheduler. An external cron must call `POST /api/jobs/process` with

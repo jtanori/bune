@@ -14,6 +14,8 @@ import { registerUser } from "@/modules/identity/service";
 import { catalogService } from "@/modules/catalog/service";
 import { POST as loginPOST } from "@/app/api/v1/auth/login/route";
 import { GET as cartGET, POST as cartPOST } from "@/app/api/v1/cart/route";
+import { GET as productsGET } from "@/app/api/v1/catalog/products/route";
+import { GET as productDetailGET } from "@/app/api/v1/catalog/products/[slug]/route";
 import { GET as slotsGET } from "@/app/api/v1/booking/slots/route";
 import { POST as reservePOST } from "@/app/api/v1/booking/reserve/route";
 import { POST as checkoutPOST } from "@/app/api/v1/checkout/route";
@@ -45,7 +47,7 @@ interface CartData {
   cartId: string;
   itemCount: number;
   subtotalInCents: number;
-  items: Array<{ id: string; productTitle: string }>;
+  items: Array<{ id: string; productTitle: string; selectedOptions: unknown[] }>;
 }
 
 interface CheckoutData {
@@ -143,6 +145,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
   let variantId: string;
   let bookingVariantId: string;
   let productTitle: string;
+  let productSlug: string;
   let cartId: string;
   let orderNumber: string;
 
@@ -179,9 +182,10 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     }
 
     productTitle = `Headless API Product ${unique}`;
+    productSlug = `headless-api-${unique}`;
     const product = await catalogService.createProduct({
       title: productTitle,
-      slug: `headless-api-${unique}`,
+      slug: productSlug,
       productType: "physical",
       attributes: { color: "black", material: "cotton" },
       variants: [
@@ -244,6 +248,35 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     expect(agentResponse.status).toBe(200);
     expect(agentResponse.headers.get("content-type")).toContain("text/markdown");
     expect(await agentResponse.text()).toContain("Option 1 — Public storefront only");
+
+    const listResponse = await productsGET(
+      request(
+        `/api/v1/catalog/products?q=headless&attributes=${encodeURIComponent(
+          JSON.stringify({ color: "black" })
+        )}`
+      ),
+      emptyContext
+    );
+    expect(listResponse.status, await listResponse.clone().text()).toBe(200);
+    const listed = (await listResponse.json()) as Envelope<
+      Array<{ slug: string; variants: Array<{ compareAtPriceInCents: number | null }> }>
+    >;
+    expect(listed.data.some((entry) => entry.slug === productSlug)).toBe(true);
+    expect(listed.data[0]?.variants[0]?.compareAtPriceInCents).toBe(3000);
+
+    const detailResponse = await productDetailGET(
+      request(`/api/v1/catalog/products/${productSlug}`),
+      { params: Promise.resolve({ slug: productSlug }) }
+    );
+    expect(detailResponse.status, await detailResponse.clone().text()).toBe(200);
+    const detail = (await detailResponse.json()) as Envelope<{
+      slug: string;
+      attributes: Record<string, string>;
+      variants: Array<{ compareAtPriceInCents: number | null; availableStock: number }>;
+    }>;
+    expect(detail.data.slug).toBe(productSlug);
+    expect(detail.data.attributes.color).toBe("black");
+    expect(detail.data.variants[0]?.availableStock).toBe(20);
   });
 
   it("completes browse → cart → reserve slot → checkout → order with Bearer + X-Cart-Id only", async () => {
@@ -263,6 +296,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     cartId = cart.data.cartId;
     expect(cartId).toBeTruthy();
     expect(cart.data.itemCount).toBe(2);
+    expect(Array.isArray(cart.data.items[0]?.selectedOptions)).toBe(true);
     expect(cartResponse.headers.get("x-cart-id")).toBe(cartId);
 
     const readCart = await cartGET(
@@ -273,6 +307,13 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     const readBody = (await readCart.json()) as Envelope<CartData>;
     expect(readBody.data.cartId).toBe(cartId);
     expect(readBody.data.items[0]?.productTitle).toBe(productTitle);
+
+    // A user-owned cart is not accessible by possession alone.
+    const anonymousCart = await cartGET(
+      request("/api/v1/cart", { cartId }),
+      emptyContext
+    );
+    expect(anonymousCart.status).toBe(404);
 
     const rangeStart = new Date();
     rangeStart.setUTCDate(rangeStart.getUTCDate() + 1);
@@ -366,6 +407,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     expect(order.data.status).toBe("pending_payment");
     expect(order.data.totalInCents).toBeGreaterThan(0);
     expect(order.data.items[0]?.productTitle).toBe(productTitle);
+    expect(Array.isArray(order.data.items[0]?.optionsSnapshot)).toBe(true);
 
     const ordersResponse = await accountOrdersGET(
       request("/api/v1/account/orders", { token: customerToken }),

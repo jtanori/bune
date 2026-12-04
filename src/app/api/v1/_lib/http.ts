@@ -31,6 +31,12 @@ export function json(data: unknown, init?: ResponseInit): NextResponse {
   return NextResponse.json(data, init);
 }
 
+const CHECKOUT_ERROR_MESSAGES: Record<CheckoutPaymentError["code"], string> = {
+  payment_not_configured: "Payment is not configured",
+  payment_failed: "Payment failed",
+  payment_pending: "Payment is pending confirmation",
+};
+
 export function errorResponse(
   status: number,
   code: string,
@@ -72,7 +78,7 @@ export function toErrorResponse(error: unknown): NextResponse {
   }
   if (error instanceof CheckoutPaymentError) {
     const status = error.code === "payment_pending" ? 409 : 402;
-    return errorResponse(status, error.code, error.messageKey);
+    return errorResponse(status, error.code, CHECKOUT_ERROR_MESSAGES[error.code]);
   }
   if (error instanceof PaymentProviderError) {
     return errorResponse(

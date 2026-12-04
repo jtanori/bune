@@ -42,11 +42,19 @@ export async function resolveCartId(
       throw new ApiError(400, "invalid_cart_id", "X-Cart-Id must be a UUID");
     }
     const [existing] = await db
-      .select({ id: carts.id })
+      .select({ id: carts.id, userId: carts.userId })
       .from(carts)
       .where(eq(carts.id, parsed.data))
       .limit(1);
-    if (existing) return existing.id;
+    if (existing) {
+      // At this point the caller is unauthenticated (authenticated calls return
+      // their own cart above), so a user-owned cart is never accessible by
+      // possession alone.
+      if (existing.userId) {
+        throw new ApiError(404, "cart_not_found", "No cart exists for the supplied X-Cart-Id");
+      }
+      return existing.id;
+    }
     if (!create) return null;
     throw new ApiError(404, "cart_not_found", "No cart exists for the supplied X-Cart-Id");
   }

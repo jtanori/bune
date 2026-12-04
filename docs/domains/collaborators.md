@@ -22,6 +22,14 @@ Collaborator queries return **operational fields only** and are scoped to assign
 No `subtotalInCents`, `totalInCents`, tax, or store revenue. This is documented in
 `collaborators/service.ts` and enforced by `tests/integration/collaborators.test.ts`.
 
+## Headless API (ADR-031)
+
+`/api/v1/admin/*` enforces the same capability matrix server-side
+(`requireApiUser()` + `requireCapability()`). Collaborator order list/detail responses are built
+from `getAssignedOrdersForCollaborator()` and contain no monetary keys (recursively asserted by
+`tests/integration/headless-api.test.ts`). Product, inventory, and session-reassignment endpoints
+require admin-only capabilities and return `403` for collaborators.
+
 ## Profile and availability
 
 `collaborator_profiles(display_name, bio, timezone, is_accepting_bookings)`;

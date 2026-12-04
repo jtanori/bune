@@ -5,7 +5,7 @@ import {
   updateProductForAdmin,
 } from "@/modules/api/admin-products";
 import { toProductDetail } from "@/modules/api/projections";
-import { ApiError, handleApi, json, parseJsonBody } from "../../../_lib/http";
+import { ApiError, handleApi, json, readJson } from "../../../_lib/http";
 import { requireApiUser, requireCapability } from "../../../_lib/auth";
 
 export const GET = handleApi<{ id: string }>(async (request, context) => {
@@ -25,7 +25,7 @@ export const PATCH = handleApi<{ id: string }>(async (request, context) => {
   requireCapability(user, "catalog:manage");
   const { id } = await context.params;
 
-  const updated = await updateProductForAdmin(id, await request.json());
+  const updated = await updateProductForAdmin(id, await readJson(request));
   if (!updated) {
     throw new ApiError(404, "product_not_found", `Product '${id}' not found`);
   }
