@@ -84,7 +84,10 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
             {t("placedOn")}: {order.createdAt.toLocaleString(locale)} · {t("customer")}: {customerEmail}
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-xs font-bold capitalize text-white">
+        <span
+          data-testid="order-status-badge"
+          className="inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-xs font-bold capitalize text-white"
+        >
           {order.status}
         </span>
       </div>
