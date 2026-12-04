@@ -12,6 +12,8 @@ import {
 import {
   CreateProductInput,
   CreateProductSchema,
+  UpdateProductInput,
+  UpdateProductSchema,
   type OptionDefinition,
   type ProductOptionType,
 } from "./types";
@@ -219,6 +221,141 @@ export class CatalogService {
               sortOrder: value.sortOrder,
             }))
           );
+        }
+      }
+
+      return product;
+    });
+  }
+
+  /**
+   * Admin product edit (ISS-117 DASH-P1-AC-03). Reconciles in one transaction:
+   * updates product scalars, updates-or-inserts variants by id (never deletes —
+   * deactivates via `isActive` so order/cart/booking references stay intact),
+   * and updates-or-inserts customization options + values by id. Throws on
+   * validation failure or a slug collision (the action maps these to a redirect).
+   */
+  async updateProduct(id: string, rawInput: UpdateProductInput) {
+    const input = UpdateProductSchema.parse(rawInput);
+
+    return db.transaction(async (tx) => {
+      const [product] = await tx
+        .update(products)
+        .set({
+          title: input.title,
+          slug: input.slug,
+          description: input.description ?? null,
+          productType: input.productType,
+          isArchived: input.isArchived,
+          attributes: input.attributes,
+          categoryId: input.categoryId ?? null,
+          updatedAt: new Date(),
+        })
+        .where(eq(products.id, id))
+        .returning();
+
+      if (!product) throw new Error("Product not found");
+
+      // --- Variants: update existing (by id) or insert new -----------------
+      const existingVariantIds = new Set<string>();
+      for (const variantInput of input.variants) {
+        if (variantInput.id) {
+          existingVariantIds.add(variantInput.id);
+          await tx
+            .update(productVariants)
+            .set({
+              name: variantInput.name,
+              sku: variantInput.sku,
+              priceInCents: variantInput.priceInCents,
+              currency: variantInput.currency,
+              compareAtPriceInCents: variantInput.compareAtPriceInCents ?? null,
+              weightGrams: variantInput.weightGrams ?? null,
+              dimensionsJson: variantInput.dimensionsJson ?? null,
+              isActive: variantInput.isActive,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(productVariants.id, variantInput.id),
+                eq(productVariants.productId, id),
+              ),
+            );
+        } else {
+          const [variant] = await tx
+            .insert(productVariants)
+            .values({
+              productId: id,
+              name: variantInput.name,
+              sku: variantInput.sku,
+              priceInCents: variantInput.priceInCents,
+              currency: variantInput.currency,
+              compareAtPriceInCents: variantInput.compareAtPriceInCents ?? null,
+              weightGrams: variantInput.weightGrams ?? null,
+              dimensionsJson: variantInput.dimensionsJson ?? null,
+              isActive: variantInput.isActive,
+              options: {},
+            })
+            .returning();
+          if (variant) {
+            await tx.insert(inventoryLevels).values({
+              variantId: variant.id,
+              totalStock: variantInput.initialStock,
+              reservedStock: 0,
+              availableStock: variantInput.initialStock,
+            });
+          }
+        }
+      }
+
+      // --- Options + values: update existing (by id) or insert new ---------
+      for (const optionInput of input.options) {
+        let optionId = optionInput.id;
+        if (optionId) {
+          await tx
+            .update(productOptions)
+            .set({
+              name: optionInput.name,
+              type: optionInput.type,
+              required: optionInput.required,
+              sortOrder: optionInput.sortOrder,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(eq(productOptions.id, optionId), eq(productOptions.productId, id)),
+            );
+        } else {
+          const [option] = await tx
+            .insert(productOptions)
+            .values({
+              productId: id,
+              name: optionInput.name,
+              type: optionInput.type,
+              required: optionInput.required,
+              sortOrder: optionInput.sortOrder,
+            })
+            .returning();
+          optionId = option?.id;
+        }
+
+        if (!optionId) continue;
+        for (const valueInput of optionInput.values) {
+          if (valueInput.id) {
+            await tx
+              .update(productOptionValues)
+              .set({
+                value: valueInput.value,
+                priceDeltaInCents: valueInput.priceDeltaInCents,
+                sortOrder: valueInput.sortOrder,
+              })
+              .where(eq(productOptionValues.id, valueInput.id));
+          } else {
+            await tx.insert(productOptionValues).values({
+              optionId,
+              value: valueInput.value,
+              priceDeltaInCents: valueInput.priceDeltaInCents,
+              sortOrder: valueInput.sortOrder,
+            });
+          }
         }
       }
 

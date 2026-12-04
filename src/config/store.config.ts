@@ -12,6 +12,14 @@ export interface StoreConfig {
     returnWindowDays: number;
     supportedPaymentBadges: string[];
   };
+  inventory: {
+    /**
+     * Available stock at or below this threshold triggers the low-stock
+     * highlight on the admin inventory/dashboard surfaces (ISS-117 DASH-P1-AC-04).
+     * Kept here (not hardcoded) so each merchant deploy can tune it.
+     */
+    lowStockThreshold: number;
+  };
   features: {
     enablePromoBar: boolean;
     enableSearch: boolean;
@@ -55,6 +63,9 @@ export const storeConfig: StoreConfig = {
     freeShippingThresholdInCents: 10000,
     returnWindowDays: 30,
     supportedPaymentBadges: ["Visa", "Mastercard", "Stripe", "Conekta", "OXXO"],
+  },
+  inventory: {
+    lowStockThreshold: 5,
   },
   features: {
     enablePromoBar: true,

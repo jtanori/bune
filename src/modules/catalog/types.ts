@@ -85,6 +85,89 @@ export const CreateProductSchema = z.object({
 
 export type CreateProductInput = z.input<typeof CreateProductSchema>;
 
+/** Known product types (the DB column is plain text; this guides the edit UI). */
+export const ProductTypeSchema = z.enum(["physical", "digital", "booking", "service"]);
+export type ProductType = z.infer<typeof ProductTypeSchema>;
+
+/**
+ * Admin product edit input (ISS-117 DASH-P1-AC-03). Reconciles child rows by
+ * id: a row with an `id` is updated, one without is inserted. Existing rows are
+ * never deleted — variants are deactivated via `isActive` instead (order_items
+ * / cart_items / bookings hold references), and options are left intact so
+ * in-flight carts keep resolving. Covers the ISS-113 sale/logistics fields and
+ * the ISS-115 customization options.
+ */
+export const UpdateProductSchema = z.object({
+  title: z.string().min(1).max(255),
+  slug: z.string().min(1).max(255).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
+  description: z.string().max(10000).optional().nullable(),
+  productType: ProductTypeSchema.default("physical"),
+  isArchived: z.boolean().default(false),
+  attributes: z.record(z.string()).default({}),
+  categoryId: z.string().uuid().nullable().optional(),
+  variants: z
+    .array(
+      z.object({
+        id: z.string().uuid().optional(),
+        name: z.string().min(1).max(255),
+        sku: z.string().min(1).max(100),
+        priceInCents: z.number().int().nonnegative(),
+        currency: z.enum(["USD", "MXN", "EUR", "CAD"]).default("USD"),
+        compareAtPriceInCents: z.number().int().nonnegative().nullable().optional(),
+        weightGrams: z.number().int().nonnegative().nullable().optional(),
+        dimensionsJson: z.record(z.number()).nullable().optional(),
+        isActive: z.boolean().default(true),
+        /** Only used when inserting a new variant (no id). */
+        initialStock: z.number().int().nonnegative().default(0),
+      }),
+    )
+    .min(1, "At least one variant is required"),
+  options: z
+    .array(
+      z
+        .object({
+          id: z.string().uuid().optional(),
+          name: z.string().min(1).max(255),
+          type: ProductOptionTypeSchema,
+          required: z.boolean().default(false),
+          sortOrder: z.number().int().default(0),
+          values: z
+            .array(
+              z.object({
+                id: z.string().uuid().optional(),
+                value: z.string().min(1).max(255),
+                priceDeltaInCents: z.number().int().default(0),
+                sortOrder: z.number().int().default(0),
+              }),
+            )
+            .default([]),
+        })
+        .superRefine((option, ctx) => {
+          if (option.type === "select" && option.values.length < 1) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Select options require at least one value",
+            });
+          }
+          if (option.type === "checkbox" && option.values.length !== 1) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Checkbox options require exactly one value",
+            });
+          }
+          if (option.type === "text" && option.values.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Text options cannot have values",
+            });
+          }
+        }),
+    )
+    .default([]),
+});
+
+export type UpdateProductInput = z.input<typeof UpdateProductSchema>;
+
 /**
  * Client-supplied selection for one option. Only references are accepted —
  * value labels and price deltas are always resolved server-side from
