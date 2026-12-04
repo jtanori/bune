@@ -64,6 +64,34 @@ if [ -f .env.local ]; then
   esac
 fi
 
+echo "== doctor: headless api =="
+if [ -f .env.local ]; then
+  CORS_ALLOWED="$(grep -E '^CORS_ALLOWED_ORIGINS=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
+  case "$CORS_ALLOWED" in
+    "") skip "CORS_ALLOWED_ORIGINS empty - no browser CORS headers (server-to-server only)" ;;
+    *"*"*) fail "CORS_ALLOWED_ORIGINS must not contain '*'" ;;
+    *)
+      if printf '%s' "$CORS_ALLOWED" | grep -qE '^https?://[^,[:space:]]+(,https?://[^,[:space:]]+)*$'; then
+        pass "CORS_ALLOWED_ORIGINS is an absolute-origin allowlist"
+      else
+        fail "CORS_ALLOWED_ORIGINS must be comma-separated absolute origins (no spaces/trailing slashes)"
+      fi ;;
+  esac
+
+  HEADLESS_ONLY="$(grep -E '^HEADLESS_STOREFRONT_ONLY=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
+  SPEC_PUBLIC="$(grep -E '^SPEC_PUBLIC_ENABLED=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
+  if [ "$HEADLESS_ONLY" = "true" ]; then
+    pass "HEADLESS_STOREFRONT_ONLY=true - admin/API/spec only (storefront 404s)"
+    if [ "$SPEC_PUBLIC" = "false" ]; then
+      pass "SPEC_PUBLIC_ENABLED=false - /spec requires an admin Bearer token"
+    else
+      skip "SPEC_PUBLIC_ENABLED is public - recommend setting false in production"
+    fi
+  else
+    pass "storefront + API mode (HEADLESS_STOREFRONT_ONLY is not true)"
+  fi
+fi
+
 echo "== doctor: connectivity =="
 if docker compose exec -T db pg_isready -U commerce -d commerce >/dev/null 2>&1; then
   pass "postgres accepting connections (container)"

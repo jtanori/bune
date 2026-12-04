@@ -1,4 +1,4 @@
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../infrastructure/db/client";
 import {
   categories,
@@ -39,17 +39,39 @@ export class CatalogService {
   async listProducts(options?: {
     categoryId?: string;
     includeArchived?: boolean;
+    /** Free-text match against title and slug (ISS-119 public/admin API). */
+    search?: string;
+    /** `physical` | `digital` | `booking` (ISS-119). */
+    productType?: string;
+    /** JSONB containment filter on public `products.attributes` (ISS-119). */
+    attributes?: Record<string, string>;
     limit?: number;
     offset?: number;
   }) {
     const isArchived = options?.includeArchived ? undefined : false;
+    const conditions: SQL[] = [];
+
+    if (isArchived !== undefined) {
+      conditions.push(eq(products.isArchived, isArchived));
+    }
+    if (options?.categoryId) {
+      conditions.push(eq(products.categoryId, options.categoryId));
+    }
+    if (options?.productType) {
+      conditions.push(eq(products.productType, options.productType));
+    }
+    if (options?.search) {
+      const term = `%${options.search.trim()}%`;
+      conditions.push(or(ilike(products.title, term), ilike(products.slug, term))!);
+    }
+    if (options?.attributes && Object.keys(options.attributes).length > 0) {
+      conditions.push(
+        sql`${products.attributes} @> ${JSON.stringify(options.attributes)}::jsonb`
+      );
+    }
 
     return db.query.products.findMany({
-      where: (p, { eq, and }) =>
-        and(
-          isArchived !== undefined ? eq(p.isArchived, isArchived) : undefined,
-          options?.categoryId ? eq(p.categoryId, options.categoryId) : undefined
-        ),
+      where: and(...conditions),
       with: {
         category: true,
         variants: {
@@ -155,6 +177,8 @@ export class CatalogService {
           slug: input.slug,
           description: input.description,
           categoryId: input.categoryId,
+          productType: input.productType,
+          attributes: input.attributes,
           metadata: input.metadata,
         })
         .returning();
@@ -171,6 +195,9 @@ export class CatalogService {
             priceInCents: variantInput.priceInCents,
             currency: variantInput.currency,
             options: variantInput.options,
+            compareAtPriceInCents: variantInput.compareAtPriceInCents ?? null,
+            weightGrams: variantInput.weightGrams ?? null,
+            dimensionsJson: variantInput.dimensionsJson ?? null,
           })
             .returning();
 

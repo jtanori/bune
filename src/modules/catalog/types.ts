@@ -15,6 +15,10 @@ export const CreateProductSchema = z.object({
   slug: z.string().min(1).max(255).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
   description: z.string().optional(),
   categoryId: z.string().uuid().optional(),
+  /** `physical` | `digital` | `booking` | `service` (ISS-113/117). */
+  productType: z.enum(["physical", "digital", "booking", "service"]).default("physical"),
+  /** Public, filterable product specs (ISS-113). */
+  attributes: z.record(z.string()).default({}),
   variants: z
     .array(
       z.object({
@@ -24,6 +28,9 @@ export const CreateProductSchema = z.object({
         currency: z.enum(["USD", "MXN", "EUR", "CAD"]).default("USD"),
         options: z.record(z.string()).default({}),
         initialStock: z.number().int().nonnegative().default(0),
+        compareAtPriceInCents: z.number().int().nonnegative().nullable().optional(),
+        weightGrams: z.number().int().nonnegative().nullable().optional(),
+        dimensionsJson: z.record(z.number()).nullable().optional(),
       })
     )
     .min(1, "At least one variant is required"),

@@ -1,0 +1,1117 @@
+/**
+ * Hand-written OpenAPI 3.1 contract for the headless API (ISS-119 / ADR-031).
+ *
+ * Deliberately dependency-free: the document is a plain TypeScript object, and
+ * `tests/unit/openapi-spec.test.ts` walks the route files under
+ * `src/app/api/v1` to prove every shipped route has a matching path entry. No
+ * external validator is required at runtime or in CI.
+ */
+
+type JsonObject = Record<string, unknown>;
+
+function jsonSchema(ref: string): JsonObject {
+  return { "application/json": { schema: { $ref: `#/components/schemas/${ref}` } } };
+}
+
+function jsonResponse(ref: string, description = "OK"): JsonObject {
+  return { description, content: jsonSchema(ref) };
+}
+
+function errorResponses(...statuses: Array<[string, string]>): JsonObject {
+  const responses: JsonObject = {};
+  for (const [status, description] of statuses) {
+    responses[status] = {
+      description,
+      content: jsonSchema("Error"),
+    };
+  }
+  return responses;
+}
+
+const bearerSecurity = [{ bearerAuth: [] }];
+const cookieOrBearerSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }];
+const cartHeader = {
+  name: "X-Cart-Id",
+  in: "header",
+  required: false,
+  description:
+    "Cart UUID returned by any cart response. Required for cross-origin clients that cannot use cookies.",
+  schema: { type: "string", format: "uuid" },
+};
+
+const pathParam = (name: string, description: string): JsonObject => ({
+  name,
+  in: "path",
+  required: true,
+  description,
+  schema: { type: "string" },
+});
+
+const authResponses = errorResponses(
+  ["401", "Missing or expired session"],
+  ["403", "Missing capability"],
+);
+
+export function buildOpenApiDocument(baseUrl: string): JsonObject {
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Commerce Starter Headless API",
+      version: "1.0.0",
+      description:
+        "Versioned JSON transport over the existing commerce services. Auth accepts a Bearer session token or the storefront cookie; carts accept an X-Cart-Id header, so external clients need no cookies.",
+    },
+    servers: [{ url: baseUrl }],
+    tags: [
+      { name: "Catalog", description: "Public product browsing" },
+      { name: "Cart", description: "Cookie-free cart operations" },
+      { name: "Booking", description: "Availability and 15-minute slot holds" },
+      { name: "Checkout", description: "Order creation and provider hand-off" },
+      { name: "Auth", description: "Registration, login (incl. TOTP MFA), logout" },
+      { name: "Account", description: "Customer orders, bookings, deliverables" },
+      {
+        name: "Admin",
+        description: "Admin/collaborator operations (revenue-opaque for collaborators)",
+      },
+      { name: "Content", description: "Contact form" },
+    ],
+    "x-deferred-endpoints": [],
+    paths: {
+      "/api/v1/catalog/products": {
+        get: {
+          tags: ["Catalog"],
+          summary: "List products",
+          security: [],
+          parameters: [
+            { name: "q", in: "query", schema: { type: "string" } },
+            { name: "category", in: "query", schema: { type: "string" } },
+            { name: "productType", in: "query", schema: { type: "string" } },
+            {
+              name: "attributes",
+              in: "query",
+              description: "JSON object used as a JSONB containment filter",
+              schema: { type: "string" },
+            },
+            { name: "limit", in: "query", schema: { type: "integer", maximum: 100 } },
+            { name: "offset", in: "query", schema: { type: "integer", minimum: 0 } },
+          ],
+          responses: { 200: jsonResponse("ProductList") },
+        },
+      },
+      "/api/v1/catalog/products/{slug}": {
+        get: {
+          tags: ["Catalog"],
+          summary: "Product detail",
+          security: [],
+          parameters: [pathParam("slug", "Product slug")],
+          responses: {
+            200: jsonResponse("ProductDetail"),
+            ...errorResponses(["404", "Product not found"]),
+          },
+        },
+      },
+      "/api/v1/cart": {
+        get: {
+          tags: ["Cart"],
+          summary: "Read the current cart",
+          security: cookieOrBearerSecurity,
+          parameters: [cartHeader],
+          responses: { 200: jsonResponse("CartEnvelope") },
+        },
+        post: {
+          tags: ["Cart"],
+          summary: "Add an item",
+          security: cookieOrBearerSecurity,
+          parameters: [cartHeader],
+          requestBody: { required: true, content: jsonSchema("AddCartItem") },
+          responses: {
+            200: jsonResponse("CartEnvelope"),
+            ...errorResponses(["400", "Validation error"], ["409", "Insufficient stock"]),
+          },
+        },
+        patch: {
+          tags: ["Cart"],
+          summary: "Update an item quantity",
+          security: cookieOrBearerSecurity,
+          parameters: [cartHeader],
+          requestBody: { required: true, content: jsonSchema("UpdateCartItem") },
+          responses: {
+            200: jsonResponse("CartEnvelope"),
+            ...errorResponses(["404", "Cart item not found"]),
+          },
+        },
+        delete: {
+          tags: ["Cart"],
+          summary: "Remove an item or clear the cart",
+          security: cookieOrBearerSecurity,
+          parameters: [cartHeader],
+          requestBody: { required: false, content: jsonSchema("RemoveCartItem") },
+          responses: { 200: jsonResponse("CartEnvelope") },
+        },
+      },
+      "/api/v1/booking/slots": {
+        get: {
+          tags: ["Booking"],
+          summary: "List available slots",
+          security: [],
+          parameters: [
+            {
+              name: "variantId",
+              in: "query",
+              required: true,
+              schema: { type: "string", format: "uuid" },
+            },
+            {
+              name: "start",
+              in: "query",
+              required: true,
+              schema: { type: "string", format: "date-time" },
+            },
+            {
+              name: "end",
+              in: "query",
+              required: true,
+              schema: { type: "string", format: "date-time" },
+            },
+            { name: "collaboratorId", in: "query", schema: { type: "string", format: "uuid" } },
+          ],
+          responses: { 200: jsonResponse("SlotList") },
+        },
+      },
+      "/api/v1/booking/reserve": {
+        post: {
+          tags: ["Booking"],
+          summary: "Reserve a 15-minute pending slot hold",
+          security: bearerSecurity,
+          requestBody: { required: true, content: jsonSchema("ReserveSlot") },
+          responses: { 201: jsonResponse("BookingEnvelope"), ...authResponses },
+        },
+      },
+      "/api/v1/checkout": {
+        post: {
+          tags: ["Checkout"],
+          summary: "Create an order and a provider session",
+          description:
+            "When the selected provider is unconfigured, the order is created as pending_payment and no outbound call is made (paymentStatus=not_configured).",
+          security: cookieOrBearerSecurity,
+          parameters: [cartHeader],
+          requestBody: { required: true, content: jsonSchema("CheckoutRequest") },
+          responses: {
+            200: jsonResponse("CheckoutResult"),
+            ...errorResponses(
+              ["400", "Missing cart/email"],
+              ["402", "Definitive payment failure"],
+              ["409", "Payment pending or stock conflict"],
+            ),
+          },
+        },
+      },
+      "/api/v1/contact": {
+        post: {
+          tags: ["Content"],
+          summary: "Send a contact message",
+          security: [],
+          requestBody: { required: true, content: jsonSchema("ContactMessage") },
+          responses: { 202: jsonResponse("Accepted") },
+        },
+      },
+      "/api/v1/newsletter": {
+        post: {
+          tags: ["Content"],
+          summary: "Subscribe to the newsletter",
+          description:
+            "Case-insensitive duplicate protection; a repeat signup returns 200 with status=duplicate. The honeypot field is dropped silently.",
+          security: [],
+          requestBody: { required: true, content: jsonSchema("NewsletterRequest") },
+          responses: {
+            201: jsonResponse("NewsletterResult", "Subscribed"),
+            200: jsonResponse("NewsletterResult", "Duplicate subscription"),
+            ...errorResponses(["400", "Invalid email"], ["503", "Newsletter unavailable"]),
+          },
+        },
+      },
+      "/api/v1/auth/register": {
+        post: {
+          tags: ["Auth"],
+          summary: "Register a customer account",
+          security: [],
+          requestBody: { required: true, content: jsonSchema("RegisterRequest") },
+          responses: {
+            201: jsonResponse("AuthSession"),
+            ...errorResponses(["409", "Email already registered"]),
+          },
+        },
+      },
+      "/api/v1/auth/login": {
+        post: {
+          tags: ["Auth"],
+          summary: "Log in (password + optional TOTP)",
+          security: [],
+          requestBody: { required: true, content: jsonSchema("LoginRequest") },
+          responses: {
+            200: jsonResponse("AuthSession"),
+            ...errorResponses(["401", "Invalid credentials or TOTP"]),
+          },
+        },
+      },
+      "/api/v1/auth/logout": {
+        post: {
+          tags: ["Auth"],
+          summary: "Invalidate the current session",
+          security: cookieOrBearerSecurity,
+          responses: { 200: jsonResponse("Ok") },
+        },
+      },
+      "/api/v1/auth/me": {
+        get: {
+          tags: ["Auth"],
+          summary: "Current user",
+          security: cookieOrBearerSecurity,
+          responses: { 200: jsonResponse("UserEnvelope"), ...authResponses },
+        },
+      },
+      "/api/v1/account/orders": {
+        get: {
+          tags: ["Account"],
+          summary: "List the customer's orders",
+          security: bearerSecurity,
+          responses: { 200: jsonResponse("OrderSummaryList"), ...authResponses },
+        },
+      },
+      "/api/v1/account/orders/{orderNumber}": {
+        get: {
+          tags: ["Account"],
+          summary: "Customer order detail",
+          security: bearerSecurity,
+          parameters: [pathParam("orderNumber", "Order number")],
+          responses: {
+            200: jsonResponse("OrderDetailEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Order not found"]),
+          },
+        },
+      },
+      "/api/v1/account/bookings": {
+        get: {
+          tags: ["Account"],
+          summary: "List the customer's bookings",
+          security: bearerSecurity,
+          responses: { 200: jsonResponse("BookingList"), ...authResponses },
+        },
+      },
+      "/api/v1/account/bookings/{bookingNumber}/cancel": {
+        post: {
+          tags: ["Account"],
+          summary: "Cancel a booking",
+          security: bearerSecurity,
+          parameters: [pathParam("bookingNumber", "Booking number")],
+          requestBody: { required: false, content: jsonSchema("CancelBookingRequest") },
+          responses: {
+            200: jsonResponse("BookingEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Booking not found"]),
+          },
+        },
+      },
+      "/api/v1/account/bookings/{bookingNumber}/reschedule": {
+        post: {
+          tags: ["Account"],
+          summary: "Reschedule a booking",
+          security: bearerSecurity,
+          parameters: [pathParam("bookingNumber", "Booking number")],
+          requestBody: { required: true, content: jsonSchema("RescheduleBookingRequest") },
+          responses: {
+            200: jsonResponse("BookingEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Booking not found"]),
+          },
+        },
+      },
+      "/api/v1/account/deliverables/{id}/download": {
+        get: {
+          tags: ["Account"],
+          summary: "Presigned deliverable download URL",
+          security: bearerSecurity,
+          parameters: [pathParam("id", "Deliverable id")],
+          responses: {
+            200: jsonResponse("DownloadUrlEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Deliverable not found"]),
+          },
+        },
+      },
+      "/api/v1/admin/orders": {
+        get: {
+          tags: ["Admin"],
+          summary: "List orders (admin: all; collaborator: assigned only, no money)",
+          security: bearerSecurity,
+          parameters: [
+            { name: "search", in: "query", schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+            { name: "offset", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { 200: jsonResponse("OrderSummaryList"), ...authResponses },
+        },
+      },
+      "/api/v1/admin/orders/{orderNumber}": {
+        get: {
+          tags: ["Admin"],
+          summary: "Order detail (collaborator projection omits money)",
+          security: bearerSecurity,
+          parameters: [pathParam("orderNumber", "Order number")],
+          responses: {
+            200: jsonResponse("OrderDetailEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Order not found"]),
+          },
+        },
+      },
+      "/api/v1/admin/orders/{orderNumber}/fulfill": {
+        post: {
+          tags: ["Admin"],
+          summary: "Mark an order fulfilled",
+          security: bearerSecurity,
+          parameters: [pathParam("orderNumber", "Order number")],
+          responses: { 200: jsonResponse("OrderSummaryEnvelope"), ...authResponses },
+        },
+      },
+      "/api/v1/admin/orders/{orderNumber}/cancel": {
+        post: {
+          tags: ["Admin"],
+          summary: "Cancel an order",
+          security: bearerSecurity,
+          parameters: [pathParam("orderNumber", "Order number")],
+          responses: { 200: jsonResponse("OrderSummaryEnvelope"), ...authResponses },
+        },
+      },
+      "/api/v1/admin/products": {
+        get: {
+          tags: ["Admin"],
+          summary: "List products (including archived when requested)",
+          security: bearerSecurity,
+          parameters: [
+            { name: "search", in: "query", schema: { type: "string" } },
+            { name: "productType", in: "query", schema: { type: "string" } },
+            { name: "includeArchived", in: "query", schema: { type: "boolean" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+            { name: "offset", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { 200: jsonResponse("ProductList"), ...authResponses },
+        },
+        post: {
+          tags: ["Admin"],
+          summary: "Create a product",
+          security: bearerSecurity,
+          requestBody: { required: true, content: jsonSchema("CreateProductRequest") },
+          responses: { 201: jsonResponse("ProductEnvelope"), ...authResponses },
+        },
+      },
+      "/api/v1/admin/products/{id}": {
+        get: {
+          tags: ["Admin"],
+          summary: "Product detail",
+          security: bearerSecurity,
+          parameters: [pathParam("id", "Product id")],
+          responses: {
+            200: jsonResponse("ProductDetailEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Product not found"]),
+          },
+        },
+        patch: {
+          tags: ["Admin"],
+          summary: "Update product fields/variants",
+          security: bearerSecurity,
+          parameters: [pathParam("id", "Product id")],
+          requestBody: { required: true, content: jsonSchema("UpdateProductRequest") },
+          responses: {
+            200: jsonResponse("ProductDetailEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Product not found"]),
+          },
+        },
+        delete: {
+          tags: ["Admin"],
+          summary: "Archive a product (soft delete)",
+          security: bearerSecurity,
+          parameters: [pathParam("id", "Product id")],
+          responses: {
+            200: jsonResponse("ArchivedEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Product not found"]),
+          },
+        },
+      },
+      "/api/v1/admin/products/{id}/prompts": {
+        post: {
+          tags: ["Admin"],
+          summary: "Generate deterministic marketing prompt drafts",
+          description:
+            "Admin-only, no persistence, no LLM call. Returns the five ISS-116 drafts for the product in the requested locale.",
+          security: bearerSecurity,
+          parameters: [
+            pathParam("id", "Product id"),
+            {
+              name: "locale",
+              in: "query",
+              schema: { type: "string", enum: ["en", "es-MX"] },
+            },
+          ],
+          responses: {
+            200: jsonResponse("PromptDraftList"),
+            ...authResponses,
+            ...errorResponses(["404", "Product not found"]),
+          },
+        },
+      },
+      "/api/v1/admin/inventory/{variantId}/adjust": {
+        post: {
+          tags: ["Admin"],
+          summary: "Adjust variant stock",
+          security: bearerSecurity,
+          parameters: [pathParam("variantId", "Variant id")],
+          requestBody: { required: true, content: jsonSchema("InventoryAdjustment") },
+          responses: {
+            200: jsonResponse("InventoryEnvelope"),
+            ...authResponses,
+            ...errorResponses(["404", "Inventory not found"]),
+          },
+        },
+      },
+      "/api/v1/admin/sessions": {
+        get: {
+          tags: ["Admin"],
+          summary: "List booking sessions (collaborator: own only)",
+          security: bearerSecurity,
+          parameters: [
+            { name: "status", in: "query", schema: { type: "string" } },
+            { name: "collaboratorId", in: "query", schema: { type: "string", format: "uuid" } },
+            { name: "from", in: "query", schema: { type: "string", format: "date-time" } },
+            { name: "to", in: "query", schema: { type: "string", format: "date-time" } },
+          ],
+          responses: { 200: jsonResponse("SessionList"), ...authResponses },
+        },
+      },
+      "/api/v1/admin/sessions/{bookingNumber}": {
+        get: {
+          tags: ["Admin"],
+          summary: "Session detail",
+          security: bearerSecurity,
+          parameters: [pathParam("bookingNumber", "Booking number")],
+          responses: { 200: jsonResponse("SessionEnvelope"), ...authResponses },
+        },
+        patch: {
+          tags: ["Admin"],
+          summary: "Update session status/notes",
+          security: bearerSecurity,
+          parameters: [pathParam("bookingNumber", "Booking number")],
+          requestBody: { required: true, content: jsonSchema("SessionUpdate") },
+          responses: { 200: jsonResponse("SessionEnvelope"), ...authResponses },
+        },
+      },
+      "/api/v1/admin/sessions/{bookingNumber}/reassign": {
+        post: {
+          tags: ["Admin"],
+          summary: "Reassign a session to another collaborator",
+          security: bearerSecurity,
+          parameters: [pathParam("bookingNumber", "Booking number")],
+          requestBody: { required: true, content: jsonSchema("SessionReassign") },
+          responses: { 200: jsonResponse("SessionEnvelope"), ...authResponses },
+        },
+      },
+    },
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          description: "Opaque `sessions.token` value returned by /auth/login or /auth/register.",
+        },
+        cookieAuth: {
+          type: "apiKey",
+          in: "cookie",
+          name: "commerce_session_user",
+          description: "Existing storefront session cookie (optional when using Bearer).",
+        },
+      },
+      schemas: {
+        Error: {
+          type: "object",
+          required: ["error"],
+          properties: {
+            error: {
+              type: "object",
+              required: ["code", "message"],
+              properties: {
+                code: { type: "string", examples: ["validation_error", "forbidden", "not_found"] },
+                message: { type: "string" },
+                details: {},
+              },
+            },
+          },
+        },
+        Ok: {
+          type: "object",
+          properties: { data: { type: "object", properties: { ok: { type: "boolean" } } } },
+        },
+        Accepted: {
+          type: "object",
+          properties: { data: { type: "object", properties: { accepted: { type: "boolean" } } } },
+        },
+        User: {
+          type: "object",
+          required: ["id", "email", "role"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            email: { type: "string", format: "email" },
+            role: { type: "string", enum: ["customer", "collaborator", "admin"] },
+          },
+        },
+        AuthSession: {
+          type: "object",
+          required: ["data"],
+          properties: {
+            data: {
+              type: "object",
+              required: ["token", "expiresAt", "user"],
+              properties: {
+                token: { type: "string" },
+                expiresAt: { type: "string", format: "date-time" },
+                user: { $ref: "#/components/schemas/User" },
+              },
+            },
+          },
+        },
+        UserEnvelope: {
+          type: "object",
+          properties: {
+            data: { type: "object", properties: { user: { $ref: "#/components/schemas/User" } } },
+          },
+        },
+        RegisterRequest: {
+          type: "object",
+          required: ["email", "password"],
+          properties: {
+            email: { type: "string", format: "email" },
+            password: { type: "string", minLength: 8 },
+          },
+        },
+        LoginRequest: {
+          type: "object",
+          required: ["email", "password"],
+          properties: {
+            email: { type: "string", format: "email" },
+            password: { type: "string" },
+            totpCode: { type: "string", description: "Required when the account has MFA enabled" },
+          },
+        },
+        ProductVariant: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            name: { type: "string" },
+            sku: { type: "string" },
+            priceInCents: { type: "integer" },
+            compareAtPriceInCents: {
+              type: ["integer", "null"],
+              description: "Display-only was-price; never charged",
+            },
+            currency: { type: "string" },
+            options: { type: "object", additionalProperties: { type: "string" } },
+            isActive: { type: "boolean" },
+            weightGrams: { type: ["integer", "null"] },
+            dimensionsJson: { type: ["object", "null"] },
+            availableStock: { type: "integer" },
+            totalStock: { type: "integer" },
+            reservedStock: { type: "integer" },
+          },
+        },
+        ProductSummary: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            slug: { type: "string" },
+            title: { type: "string" },
+            description: { type: ["string", "null"] },
+            productType: { type: "string" },
+            attributes: { type: "object", additionalProperties: { type: "string" } },
+            category: { type: ["object", "null"] },
+            images: { type: "array", items: { type: "object" } },
+            variants: { type: "array", items: { $ref: "#/components/schemas/ProductVariant" } },
+          },
+        },
+        ProductDetail: {
+          allOf: [
+            { $ref: "#/components/schemas/ProductSummary" },
+            {
+              type: "object",
+              properties: {
+                options: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string", format: "uuid" },
+                      name: { type: "string" },
+                      type: { type: "string", enum: ["select", "text", "checkbox"] },
+                      required: { type: "boolean" },
+                      sortOrder: { type: "integer" },
+                      values: { type: "array", items: { type: "object" } },
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+        ProductList: {
+          type: "object",
+          properties: {
+            data: { type: "array", items: { $ref: "#/components/schemas/ProductSummary" } },
+            meta: { type: "object" },
+          },
+        },
+        ProductEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/ProductSummary" } },
+        },
+        ProductDetailEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/ProductDetail" } },
+        },
+        SelectedOptions: {
+          type: "object",
+          additionalProperties: {
+            oneOf: [
+              {
+                type: "object",
+                required: ["valueId"],
+                properties: { valueId: { type: "string", format: "uuid" } },
+              },
+              { type: "object", required: ["text"], properties: { text: { type: "string" } } },
+            ],
+          },
+          description:
+            "Option-id keyed selections; labels and price deltas are resolved server-side.",
+        },
+        AddCartItem: {
+          type: "object",
+          required: ["variantId"],
+          properties: {
+            variantId: { type: "string", format: "uuid" },
+            quantity: { type: "integer", minimum: 1, default: 1 },
+            selectedOptions: { $ref: "#/components/schemas/SelectedOptions" },
+          },
+        },
+        UpdateCartItem: {
+          type: "object",
+          required: ["itemId", "quantity"],
+          properties: {
+            itemId: { type: "string", format: "uuid" },
+            quantity: { type: "integer", minimum: 0 },
+          },
+        },
+        RemoveCartItem: {
+          type: "object",
+          properties: {
+            itemId: { type: "string", format: "uuid" },
+            clear: { type: "boolean" },
+          },
+        },
+        CartItem: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            variantId: { type: "string", format: "uuid" },
+            quantity: { type: "integer" },
+            productTitle: { type: "string" },
+            variantName: { type: "string" },
+            sku: { type: "string" },
+            unitPriceInCents: { type: "integer" },
+            optionsDeltaInCents: { type: "integer" },
+            totalPriceInCents: { type: "integer" },
+            currency: { type: "string" },
+            availableStock: { type: "integer" },
+            selectedOptions: { type: "array", items: { type: "object" } },
+          },
+        },
+        Cart: {
+          type: "object",
+          required: ["cartId", "itemCount", "subtotalInCents", "items"],
+          properties: {
+            cartId: { type: "string", format: "uuid" },
+            userId: { type: ["string", "null"], format: "uuid" },
+            currency: { type: "string" },
+            itemCount: { type: "integer" },
+            subtotalInCents: { type: "integer" },
+            items: { type: "array", items: { $ref: "#/components/schemas/CartItem" } },
+          },
+        },
+        CartEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/Cart" } },
+        },
+        Address: {
+          type: "object",
+          required: ["fullName", "line1", "city", "state", "postalCode", "country"],
+          properties: {
+            fullName: { type: "string" },
+            line1: { type: "string" },
+            line2: { type: "string" },
+            city: { type: "string" },
+            state: { type: "string" },
+            postalCode: { type: "string" },
+            country: { type: "string", minLength: 2, maxLength: 2 },
+          },
+        },
+        CheckoutRequest: {
+          type: "object",
+          required: ["shippingAddress"],
+          properties: {
+            guestEmail: {
+              type: "string",
+              format: "email",
+              description: "Required when unauthenticated",
+            },
+            shippingAddress: { $ref: "#/components/schemas/Address" },
+            billingAddress: { $ref: "#/components/schemas/Address" },
+            shippingInCents: { type: "integer", minimum: 0, default: 0 },
+            taxRateBps: { type: "integer", minimum: 0, default: 0 },
+            paymentProvider: { type: "string", enum: ["stripe", "conekta"] },
+            locale: { type: "string", default: "en" },
+          },
+        },
+        CheckoutResult: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              required: ["orderNumber", "paymentStatus", "provider"],
+              properties: {
+                orderNumber: { type: "string" },
+                redirectUrl: {
+                  type: ["string", "null"],
+                  description: "Provider-hosted checkout URL when a session exists",
+                },
+                paymentStatus: {
+                  type: "string",
+                  enum: ["session_created", "not_configured", "already_settled"],
+                },
+                provider: { type: "string", enum: ["stripe", "conekta"] },
+                order: { $ref: "#/components/schemas/OrderSummary" },
+              },
+            },
+          },
+        },
+        OrderSummary: {
+          type: "object",
+          properties: {
+            orderNumber: { type: "string" },
+            status: { type: "string" },
+            currency: { type: "string" },
+            customerEmail: { type: ["string", "null"] },
+            assignedToUserId: { type: ["string", "null"] },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+            subtotalInCents: { type: "integer" },
+            taxInCents: { type: "integer" },
+            shippingInCents: { type: "integer" },
+            totalInCents: { type: "integer" },
+          },
+        },
+        OrderSummaryEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/OrderSummary" } },
+        },
+        OrderSummaryList: {
+          type: "object",
+          properties: {
+            data: { type: "array", items: { $ref: "#/components/schemas/OrderSummary" } },
+            meta: { type: "object" },
+          },
+        },
+        OrderItem: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            productTitle: { type: "string" },
+            variantName: { type: "string" },
+            sku: { type: "string" },
+            quantity: { type: "integer" },
+            optionsSnapshot: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  optionId: { type: "string" },
+                  optionName: { type: "string" },
+                  valueType: { type: "string" },
+                  valueLabel: { type: "string" },
+                  text: { type: "string" },
+                  priceDeltaInCents: { type: "integer" },
+                },
+              },
+            },
+            unitPriceInCents: { type: "integer" },
+            totalPriceInCents: { type: "integer" },
+          },
+        },
+        OrderDetail: {
+          allOf: [
+            { $ref: "#/components/schemas/OrderSummary" },
+            {
+              type: "object",
+              properties: {
+                items: { type: "array", items: { $ref: "#/components/schemas/OrderItem" } },
+                addresses: { type: "array", items: { $ref: "#/components/schemas/Address" } },
+                payments: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      provider: { type: "string" },
+                      status: { type: "string" },
+                      currency: { type: "string" },
+                      createdAt: { type: "string", format: "date-time" },
+                      amountInCents: { type: "integer" },
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
+        OrderDetailEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/OrderDetail" } },
+        },
+        Slot: {
+          type: "object",
+          properties: {
+            start: { type: "string", format: "date-time" },
+            end: { type: "string", format: "date-time" },
+            availableCollaboratorIds: { type: "array", items: { type: "string", format: "uuid" } },
+          },
+        },
+        SlotList: {
+          type: "object",
+          properties: { data: { type: "array", items: { $ref: "#/components/schemas/Slot" } } },
+        },
+        ReserveSlot: {
+          type: "object",
+          required: ["variantId", "scheduledStartAt", "scheduledEndAt"],
+          properties: {
+            variantId: { type: "string", format: "uuid" },
+            scheduledStartAt: { type: "string", format: "date-time" },
+            scheduledEndAt: { type: "string", format: "date-time" },
+            collaboratorId: { type: "string", format: "uuid" },
+          },
+        },
+        Booking: {
+          type: "object",
+          properties: {
+            bookingNumber: { type: "string" },
+            status: { type: "string" },
+            scheduledStartAt: { type: "string", format: "date-time" },
+            scheduledEndAt: { type: "string", format: "date-time" },
+            durationMinutes: { type: "integer" },
+            meetingProvider: { type: "string" },
+            meetingUrl: { type: ["string", "null"] },
+            voiceOnlyUrl: { type: ["string", "null"] },
+            customerNotes: { type: ["string", "null"] },
+            collaboratorNotes: { type: ["string", "null"] },
+            cancelledBy: { type: ["string", "null"] },
+            cancelReason: { type: ["string", "null"] },
+          },
+        },
+        BookingEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/Booking" } },
+        },
+        BookingList: {
+          type: "object",
+          properties: { data: { type: "array", items: { $ref: "#/components/schemas/Booking" } } },
+        },
+        CancelBookingRequest: {
+          type: "object",
+          properties: { reason: { type: "string" } },
+        },
+        RescheduleBookingRequest: {
+          type: "object",
+          required: ["scheduledStartAt", "scheduledEndAt"],
+          properties: {
+            scheduledStartAt: { type: "string", format: "date-time" },
+            scheduledEndAt: { type: "string", format: "date-time" },
+          },
+        },
+        Session: {
+          allOf: [
+            { $ref: "#/components/schemas/Booking" },
+            {
+              type: "object",
+              properties: {
+                id: { type: "string", format: "uuid" },
+                userId: { type: ["string", "null"] },
+                collaboratorId: { type: "string", format: "uuid" },
+                variantId: { type: ["string", "null"] },
+                orderId: { type: ["string", "null"] },
+                customerEmail: { type: ["string", "null"] },
+                customerName: { type: ["string", "null"] },
+              },
+            },
+          ],
+        },
+        SessionEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/Session" } },
+        },
+        SessionList: {
+          type: "object",
+          properties: { data: { type: "array", items: { $ref: "#/components/schemas/Session" } } },
+        },
+        SessionUpdate: {
+          type: "object",
+          required: ["status"],
+          properties: {
+            status: {
+              type: "string",
+              enum: ["pending", "confirmed", "completed", "cancelled", "no_show"],
+            },
+            collaboratorNotes: { type: "string" },
+          },
+        },
+        SessionReassign: {
+          type: "object",
+          required: ["collaboratorId"],
+          properties: { collaboratorId: { type: "string", format: "uuid" } },
+        },
+        InventoryAdjustment: {
+          type: "object",
+          required: ["adjustment"],
+          properties: { adjustment: { type: "integer" } },
+        },
+        InventoryEnvelope: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                variantId: { type: "string", format: "uuid" },
+                totalStock: { type: "integer" },
+                reservedStock: { type: "integer" },
+                availableStock: { type: "integer" },
+              },
+            },
+          },
+        },
+        CreateProductRequest: {
+          type: "object",
+          required: ["title", "slug", "variants"],
+          properties: {
+            title: { type: "string" },
+            slug: { type: "string" },
+            description: { type: "string" },
+            categoryId: { type: "string", format: "uuid" },
+            productType: { type: "string", enum: ["physical", "digital", "booking"] },
+            attributes: { type: "object", additionalProperties: { type: "string" } },
+            variants: { type: "array", items: { type: "object" } },
+            images: { type: "array", items: { type: "object" } },
+            options: { type: "array", items: { type: "object" } },
+            metadata: { type: "object" },
+          },
+        },
+        UpdateProductRequest: {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            slug: { type: "string" },
+            description: { type: ["string", "null"] },
+            categoryId: { type: ["string", "null"], format: "uuid" },
+            productType: { type: "string", enum: ["physical", "digital", "booking"] },
+            attributes: { type: "object", additionalProperties: { type: "string" } },
+            isArchived: { type: "boolean" },
+            variants: { type: "array", items: { type: "object" } },
+          },
+        },
+        ArchivedEnvelope: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: { id: { type: "string", format: "uuid" }, archived: { type: "boolean" } },
+            },
+          },
+        },
+        PromptDraft: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            title: { type: "string" },
+            prompt: { type: "string" },
+            copyHint: { type: "string" },
+          },
+        },
+        PromptDraftList: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                productId: { type: "string", format: "uuid" },
+                locale: { type: "string", enum: ["en", "es-MX"] },
+                drafts: { type: "array", items: { $ref: "#/components/schemas/PromptDraft" } },
+              },
+            },
+          },
+        },
+        ContactMessage: {
+          type: "object",
+          required: ["name", "email", "message"],
+          properties: {
+            name: { type: "string" },
+            email: { type: "string", format: "email" },
+            subject: { type: "string" },
+            orderNumber: { type: "string" },
+            message: { type: "string" },
+          },
+        },
+        NewsletterRequest: {
+          type: "object",
+          required: ["email"],
+          properties: {
+            email: { type: "string", format: "email" },
+            source: { type: "string", description: "Optional acquisition source, e.g. footer" },
+            website: {
+              type: "string",
+              description: "Honeypot; any non-empty value is dropped silently",
+            },
+          },
+        },
+        NewsletterResult: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                status: { type: "string", enum: ["subscribed", "duplicate"] },
+              },
+            },
+          },
+        },
+        DownloadUrlEnvelope: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                url: { type: "string", format: "uri" },
+                expiresInSeconds: { type: "integer" },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}

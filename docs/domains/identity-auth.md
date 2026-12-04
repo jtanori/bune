@@ -20,8 +20,10 @@ Registration, credential login, session cookie issuance/validation, MFA settings
 
 ## Sessions
 
-- Cookie `commerce_session_user` (`SESSION_COOKIE_NAME`): JSON `{id, email, role}`, `httpOnly`, `sameSite=lax`, 7-day expiry.
-- `getCurrentUser()` re-reads the user from PostgreSQL and rejects inactive/missing users.
+- Cookie `commerce_session_user` (`SESSION_COOKIE_NAME`): opaque DB-backed token (no identity
+  fields), `httpOnly`, `sameSite=lax`, 30-day expiry (`Secure` in production).
+- `getCurrentUser()` resolves the token through `sessions` + `users` and rejects inactive/missing
+  users and expired rows.
 - Known risk: the admin layout reads the role from the cookie payload. A forged cookie cannot pass
   `getCurrentUser`, but it can satisfy the layout's local JSON parse. Follow-up: sign the cookie or validate
   via `getCurrentUser` in the layout.
@@ -49,3 +51,12 @@ and store only that token in the `commerce_session_user` cookie. `getCurrentUser
 resolves the token through `sessions` + `users`, enforcing expiry and `is_active`.
 Forged legacy JSON cookies no longer authenticate. `logoutAction` invalidates the row
 before clearing the cookie.
+
+### Headless API (ADR-031)
+
+`/api/v1/auth/register|login|logout|me` issue and validate the **same** `sessions` rows. API
+routes check `Authorization: Bearer <token>` first and fall back to the cookie, then resolve via
+`getUserForSessionToken()` (expiry + active user). `login` supports `totpCode` and returns
+`{ token, expiresAt, user }`; `logout` deletes the token and clears the cookie. `COOKIE_DOMAIN`
+is honored when setting the cookie for multi-subdomain deployments. No parallel auth system is
+introduced.

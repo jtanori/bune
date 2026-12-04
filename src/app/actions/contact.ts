@@ -1,7 +1,6 @@
 "use server";
 
-import { emailService } from "@/modules/email/service";
-import { storeConfig } from "@/config/store.config";
+import { submitContactMessage } from "@/modules/contact/service";
 
 export async function submitContactFormAction(formData: FormData): Promise<{ success: boolean }> {
   const name = String(formData.get("name") || "").trim();
@@ -15,15 +14,14 @@ export async function submitContactFormAction(formData: FormData): Promise<{ suc
   }
 
   try {
-    const escapeHtml = (value: string) =>
-      value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-    await emailService.send({
-      to: storeConfig.brand.email,
-      from: `"${name}" <${email}>`,
-      subject: `[Contact] ${subject}${orderNumber ? ` (${orderNumber})` : ""}`,
-      text: `Name: ${name}\nEmail: ${email}\nOrder: ${orderNumber || "N/A"}\n\n${message}`,
-      html: `<p><strong>Name:</strong> ${escapeHtml(name)}</p><p><strong>Email:</strong> ${escapeHtml(email)}</p><p><strong>Order:</strong> ${escapeHtml(orderNumber || "N/A")}</p><p>${escapeHtml(message).replace(/\n/g, "<br/>")}</p>`,
+    // Shared with POST /api/v1/contact. Delivery stays best-effort: a paused
+    // mail container must not block the storefront form.
+    await submitContactMessage({
+      name,
+      email,
+      subject: subject || undefined,
+      orderNumber: orderNumber || undefined,
+      message,
     });
   } catch {
     // Graceful fallback if the mail container is paused

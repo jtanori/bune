@@ -2,11 +2,11 @@
 
 ## Local services (docker-compose.yml)
 
-| Service | Host port | Notes |
-|---|---|---|
-| PostgreSQL 16 | 5433 | db `commerce`, user/password `commerce` |
-| MinIO API / Console | 9002 / 9003 | credentials `commerce` / `commerce-dev` |
-| Mailpit SMTP / UI | 1026 / 8026 | captures all local mail; HTTP API `/api/v1/send` |
+| Service             | Host port   | Notes                                            |
+| ------------------- | ----------- | ------------------------------------------------ |
+| PostgreSQL 16       | 5433        | db `commerce`, user/password `commerce`          |
+| MinIO API / Console | 9002 / 9003 | credentials `commerce` / `commerce-dev`          |
+| Mailpit SMTP / UI   | 1026 / 8026 | captures all local mail; HTTP API `/api/v1/send` |
 
 Ports are remapped deliberately; update compose, `.env.example`, `.env.local` and `scripts/doctor.sh` together.
 
@@ -30,6 +30,7 @@ CI runs both. `scripts/seed.ts --clean` truncates domain data first (destructive
 ## Background jobs
 
 `POST /api/jobs/process` (auth: `Bearer $CRON_SECRET`, production fails closed when unset) does:
+
 1. cancel `pending` bookings older than 15 minutes,
 2. send 24h/1h booking reminders (idempotent stamps),
 3. drain registered worker queues (currently `deliverables`).
@@ -42,6 +43,38 @@ A 5-minute cadence releases slots within ~20 minutes instead of 15.
 `bash scripts/verify.sh` runs 6 gates: typecheck, lint, unit, integration (live Postgres/MinIO/Mailpit),
 production build, Playwright E2E. Reports go to `reports/verify-*.md` and `reports/latest.md`.
 Playwright needs `npx playwright install --with-deps chromium` once per machine/CI runner.
+
+## Headless API and spec (ISS-119 / ADR-031)
+
+Two deployment modes share one codebase:
+
+| Mode                          | Configuration                   | Behavior                                                                |
+| ----------------------------- | ------------------------------- | ----------------------------------------------------------------------- |
+| Built-in storefront + API     | defaults                        | Storefront pages render; `/api/v1/*` and `/spec*` are available.        |
+| API-only (`api.mydomain.com`) | `HEADLESS_STOREFRONT_ONLY=true` | Public storefront pages return 404; admin, login, API, and spec remain. |
+
+Headless environment variables:
+
+| Variable                          | Default                 | Notes                                                                                                         |
+| --------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `CORS_ALLOWED_ORIGINS`            | empty                   | Exact browser-origin allowlist for `/api/v1` and `/spec`; empty emits no browser CORS headers. Never use `*`. |
+| `COOKIE_DOMAIN`                   | unset                   | Optional shared cookie domain for multi-subdomain deployments.                                                |
+| `HEADLESS_STOREFRONT_ONLY`        | `false`                 | `true` enables API-only mode.                                                                                 |
+| `SPEC_PUBLIC_ENABLED`             | `true`                  | **Recommended `false` in production** to require an admin Bearer token for `/spec*`.                          |
+| `NEXT_PUBLIC_APP_URL` / `APP_URL` | `http://localhost:3000` | Base URL for the OpenAPI server entry and payment redirects.                                                  |
+
+Post-deploy smoke checks:
+
+```bash
+curl -s "$NEXT_PUBLIC_APP_URL/spec" | head -c 200          # openapi: 3.1.0
+curl -s "$NEXT_PUBLIC_APP_URL/spec/agent" | head -n 5      # Markdown builder pack
+curl -si -X OPTIONS "$NEXT_PUBLIC_APP_URL/api/v1/cart" \
+  -H "Origin: https://shop.example.com" \
+  -H "Access-Control-Request-Method: POST" | head -n 20    # 204 + CORS headers
+```
+
+Use `Authorization: Bearer <token>` for clients; `X-Cart-Id` replaces third-party cookies. Full
+recipes: `docs/guides/HEADLESS-API.md`.
 
 ## Troubleshooting
 

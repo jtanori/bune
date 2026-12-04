@@ -34,3 +34,4 @@ All foundational technical choices are recorded here. Status values: `Proposed`,
 | [ADR-028](./ADR-028-verification-reporting-gates.md) | Verification reporting & completion gates | Accepted |
 | [ADR-029](./ADR-029-database-migration-workflow.md) | Database migration workflow | Accepted |
 | [ADR-030](./ADR-030-continuous-documentation-sync.md) | Continuous documentation synchronization standard | Accepted |
+| [ADR-031](./ADR-031-headless-api-and-spec-contract.md) | Headless HTTP API and self-describing spec contract | Accepted |

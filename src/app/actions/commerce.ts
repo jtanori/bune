@@ -10,25 +10,11 @@ import {
 } from "@/modules/catalog/types";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
-import { orderService } from "@/modules/orders/service";
 import { inventoryService } from "@/modules/inventory/service";
 import { paymentService } from "@/modules/payments/service";
+import type { PaymentProviderName } from "@/modules/payments/types";
 import { siteUrl } from "@/modules/seo/site-url";
-import {
-  checkoutErrorForPaymentFailure,
-  CheckoutPaymentError,
-  nextOrderAttemptKey,
-  paymentFailureDisposition,
-  planCheckoutReplay,
-  providerIdempotencyKey,
-  stableCheckoutIdempotencyKey,
-} from "@/modules/payments/checkout";
-import {
-  PaymentProviderError,
-  type PaymentOrderInput,
-  type PaymentProviderName,
-  type PaymentSessionResult,
-} from "@/modules/payments/types";
+import { createCheckoutSession } from "@/modules/checkout/service";
 
 const CART_COOKIE_NAME = "commerce_guest_session";
 
@@ -123,179 +109,39 @@ export async function checkoutAction(formData: FormData): Promise<CheckoutAction
   const sessionId = await getOrCreateSessionId();
   const cartId = await cartService.getOrCreateGuestCart(sessionId);
 
-  const email = formData.get("email") as string;
-  const fullName = formData.get("fullName") as string;
-  const line1 = formData.get("line1") as string;
-  const city = formData.get("city") as string;
-  const state = formData.get("state") as string;
-  const postalCode = formData.get("postalCode") as string;
-  const country = ((formData.get("country") as string) || "US").toUpperCase().substring(0, 2);
+  const email = String(formData.get("email") || "");
+  const fullName = String(formData.get("fullName") || "");
+  const line1 = String(formData.get("line1") || "");
+  const city = String(formData.get("city") || "");
+  const state = String(formData.get("state") || "");
+  const postalCode = String(formData.get("postalCode") || "");
+  const country = String(formData.get("country") || "US")
+    .toUpperCase()
+    .substring(0, 2);
 
-  const cart = await cartService.getCart(cartId);
-  if (!cart || cart.items.length === 0) {
-    throw new Error("Cart is empty or not found.");
-  }
-
-  const provider = resolveCheckoutProvider(formData);
-  const providerConfigured = paymentService.isConfigured(provider);
-
-  const baseKey = stableCheckoutIdempotencyKey(
-    cartId,
-    cart.items.map((item) => ({ id: item.id, quantity: item.quantity }))
-  );
-
-  const checkoutInput = {
+  // Shared with POST /api/v1/checkout: the service owns the ISS-105 retry,
+  // compensation, and deterministic unconfigured-flow rules. The action keeps
+  // only the cookie-cart plumbing and the post-mutation revalidation.
+  const result = await createCheckoutSession({
     cartId,
     guestEmail: email,
     shippingAddress: { fullName, line1, city, state, postalCode, country },
     billingAddress: { fullName, line1, city, state, postalCode, country },
     shippingInCents: 500,
     taxRateBps: 1600,
-    // The cart is cleared only once a session exists (or the deterministic
-    // unconfigured flow completes), so a definitive failure stays retryable.
-    clearCart: false,
-  };
-
-  let order = await orderService.checkout({ ...checkoutInput, idempotencyKey: baseKey });
-
-  // A cancelled order is a failed attempt, not a settled checkout: retry with a
-  // fresh order instead of replaying the cancellation forever.
-  for (
-    let attempt = 0;
-    planCheckoutReplay(order.status) === "retry_new_order";
-    attempt += 1
-  ) {
-    if (attempt >= MAX_CHECKOUT_ATTEMPTS) {
-      throw new CheckoutPaymentError("payment_failed", provider);
-    }
-
-    const latest = await orderService.getLatestOrderByIdempotencyPrefix(baseKey);
-    if (latest && latest.status !== "cancelled") {
-      // A concurrent submit already advanced this cart; follow its order.
-      order = latest;
-      break;
-    }
-
-    const cancelledOrderId = latest?.id ?? order.id;
-    order = await orderService.checkout({
-      ...checkoutInput,
-      idempotencyKey: nextOrderAttemptKey(baseKey, cancelledOrderId),
-    });
-  }
-
-  const replayAction = planCheckoutReplay(order.status);
-  if (replayAction === "retry_new_order") {
-    throw new CheckoutPaymentError("payment_failed", provider);
-  }
-
-  if (replayAction === "settled") {
-    return {
-      orderNumber: order.orderNumber,
-      redirectUrl: null,
-      paymentStatus: "already_settled",
-      provider,
-    };
-  }
-
-  // AC-3: an unconfigured environment keeps the deterministic flow. The order is
-  // recorded as pending_payment and no provider request is attempted.
-  if (!providerConfigured) {
-    await cartService.clearCart(cartId);
-    revalidatePath("/[locale]/cart", "page");
-    revalidatePath("/[locale]", "layout");
-
-    return {
-      orderNumber: order.orderNumber,
-      redirectUrl: null,
-      paymentStatus: "not_configured",
-      provider,
-    };
-  }
-
-  const fullOrder = await orderService.getOrderById(order.id);
-  if (!fullOrder) {
-    throw new Error("Failed to load the created order for payment.");
-  }
-
-  const shipping = fullOrder.addresses.find((address) => address.type === "shipping");
-  const locale = await getLocale();
-  const baseUrl = siteUrl();
-  const paymentOrder: PaymentOrderInput = {
-    id: order.id,
-    orderNumber: order.orderNumber,
-    totalInCents: order.totalInCents,
-    currency: order.currency,
-    customerEmail: order.guestEmail ?? null,
-    customerName: shipping?.fullName ?? null,
-    items: fullOrder.items.map((item) => ({
-      title: item.productTitle,
-      unitPriceInCents: item.unitPriceInCents,
-      quantity: item.quantity,
-    })),
-    successUrl: `${baseUrl}/${locale}/orders/${order.orderNumber}?placed=1`,
-    cancelUrl: `${baseUrl}/${locale}/checkout`,
-  };
-
-  let paymentSession: PaymentSessionResult;
-  try {
-    paymentSession = await paymentService.createPaymentSession(
-      provider,
-      paymentOrder,
-      providerIdempotencyKey(order.id)
-    );
-  } catch (error) {
-    if (error instanceof PaymentProviderError) {
-      if (paymentFailureDisposition(error) === "cancel_and_release") {
-        const cancelled = await orderService.cancelPendingOrderAndReleaseStock(order.id);
-        if (!cancelled) {
-          // A webhook settled the order before compensation ran; never report a
-          // definitive failure for an order that is already paid.
-          const current = await orderService.getOrderById(order.id);
-          if (current && planCheckoutReplay(current.status) === "settled") {
-            return {
-              orderNumber: current.orderNumber,
-              redirectUrl: null,
-              paymentStatus: "already_settled",
-              provider,
-            };
-          }
-        }
-      }
-      throw checkoutErrorForPaymentFailure(error);
-    }
-    throw error;
-  }
-
-  // The adapter can still report no configuration if the environment changed
-  // mid-request. Keep the deterministic flow rather than cancelling the order.
-  if (paymentSession.status === "not_configured") {
-    await cartService.clearCart(cartId);
-    revalidatePath("/[locale]/cart", "page");
-    revalidatePath("/[locale]", "layout");
-
-    return {
-      orderNumber: order.orderNumber,
-      redirectUrl: null,
-      paymentStatus: "not_configured",
-      provider,
-    };
-  }
-
-  await paymentService.persistPaymentSession({
-    orderId: order.id,
-    provider,
-    session: paymentSession,
+    paymentProvider: resolveCheckoutProvider(formData),
+    locale: await getLocale(),
+    baseUrl: siteUrl(),
   });
 
-  await cartService.clearCart(cartId);
   revalidatePath("/[locale]/cart", "page");
   revalidatePath("/[locale]", "layout");
 
   return {
-    orderNumber: order.orderNumber,
-    redirectUrl: paymentSession.redirectUrl,
-    paymentStatus: "session_created",
-    provider,
+    orderNumber: result.orderNumber,
+    redirectUrl: result.redirectUrl,
+    paymentStatus: result.paymentStatus,
+    provider: result.provider,
   };
 }
 

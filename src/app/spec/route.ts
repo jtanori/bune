@@ -1,0 +1,27 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { buildOpenApiDocument } from "@/modules/api/openapi";
+import { isSpecPublicEnabled } from "@/config/headless";
+import { getBaseUrl } from "@/app/api/v1/_lib/http";
+import { resolveApiUser } from "@/app/api/v1/_lib/auth";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  if (!isSpecPublicEnabled()) {
+    const user = await resolveApiUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: { code: "unauthorized", message: "Authentication required" } },
+        { status: 401 },
+      );
+    }
+    if (user.role !== "admin") {
+      return NextResponse.json(
+        { error: { code: "forbidden", message: "Admin access required" } },
+        { status: 403 },
+      );
+    }
+  }
+
+  return NextResponse.json(buildOpenApiDocument(getBaseUrl(request)));
+}

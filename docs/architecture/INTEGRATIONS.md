@@ -1,7 +1,9 @@
 # Integrations Registry & State Machine
 
 ## Integration States
+
 Every external integration must report one of three explicit states:
+
 1. `ok`: Configured, authenticated, and operational.
 2. `not_configured`: Required environment variables are empty or missing.
 3. `fail`: Configured credentials failed authentication or network error.
@@ -10,14 +12,14 @@ Every external integration must report one of three explicit states:
 
 ## Service Registry
 
-| Provider | Purpose | Local Adapter | Production Target | Environment Variables |
-|---|---|---|---|---|
-| **PostgreSQL** | Primary Database | Docker (`localhost:5433`) | Neon PostgreSQL | `DATABASE_URL` |
-| **Mailpit / SMTP** | Transactional Email | Docker (`localhost:1026`) | Resend / SendGrid | `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT` |
-| **MinIO / S3** | Object Storage | Docker (`localhost:9002`) | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` |
-| **Stripe** | Payment Processor | Mock / Sandbox | Stripe Production | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
-| **Conekta** | Payment Processor | Mock / Sandbox | Conekta Production | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` (legacy fallback: `CONEKTA_SECRET_KEY`) |
-| **OpenAI / Anthropic** | AI Deliverables | Deterministic Test Provider | Real LLM Provider | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` |
+| Provider               | Purpose             | Local Adapter               | Production Target      | Environment Variables                                                                   |
+| ---------------------- | ------------------- | --------------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| **PostgreSQL**         | Primary Database    | Docker (`localhost:5433`)   | Neon PostgreSQL        | `DATABASE_URL`                                                                          |
+| **Mailpit / SMTP**     | Transactional Email | Docker (`localhost:1026`)   | Resend / SendGrid      | `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`                                              |
+| **MinIO / S3**         | Object Storage      | Docker (`localhost:9002`)   | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`                            |
+| **Stripe**             | Payment Processor   | Mock / Sandbox              | Stripe Production      | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                            |
+| **Conekta**            | Payment Processor   | Mock / Sandbox              | Conekta Production     | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` (legacy fallback: `CONEKTA_SECRET_KEY`) |
+| **OpenAI / Anthropic** | AI Deliverables     | Deterministic Test Provider | Real LLM Provider      | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`                                              |
 
 ---
 
@@ -26,10 +28,10 @@ Every external integration must report one of three explicit states:
 Payment adapters create payment sessions server-side with native `fetch`; no provider SDKs are
 installed.
 
-| Provider | Endpoint | Request encoding | Auth / required headers | Idempotency | Required env var |
-|---|---|---|---|---|---|
-| **Stripe** | `POST https://api.stripe.com/v1/checkout/sessions` | `application/x-www-form-urlencoded` | `Authorization: Bearer <secret>` | `Idempotency-Key` | `STRIPE_SECRET_KEY` |
-| **Conekta** | `POST https://api.conekta.io/orders` | `application/json` | `Authorization: Bearer <private key>`, `Accept: application/vnd.conekta-v2.1.0+json` | `Idempotency-Key` | `CONEKTA_PRIVATE_KEY` |
+| Provider    | Endpoint                                           | Request encoding                    | Auth / required headers                                                              | Idempotency       | Required env var      |
+| ----------- | -------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------ | ----------------- | --------------------- |
+| **Stripe**  | `POST https://api.stripe.com/v1/checkout/sessions` | `application/x-www-form-urlencoded` | `Authorization: Bearer <secret>`                                                     | `Idempotency-Key` | `STRIPE_SECRET_KEY`   |
+| **Conekta** | `POST https://api.conekta.io/orders`               | `application/json`                  | `Authorization: Bearer <private key>`, `Accept: application/vnd.conekta-v2.1.0+json` | `Idempotency-Key` | `CONEKTA_PRIVATE_KEY` |
 
 Both adapters use a 30-second timeout and require a non-empty idempotency key. A missing key in
 `.env.local` returns `{ status: "not_configured" }` without making a request. A configured provider
@@ -51,5 +53,21 @@ schema columns are added.
 
 **Implemented:** order → provider session → `payments.payload` → redirect/cancel URL, with
 non-retryable failures cancelling/releasing stock and ambiguous failures keeping the reservation.
-**Pending:** the checkout page/client does not consume `redirectUrl` yet; that client half remains
-ISS-105 work.
+The checkout page consumes `redirectUrl` (ISS-105 client half; PR #34).
+
+## Headless API Transport (ADR-031)
+
+`/api/v1/*` and `/spec*` are first-party HTTP surfaces, not external integrations. They reuse the
+existing domain services (no second commerce implementation) and add:
+
+| Concern         | Contract                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth            | `Authorization: Bearer <sessions.token>` first, existing cookie as fallback.                                                          |
+| Cart            | `X-Cart-Id` header (cookie-free); every cart/checkout response returns the id.                                                        |
+| CORS            | `CORS_ALLOWED_ORIGINS` allowlist; reflected origin + `Vary: Origin` + credentials; no wildcard-with-credentials; `OPTIONS` preflight. |
+| Spec            | `GET /spec` (OpenAPI 3.1 JSON) and `GET /spec/agent` (Markdown recipes). `SPEC_PUBLIC_ENABLED=false` requires an admin Bearer token.  |
+| API-only mode   | `HEADLESS_STOREFRONT_ONLY=true` 404s public storefront pages, keeps admin/login/API/spec.                                             |
+| Revenue opacity | Collaborator `/api/v1/admin/*` responses omit all monetary fields; provider payloads are never exposed.                               |
+
+All scoped endpoints are shipped: newsletter signup uses the ISS-114 backend, and the admin
+product prompt drafts use the ISS-116 deterministic builder. See `docs/guides/HEADLESS-API.md`.

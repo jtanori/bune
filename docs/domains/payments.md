@@ -127,6 +127,16 @@ provider; transport, HTTP, and response-parsing failures throw instead.
 Known limitation: amounts are passed through as minor units and assume 2-decimal currencies
 (USD/MXN). Zero-decimal currencies such as JPY are not handled yet.
 
+## Headless checkout (ADR-031)
+
+`POST /api/v1/checkout` delegates to `src/modules/checkout/service.ts`, which carries the same
+ISS-105 orchestration as the storefront action (order attempt/retry keys, deterministic
+`not_configured` flow, definitive-failure compensation, ambiguous-pending retention, cart cleared
+only after an outcome). The API returns only `orderNumber`, `redirectUrl`, `paymentStatus`,
+`provider`, and a money-safe order summary; `payments.payload` (client secrets/redirect internals)
+is never serialized. The storefront `checkoutAction` delegates to the same service, so the
+orchestration exists in one place (ADR-031).
+
 ## ISS-105 status
 
 Server half (PR #23): order → provider session → `payments.payload` → redirect/cancel URL.
