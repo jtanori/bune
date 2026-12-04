@@ -78,22 +78,22 @@ jobs list plumbing).
   revenue.
 
 **Acceptance (Phase 1):**
-- [ ] **DASH-P1-AC-01**: Every admin page/action passes through server-side
+- [x] **DASH-P1-AC-01**: Every admin page/action passes through server-side
       `getCurrentUser()` + capability check; layout-cookie trust stays removed (regression
       guard: the layout resolves the session user, and an integration test asserts anonymous
       + collaborator denial on the new screens).
-- [ ] **DASH-P1-AC-02**: Admin can find, view, fulfill, and cancel an order end-to-end via UI,
+- [x] **DASH-P1-AC-02**: Admin can find, view, fulfill, and cancel an order end-to-end via UI,
       including the new order detail page rendering immutable snapshots (line items with
       `options_snapshot` per ISS-115, addresses, payment status/provider, linked booking).
-- [ ] **DASH-P1-AC-03**: Admin can list, edit, and save a product (incl. archive toggle) via
+- [x] **DASH-P1-AC-03**: Admin can list, edit, and save a product (incl. archive toggle) via
       UI; the edit screen covers all current fields and the ISS-113/115 additions that exist
       at implementation time, and ships the tab container ISS-116 requires.
-- [ ] **DASH-P1-AC-04**: Inventory adjustment persists and reflects on PDP availability;
+- [x] **DASH-P1-AC-04**: Inventory adjustment persists and reflects on PDP availability;
       low-stock highlight uses a `store.config.ts` threshold constant (not hardcoded).
-- [ ] **DASH-P1-AC-05**: Dashboard home: admin variant adds low-stock count + failed-jobs
+- [x] **DASH-P1-AC-05**: Dashboard home: admin variant adds low-stock count + failed-jobs
       count + today's sessions to the existing metrics; collaborator variant shows zero
       monetary values (unit + integration proof, extended to every new surface).
-- [ ] **DASH-P1-AC-06**: New i18n keys in both `en.json`/`es-MX.json` (ISS-106 scanner green).
+- [x] **DASH-P1-AC-06**: New i18n keys in both `en.json`/`es-MX.json` (ISS-106 scanner green).
 
 ## Phase 2 — Relationships
 - **Sessions** (`/[locale]/admin/sessions`): upcoming/past list, filter by
@@ -168,10 +168,37 @@ Per phase: CI run URL with all six gates ✓; integration assertions for collabo
 opacity (field-absence checks, not screenshots); E2E admin journey step ✓; `ADMIN_SPEC.md`
 diff in the same commit.
 
+### Evidence — Phase 1 (recorded 2026-12-04)
+- **CI**: run [47270504452](https://github.com/jtanori/com/actions/runs/47270504452) on PR #43 —
+  all six steps `success` (Gate 4 integration on live Postgres/MinIO/Mailpit; Gate 6 Playwright).
+  Local gates: typecheck ✓, lint ✓, unit 147/147 ✓, production build ✓ (all new admin routes
+  registered as dynamic `ƒ`).
+- **AC-01**: per-page/action `getCurrentUser()` + `can(...)` on every new surface; regression
+  guards: `tests/integration/admin-rbac.test.ts` (collaborator + anonymous denial on product
+  actions), `tests/integration/admin-orders.test.ts` (order-action denials), and the
+  collaborator-denial E2E in `tests/e2e/admin-product-prompts.spec.ts`.
+- **AC-02**: `/admin/orders/[orderNumber]` renders the immutable snapshot (line items with
+  `options_snapshot`, address snapshots, payment records, linked bookings) + fulfill/cancel/
+  assign. `tests/e2e/admin-order-detail.spec.ts` proves find → view → fulfill → cancel through
+  the UI; `tests/integration/admin-orders.test.ts` proves status persistence on a real order.
+- **AC-03**: `/admin/products` list + `/admin/products/[id]/edit` with the Details | Prompts
+  tab container; archive toggle on the edit form; round-trip integration test (scalars update,
+  variant price updates, omitted variants deactivated — never deleted).
+- **AC-04**: `adjustInventoryAction` persists (existing action, `inventory.test.ts` green);
+  low-stock highlight reads `storeConfig.inventory.lowStockThreshold` (dashboard KPI + row
+  highlight + products-list badges) — nothing hardcoded.
+- **AC-05**: dashboard admin branch adds low-stock count, failed-jobs count, and today's
+  sessions; collaborator zero-money holds at the query level (`OperationalAssignedOrder`
+  selects no monetary columns; `collaborators.test.ts` green) and the new screens are
+  capability-gated so collaborators cannot reach them at all.
+- **AC-06**: 93 new `Admin` keys in both `messages/en.json` and `messages/es-MX.json`;
+  ISS-106 scanner green (Gate 3).
+
 ## Completion checklist
 
-- [ ] Phase 1 merged (DASH-P1-AC-01..06 evidenced) — unblocks ISS-116.
+- [x] Phase 1 merged (DASH-P1-AC-01..06 evidenced) — unblocks ISS-116.
 - [ ] Phase 2 merged (DASH-P2-AC-01/02).
 - [ ] Phase 3 merged (DASH-P3-AC-01..03; newsletter after ISS-114).
-- [ ] `ADMIN_SPEC.md` + Doc-Touch rows updated per phase.
-- [ ] Spec flipped to Done with CI run URLs; GitHub #19 synced + closed.
+- [ ] `ADMIN_SPEC.md` + Doc-Touch rows updated per phase (Phase 1 rows landed in PR #43).
+- [x] Spec flipped to Done for Phase 1 with CI run URL (run 47270504452, PR #43).
+- [ ] GitHub #19 **closed** — deferred to the maintainer (standing order: agent does not close issues; sandbox token gets 403 on issue writes). Phase 2/3 ACs remain open until those phases ship.
