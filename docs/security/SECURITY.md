@@ -71,22 +71,36 @@ The admin portal re-checks capabilities **per page and per action**, independent
 the layout guard (ADR-005):
 
 - Pages: `/admin/orders*` and `/admin/products*` require `orders:view_all` /
-  `catalog:manage` respectively; unauthenticated visitors are redirected to
-  `/login`, authenticated users without the capability are redirected to
-  `/admin`.
+  `catalog:manage`; `/admin/sessions` requires `bookings:manage_all`;
+  `/admin/customers*` and `/admin/newsletter` require `users:manage`;
+  `/admin/jobs` requires `jobs:manage`; `/admin/deliverables` requires
+  `orders:view_all` (its retry control additionally requires `jobs:manage`).
+  Unauthenticated visitors are redirected to `/login`, authenticated users
+  without the capability are redirected to `/admin`.
 - Actions: `updateProductAction` / `archiveProductAction` throw
-  `Forbidden: catalog:manage required` before any database access; the
+  `Forbidden: catalog:manage required` before any database access;
+  `assignBookingAction` (target must be an active collaborator),
+  `retryJobAction` (failed jobs only), and `getDeliverableDownloadUrlAction`
+  enforce their capabilities before any mutation or presign; the
   assign/status actions keep their existing `orders:assign` /
-  `orders:update_assigned` guards.
+  `orders:update_assigned` guards. The newsletter CSV export route returns a
+  bare `403` (it is a route handler, not a page).
 - Collaborator money separation is enforced at the query level:
   `OperationalAssignedOrder` (collaborator order views) selects operational
   columns only — `totalInCents`/`subtotalInCents` never leave the database layer
-  (ISS-117 DASH-P1-AC-05).
+  (ISS-117 DASH-P1-AC-05). The Phase 2/3 surfaces extend this by construction:
+  the sessions list joins no monetary columns (the `bookings` table has none),
+  the customers list/detail and jobs/deliverables/newsletter screens select no
+  totals for non-admin viewers, and every one of those routes redirects
+  collaborators before rendering (DASH-P23-AC-04, integration- and E2E-proven).
+  Monetary amounts appear only on admin-gated pages (`/admin/orders*`,
+  `/admin/customers/[id]`).
 - Product edits never hard-delete variants or options that orders, carts, or
   bookings reference; omitted variants are deactivated instead, preserving
   referential integrity of immutable snapshots.
-- Regression guard: `tests/integration/admin-rbac.test.ts` (collaborator and
-  anonymous denials + real-DB update flow). E2E: `tests/e2e/admin-product-prompts.spec.ts`.
+- Regression guard: `tests/integration/admin-actions.test.ts` (collaborator and
+  anonymous denials + real-DB update/retry/assign/CSV flows). E2E:
+  `tests/e2e/admin-product-prompts.spec.ts`, `tests/e2e/admin-ops.spec.ts`.
 
 ## Headless API (ADR-031)
 

@@ -1,6 +1,6 @@
 # ISS-117: Minimal Commerce Dashboard (Phased)
 
-- **Status**: In progress — Phase 1 done (PR #43, run 47270504452); Phases 2–3 open
+- **Status**: In progress — Phase 1 done (PR #43, run 47270504452); Phases 2–3 implemented, PR pending
 - **Epic**: `EPIC-011`
 - **Priority**: P1 (High)
 - **Labels**: `admin`, `rbac`, `security`, `feature`
@@ -114,16 +114,19 @@ jobs list plumbing).
   (server route streaming `text/csv`). Requires ISS-114 table.
 
 **Acceptance (Phases 2-3):**
-- [ ] **DASH-P2-AC-01**: Sessions list with filters; assign/reassign via existing
+- [x] **DASH-P2-AC-01**: Sessions list with filters; assign/reassign via existing
       `AdminBookingActions`; Jitsi + voice-only links copyable.
-- [ ] **DASH-P2-AC-02**: Customer lookup (list + detail: contact, order history, session
+      *(Note: the spec names `AdminBookingActions`, which never existed in `src`.
+      Implemented `assignBookingAction` in the existing booking action layer
+      `src/app/actions/portal.ts` instead — same layer, no new service semantics.)*
+- [x] **DASH-P2-AC-02**: Customer lookup (list + detail: contact, order history, session
       history, deliverables status); no analytics.
-- [ ] **DASH-P3-AC-01**: Jobs screen shows per-queue counts and per-failed-job retry that
+- [x] **DASH-P3-AC-01**: Jobs screen shows per-queue counts and per-failed-job retry that
       re-enqueues through the existing jobs service.
-- [ ] **DASH-P3-AC-02**: Deliverables viewer shows status + presigned links + re-enqueue.
-- [ ] **DASH-P3-AC-03**: Newsletter viewer lists subscribers and streams a CSV export
+- [x] **DASH-P3-AC-02**: Deliverables viewer shows status + presigned links + re-enqueue.
+- [x] **DASH-P3-AC-03**: Newsletter viewer lists subscribers and streams a CSV export
       (server route, `text/csv`); requires the ISS-114 table.
-- [ ] **DASH-P23-AC-04**: Collaborator revenue opacity holds on every new list/detail
+- [x] **DASH-P23-AC-04**: Collaborator revenue opacity holds on every new list/detail
       surface (monetary fields absent at the query/projection level, integration-proven).
 
 ## Explicitly out of scope (v1)
@@ -159,7 +162,8 @@ New `docs/specs/ADMIN_SPEC.md`; update `docs/architecture/DOMAIN-MAP.md`,
 - ISS-113: **Done** (#14 closed, PR #36) — edit screen consumes sale/logistics/attributes.
 - ISS-115: **Done** (#38 merged, run 47095357863) — order detail must render
   `options_snapshot`; edit screen covers customization options.
-- ISS-114: open — only Phase 3's newsletter viewer depends on it.
+- ISS-114: **landed** (PR #42 merged) — the `newsletterSubscribers` table the Phase 3
+  viewer depends on is live in `src/infrastructure/db/schema.ts`.
 - **Blocks**: ISS-116 (Prompts tab needs the Phase 1 edit screen + tab container).
 
 ## Required evidence (per EVIDENCE-STANDARD)
@@ -177,6 +181,10 @@ diff in the same commit.
   guards: `tests/integration/admin-rbac.test.ts` (collaborator + anonymous denial on product
   actions), `tests/integration/admin-orders.test.ts` (order-action denials), and the
   collaborator-denial E2E in `tests/e2e/admin-product-prompts.spec.ts`.
+  *(Both integration files were later consolidated into
+  `tests/integration/admin-actions.test.ts` — the vitest forks pool runs non-isolated, and
+  three separate files mocking `@/modules/auth/service` corrupted each other's module
+  registry in full-suite runs.)*
 - **AC-02**: `/admin/orders/[orderNumber]` renders the immutable snapshot (line items with
   `options_snapshot`, address snapshots, payment records, linked bookings) + fulfill/cancel/
   assign. `tests/e2e/admin-order-detail.spec.ts` proves find → view → fulfill → cancel through
@@ -194,11 +202,53 @@ diff in the same commit.
 - **AC-06**: 93 new `Admin` keys in both `messages/en.json` and `messages/es-MX.json`;
   ISS-106 scanner green (Gate 3).
 
+### Evidence — Phases 2/3 (recorded 2026-12-04, PR pending — CI run URL appended on green)
+- **Local gates**: typecheck ✓, lint ✓, unit 166/166 (29 files, incl. ISS-106 scanner +
+  `tests/unit/newsletter-csv.test.ts` 6/6), integration `tests/integration/admin-actions.test.ts`
+  15/15 against real PostgreSQL (the only local integration failures are the seven
+  MinIO/Mailpit-dependent files — `ECONNREFUSED :9002` in this sandbox; CI runs them on live
+  services as in run 47270504452).
+- **DASH-P2-AC-01** (sessions): `/admin/sessions` — upcoming/past/all tabs + collaborator/
+  status/date-range GET filters; per-row assign form (`assignBookingAction`, revalidation of
+  `/admin/sessions` + `/admin/my-sessions`), status correction, and copy buttons for
+  `meetingUrl` + `voiceOnlyUrl`. `assignBookingAction` requires `bookings:manage_all` and an
+  **active** user with role `collaborator` as target. `/admin/bookings` redirects here.
+  Integration: reassign persists; non-collaborator target rejected; anonymous denied with the
+  row unchanged.
+- **DASH-P2-AC-02** (customers): `/admin/customers` (email search over `role='customer'`) +
+  `/admin/customers/[id]` (contact card, order history with admin-only money formatting,
+  session history, per-order deliverables status). Support lookup only — no charts, no
+  aggregates beyond row counts. Guarded by `users:manage`.
+- **DASH-P3-AC-01** (jobs): `/admin/jobs` adds per-queue pending/processing/failed counts and
+  a failed-jobs table (last error + retry). `retryJobAction` (`jobs:manage`) re-enqueues a
+  fresh pending row via the existing `jobService.enqueue(queue, name, payload)`; the original
+  failed row is retained for audit; non-failed jobs rejected. Integration: re-enqueue payload/
+  queue/attempts verified on a real DB row; collaborator + anonymous denied with status
+  unchanged.
+- **DASH-P3-AC-02** (deliverables): `/admin/deliverables` — per-deliverable status with a
+  lazily fetched presigned URL (`getDeliverableDownloadUrlAction`; never server-rendered,
+  since links expire) and re-enqueue for failures gated on `jobs:manage`.
+- **DASH-P3-AC-03** (newsletter): `/admin/newsletter` list + count; export at
+  `/[locale]/admin/newsletter/export` streams `text/csv` (64 KiB `ReadableStream` chunks)
+  from the pure RFC 4180 serializer `src/modules/marketing/newsletter-csv.ts`; `403` for
+  collaborators/anonymous (integration-proven on the real route handler); `users:manage`.
+- **DASH-P23-AC-04** (revenue opacity): sessions join no monetary columns (`bookings` has
+  none); customers/jobs/deliverables/newsletter select no totals; every route redirects
+  collaborators to `/admin` before rendering. Proven by the collaborator-denial loop over all
+  five routes in `tests/e2e/admin-ops.spec.ts` and the action-level denials in
+  `tests/integration/admin-actions.test.ts`.
+- **i18n**: 66 new `Admin` keys merged into both locales (196 total each); ISS-106 scanner
+  green.
+- **Doc-Touch (ADR-030)**: `docs/specs/ADMIN_SPEC.md` (access table + shipped Phase 2/3
+  surfaces) and `docs/security/SECURITY.md` (new capability guards, CSV-route 403, revenue
+  opacity extension) updated in the same commit.
+
 ## Completion checklist
 
 - [x] Phase 1 merged (DASH-P1-AC-01..06 evidenced) — unblocks ISS-116.
-- [ ] Phase 2 merged (DASH-P2-AC-01/02).
-- [ ] Phase 3 merged (DASH-P3-AC-01..03; newsletter after ISS-114).
-- [ ] `ADMIN_SPEC.md` + Doc-Touch rows updated per phase (Phase 1 rows landed in PR #43).
+- [x] Phase 2 implemented (DASH-P2-AC-01/02) — PR pending; merge flips this to "merged".
+- [x] Phase 3 implemented (DASH-P3-AC-01..03; newsletter unblocked by ISS-114/PR #42).
+- [x] `ADMIN_SPEC.md` + Doc-Touch rows updated per phase (Phase 1 rows landed in PR #43;
+      Phase 2/3 rows in the Phases 2/3 commit).
 - [x] Spec flipped to Done for Phase 1 with CI run URL (run 47270504452, PR #43).
 - [ ] GitHub #19 **closed** — deferred to the maintainer (standing order: agent does not close issues; sandbox token gets 403 on issue writes). Phase 2/3 ACs remain open until those phases ship.
