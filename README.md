@@ -106,6 +106,25 @@ Full guide: [`docs/guides/HEADLESS-API.md`](docs/guides/HEADLESS-API.md); decisi
 
 ---
 
+## 🌐 Production deployment (Vercel + Neon)
+
+- `DATABASE_URL` is the Neon **pooled** (`-pooler`) runtime endpoint.
+- `DATABASE_URL_UNPOOLED` is the **direct** endpoint used by migrations, Drizzle Kit,
+  and admin scripts. `DIRECT_DATABASE_URL` / `POSTGRES_URL_NON_POOLING` are accepted
+  aliases.
+- On Vercel the runtime client caps the pool at 1 connection and disables prepared
+  statements for pooled URLs; the client is cached across warm invocations.
+- `npm run db:migrate` resolves the direct URL; never run migrations from a Vercel build.
+- Migrations are expand/contract and phase-annotated. Destructive changes ship only in a
+  contract migration after the previous code is gone and a backup exists.
+- `MAINTENANCE_MODE=true` provides a storefront 503 window while admin, health,
+  readiness, and the spec stay reachable.
+
+Full policy and runbooks:
+[`docs/guides/DATABASE-MIGRATIONS.md`](docs/guides/DATABASE-MIGRATIONS.md).
+
+---
+
 ## 🧪 Verification Gates & Testing
 
 We enforce an evidence-driven verification standard where claims are backed by executable proof:
@@ -231,6 +250,7 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/specs/ADMIN_SPEC.md` | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab) |
 | `docs/guides/INTEGRATION_GUIDE.md` | Step-by-step guide for rebranding or embedding Commerce Starter |
 | `docs/guides/HEADLESS-API.md` | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode |
+| `docs/guides/DATABASE-MIGRATIONS.md` | Pooled/direct URLs, expand/contract, phase annotations, maintenance mode |
 | `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md` | Agent Prompt #1: Extract style & generate compatible screens inside an existing project |
 | `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter |
 | `docs/prompts/THEME_EXTRACTION_PROMPT.md` | Agent Prompt: Extract a token + slot `ThemePack` from any codebase |

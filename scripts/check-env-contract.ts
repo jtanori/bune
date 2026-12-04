@@ -1,3 +1,4 @@
+import { isNeonDatabaseUrl, isPooledDatabaseUrl } from "../src/infrastructure/db/urls";
 import { finishChecker, type AuditCheck } from "./release-audit/types";
 
 export type EnvMap = Record<string, string | undefined>;
@@ -49,9 +50,21 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
   const checks: AuditCheck[] = [];
 
   // --- Database -----------------------------------------------------------
+  const databaseUrl = value(env, "DATABASE_URL");
+  const isPostgresUrl = /^postgres(ql)?:\/\//i.test(databaseUrl);
+
   if (!present(env, "DATABASE_URL")) {
     checks.push(check("database-url", "block", "fail", "DATABASE_URL is missing"));
-  } else if (isLocal(value(env, "DATABASE_URL"))) {
+  } else if (!isPostgresUrl) {
+    checks.push(
+      check(
+        "database-url",
+        "block",
+        "fail",
+        "DATABASE_URL must use postgres:// or postgresql://"
+      )
+    );
+  } else if (isLocal(databaseUrl)) {
     checks.push(
       check(
         "database-url",
@@ -62,6 +75,39 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
     );
   } else {
     checks.push(check("database-url", "block", "pass", "production database URL is set"));
+  }
+
+  if (isPostgresUrl && !isLocal(databaseUrl)) {
+    if (isPooledDatabaseUrl(databaseUrl)) {
+      checks.push(
+        present(env, "DATABASE_URL_UNPOOLED")
+          ? check(
+              "database-url-pooled",
+              "warn",
+              "pass",
+              "DATABASE_URL is pooled and DATABASE_URL_UNPOOLED is set"
+            )
+          : check(
+              "database-url-pooled",
+              "warn",
+              "warn",
+              "DATABASE_URL is pooled but DATABASE_URL_UNPOOLED is missing; migrations/admin scripts will use the pooler"
+            )
+      );
+    }
+
+    if (isNeonDatabaseUrl(databaseUrl)) {
+      checks.push(
+        /sslmode=require/i.test(databaseUrl)
+          ? check("database-url-ssl", "warn", "pass", "Neon URL includes sslmode=require")
+          : check(
+              "database-url-ssl",
+              "warn",
+              "warn",
+              "Neon DATABASE_URL should include sslmode=require"
+            )
+      );
+    }
   }
 
   // --- Public application URL --------------------------------------------
@@ -175,6 +221,30 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
     );
   } else {
     checks.push(check("cron-secret", "block", "pass", "CRON_SECRET is set"));
+  }
+
+  // --- Maintenance mode (ISS-123) ----------------------------------------
+  const maintenance = value(env, "MAINTENANCE_MODE").toLowerCase();
+  if (maintenance && maintenance !== "true" && maintenance !== "false") {
+    checks.push(
+      check(
+        "maintenance-mode",
+        "warn",
+        "warn",
+        "MAINTENANCE_MODE must be `true` or `false`"
+      )
+    );
+  } else {
+    checks.push(
+      check(
+        "maintenance-mode",
+        "warn",
+        "pass",
+        maintenance === "true"
+          ? "MAINTENANCE_MODE is enabled (storefront 503 window)"
+          : "MAINTENANCE_MODE is off (default)"
+      )
+    );
   }
 
   // --- Object storage -----------------------------------------------------

@@ -1,0 +1,74 @@
+import { routing } from "@/i18n/routing";
+
+/**
+ * Maintenance-mode path rules (ISS-123 §E, ADR-029).
+ *
+ * Maintenance mode is a storefront availability switch, never an auth bypass:
+ * admin/login keep their normal session checks, and health/readiness stay
+ * reachable so the release workflow can smoke the deployment.
+ */
+
+export function isMaintenanceMode(): boolean {
+  return process.env.MAINTENANCE_MODE === "true";
+}
+
+function pathOnly(pathname: string): string {
+  return (pathname.split("?")[0] ?? pathname).replace(/\/+$/, "") || "/";
+}
+
+function withoutLocale(pathname: string): string[] {
+  const segments = pathname.split("/").filter((segment) => segment.length > 0);
+  const first = segments[0];
+  return first && (routing.locales as readonly string[]).includes(first)
+    ? segments.slice(1)
+    : segments;
+}
+
+/**
+ * Paths that remain reachable during maintenance:
+ * admin, login, health, readiness, spec, Next internals, and static assets.
+ */
+export function isMaintenanceBypassedPath(pathname: string): boolean {
+  const path = pathOnly(pathname);
+
+  if (path === "/_next" || path.startsWith("/_next/")) return true;
+  if (path === "/_vercel" || path.startsWith("/_vercel/")) return true;
+  if (/\.[a-z0-9]+$/i.test(path)) return true;
+
+  if (path === "/api/health" || path.startsWith("/api/health/")) return true;
+  if (path === "/api/ready" || path.startsWith("/api/ready/")) return true;
+  if (path === "/spec" || path.startsWith("/spec/")) return true;
+
+  const root = withoutLocale(path)[0];
+  return root === "admin" || root === "login";
+}
+
+/** The worker route is paused so background writes do not race a migration. */
+export function isMaintenancePausedPath(pathname: string): boolean {
+  const path = pathOnly(pathname);
+  return path === "/api/jobs/process" || path.startsWith("/api/jobs/process/");
+}
+
+export const MAINTENANCE_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maintenance in progress</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: ui-sans-serif, system-ui, sans-serif; }
+      main { max-width: 34rem; padding: 2rem; text-align: center; }
+      h1 { font-size: 1.5rem; margin: 0 0 0.75rem; }
+      p { margin: 0; line-height: 1.6; opacity: 0.8; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>We&rsquo;ll be back shortly</h1>
+      <p>We&rsquo;re performing scheduled maintenance. Please try again in a little while.</p>
+    </main>
+  </body>
+</html>
+`;

@@ -1,0 +1,143 @@
+# Database Migrations (Neon + Drizzle)
+
+This guide is the operational companion to ADR-003 and ADR-029. It covers the two
+connection URLs, the expand/contract policy, the phase annotations enforced by the
+release audit, and the maintenance-mode window.
+
+> **ISS-123 implementation status:** §A.2 (runtime client options), §B (migration
+> paths), §C (phase/destructive enforcement), §E (maintenance mode), and §F (env
+> diagnostics) are implemented. Only the real Neon branch smoke (DBM-AC-10) is pending
+> credentials; it is recorded as `BLOCKED` when they are unavailable.
+
+## Two URLs, two jobs
+
+| Purpose                                           | Environment variable    | Neon endpoint                                  |
+| ------------------------------------------------- | ----------------------- | ---------------------------------------------- |
+| Application traffic                               | `DATABASE_URL`          | Pooled (`-pooler`, PgBouncer transaction mode) |
+| Migrations, Drizzle Kit, `pg_dump`, admin scripts | `DATABASE_URL_UNPOOLED` | Direct (no `-pooler`)                          |
+
+Resolution order for migrations (`src/infrastructure/db/urls.ts`):
+
+1. `DATABASE_URL_UNPOOLED`
+2. `DIRECT_DATABASE_URL`
+3. `POSTGRES_URL_NON_POOLING`
+4. `DATABASE_URL`
+5. local compose default (`postgres://commerce:commerce@localhost:5433/commerce`)
+
+Never run a migration through the pooled endpoint. `scripts/check-migration-safety.ts`
+warns when the resolved migration URL is pooled.
+
+Local development is unchanged: `DATABASE_URL` points at the Docker database on port
+5433, and `DATABASE_URL_UNPOOLED` may stay empty.
+
+## Commands
+
+```bash
+npm run db:generate   # generate SQL + journal from schema.ts
+npm run db:migrate    # apply pending migrations through the direct URL
+npm run db:studio     # Drizzle Studio through the direct URL
+```
+
+`scripts/setup.sh` runs migrations only when every configured URL is the local compose
+default. It refuses to migrate a remote/Neon database from local setup.
+
+`tsx` scripts do not auto-load `.env.local`. To migrate a remote database deliberately,
+export `DATABASE_URL_UNPOOLED` in the shell (or run through the release workflow).
+
+## Expand/contract policy
+
+1. **Expand first.** Add nullable columns, tables, indexes, and new code paths. Old code
+   must keep working against the expanded schema.
+2. **Dual-write during the transition.** When splitting or replacing a field, write the
+   legacy and new fields until the legacy field is no longer read.
+3. **Contract later.** Drop/rename/`SET NOT NULL`/type changes happen in a separate
+   migration after at least one release in which the old code is gone, and after a
+   backup or Neon branch exists.
+4. **Never drop a field in the same migration that introduces its replacement.** Example:
+   add `first_name`/`last_name`, keep and dual-write `full_name`, then remove `full_name`
+   only after the new code is live and verified.
+5. **Phase markers.** New migrations must carry a SQL comment:
+   - `-- migration-phase: expand`
+   - `-- migration-phase: contract`
+6. **Rollback is forward.** Drizzle does not generate automatic down migrations.
+   Rollback is redeploying the previous code against the expanded schema. A Neon
+   branch/snapshot is the recovery point for data loss.
+
+## Phase and destructive annotations
+
+Every migration added after the frozen legacy set (`0000`–`0005`) must declare a phase.
+Destructive or blocking operations additionally require the contract phase and a reason:
+
+```sql
+-- migration-phase: contract
+-- allow-destructive: remove the legacy full_name column after the dual-write release
+ALTER TABLE users DROP COLUMN full_name;
+```
+
+The checker flags:
+
+- `DROP TABLE`
+- `TRUNCATE`
+- `DELETE FROM`
+- `ALTER TABLE ... DROP COLUMN`
+- `ALTER TABLE ... RENAME COLUMN`
+- `ALTER TABLE ... ALTER COLUMN ... TYPE`
+- `ALTER TABLE ... ALTER COLUMN ... SET NOT NULL`
+- `DROP CONSTRAINT`
+
+An expand migration with any of these fails the audit. Comments are ignored when
+scanning for operations.
+
+## Release sequencing
+
+1. Preflight and audit run before any migration.
+2. A backup (Neon branch or verified dump) is created and recorded.
+3. **Expand** migrations run through the direct URL.
+4. The applied-migration count and journal hash are checked.
+5. The new code deploys.
+6. **Contract** migrations run only in a separate workflow, after the code that stopped
+   reading the legacy fields is live, with a maintenance window and owner approval.
+
+See `docs/adr/ADR-021-cicd-deployment.md` and ISS-128 for the full release contract.
+
+## Maintenance mode
+
+`MAINTENANCE_MODE=true` is a storefront availability switch, never an auth bypass.
+
+| Surface                                | Behavior                                                 |
+| -------------------------------------- | -------------------------------------------------------- |
+| Storefront pages (`/en`, `/es-MX/...`) | `503` HTML, `Retry-After: 3600`, `X-Robots-Tag: noindex` |
+| `/api/v1/*`                            | `503` JSON `maintenance_mode`                            |
+| `/api/jobs/process`                    | `503` JSON `jobs_paused`                                 |
+| `/[locale]/admin`, `/[locale]/login`   | Reachable (normal auth still applies)                    |
+| `/api/health`, `/api/ready`            | Reachable                                                |
+| `/spec*`                               | Reachable                                                |
+| `/_next/*`, static assets              | Reachable                                                |
+
+The flag is read at request time. On Vercel, changing it requires a redeploy.
+
+### Maintenance-window runbook
+
+1. Set `MAINTENANCE_MODE=true` and redeploy the **current** code.
+2. Confirm the storefront returns 503 and `/api/ready` is still 200.
+3. Take the pre-migration backup.
+4. Run the expand migration.
+5. Deploy the new code.
+6. Run smoke checks.
+7. Set `MAINTENANCE_MODE=false` and redeploy.
+8. Schedule the contract migration for a later release.
+
+Prefer expand/contract over maintenance mode. Use the window only for a breaking change
+that cannot be made backward-compatible.
+
+## Troubleshooting
+
+- **`prepared statement already exists`**: the runtime client should set `prepare: false`
+  automatically for pooled URLs (`src/infrastructure/db/client-options.ts`). If it still
+  occurs, check that `DATABASE_URL` is classified as pooled and that no other client
+  creates its own `postgres()` connection.
+- **Migration hits the pooler**: set `DATABASE_URL_UNPOOLED` to the direct Neon URL.
+- **`column ... does not exist` after deploy**: the code shipped before its expand
+  migration, or the migration ran against a different database.
+- **Audit says a migration is missing a phase**: add the marker and regenerate; do not
+  bypass the checker.

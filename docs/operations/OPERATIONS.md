@@ -13,9 +13,23 @@ Ports are remapped deliberately; update compose, `.env.example`, `.env.local` an
 ## Database
 
 - Schema source of truth: `src/infrastructure/db/schema.ts` (ADR-029).
-- Migrations (journaled): `drizzle/0000_nervous_sally_floyd.sql`, `0001_tearful_hellcat.sql` (booking/collaborator
-  tables + product/order columns), `0002_lush_scrambler.sql` (booking reminder stamps).
-- Commands: `npm run db:generate` (from schema), `npm run db:migrate` (applies journal), `npm run db:studio`.
+- Runtime traffic uses the pooled `DATABASE_URL` (`-pooler`); migrations, Drizzle Kit,
+  and administrative scripts use the direct `DATABASE_URL_UNPOOLED`
+  (`DIRECT_DATABASE_URL` / `POSTGRES_URL_NON_POOLING` are accepted aliases).
+- Migrations are journaled under `drizzle/` and applied exactly once.
+- Commands: `npm run db:generate` (from schema), `npm run db:migrate` (applies journal),
+  `npm run db:studio`.
+- Full policy and runbooks: `docs/guides/DATABASE-MIGRATIONS.md`.
+
+### Maintenance mode (ISS-123)
+
+`MAINTENANCE_MODE=true` returns 503 for storefront pages, `/api/v1/*`, and
+`/api/jobs/process`. Admin, login, `/api/health`, `/api/ready`, `/spec*`, and static
+assets stay reachable. The flag never bypasses authentication.
+
+Window: enable + redeploy current code → backup → expand migration → deploy new code →
+smoke → disable + redeploy. Contract migrations run in a later release. On Vercel, an env
+change requires a redeploy.
 
 ### Two seeders (different fixtures)
 
@@ -91,9 +105,10 @@ RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
 ```
 
 **Unreachable production database (review finding F8):** the `migration-applied`
-check connects to `DATABASE_URL` directly, so it fails if the production database
-is not reachable from the runner (private VPC, firewall). In that case run the
-audit with the explicit exemption and verify applied migrations through your
+check resolves `DATABASE_URL_UNPOOLED` (falling back to `DATABASE_URL`) and connects
+directly, so it fails if the production database is not reachable from the runner
+(private VPC, firewall). It also warns when the resolved URL is pooled. In that case
+run the audit with the explicit exemption and verify applied migrations through your
 normal deploy channel instead:
 
 ```bash
@@ -111,7 +126,7 @@ still run. Do not leave this exemption enabled permanently.
 
 | Variable | Rule |
 |---|---|
-| `DATABASE_URL` | present; not localhost/127.0.0.1 |
+| `DATABASE_URL` | present; `postgres://` or `postgresql://`; not localhost/127.0.0.1 |
 | `NEXT_PUBLIC_APP_URL` / `APP_URL` | present; `https://`; not localhost |
 | `STRIPE_WEBHOOK_SECRET` | required when `STRIPE_SECRET_KEY` is set; no dev/CI default |
 | `CONEKTA_WEBHOOK_SECRET` | required when `CONEKTA_PRIVATE_KEY` is set; legacy `CONEKTA_SECRET_KEY` accepted; no dev default |
@@ -128,6 +143,9 @@ still run. Do not leave this exemption enabled permanently.
 | `SENTRY_DSN` / `ANALYTICS_ID` absent | optional monitoring warning |
 | `S3_ENDPOINT` localhost | production storage endpoint warning |
 | `CRON_SECRET` shorter than 16 chars | weak-secret warning |
+| `MAINTENANCE_MODE` invalid | must be `true` or `false` |
+| `DATABASE_URL` pooled without `DATABASE_URL_UNPOOLED` | migrations/admin scripts will use the pooler |
+| Neon URL without `sslmode=require` | TLS should be explicit |
 
 Other audit checks: log-hygiene/OPENAI-boundary/committed-credentials/localhost-config
 (`check-security-smoke.ts`), journal/file/snapshot consistency + applied migrations + destructive-op

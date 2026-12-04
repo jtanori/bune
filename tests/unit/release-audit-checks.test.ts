@@ -129,6 +129,47 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
   });
 });
 
+describe("Unit: release audit Neon URL diagnostics (DBM-AC-11)", () => {
+  const pooled = "postgres://app:pass@db-pooler.example.com:6432/commerce";
+  const direct = "postgres://app:pass@db.example.com:5432/commerce";
+
+  it("blocks a runtime URL that is not postgres:// or postgresql://", () => {
+    const checks = checkEnvContract({ ...validEnv, DATABASE_URL: "mysql://db.example.com/app" });
+    expect(blocking(checks, "database-url")?.status).toBe("fail");
+    expect(blocking(checks, "database-url")?.detail).toContain("postgres://");
+  });
+
+  it("warns when the runtime URL is pooled and the direct URL is missing", () => {
+    const checks = checkEnvContract({
+      ...validEnv,
+      DATABASE_URL: pooled,
+      DATABASE_URL_UNPOOLED: undefined,
+    });
+    expect(checks.find((entry) => entry.check === "database-url-pooled")?.status).toBe("warn");
+  });
+
+  it("passes when the runtime URL is pooled and the direct URL is set", () => {
+    const checks = checkEnvContract({
+      ...validEnv,
+      DATABASE_URL: pooled,
+      DATABASE_URL_UNPOOLED: direct,
+    });
+    expect(checks.find((entry) => entry.check === "database-url-pooled")?.status).toBe("pass");
+  });
+
+  it("warns on a Neon URL without sslmode=require and passes with it", () => {
+    const neon = "postgres://app:pass@ep-cool.us-east-1.aws.neon.tech/commerce";
+    const missing = checkEnvContract({ ...validEnv, DATABASE_URL: neon });
+    expect(missing.find((entry) => entry.check === "database-url-ssl")?.status).toBe("warn");
+
+    const present = checkEnvContract({
+      ...validEnv,
+      DATABASE_URL: `${neon}?sslmode=require`,
+    });
+    expect(present.find((entry) => entry.check === "database-url-ssl")?.status).toBe("pass");
+  });
+});
+
 describe("Unit: release audit security smoke (REL-AC-03)", () => {
   it("fails a seeded secret console.log fixture and passes a clean file", () => {
     const bad = scanLogHygiene([
@@ -262,7 +303,8 @@ describe("Unit: release audit migration safety (REL-AC-04)", () => {
     const allowed = scanDestructiveOps([
       {
         name: "0002_destructive.sql",
-        content: "-- allow-destructive: intentional rebuild\nDROP TABLE users;",
+        content:
+          "-- migration-phase: contract\n-- allow-destructive: intentional rebuild\nDROP TABLE users;",
       },
     ]);
     expect(allowed.status).toBe("pass");

@@ -51,14 +51,24 @@ npm install
 # or foreign database from a local setup script would be a silent
 # destructive operation (spec section 7.3).
 if ls drizzle/*.sql >/dev/null 2>&1; then
-  SETUP_DBURL="$(grep -E '^DATABASE_URL=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r')"
-  if [ "$SETUP_DBURL" = "postgres://commerce:commerce@localhost:5433/commerce" ]; then
+  # Check every URL the migration helper may resolve. A remote runtime or
+  # migration URL must never be migrated by this local setup script (ISS-123).
+  LOCAL_DB="postgres://commerce:commerce@localhost:5433/commerce"
+  LOCAL_DB_OK=1
+  for VAR in DATABASE_URL DATABASE_URL_UNPOOLED DIRECT_DATABASE_URL POSTGRES_URL_NON_POOLING; do
+    VALUE="$(grep -E "^${VAR}=" .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
+    if [ -n "$VALUE" ] && [ "$VALUE" != "$LOCAL_DB" ]; then
+      LOCAL_DB_OK=0
+    fi
+  done
+
+  if [ "$LOCAL_DB_OK" = "1" ]; then
     info "running migrations (local database verified)"
     npm run db:migrate
     info "applying development seeds"
     npm run db:seed
   else
-    warn "migrations SKIPPED: DATABASE_URL is not the local compose default"
+    warn "migrations SKIPPED: a runtime or migration DATABASE_URL is not the local compose default"
     warn "local setup migrates only the local docker database (localhost:5433)"
     warn "to migrate a different database deliberately, run: npm run db:migrate"
   fi

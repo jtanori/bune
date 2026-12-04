@@ -1,7 +1,7 @@
 # ISS-123: Neon/Vercel database compatibility and production migration safety
 
 - **Issue**: ISS-123
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification — §A.2/§B/§C/§E/§F implemented; CI green; Neon smoke BLOCKED (no credentials)
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `database`, `deployment`, `security`
 - **Subsystem**: `src/infrastructure/db/*`, `drizzle.config.ts`, `.github/workflows/release.yml`,
@@ -305,6 +305,40 @@ bash scripts/verify.sh
 Use a dedicated worktree/branch off `main`. If another agent is running, serialize
 `bash scripts/verify.sh` and any dev server because Docker ports 5433/9002/1026 and
 Playwright port 3000 are shared.
+
+## Progress (2026-12-04)
+
+Implemented:
+
+- **§A.2**: `src/infrastructure/db/client-options.ts` sets `max: 1` on Vercel, keeps the
+  local pool at 5, uses bounded timeouts, and disables prepared statements for pooled
+  URLs; `client.ts` uses `runtimeDatabaseUrl()` and caches globally in every environment.
+- **§B**: `src/infrastructure/db/urls.ts` helpers; `migrate.ts`, `drizzle.config.ts`, and
+  `check-migration-safety.ts` resolve the direct URL; `scripts/setup.sh` refuses to migrate
+  any non-local URL or alias.
+- **§C**: expand/contract policy in `docs/guides/DATABASE-MIGRATIONS.md`; phase marker
+  enforcement for new migrations; destructive/blocking detection for `DROP TABLE`,
+  `TRUNCATE`, `DELETE FROM`, `DROP COLUMN`, `RENAME COLUMN`, `ALTER COLUMN ... TYPE`,
+  `SET NOT NULL`, and `DROP CONSTRAINT`, requiring contract + `allow-destructive`.
+- **§E**: `MAINTENANCE_MODE` in `.env.example` and the env contract; middleware returns
+  503 for storefront and storefront APIs, pauses `/api/jobs/process`, and keeps admin,
+  login, health, readiness, spec, internals, and static assets reachable; runbook added.
+- **§F**: env contract rejects non-postgres schemes, warns on a pooled URL without
+  `DATABASE_URL_UNPOOLED`, and warns on a Neon URL without `sslmode=require`; doctor
+  classifies remote pooled/direct URLs without printing passwords.
+
+Verification evidence (2026-12-04):
+
+- PR #63 CI green: https://github.com/jtanori/com/actions/runs/47368880902
+  (`Full System Verification` + GitGuardian).
+- Local targeted: 67 unit/integration tests, `npm run typecheck`, and
+  `npx tsx scripts/check-migration-safety.ts --no-db`.
+- `drizzle.config.ts` module load and `bash -n` on `setup.sh`/`doctor.sh`.
+
+Still pending:
+
+- **DBM-AC-10**: Neon branch smoke — `BLOCKED`; no Neon credentials in this environment.
+- Applied-migration evidence against the production database.
 
 ## Completion checklist
 
