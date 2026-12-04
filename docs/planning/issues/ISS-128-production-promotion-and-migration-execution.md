@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: In progress — release pipeline implemented; CI and production evidence pending
+- **Status**: Verification — release pipeline implemented; CI green; production evidence pending
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new
@@ -463,16 +463,22 @@ Implemented:
 - **§K**: `evidence.ts` writes JSON/Markdown, the workflow uploads it, attaches the
   summary to the release, and records the GitHub Deployment status; runbooks updated.
 
-Verification so far:
+Verification evidence (2026-12-04):
 
+- PR #65 CI green: https://github.com/jtanori/com/actions/runs/47394665930
+  - Full System Verification (3m8s)
+  - Schema drift (29s)
+  - Migration phase (23s)
+  - Migration rehearsal (38s)
+  - GitGuardian
 - 31 targeted unit tests for the phase plan, CI assertion, Vercel requests, rollback
   policy, preflight env mapping, production guards, and cron auth pass.
-- `ci-assert --dry-run` and `plan.ts --json --applied 7` produce the expected output.
-- Workflows parse as YAML.
+- `ci-assert --dry-run`, `plan.ts --json --applied 7`, and
+  `scripts/deploy/release.ts --tag v0.0.0-dry-run` produce the expected output.
+- All workflows parse as YAML.
 
-Still pending before Verification/Done:
+Still pending before Done:
 
-- CI six-gate run for this PR.
 - Real production release evidence (deployment ID, backup ID, smoke output).
 - Vercel API preview-target validation before first production use.
 - Contract N-1 job (currently a manual `n1_verified` precondition).
