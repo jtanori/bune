@@ -177,6 +177,30 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
     checks.push(check("cron-secret", "block", "pass", "CRON_SECRET is set"));
   }
 
+  // --- Maintenance mode (ISS-123) ----------------------------------------
+  const maintenance = value(env, "MAINTENANCE_MODE").toLowerCase();
+  if (maintenance && maintenance !== "true" && maintenance !== "false") {
+    checks.push(
+      check(
+        "maintenance-mode",
+        "warn",
+        "warn",
+        "MAINTENANCE_MODE must be `true` or `false`"
+      )
+    );
+  } else {
+    checks.push(
+      check(
+        "maintenance-mode",
+        "warn",
+        "pass",
+        maintenance === "true"
+          ? "MAINTENANCE_MODE is enabled (storefront 503 window)"
+          : "MAINTENANCE_MODE is off (default)"
+      )
+    );
+  }
+
   // --- Object storage -----------------------------------------------------
   const accessKey = value(env, "S3_ACCESS_KEY_ID") || value(env, "S3_ACCESS_KEY");
   const secretKey = value(env, "S3_SECRET_ACCESS_KEY") || value(env, "S3_SECRET_KEY");

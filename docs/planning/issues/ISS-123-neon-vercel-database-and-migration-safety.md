@@ -1,7 +1,7 @@
 # ISS-123: Neon/Vercel database compatibility and production migration safety
 
 - **Issue**: ISS-123
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: In progress — §B/§C/§E implemented; §A.2/§F pending; verification pending
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `database`, `deployment`, `security`
 - **Subsystem**: `src/infrastructure/db/*`, `drizzle.config.ts`, `.github/workflows/release.yml`,
@@ -305,6 +305,28 @@ bash scripts/verify.sh
 Use a dedicated worktree/branch off `main`. If another agent is running, serialize
 `bash scripts/verify.sh` and any dev server because Docker ports 5433/9002/1026 and
 Playwright port 3000 are shared.
+
+## Progress (2026-12-04)
+
+Implemented in the §B/§C/§E branch:
+
+- **§B**: `src/infrastructure/db/urls.ts` helpers; `migrate.ts`, `drizzle.config.ts`, and
+  `check-migration-safety.ts` resolve the direct URL; `scripts/setup.sh` refuses to migrate
+  any non-local URL or alias.
+- **§C**: expand/contract policy in `docs/guides/DATABASE-MIGRATIONS.md`; phase marker
+  enforcement for new migrations; destructive/blocking detection for `DROP TABLE`,
+  `TRUNCATE`, `DELETE FROM`, `DROP COLUMN`, `RENAME COLUMN`, `ALTER COLUMN ... TYPE`,
+  `SET NOT NULL`, and `DROP CONSTRAINT`, requiring contract + `allow-destructive`.
+- **§E**: `MAINTENANCE_MODE` in `.env.example` and the env contract; middleware returns
+  503 for storefront and storefront APIs, pauses `/api/jobs/process`, and keeps admin,
+  login, health, readiness, spec, internals, and static assets reachable; runbook added.
+
+Still pending:
+
+- **§A.2**: runtime client `prepare: false`, Vercel pool size, and production global cache.
+- **§F**: broader env-contract and doctor diagnostics (pooled-without-direct warning,
+  SSL warning).
+- **DBM-AC-10**: Neon branch smoke (requires credentials; record as `BLOCKED` if absent).
 
 ## Completion checklist
 

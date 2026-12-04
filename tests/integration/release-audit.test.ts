@@ -9,13 +9,13 @@ const repoRoot = process.cwd();
 function runChecker(
   script: string,
   args: string[],
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
       ["--import", "tsx", path.join(repoRoot, "scripts", script), ...args],
-      { cwd: repoRoot, env }
+      { cwd: repoRoot, env },
     );
     let stdout = "";
     let stderr = "";
@@ -92,7 +92,7 @@ describe("Integration: release audit negative paths (REL-AC-01..04)", () => {
     fs.writeFileSync(
       path.join(root, "src", "bad.ts"),
       "console.log(process.env.STRIPE_SECRET_KEY)\n",
-      "utf8"
+      "utf8",
     );
 
     const bad = await runChecker("check-security-smoke.ts", ["--root", root]);
@@ -117,9 +117,13 @@ describe("Integration: release audit negative paths (REL-AC-01..04)", () => {
           { idx: 1, tag: "0001_b", breakpoints: true },
         ],
       }),
-      "utf8"
+      "utf8",
     );
-    fs.writeFileSync(path.join(root, "drizzle", "0000_a.sql"), "create table a ();\n", "utf8");
+    fs.writeFileSync(
+      path.join(root, "drizzle", "0000_a.sql"),
+      "-- migration-phase: expand\ncreate table a ();\n",
+      "utf8",
+    );
     fs.writeFileSync(path.join(root, "drizzle", "0001_b.sql"), "DROP TABLE users;\n", "utf8");
     fs.writeFileSync(path.join(root, "drizzle", "meta", "0000_snapshot.json"), "{}", "utf8");
     fs.writeFileSync(path.join(root, "drizzle", "meta", "0001_snapshot.json"), "{}", "utf8");
@@ -130,8 +134,8 @@ describe("Integration: release audit negative paths (REL-AC-01..04)", () => {
 
     fs.writeFileSync(
       path.join(root, "drizzle", "0001_b.sql"),
-      "-- allow-destructive: fixture rebuild\nDROP TABLE users;\n",
-      "utf8"
+      "-- migration-phase: contract\n-- allow-destructive: fixture rebuild\nDROP TABLE users;\n",
+      "utf8",
     );
     const good = await runChecker("check-migration-safety.ts", ["--root", root, "--no-db"]);
     expect(good.status, `${good.stdout}${good.stderr}`).toBe(0);
@@ -144,7 +148,7 @@ describe("Integration: release audit negative paths (REL-AC-01..04)", () => {
     fs.writeFileSync(
       file,
       "# Verification Debt\n\n| Item | Deferred in | Payoff |\n|---|---|---|\n| Theme E2E | Phase 1 | Phase 6 |\n",
-      "utf8"
+      "utf8",
     );
 
     const bad = await runChecker("check-verification-debt.ts", ["--root", root]);
@@ -154,7 +158,7 @@ describe("Integration: release audit negative paths (REL-AC-01..04)", () => {
     fs.writeFileSync(
       file,
       "# Verification Debt\n\n| Item | Deferred in | Payoff |\n|---|---|---|\n\n## Resolved\n",
-      "utf8"
+      "utf8",
     );
     const good = await runChecker("check-verification-debt.ts", ["--root", root]);
     expect(good.status, `${good.stdout}${good.stderr}`).toBe(0);

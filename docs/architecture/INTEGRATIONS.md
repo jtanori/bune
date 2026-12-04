@@ -14,12 +14,18 @@ Every external integration must report one of three explicit states:
 
 | Provider               | Purpose             | Local Adapter               | Production Target      | Environment Variables                                                                   |
 | ---------------------- | ------------------- | --------------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
-| **PostgreSQL**         | Primary Database    | Docker (`localhost:5433`)   | Neon PostgreSQL        | `DATABASE_URL`                                                                          |
+| **PostgreSQL**         | Primary Database    | Docker (`localhost:5433`)   | Neon PostgreSQL        | `DATABASE_URL` (pooled runtime), `DATABASE_URL_UNPOOLED` (direct migrations/admin)      |
 | **Mailpit / SMTP**     | Transactional Email | Docker (`localhost:1026`)   | Resend / SendGrid      | `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`                                              |
 | **MinIO / S3**         | Object Storage      | Docker (`localhost:9002`)   | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`            |
 | **Stripe**             | Payment Processor   | Mock / Sandbox              | Stripe Production      | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                            |
 | **Conekta**            | Payment Processor   | Mock / Sandbox              | Conekta Production     | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` (legacy fallback: `CONEKTA_SECRET_KEY`) |
 | **OpenAI / Anthropic** | AI Deliverables     | Deterministic Test Provider | Real LLM Provider      | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`                                              |
+
+**Neon endpoints (ISS-123):** the runtime uses the pooled `-pooler` URL. Migrations,
+Drizzle Kit, and admin scripts resolve `DATABASE_URL_UNPOOLED` (fallbacks
+`DIRECT_DATABASE_URL`, `POSTGRES_URL_NON_POOLING`, then `DATABASE_URL`). A pooled URL used
+for migrations is a configuration error; the migration-safety audit warns. See
+`docs/guides/DATABASE-MIGRATIONS.md`.
 
 ---
 

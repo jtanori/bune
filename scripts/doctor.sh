@@ -53,14 +53,24 @@ if [ -f .env.local ]; then
   case "$DBURL" in
     postgres://commerce:commerce@localhost:5433/commerce)
       pass "DATABASE_URL matches the local compose default (localhost:5433)" ;;
-    postgres://*@localhost:5432*|postgres://*@127.0.0.1:5432*)
+    postgres://*@localhost:5432*|postgres://*@127.0.0.1:5432*|postgresql://*@localhost:5432*|postgresql://*@127.0.0.1:5432*)
       fail "DATABASE_URL points at localhost:5432 - that port belongs to another project on this machine (evidence: reports/baseline/port-conflicts.txt); the local compose database listens on 5433" ;;
-    postgres://*)
-      skip "DATABASE_URL is custom - not checked against local ports" ;;
+    *-pooler*|*:6432*|*pgbouncer=true*)
+      pass "DATABASE_URL is a pooled runtime endpoint (remote; password not printed)"
+      MIGURL="$(grep -E '^DATABASE_URL_UNPOOLED=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
+      if [ -n "$MIGURL" ]; then
+        pass "DATABASE_URL_UNPOOLED is set (migrations use the direct endpoint)"
+      else
+        skip "DATABASE_URL_UNPOOLED unset - migrations will fall back to DATABASE_URL (pooled)"
+      fi ;;
+    *neon.tech*)
+      pass "DATABASE_URL is a direct Neon endpoint (remote; password not printed)" ;;
+    postgres://*|postgresql://*)
+      skip "DATABASE_URL is custom - remote, not checked against local ports" ;;
     "")
       fail "DATABASE_URL missing in .env.local" ;;
     *)
-      fail "DATABASE_URL malformed in .env.local" ;;
+      fail "DATABASE_URL malformed in .env.local (expected postgres:// or postgresql://)" ;;
   esac
 fi
 

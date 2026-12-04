@@ -262,7 +262,8 @@ describe("Unit: release audit migration safety (REL-AC-04)", () => {
     const allowed = scanDestructiveOps([
       {
         name: "0002_destructive.sql",
-        content: "-- allow-destructive: intentional rebuild\nDROP TABLE users;",
+        content:
+          "-- migration-phase: contract\n-- allow-destructive: intentional rebuild\nDROP TABLE users;",
       },
     ]);
     expect(allowed.status).toBe("pass");

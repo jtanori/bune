@@ -2,11 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
 import {
-  finishChecker,
-  hasFlag,
-  rootFromArgv,
-  type AuditCheck,
-} from "./release-audit/types";
+  describeDatabaseUrl,
+  hasExplicitMigrationDatabaseUrl,
+  isPooledDatabaseUrl,
+  migrationDatabaseUrl,
+} from "../src/infrastructure/db/urls";
+import { finishChecker, hasFlag, rootFromArgv, type AuditCheck } from "./release-audit/types";
 
 export interface JournalEntry {
   idx: number;
@@ -28,7 +29,7 @@ function check(
   id: string,
   severity: AuditCheck["severity"],
   status: AuditCheck["status"],
-  detail: string
+  detail: string,
 ): AuditCheck {
   return { check: id, severity, status, detail };
 }
@@ -37,7 +38,7 @@ function check(
 export function checkJournalConsistency(
   journal: JournalFile,
   sqlFiles: MigrationSqlFile[],
-  snapshotFiles: string[]
+  snapshotFiles: string[],
 ): AuditCheck {
   const problems: string[] = [];
   const fileNames = new Set(sqlFiles.map((file) => file.name.replace(/\.sql$/, "")));
@@ -67,26 +68,95 @@ export function checkJournalConsistency(
         "migration-journal",
         "block",
         "pass",
-        `${journal.entries.length} journal entries match their SQL + snapshot files`
+        `${journal.entries.length} journal entries match their SQL + snapshot files`,
       )
     : check("migration-journal", "block", "fail", problems.join("; "));
 }
 
-/** Destructive DDL/DML needs an explicit `allow-destructive: <reason>` comment. */
+export type MigrationPhase = "expand" | "contract" | null;
+
+/**
+ * Migrations generated before the phase rule was introduced (ISS-123 §C).
+ * This list is frozen: every migration added later must carry a phase marker.
+ */
+export const LEGACY_MIGRATIONS = new Set([
+  "0000_nervous_sally_floyd",
+  "0001_tearful_hellcat",
+  "0002_lush_scrambler",
+  "0003_minor_micromax",
+  "0004_legal_alex_power",
+  "0005_stormy_loa",
+]);
+
+export function parseMigrationPhase(content: string): MigrationPhase {
+  const match = content.match(/--\s*migration-phase:\s*(expand|contract)\b/i);
+  return match ? (match[1]!.toLowerCase() as "expand" | "contract") : null;
+}
+
+/** Requires a reason after the colon: `-- allow-destructive: <reason>`. */
+export function hasAllowDestructive(content: string): boolean {
+  return /--\s*allow-destructive:\s*\S+/i.test(content);
+}
+
+/** Ignore destructive words that only appear in comments. */
+function stripSqlComments(content: string): string {
+  return content.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+/**
+ * Destructive/blocking operations in one migration file. Statements are split
+ * on Drizzle's `--> statement-breakpoint` so an `ALTER TABLE` is paired with
+ * the clause that follows it, not with an unrelated later statement.
+ */
+export function findDestructiveOps(content: string): string[] {
+  // Split before stripping comments: the `--> statement-breakpoint` marker
+  // itself starts with `--`.
+  const statements = content
+    .split(/-->\s*statement-breakpoint/i)
+    .map((statement) => stripSqlComments(statement));
+  const found = new Set<string>();
+
+  for (const statement of statements) {
+    if (/\bDROP\s+TABLE\b/i.test(statement)) found.add("DROP TABLE");
+    if (/\bTRUNCATE\b/i.test(statement)) found.add("TRUNCATE");
+    if (/\bDELETE\s+FROM\b/i.test(statement)) found.add("DELETE FROM");
+
+    if (/\bALTER\s+TABLE\b/i.test(statement)) {
+      if (/\bDROP\s+COLUMN\b/i.test(statement)) found.add("DROP COLUMN");
+      if (/\bRENAME\s+COLUMN\b/i.test(statement)) found.add("RENAME COLUMN");
+      if (/\bALTER\s+COLUMN\b/i.test(statement) && /\bTYPE\b/i.test(statement)) {
+        found.add("ALTER COLUMN TYPE");
+      }
+      if (/\bSET\s+NOT\s+NULL\b/i.test(statement)) found.add("SET NOT NULL");
+      if (/\bDROP\s+CONSTRAINT\b/i.test(statement)) found.add("DROP CONSTRAINT");
+    }
+  }
+
+  return [...found];
+}
+
+/**
+ * Every non-legacy migration carries `-- migration-phase: expand|contract`.
+ * Destructive/blocking operations additionally require the contract phase and
+ * an `-- allow-destructive: <reason>` annotation.
+ */
 export function scanDestructiveOps(files: MigrationSqlFile[]): AuditCheck {
   const violations: string[] = [];
-  const destructive = /\b(DROP\s+TABLE|TRUNCATE|DELETE\s+FROM)\b/i;
-  const allowComment = /allow-destructive:/i;
 
   for (const file of files) {
-    const lines = file.content.split(/\r?\n/);
-    lines.forEach((line, index) => {
-      if (!destructive.test(line)) return;
-      const window = lines.slice(Math.max(0, index - 3), index + 1);
-      if (!window.some((candidate) => allowComment.test(candidate))) {
-        violations.push(`${file.name}:${index + 1}`);
-      }
-    });
+    const ops = findDestructiveOps(file.content);
+    if (ops.length === 0) continue;
+
+    const phase = parseMigrationPhase(file.content);
+    const annotated = hasAllowDestructive(file.content);
+
+    if (phase !== "contract") {
+      violations.push(`${file.name} (${ops.join(", ")}): requires -- migration-phase: contract`);
+      continue;
+    }
+    if (!annotated) {
+      violations.push(`${file.name} (${ops.join(", ")}): requires -- allow-destructive: <reason>`);
+    }
   }
 
   return violations.length === 0
@@ -94,27 +164,46 @@ export function scanDestructiveOps(files: MigrationSqlFile[]): AuditCheck {
         "migration-destructive-ops",
         "block",
         "pass",
-        "No unannotated DROP/TRUNCATE/DELETE statements"
+        "No unphased destructive/blocking statements",
       )
     : check(
         "migration-destructive-ops",
         "block",
         "fail",
-        `Destructive statements without an allow-destructive comment: ${violations.join(", ")}`
+        `Destructive/blocking statements without contract phase + allow-destructive: ${violations.join("; ")}`,
+      );
+}
+
+/** New migrations must declare whether they are expand or contract. */
+export function checkMigrationPhases(files: MigrationSqlFile[]): AuditCheck {
+  const missing = files
+    .filter((file) => !LEGACY_MIGRATIONS.has(file.name.replace(/\.sql$/, "")))
+    .filter((file) => parseMigrationPhase(file.content) === null)
+    .map((file) => file.name);
+
+  return missing.length === 0
+    ? check(
+        "migration-phase",
+        "block",
+        "pass",
+        "Every non-legacy migration declares expand or contract",
+      )
+    : check(
+        "migration-phase",
+        "block",
+        "fail",
+        `Migrations missing -- migration-phase: expand|contract: ${missing.join(", ")}`,
       );
 }
 
 /** The database must have applied every journaled migration. */
-export function checkAppliedMigrations(
-  appliedCount: number,
-  journalCount: number
-): AuditCheck {
+export function checkAppliedMigrations(appliedCount: number, journalCount: number): AuditCheck {
   if (appliedCount < journalCount) {
     return check(
       "migration-applied",
       "block",
       "fail",
-      `${journalCount - appliedCount} journaled migration(s) are not applied (${appliedCount}/${journalCount})`
+      `${journalCount - appliedCount} journaled migration(s) are not applied (${appliedCount}/${journalCount})`,
     );
   }
   if (appliedCount > journalCount) {
@@ -122,14 +211,14 @@ export function checkAppliedMigrations(
       "migration-applied",
       "warn",
       "warn",
-      `Database has ${appliedCount} applied migrations but the journal has ${journalCount}`
+      `Database has ${appliedCount} applied migrations but the journal has ${journalCount}`,
     );
   }
   return check(
     "migration-applied",
     "block",
     "pass",
-    `All ${journalCount} journaled migrations are applied`
+    `All ${journalCount} journaled migrations are applied`,
   );
 }
 
@@ -183,28 +272,51 @@ export async function runMigrationSafety(root: string, options: { noDb?: boolean
   const { journal, sqlFiles, snapshotFiles } = readMigrationFiles(root);
   const checks: AuditCheck[] = [
     checkJournalConsistency(journal, sqlFiles, snapshotFiles),
+    checkMigrationPhases(sqlFiles),
     scanDestructiveOps(sqlFiles),
   ];
 
+  const explicitUrl = hasExplicitMigrationDatabaseUrl();
+
+  if (explicitUrl) {
+    const resolved = migrationDatabaseUrl();
+    checks.push(
+      isPooledDatabaseUrl(resolved)
+        ? check(
+            "migration-url",
+            "warn",
+            "warn",
+            `Migration URL resolves to a pooled endpoint (${describeDatabaseUrl(resolved)}); set DATABASE_URL_UNPOOLED to the direct Neon URL`,
+          )
+        : check(
+            "migration-url",
+            "warn",
+            "pass",
+            `Migration URL uses a direct endpoint (${describeDatabaseUrl(resolved)})`,
+          ),
+    );
+  }
+
   if (options.noDb) {
+    checks.push(
+      check("migration-applied", "block", "skip", "Database check skipped (--no-db fixture mode)"),
+    );
+    return checks;
+  }
+
+  if (!explicitUrl) {
     checks.push(
       check(
         "migration-applied",
         "block",
-        "skip",
-        "Database check skipped (--no-db fixture mode)"
-      )
+        "fail",
+        "DATABASE_URL_UNPOOLED (or DATABASE_URL) is required to verify applied migrations",
+      ),
     );
     return checks;
   }
 
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    checks.push(
-      check("migration-applied", "block", "fail", "DATABASE_URL is required to verify applied migrations")
-    );
-    return checks;
-  }
+  const databaseUrl = migrationDatabaseUrl();
 
   try {
     const applied = await countAppliedMigrations(databaseUrl);
@@ -218,8 +330,8 @@ export async function runMigrationSafety(root: string, options: { noDb?: boolean
         "migration-applied",
         "block",
         "fail",
-        "Could not read drizzle.__drizzle_migrations — verify DATABASE_URL is reachable from this runner and the role has SELECT access"
-      )
+        "Could not read drizzle.__drizzle_migrations — verify DATABASE_URL_UNPOOLED (or DATABASE_URL) is reachable from this runner and the role has SELECT access",
+      ),
     );
   }
 

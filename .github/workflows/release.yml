@@ -92,6 +92,8 @@ jobs:
         env:
           # Production secrets come from the `production` environment.
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          # Direct/unpooled endpoint for the applied-migration audit (ISS-123 §B/§D.5).
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
           APP_URL: ${{ secrets.PROD_APP_URL }}
           STRIPE_SECRET_KEY: ${{ secrets.PROD_STRIPE_SECRET_KEY }}

@@ -1,9 +1,11 @@
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { migrationDatabaseUrl } from "./urls";
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5433/commerce";
+// Migrations use the direct/unpooled endpoint (ADR-029). A pooled runtime URL
+// must never be used for schema changes.
+const DATABASE_URL = migrationDatabaseUrl();
 
 export async function runMigrations(): Promise<void> {
   console.log("[db:migrate] connecting to database...");

@@ -10,8 +10,39 @@ import {
   isHeadlessStorefrontOnly,
   isStorefrontPath,
 } from "./config/headless";
+import {
+  isMaintenanceBypassedPath,
+  isMaintenanceMode,
+  isMaintenancePausedPath,
+  MAINTENANCE_HTML,
+} from "./config/maintenance";
 
 const intlMiddleware = createMiddleware(routing);
+
+const MAINTENANCE_HEADERS = {
+  "Retry-After": "3600",
+  "Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex",
+};
+
+function maintenancePageResponse(): NextResponse {
+  return new NextResponse(MAINTENANCE_HTML, {
+    status: 503,
+    headers: { ...MAINTENANCE_HEADERS, "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
+function maintenanceApiResponse(code: string): NextResponse {
+  return NextResponse.json(
+    {
+      error: {
+        code,
+        message: "Service temporarily unavailable for maintenance",
+      },
+    },
+    { status: 503, headers: MAINTENANCE_HEADERS },
+  );
+}
 
 function corsDeniedResponse(): NextResponse {
   return NextResponse.json(
@@ -43,6 +74,17 @@ function handleApiCors(request: NextRequest): NextResponse {
 
 export default function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Maintenance window: storefront + storefront APIs return 503; admin,
+  // login, health, readiness, spec, internals, and static assets stay up.
+  if (isMaintenanceMode()) {
+    if (isMaintenancePausedPath(pathname)) return maintenanceApiResponse("jobs_paused");
+    if (!isMaintenanceBypassedPath(pathname)) {
+      return pathname.startsWith("/api/")
+        ? maintenanceApiResponse("maintenance_mode")
+        : maintenancePageResponse();
+    }
+  }
 
   // API + spec surface: CORS, never the locale middleware.
   if (pathname.startsWith("/api") || pathname === "/spec" || pathname.startsWith("/spec/")) {
