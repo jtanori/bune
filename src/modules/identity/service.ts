@@ -5,10 +5,20 @@ import { users, sessions } from "@/infrastructure/db/schema";
 import { type UserRole } from "@/modules/auth/permissions";
 import { hashPassword, verifyPassword } from "./password";
 
+/**
+ * Roles that may be created through registration.
+ *
+ * `owner` is deliberately absent: becoming an owner is a governed, audited
+ * action (`scripts/promote-owner.ts`, owner-governance), never a side effect of
+ * signing up. `collaborator` is not self-serviceable either.
+ */
+export const REGISTRATION_ROLES = ["customer", "admin"] as const;
+export type RegistrationRole = (typeof REGISTRATION_ROLES)[number];
+
 export interface RegisterInput {
   email: string;
   password: string;
-  role?: "customer" | "admin";
+  role?: RegistrationRole;
 }
 
 export interface UserDTO {
@@ -19,6 +29,14 @@ export interface UserDTO {
 }
 
 export async function registerUser(input: RegisterInput): Promise<UserDTO> {
+  // `RegisterInput` stops typed callers; this stops an untyped or cast one.
+  // The check runs before any query, so a rejected role can never touch the
+  // database — and cannot be used to probe whether an email is registered.
+  const role: RegistrationRole = input.role ?? "customer";
+  if (!REGISTRATION_ROLES.includes(role)) {
+    throw new Error("Invalid registration role");
+  }
+
   const existing = await db.query.users.findFirst({
     where: eq(users.email, input.email.toLowerCase().trim()),
   });
@@ -34,7 +52,7 @@ export async function registerUser(input: RegisterInput): Promise<UserDTO> {
     .values({
       email: input.email.toLowerCase().trim(),
       passwordHash: hashedPassword,
-      role: input.role ?? "customer",
+      role,
     })
     .returning();
 

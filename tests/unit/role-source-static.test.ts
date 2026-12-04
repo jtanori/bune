@@ -33,10 +33,6 @@ const ADMIN_LITERAL_ALLOWLIST: Record<string, number> = {
   // `assertStaff()` — narrows `UserDTO` to `{ role: "admin" | "owner" }` for
   // its callers. A type guard has to name the roles it admits.
   "src/modules/authorization/guards.ts": 1,
-  // `validateBookingStatusTransition()` — grants unrestricted authority to
-  // admin/owner/system. `system` is not a `UserRole`, so `isStaff()` cannot
-  // express this branch by itself.
-  "src/modules/booking/state-machine.ts": 1,
 };
 
 const FORMDATA_ROLE_ALLOWLIST: Record<string, number> = {
