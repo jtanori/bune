@@ -1,6 +1,6 @@
 # ISS-118: Production-Readiness Release Gate
 
-- **Status**: Open
+- **Status**: Verification (implementation + PR CI evidence green; release workflow execution pending production-environment enablement)
 - **Epic**: `EPIC-010` (hardening) — but sequenced last
 - **Priority**: P1 (High)
 - **Labels**: `ci`, `release`, `security`, `operations`
@@ -108,18 +108,76 @@ noise and slow shipping without catching the failures above.
   default, `NEXT_PUBLIC_APP_URL`.
 
 ## Acceptance Criteria (stable IDs)
-- [ ] **REL-AC-01**: `release-audit.sh` exits 1 when a BLOCK-severity env var is missing or
-      a dev-default/localhost value is present in production config.
-- [ ] **REL-AC-02**: `release-audit.sh` exits 0 with warnings when only optional
-      integrations (LLM, analytics) are absent.
-- [ ] **REL-AC-03**: Security smoke fails on a seeded `console.log(process.env.*SECRET*)`
-      (fixture-based negative test, not a manual grep).
-- [ ] **REL-AC-04**: Migration safety fails on an unapplied pending migration and on a
-      destructive op without an allowlist comment (both negative paths fixture-tested).
+- [x] **REL-AC-01**: `release-audit.sh` exits 1 when a BLOCK-severity env var is missing or
+      a dev-default/localhost value is present in production config. — local audit with
+      `DATABASE_URL=""` exited 1 and named `database-url` + `migration-applied`; unit +
+      subprocess fixtures cover each BLOCK rule.
+- [x] **REL-AC-02**: `release-audit.sh` exits 0 with warnings when only optional
+      integrations (LLM, analytics) are absent. — local synthetic-prod run without
+      `LLM_API_KEY`/`SENTRY_DSN`/`ANALYTICS_ID` exited 0 with two WARN rows.
+- [x] **REL-AC-03**: Security smoke fails on a seeded `console.log(process.env.*SECRET*)`
+      (fixture-based negative test, not a manual grep). — `tests/unit/release-audit-checks.test.ts`
+      + `tests/integration/release-audit.test.ts` seeded fixture.
+- [x] **REL-AC-04**: Migration safety fails on an unapplied pending migration and on a
+      destructive op without an allowlist comment (both negative paths fixture-tested). —
+      unit `checkAppliedMigrations` + fixture subprocess; journal/file/snapshot consistency
+      also enforced.
 - [ ] **REL-AC-05**: CI `release` job runs in `environment: production`, reads prod
-      secrets, and is the sole deploy path. PRs still run only `verify.sh`.
-- [ ] **REL-AC-06**: `reports/release-audit.md` lists every check with block/warn status
-      and is uploaded as a workflow artifact.
+      secrets, and is the sole deploy path. PRs still run only `verify.sh`. — **workflow is
+      implemented** (`.github/workflows/release.yml` is the only `environment: production`
+      job; the audit step receives `PROD_*` secrets; PRs remain on `ci.yml`). Execution is
+      gated by `RELEASE_GATE_ENABLED` until the owner creates the `production` environment
+      and secrets (none exist yet), then it runs on `main` push/tags.
+- [x] **REL-AC-06**: `reports/release-audit.md` lists every check with block/warn status
+      and is uploaded as a workflow artifact. — report generated locally for happy/negative
+      runs; `release.yml` uploads `release-audit` via `actions/upload-artifact@v4`.
+
+## Implementation record — 2026-12-04
+
+Added:
+
+- `scripts/check-env-contract.ts` — BLOCK/WARN severity matrix.
+- `scripts/check-security-smoke.ts` — log hygiene, `OPENAI_*` boundary, committed credentials,
+  localhost config.
+- `scripts/check-migration-safety.ts` — journal/SQL/snapshot consistency, applied-migration
+  count (read-only `drizzle.__drizzle_migrations` query), destructive-op allowlist.
+- `scripts/check-verification-debt.ts` — empty open-debt table enforcement.
+- `scripts/release-audit.sh` — runs `verify.sh` unless `RELEASE_AUDIT_SKIP_VERIFY=1`, then the
+  four checkers; writes `reports/release-audit.md`; exits 1 on any BLOCK failure.
+- `.github/workflows/release.yml` — `environment: production`, ephemeral verification stack,
+  production-secret audit step, report artifact, sole deploy path.
+- `scripts/verify.sh` Gate 6b — `THEME_PACKS=atelier-sample` theme-override E2E, paying off
+  the last verification-debt row.
+
+Local evidence:
+
+```bash
+# happy path (synthetic prod env + reachable DB): exit 0
+RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
+
+# missing DATABASE_URL: exit 1, names database-url + migration-applied
+DATABASE_URL="" RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
+
+# optional LLM/analytics absent: exit 0 with two WARN rows
+RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
+
+npx vitest run tests/unit/release-audit-checks.test.ts tests/integration/release-audit.test.ts
+# 20 tests passed
+```
+
+`docs/planning/VERIFICATION-DEBT.md` now has no open rows; the five deferred items are recorded
+in its Resolved table.
+
+### Final PR evidence — run [47293840580](https://github.com/jtanori/com/actions/runs/47293840580)
+
+- PR #46 (`feat/iss-118-release-gate`), base `main` `f1919ee`.
+- All PR gates passed: TypeScript, ESLint, unit, live integration, production build, Playwright,
+  **and Gate 6b** (`THEME_PACKS=atelier-sample npx playwright test
+  tests/e2e/theme-override.spec.ts` → **1 passed (2.6s)**, not skipped).
+- Gate 6 (normal suite) still skips the theme spec without `THEME_PACKS`, as designed; Gate 6b
+  is the explicit themed execution.
+- The release workflow itself remains gated by `RELEASE_GATE_ENABLED`; no `production`
+  environment/secrets exist yet, so REL-AC-05's GitHub execution is pending ops enablement.
 
 ## Verification
 ~~~bash
@@ -154,8 +212,11 @@ npm run typecheck && npm run lint
 
 ## Completion checklist
 
-- [ ] Checkers A/B/C implemented + unit/negative tests green.
-- [ ] `release-audit.sh` orchestrator + report writer green on happy and negative paths.
-- [ ] `release.yml` in `environment: production`, sole deploy path; PR workflow untouched.
-- [ ] Docs + workflow comment headers updated (same commit).
-- [ ] Spec flipped to Done with the captured evidence; GitHub #20 synced + closed.
+- [x] Checkers A/B/C implemented + unit/negative tests green.
+- [x] `release-audit.sh` orchestrator + report writer green on happy and negative paths.
+- [x] `release.yml` in `environment: production`, sole deploy path; PR workflow untouched. —
+      execution gated by `RELEASE_GATE_ENABLED` until the owner configures the production
+      environment/secrets.
+- [x] Docs + workflow comment headers updated (same commit).
+- [ ] Spec flipped to Done with the captured evidence; GitHub #20 synced + closed. — pending
+      the PR CI run (Gate 6b theme evidence) and the production environment enablement.

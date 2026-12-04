@@ -82,3 +82,6 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test
+
+      - name: Gate 6b - Themed E2E (THEME_PACKS=atelier-sample)
+        run: THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts

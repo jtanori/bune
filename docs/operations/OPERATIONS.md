@@ -76,6 +76,71 @@ curl -si -X OPTIONS "$NEXT_PUBLIC_APP_URL/api/v1/cart" \
 Use `Authorization: Bearer <token>` for clients; `X-Cart-Id` replaces third-party cookies. Full
 recipes: `docs/guides/HEADLESS-API.md`.
 
+## Production release gate (ISS-118)
+
+`scripts/release-audit.sh` is the release gate distinct from the PR test gate. It runs the six
+`verify.sh` gates (including the themed Gate 6b) plus four audit checks and writes
+`reports/release-audit.md`.
+
+```bash
+# Full local audit (runs verify.sh first)
+bash scripts/release-audit.sh
+
+# Audit-only (the release workflow runs verify.sh in a separate step)
+RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
+```
+
+### Severity matrix
+
+**BLOCK** (any failure exits 1):
+
+| Variable | Rule |
+|---|---|
+| `DATABASE_URL` | present; not localhost/127.0.0.1 |
+| `NEXT_PUBLIC_APP_URL` / `APP_URL` | present; `https://`; not localhost |
+| `STRIPE_WEBHOOK_SECRET` | required when `STRIPE_SECRET_KEY` is set; no dev/CI default |
+| `CONEKTA_WEBHOOK_SECRET` | required when `CONEKTA_PRIVATE_KEY` is set; legacy `CONEKTA_SECRET_KEY` accepted; no dev default |
+| `CRON_SECRET` | present (fail-closed worker) |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | present; not `commerce`/`commerce-dev` |
+| `SMTP_HOST` | present; not localhost |
+
+**WARN** (collected, non-fatal):
+
+| Check | Behavior |
+|---|---|
+| `LLM_API_KEY` absent | AI deliverables fall back to deterministic |
+| `LLM_API_KEY` set without `LLM_MODEL`/`LLM_BASE_URL` | half-configured warning |
+| `SENTRY_DSN` / `ANALYTICS_ID` absent | optional monitoring warning |
+| `S3_ENDPOINT` localhost | production storage endpoint warning |
+| `CRON_SECRET` shorter than 16 chars | weak-secret warning |
+
+Other audit checks: log-hygiene/OPENAI-boundary/committed-credentials/localhost-config
+(`check-security-smoke.ts`), journal/file/snapshot consistency + applied migrations + destructive-op
+allowlist (`check-migration-safety.ts`), and an empty `VERIFICATION-DEBT.md`
+(`check-verification-debt.ts`).
+
+### Release workflow (`.github/workflows/release.yml`)
+
+- It is the **only** workflow permitted to use `environment: production`; any future deploy step
+  must live in this job.
+- The six verification gates run against ephemeral Docker services. The audit step then receives
+  the production secrets (`PROD_*`) and checks the real env contract, security posture, and
+  applied migrations. It never migrates or seeds production.
+- Enable it after configuring the `production` environment secrets and setting the repository
+  variable:
+
+  ```bash
+  gh variable set RELEASE_GATE_ENABLED --body true
+  ```
+
+- Required environment secrets: `PROD_DATABASE_URL`, `PROD_NEXT_PUBLIC_APP_URL`, `PROD_APP_URL`,
+  `PROD_STRIPE_SECRET_KEY`, `PROD_STRIPE_WEBHOOK_SECRET`, `PROD_CONEKTA_PRIVATE_KEY`,
+  `PROD_CONEKTA_WEBHOOK_SECRET`, `PROD_CRON_SECRET`, `PROD_S3_ENDPOINT`,
+  `PROD_S3_ACCESS_KEY_ID`, `PROD_S3_SECRET_ACCESS_KEY`, `PROD_S3_BUCKET_NAME`, `PROD_SMTP_HOST`,
+  `PROD_SMTP_PORT`, and optionally `PROD_LLM_API_KEY`, `PROD_LLM_MODEL`, `PROD_LLM_BASE_URL`,
+  `PROD_SENTRY_DSN`, `PROD_ANALYTICS_ID`.
+- `reports/release-audit.md` is uploaded as the `release-audit` artifact.
+
 ## Troubleshooting
 
 - `CONNECT_TIMEOUT localhost:5433` at server boot is a known transient with the Docker port proxy; retry the

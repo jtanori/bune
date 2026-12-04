@@ -24,6 +24,7 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
   - **Layer 3 (Full Screens)**: Macro-level full commerce screen overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
 - **Headless JSON API & Agent Spec**: Versioned `/api/v1/*` endpoints over the existing domain services, Bearer-token auth (cookie optional), `X-Cart-Id` carts with zero cookie dependency, strict CORS allowlist, collaborator revenue-opacity projections, and self-describing `GET /spec` (OpenAPI 3.1) + `GET /spec/agent` (Markdown build recipes).
+- **Production Release Gate**: `scripts/release-audit.sh` adds an env-contract severity matrix, log-hygiene/credential/OPENAI-boundary scanners, migration-journal + destructive-op checks, and an empty-debt gate on top of the six verification gates. `.github/workflows/release.yml` is the only workflow with `environment: production` and uploads `reports/release-audit.md`.
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
@@ -122,6 +123,7 @@ Individual verification commands:
 - **Integration Tests (Live Containers)**: `npm run test:integration`
 - **E2E Playwright Suite**: `npm run test:e2e`
 - **Production Build**: `npm run build`
+- **Production Release Audit**: `bash scripts/release-audit.sh` (six gates + env/security/migration/debt checks; writes `reports/release-audit.md`)
 
 Storefront SEO & lead capture (ISS-114): runtime `sitemap.xml` / `robots.txt`
 (`src/app/sitemap.ts`, `src/app/robots.ts`), Product+Offer+BreadcrumbList JSON-LD

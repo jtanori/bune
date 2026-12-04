@@ -40,6 +40,9 @@ reports/latest.md
 *.pid.lock
 logs/
 
+# Generated release audit report (uploaded as a CI artifact)
+reports/release-audit.md
+
 # AI
 .commandcode/
 # System files

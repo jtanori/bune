@@ -1,0 +1,262 @@
+import { describe, expect, it } from "vitest";
+import { checkEnvContract } from "../../scripts/check-env-contract";
+import {
+  scanCommittedCredentials,
+  scanLocalhostConfig,
+  scanLogHygiene,
+  scanOpenAiBoundary,
+} from "../../scripts/check-security-smoke";
+import {
+  checkAppliedMigrations,
+  checkJournalConsistency,
+  scanDestructiveOps,
+} from "../../scripts/check-migration-safety";
+import { checkVerificationDebt } from "../../scripts/check-verification-debt";
+import { isBlockingFailure, renderReportSection } from "../../scripts/release-audit/types";
+
+const validEnv: Record<string, string | undefined> = {
+  DATABASE_URL: "postgres://app:pass@db.prod.example.com:5432/commerce",
+  NEXT_PUBLIC_APP_URL: "https://shop.example.com",
+  STRIPE_SECRET_KEY: "sk_live_example",
+  STRIPE_WEBHOOK_SECRET: "whsec_live_example",
+  CONEKTA_PRIVATE_KEY: "key_live_example",
+  CONEKTA_WEBHOOK_SECRET: "conekta_live_example",
+  CRON_SECRET: "a-very-long-random-cron-secret",
+  S3_ACCESS_KEY_ID: "AKIAPRODUCTION",
+  S3_SECRET_ACCESS_KEY: "production-secret",
+  S3_ENDPOINT: "https://s3.amazonaws.com",
+  SMTP_HOST: "smtp.example.com",
+  LLM_API_KEY: "llm-key",
+  LLM_MODEL: "gpt-4o",
+  LLM_BASE_URL: "https://api.openai.com/v1",
+  SENTRY_DSN: "https://sentry.example.com/1",
+};
+
+function blocking(checks: ReturnType<typeof checkEnvContract>, id: string) {
+  return checks.find((entry) => entry.check === id && entry.severity === "block");
+}
+
+describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () => {
+  it("passes a complete production env and reports no blocking failures", () => {
+    const checks = checkEnvContract(validEnv);
+    expect(isBlockingFailure(checks)).toBe(false);
+    expect(checks.find((entry) => entry.check === "llm-config")?.status).toBe("pass");
+    expect(checks.find((entry) => entry.check === "analytics")?.status).toBe("pass");
+  });
+
+  it("blocks a missing or localhost database URL", () => {
+    expect(blocking(checkEnvContract({ ...validEnv, DATABASE_URL: "" }), "database-url")?.status).toBe(
+      "fail"
+    );
+    expect(
+      blocking(
+        checkEnvContract({
+          ...validEnv,
+          DATABASE_URL: "postgres://commerce:commerce@localhost:5433/commerce",
+        }),
+        "database-url"
+      )?.status
+    ).toBe("fail");
+  });
+
+  it("blocks http/localhost public URLs", () => {
+    expect(
+      blocking(
+        checkEnvContract({ ...validEnv, NEXT_PUBLIC_APP_URL: "http://localhost:3000" }),
+        "public-app-url"
+      )?.status
+    ).toBe("fail");
+    expect(
+      blocking(
+        checkEnvContract({ ...validEnv, NEXT_PUBLIC_APP_URL: "http://shop.example.com" }),
+        "public-app-url"
+      )?.status
+    ).toBe("fail");
+  });
+
+  it("blocks dev-default/CI webhook secrets when the provider is enabled", () => {
+    expect(
+      blocking(
+        checkEnvContract({ ...validEnv, STRIPE_WEBHOOK_SECRET: undefined }),
+        "stripe-webhook-secret"
+      )?.status
+    ).toBe("fail");
+    expect(
+      blocking(
+        checkEnvContract({
+          ...validEnv,
+          STRIPE_WEBHOOK_SECRET: "whsec_default_dev_secret",
+        }),
+        "stripe-webhook-secret"
+      )?.status
+    ).toBe("fail");
+    expect(
+      blocking(
+        checkEnvContract({
+          ...validEnv,
+          CONEKTA_WEBHOOK_SECRET: "key_default_dev_secret",
+        }),
+        "conekta-webhook-secret"
+      )?.status
+    ).toBe("fail");
+  });
+
+  it("blocks dev-default S3 credentials, localhost SMTP, and missing cron secret", () => {
+    expect(
+      blocking(checkEnvContract({ ...validEnv, S3_ACCESS_KEY_ID: "commerce" }), "s3-credentials")
+        ?.status
+    ).toBe("fail");
+    expect(
+      blocking(checkEnvContract({ ...validEnv, SMTP_HOST: "localhost" }), "smtp-host")?.status
+    ).toBe("fail");
+    expect(blocking(checkEnvContract({ ...validEnv, CRON_SECRET: "" }), "cron-secret")?.status).toBe(
+      "fail"
+    );
+  });
+
+  it("warns without blocking when only optional integrations are absent", () => {
+    const checks = checkEnvContract({
+      ...validEnv,
+      LLM_API_KEY: undefined,
+      LLM_MODEL: undefined,
+      LLM_BASE_URL: undefined,
+      SENTRY_DSN: undefined,
+      ANALYTICS_ID: undefined,
+    });
+    expect(isBlockingFailure(checks)).toBe(false);
+    expect(checks.find((entry) => entry.check === "llm-config")?.status).toBe("warn");
+    expect(checks.find((entry) => entry.check === "analytics")?.status).toBe("warn");
+  });
+});
+
+describe("Unit: release audit security smoke (REL-AC-03)", () => {
+  it("fails a seeded secret console.log fixture and passes a clean file", () => {
+    const bad = scanLogHygiene([
+      { path: "src/bad.ts", content: "console.log(process.env.STRIPE_SECRET_KEY)" },
+    ]);
+    expect(bad.status).toBe("fail");
+
+    const clean = scanLogHygiene([{ path: "src/ok.ts", content: 'console.log("ok")' }]);
+    expect(clean.status).toBe("pass");
+  });
+
+  it("enforces the OPENAI_* boundary outside llm-config.ts", () => {
+    const bad = scanOpenAiBoundary([
+      { path: "src/modules/foo.ts", content: "const key = process.env.OPENAI_API_KEY" },
+    ]);
+    expect(bad.status).toBe("fail");
+
+    const allowed = scanOpenAiBoundary([
+      {
+        path: "src/modules/ai-deliverables/llm-config.ts",
+        content: "const key = process.env.OPENAI_API_KEY",
+      },
+    ]);
+    expect(allowed.status).toBe("pass");
+  });
+
+  it("rejects tracked credential files but allows .env.example", () => {
+    expect(scanCommittedCredentials([".env.example", "src/app/page.tsx"]).status).toBe("pass");
+    expect(scanCommittedCredentials([".env.local"]).status).toBe("fail");
+    expect(scanCommittedCredentials(["certs/server.pem"]).status).toBe("fail");
+  });
+
+  it("rejects hardcoded localhost URLs in production config", () => {
+    expect(
+      scanLocalhostConfig([
+        { path: "src/config/store.config.ts", content: 'const url = "http://localhost:9000"' },
+      ]).status
+    ).toBe("fail");
+    expect(
+      scanLocalhostConfig([
+        { path: "src/config/store.config.ts", content: '// http://localhost:9000\nconst ok = 1;' },
+      ]).status
+    ).toBe("pass");
+  });
+});
+
+describe("Unit: release audit migration safety (REL-AC-04)", () => {
+  const journal = {
+    entries: [
+      { idx: 0, tag: "0000_a" },
+      { idx: 1, tag: "0001_b" },
+    ],
+  };
+  const files = [
+    { name: "0000_a.sql", content: "create table a ();" },
+    { name: "0001_b.sql", content: "create table b ();" },
+  ];
+  const snapshots = ["meta/0000_snapshot.json", "meta/0001_snapshot.json"];
+
+  it("accepts a consistent journal, SQL files, and snapshots", () => {
+    expect(checkJournalConsistency(journal, files, snapshots).status).toBe("pass");
+  });
+
+  it("fails a missing/orphaned migration file", () => {
+    expect(
+      checkJournalConsistency(journal, [files[0]!], snapshots).status
+    ).toBe("fail");
+    expect(
+      checkJournalConsistency(
+        journal,
+        [...files, { name: "0002_orphan.sql", content: "select 1;" }],
+        snapshots
+      ).status
+    ).toBe("fail");
+  });
+
+  it("fails a destructive op without an allowlist comment and accepts one with it", () => {
+    const bad = scanDestructiveOps([
+      { name: "0002_destructive.sql", content: "DROP TABLE users;" },
+    ]);
+    expect(bad.status).toBe("fail");
+
+    const allowed = scanDestructiveOps([
+      {
+        name: "0002_destructive.sql",
+        content: "-- allow-destructive: intentional rebuild\nDROP TABLE users;",
+      },
+    ]);
+    expect(allowed.status).toBe("pass");
+  });
+
+  it("fails when journaled migrations are not applied", () => {
+    expect(checkAppliedMigrations(1, 2).status).toBe("fail");
+    expect(checkAppliedMigrations(2, 2).status).toBe("pass");
+    expect(checkAppliedMigrations(3, 2).status).toBe("warn");
+  });
+});
+
+describe("Unit: verification-debt and report formatting", () => {
+  it("blocks an open debt row and passes an empty table", () => {
+    const open = [
+      "# Verification Debt",
+      "",
+      "| Item | Deferred in | Payoff |",
+      "|---|---|---|",
+      "| Theme E2E | Phase 1 | Phase 6 |",
+    ].join("\n");
+    expect(checkVerificationDebt(open).status).toBe("fail");
+
+    const empty = [
+      "# Verification Debt",
+      "",
+      "| Item | Deferred in | Payoff |",
+      "|---|---|---|",
+      "",
+      "## Resolved",
+    ].join("\n");
+    expect(checkVerificationDebt(empty).status).toBe("pass");
+  });
+
+  it("renders a markdown section and detects block failures", () => {
+    const markdown = renderReportSection("Demo", [
+      { check: "x", severity: "block", status: "fail", detail: "bad | value" },
+    ]);
+    expect(markdown).toContain("## Demo");
+    expect(markdown).toContain("bad \\| value");
+    expect(isBlockingFailure([{ check: "x", severity: "warn", status: "fail", detail: "" }])).toBe(
+      false
+    );
+  });
+});

@@ -16,7 +16,7 @@ Every external integration must report one of three explicit states:
 | ---------------------- | ------------------- | --------------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
 | **PostgreSQL**         | Primary Database    | Docker (`localhost:5433`)   | Neon PostgreSQL        | `DATABASE_URL`                                                                          |
 | **Mailpit / SMTP**     | Transactional Email | Docker (`localhost:1026`)   | Resend / SendGrid      | `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`                                              |
-| **MinIO / S3**         | Object Storage      | Docker (`localhost:9002`)   | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`                            |
+| **MinIO / S3**         | Object Storage      | Docker (`localhost:9002`)   | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`            |
 | **Stripe**             | Payment Processor   | Mock / Sandbox              | Stripe Production      | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                            |
 | **Conekta**            | Payment Processor   | Mock / Sandbox              | Conekta Production     | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` (legacy fallback: `CONEKTA_SECRET_KEY`) |
 | **OpenAI / Anthropic** | AI Deliverables     | Deterministic Test Provider | Real LLM Provider      | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`                                              |
@@ -71,3 +71,12 @@ existing domain services (no second commerce implementation) and add:
 
 All scoped endpoints are shipped: newsletter signup uses the ISS-114 backend, and the admin
 product prompt drafts use the ISS-116 deterministic builder. See `docs/guides/HEADLESS-API.md`.
+
+## Production release audit (ISS-118)
+
+`scripts/release-audit.sh` validates the production env contract for every integration above:
+database/URL/https, Stripe/Conekta webhook secrets when enabled, cron secret, S3 credentials
+(no dev defaults), SMTP host, and optional LLM/analytics warnings. It also checks log hygiene,
+committed credentials, the `OPENAI_*` boundary, migration journal/applied state, destructive-op
+annotations, and an empty `VERIFICATION-DEBT.md`. `.github/workflows/release.yml` is the sole
+`environment: production` path and uploads `reports/release-audit.md`.
