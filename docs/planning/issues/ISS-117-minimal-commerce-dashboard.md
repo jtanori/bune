@@ -1,6 +1,6 @@
 # ISS-117: Minimal Commerce Dashboard (Phased)
 
-- **Status**: Open
+- **Status**: In progress — Phase 1 done (PR #43, run 47270504452); Phases 2–3 open
 - **Epic**: `EPIC-011`
 - **Priority**: P1 (High)
 - **Labels**: `admin`, `rbac`, `security`, `feature`

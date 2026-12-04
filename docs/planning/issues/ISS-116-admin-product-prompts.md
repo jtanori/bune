@@ -1,6 +1,6 @@
 # ISS-116: Admin Product "Prompts" Tab (local templates)
 
-- **Status**: Ready (blocked on ISS-117 Phase 1 — see Dependencies)
+- **Status**: Done (2026-12-04 — PR #43, runs 47270504452 + 47270988520; Prompts tab shipped; issue #18 closed by owner)
 - **Epic**: `EPIC-011`
 - **Priority**: P2
 - **Labels**: `admin`, `content`, `ai`
