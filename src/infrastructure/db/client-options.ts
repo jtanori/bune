@@ -17,7 +17,7 @@ export interface DatabaseClientOptions {
  */
 export function resolveDatabaseClientOptions(
   url: string,
-  env: { VERCEL?: string | undefined } = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): DatabaseClientOptions {
   return {
     max: env.VERCEL ? 1 : 5,
