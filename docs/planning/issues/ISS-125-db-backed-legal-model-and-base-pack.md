@@ -7,7 +7,7 @@
 - **Subsystem**: `src/modules/compliance/*`, `src/config/legal.ts`,
   `src/infrastructure/db/schema.ts`, `src/app/[locale]/{privacy,terms,cookies,shipping}`,
   new `refunds`/`accessibility` routes, `src/components/sections/legal-page-layout.tsx`
-- **GitHub**: TBD — create from this spec after the planning PR merges
+- **GitHub**: #52 — https://github.com/jtanori/com/issues/52
 - **Depends on**: ISS-124
 - **Blocks**: ISS-126, ISS-127
 

@@ -8,7 +8,7 @@
   `src/modules/contact/*`, `src/app/actions/{newsletter,contact}.ts`,
   `src/app/api/v1/{contact,newsletter}`, `src/app/[locale]/admin/contact/*`,
   `src/infrastructure/db/schema.ts`, `scripts/check-env-contract.ts`
-- **GitHub**: TBD — create from this spec after the planning PR merges
+- **GitHub**: #54 — https://github.com/jtanori/com/issues/54
 - **Depends on**: ISS-125 (legal versions), ISS-126 (orders consent columns)
 - **Blocks**: none (final EPIC-012 child)
 

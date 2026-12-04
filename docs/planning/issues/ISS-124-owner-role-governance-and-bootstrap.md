@@ -7,7 +7,7 @@
 - **Subsystem**: `src/modules/auth/permissions.ts`, `src/modules/authorization/guards.ts`,
   `src/modules/identity/*`, `src/app/actions/portal.ts`, `src/app/actions/auth.ts`,
   `src/app/[locale]/admin/**`, `src/infrastructure/db/schema.ts`
-- **GitHub**: TBD — create from this spec after the planning PR merges
+- **GitHub**: #51 — https://github.com/jtanori/com/issues/51
 - **Depends on**: ISS-123
 - **Blocks**: ISS-125, ISS-126, ISS-127
 
