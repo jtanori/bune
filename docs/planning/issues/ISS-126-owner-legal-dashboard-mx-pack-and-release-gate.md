@@ -8,7 +8,7 @@
   `src/app/[locale]/admin/compliance/*`, `src/app/actions/legal.ts`,
   `src/modules/compliance/packs/mx/*`, checkout/contact/newsletter consent,
   `scripts/check-legal-compliance.ts`, `scripts/release-audit.sh`
-- **GitHub**: TBD — create from this spec after the planning PR merges
+- **GitHub**: #53 — https://github.com/jtanori/com/issues/53
 - **Depends on**: ISS-125, ISS-118
 - **Blocks**: ISS-127 (consent surfaces)
 

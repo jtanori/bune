@@ -6,7 +6,7 @@
 - **Priority**: P0 (Critical) — `database`, `deployment`, `security`
 - **Subsystem**: `src/infrastructure/db/*`, `drizzle.config.ts`, `.github/workflows/release.yml`,
   `scripts/check-migration-safety.ts`, `scripts/doctor.sh`, `src/middleware.ts`
-- **GitHub**: TBD — create from this spec after the planning PR merges
+- **GitHub**: #50 — https://github.com/jtanori/com/issues/50
 - **Depends on**: none
 - **Blocks**: ISS-124, ISS-125, ISS-126, ISS-127
 
