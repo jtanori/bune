@@ -1,3 +1,5 @@
+import { isStaff } from "@/modules/auth/permissions";
+
 export type BookingStatus = "pending" | "confirmed" | "completed" | "cancelled" | "no_show";
 
 export interface StateTransitionContext {
@@ -17,8 +19,10 @@ export function validateBookingStatusTransition(
     return { allowed: true };
   }
 
-  // Admins, owners, and System have unrestricted authority
-  if (context.role === "admin" || context.role === "owner" || context.role === "system") {
+  // Administrative staff (admin, owner) and the system actor have unrestricted
+  // authority. `isStaff` is the single definition of "staff", so a future
+  // privileged role only has to be added there to inherit this branch.
+  if (isStaff(context.role) || context.role === "system") {
     return { allowed: true };
   }
 
