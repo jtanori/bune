@@ -56,7 +56,7 @@ Evidence lives in the referenced modules and their tests; this document records 
 - Dependency audit baseline (12 findings: 7 moderate, 3 high, 2 critical) is recorded in
   `docs/planning/BASELINE.md`; remediation is tracked, not silently ignored.
 
-## Session tokens (ADR-031)
+## Session tokens
 
 The `commerce_session_user` cookie contains an opaque random token (`sessions.token`),
 never user identity fields. Validation joins `sessions` to `users`, rejects expired
@@ -87,3 +87,29 @@ the layout guard (ADR-005):
   referential integrity of immutable snapshots.
 - Regression guard: `tests/integration/admin-rbac.test.ts` (collaborator and
   anonymous denials + real-DB update flow). E2E: `tests/e2e/admin-product-prompts.spec.ts`.
+
+## Headless API (ADR-031)
+
+- **Dual auth:** `/api/v1/*` accepts `Authorization: Bearer <sessions.token>` and falls back to
+  the session cookie. Bearer validation uses the same expiry/active-user query as the cookie.
+  The API reads the cookie from the request object (not `next/headers`), so external clients
+  need no cookies and handlers remain directly testable.
+- **CORS allowlist:** `CORS_ALLOWED_ORIGINS` is exact-match (scheme + host + optional port).
+  Allowlisted origins are reflected with `Vary: Origin` and credentials; a wildcard is never
+  combined with credentials. With an allowlist configured, non-allowlisted browser origins get
+  `403`. Server-to-server requests without `Origin` pass.
+- **Cart possession:** `X-Cart-Id` is an unguessable UUID; guests authenticate carts by
+  possession, the same model as the existing cookie. Authenticated callers always resolve to
+  their own user cart.
+- **Revenue opacity:** collaborator `/api/v1/admin/orders*` responses are built from
+  `collaboratorService.getAssignedOrdersForCollaborator()` and contain no subtotal/total/
+  line-price/payment-amount/revenue keys. Product, inventory, and reassignment endpoints require
+  admin capabilities (`403` otherwise).
+- **Ownership checks:** account order/booking/deliverable routes verify the resource belongs to
+  the caller (or an admin) and return `404` for non-owned identifiers to prevent probing.
+- **No secret exposure:** `payments.payload` (client secrets/redirect internals) is never
+  serialized. Error responses use stable codes and do not include provider raw bodies.
+- **Spec visibility:** `/spec` and `/spec/agent` are public by default; production deployments
+  can set `SPEC_PUBLIC_ENABLED=false` to require an admin Bearer token.
+- **API-only mode:** `HEADLESS_STOREFRONT_ONLY=true` 404s public storefront pages while keeping
+  `/{locale}/admin`, `/{locale}/login`, `/api/*`, and `/spec*` available.

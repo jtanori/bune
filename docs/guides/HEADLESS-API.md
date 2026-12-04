@@ -1,0 +1,149 @@
+# Headless API Guide (ISS-119 / ADR-031)
+
+Commerce Starter exposes a versioned JSON API over the same domain services that power the
+built-in storefront. External SPAs, mobile apps, and AI coding agents can use it without
+Server Actions or third-party cookies.
+
+- Contract: `GET /spec` (OpenAPI 3.1 JSON)
+- Agent builder pack: `GET /spec/agent` (Markdown)
+- Decision record: `docs/adr/ADR-031-headless-api-and-spec-contract.md`
+
+## Configuration
+
+| Variable                          | Default                 | Purpose                                                                                                                                |
+| --------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `CORS_ALLOWED_ORIGINS`            | empty                   | Comma-separated browser origins allowed to call `/api/v1` and `/spec`. Empty = no browser CORS headers (server-to-server still works). |
+| `COOKIE_DOMAIN`                   | unset                   | Optional shared cookie domain (e.g. `.mydomain.com`).                                                                                  |
+| `HEADLESS_STOREFRONT_ONLY`        | `false`                 | `true` serves only admin/login/API/spec; storefront pages return 404.                                                                  |
+| `SPEC_PUBLIC_ENABLED`             | `true`                  | Set `false` in production to require an admin Bearer token for `/spec*`.                                                               |
+| `NEXT_PUBLIC_APP_URL` / `APP_URL` | `http://localhost:3000` | Base URL used in the OpenAPI server entry and payment redirect URLs.                                                                   |
+
+`CORS_ALLOWED_ORIGINS` must contain absolute origins (scheme + host, optional port), no trailing
+slash and no `*`. Example:
+
+```bash
+CORS_ALLOWED_ORIGINS=https://shop.example.com,https://www.example.com
+```
+
+## Auth: Bearer first, cookie optional
+
+```bash
+# Register (returns a token and sets the storefront cookie)
+curl -s http://localhost:3000/api/v1/auth/register \
+  -H 'content-type: application/json' \
+  -d '{"email":"buyer@example.com","password":"correct-horse-battery"}'
+
+# Login (add "totpCode" when the account has MFA enabled)
+curl -s http://localhost:3000/api/v1/auth/login \
+  -H 'content-type: application/json' \
+  -d '{"email":"buyer@example.com","password":"correct-horse-battery"}'
+```
+
+Use `Authorization: Bearer <token>` on every authenticated request. Tokens are opaque rows in
+`sessions` with a 30-day expiry. `POST /api/v1/auth/logout` deletes the token.
+
+## Cart: `X-Cart-Id`, never a required cookie
+
+```bash
+# Read/create a cart; capture data.cartId or the X-Cart-Id response header
+curl -s http://localhost:3000/api/v1/cart \
+  -H "Authorization: Bearer $TOKEN"
+
+# Add an item
+curl -s http://localhost:3000/api/v1/cart \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Cart-Id: $CART_ID" \
+  -H 'content-type: application/json' \
+  -d '{"variantId":"<variant-uuid>","quantity":1}'
+```
+
+- `PATCH /api/v1/cart` — `{ itemId, quantity }`
+- `DELETE /api/v1/cart` — `{ itemId }`, or `{ clear: true }`
+- `selectedOptions` (ISS-115) accepts option-id references only; labels and price deltas are
+  resolved server-side.
+
+## Booking: slots → hold → checkout
+
+```bash
+curl -s "http://localhost:3000/api/v1/booking/slots?variantId=<variant-uuid>&start=2026-12-10T00:00:00Z&end=2026-12-17T00:00:00Z"
+curl -s http://localhost:3000/api/v1/booking/reserve \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{"variantId":"<variant-uuid>","scheduledStartAt":"2026-12-10T15:00:00Z","scheduledEndAt":"2026-12-10T15:30:00Z"}'
+```
+
+`reserve` creates a 15-minute `pending` hold for the authenticated customer.
+
+## Checkout
+
+```bash
+curl -s http://localhost:3000/api/v1/checkout \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Cart-Id: $CART_ID" \
+  -H 'content-type: application/json' \
+  -d '{"shippingAddress":{"fullName":"Ada Lovelace","line1":"1 Analytical Way","city":"Austin","state":"TX","postalCode":"78701","country":"US"},"paymentProvider":"stripe"}'
+```
+
+| `paymentStatus`   | Meaning                                                                    |
+| ----------------- | -------------------------------------------------------------------------- |
+| `session_created` | Provider session exists; redirect to `redirectUrl`.                        |
+| `not_configured`  | No provider keys configured; order is `pending_payment`, no payment taken. |
+| `already_settled` | Order was already paid/settled.                                            |
+
+Definitive provider failures return `402` and cancel/release stock. Ambiguous failures return
+`409` and keep the order `pending_payment`. The cart is cleared only after an outcome. Provider
+payloads/client secrets are never returned.
+
+## Account and admin
+
+- Account: `GET /api/v1/account/orders`, `/account/orders/{orderNumber}`,
+  `/account/bookings`, `POST .../cancel|reschedule`,
+  `GET /account/deliverables/{id}/download`.
+- Admin: orders list/detail/fulfill/cancel, products CRUD (DELETE = archive), inventory adjust,
+  booking sessions list/status/reassign.
+
+Collaborators receive assigned orders only with **no monetary fields**. Product, inventory, and
+reassignment endpoints require admin capabilities and return `403` otherwise. Account resources
+verify ownership and return `404` for non-owned identifiers.
+
+## CORS behavior
+
+- Allowlisted origin → reflected `Access-Control-Allow-Origin`, credentials allowed,
+  `Vary: Origin`, `X-Cart-Id` exposed.
+- Non-allowlisted origin (when an allowlist is set) → `403` with `Vary: Origin`.
+- No `Origin` header (curl/server-to-server) → passes through.
+- `OPTIONS` preflight → `204` with allowed methods/headers.
+- `*` is never emitted with credentials.
+
+## Headless deployment (`api.mydomain.com`)
+
+Set:
+
+```bash
+HEADLESS_STOREFRONT_ONLY=true
+SPEC_PUBLIC_ENABLED=false          # optional: require admin Bearer for /spec
+CORS_ALLOWED_ORIGINS=https://shop.example.com
+NEXT_PUBLIC_APP_URL=https://api.mydomain.com
+```
+
+The built-in admin remains available at `https://api.mydomain.com/en/admin`; storefront pages
+return `404`. Point external clients at `https://api.mydomain.com/spec`.
+
+## Deferred endpoints
+
+These are not shipped yet and are recorded in `/spec` under `x-deferred-endpoints`:
+
+- `POST /api/v1/newsletter` — waits for the ISS-114 `newsletter_subscribers` table.
+- `POST /api/v1/admin/products/{id}/prompts` — waits for the ISS-116
+  `src/modules/catalog/marketing-prompts.ts` module.
+
+## Troubleshooting
+
+| Symptom                   | Check                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| Browser preflight fails   | Origin is in `CORS_ALLOWED_ORIGINS` exactly (scheme + host, no trailing slash). |
+| `401 unauthorized`        | Bearer token expired/logged out; call `/auth/login` again.                      |
+| `404` on storefront pages | `HEADLESS_STOREFRONT_ONLY=true`; use the admin/API/spec paths.                  |
+| `402 payment_failed`      | Definitive provider rejection; the order was cancelled and stock released.      |
+| `409 payment_pending`     | Ambiguous provider outcome; retry or wait for the webhook.                      |
+| `/spec` returns `401`     | `SPEC_PUBLIC_ENABLED=false`; send an admin Bearer token.                        |

@@ -23,6 +23,7 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
   - **Layer 2 (Slots)**: Micro-level component overrides (`<StoreSlot />`, `registerThemePack`).
   - **Layer 3 (Full Screens)**: Macro-level full commerce screen overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
+- **Headless JSON API & Agent Spec**: Versioned `/api/v1/*` endpoints over the existing domain services, Bearer-token auth (cookie optional), `X-Cart-Id` carts with zero cookie dependency, strict CORS allowlist, collaborator revenue-opacity projections, and self-describing `GET /spec` (OpenAPI 3.1) + `GET /spec/agent` (Markdown build recipes).
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
@@ -33,23 +34,29 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 ## 🚀 Quick Start
 
 ### 1. Prerequisites
+
 - **Node.js**: v20.x or higher
 - **Docker & Docker Compose**: v2.20+
 
 ### 2. Start Local Infrastructure
-~~~bash
+
+```bash
 docker compose up -d
-~~~
+```
+
 Mapped ports:
+
 - **PostgreSQL 16**: `localhost:5433` (`postgres://commerce:commerce@localhost:5433/commerce`)
 - **MinIO S3**: API `localhost:9002`, Console `http://localhost:9003` (`commerce` / `commerce-dev`)
 - **Mailpit SMTP**: SMTP `localhost:1026`, Web UI `http://localhost:8026`
 
 ### 3. Run Migrations & Seed Data
-~~~bash
+
+```bash
 npm run db:migrate
 npm run db:seed
-~~~
+```
+
 ### Two seeders, different fixtures
 
 ```bash
@@ -59,19 +66,42 @@ npx tsx scripts/seed.ts  # storefront/E2E fixtures: admin@example.com, customer/
 ```
 
 Seeded baseline accounts:
+
 - **Admin**: `admin@example.com` / `AdminPassword123!`
 - **Collaborator**: `collaborator@example.com` / `CollaboratorPassword123!` (Dr. Alex Rivera, Mon–Fri 09:00–17:00 UTC)
 - **Customer**: `customer@example.com` / `CustomerPassword123!`
 
 Seeded baseline catalog:
+
 - **Physical Product**: `Minimalist Wool Hoodie` (`/en/products/minimalist-wool-hoodie`)
 - **Booking Product**: `1-on-1 Architecture Consultation` (`/en/products/1-on-1-architecture-consultation`)
 
 ### 4. Start Development Server
-~~~bash
+
+```bash
 npm run dev
-~~~
+```
+
 Visit [http://localhost:3000/en](http://localhost:3000/en) for the storefront, [http://localhost:3000/en/account](http://localhost:3000/en/account) for the customer portal, or [http://localhost:3000/en/admin](http://localhost:3000/en/admin) for the admin/collaborator backoffice.
+
+### 5. Headless API (optional)
+
+The same domain services are exposed as a versioned JSON API for external storefronts and AI
+agents:
+
+```bash
+curl -s http://localhost:3000/spec | head -c 200          # OpenAPI 3.1 contract
+curl -s http://localhost:3000/spec/agent | head -n 20     # agent builder pack
+```
+
+- Auth: `Authorization: Bearer <sessionToken>` from `/api/v1/auth/login` (cookie optional).
+- Carts: `X-Cart-Id` header; no third-party cookies required.
+- CORS: set `CORS_ALLOWED_ORIGINS` to a comma-separated allowlist.
+- API-only deployment: `HEADLESS_STOREFRONT_ONLY=true` (admin/login/API/spec stay; storefront 404s).
+- Production: set `SPEC_PUBLIC_ENABLED=false` to require an admin token for `/spec*`.
+
+Full guide: [`docs/guides/HEADLESS-API.md`](docs/guides/HEADLESS-API.md); decision record:
+[ADR-031](docs/adr/ADR-031-headless-api-and-spec-contract.md).
 
 ---
 
@@ -79,12 +109,13 @@ Visit [http://localhost:3000/en](http://localhost:3000/en) for the storefront, [
 
 We enforce an evidence-driven verification standard where claims are backed by executable proof:
 
-~~~bash
+```bash
 # Run universal verification gatekeeper
 bash scripts/verify.sh
-~~~
+```
 
 Individual verification commands:
+
 - **Static Typing**: `npm run typecheck`
 - **Linting & Style**: `npm run lint`
 - **Unit Tests**: `npm run test:unit`
@@ -105,14 +136,15 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 
 ## 📁 Repository Structure
 
-~~~text
+```text
 ├── src/
 │   ├── app/                      # Next.js 15 App Router (Localized routing /[locale])
 │   │   ├── [locale]/             # Storefront, Catalog, PDP, Institutional, Account & Admin pages
 │   │   ├── actions/              # Server Actions (commerce, auth, booking, deliverables, newsletter)
-│   │   └── api/                  # Webhook, admin & cron background job endpoints
+│   │   ├── api/                  # Webhooks, cron worker, and /api/v1 headless JSON API
+│   │   └── spec/                 # OpenAPI 3.1 contract + Markdown agent builder pack
 │   ├── components/               # Storefront, layout, cart drawer, PDP, booking & compliance UI
-│   ├── config/                   # Centralized store configuration (store.config.ts)
+│   ├── config/                   # store.config.ts (brand/features/nav) + headless.ts (API toggles)
 │   ├── infrastructure/           # DB Client, Drizzle ORM Schema (source of truth), Migrations
 │   ├── modules/                  # Isolated Domain Modules
 │   │   ├── identity/             # Scrypt hashing, sessions, TOTP MFA
@@ -142,41 +174,41 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 │   ├── integration/              # Live DB, MinIO, Mailpit, booking engine, collaborators, payments, jobs, newsletter
 │   └── e2e/                      # Playwright storefront, checkout, inventory, booking & auth journeys, SEO metadata
 └── reports/                      # Machine-generated release verification records
-~~~
+```
 
 ---
 
 ## 🛠 Everyday Commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the Next.js development server |
-| `npm run build` | Run production build |
-| `npm run verify` | Run full verification suite; writes an evidence report to `reports/` |
-| `npm run doctor` | Diagnose local environment & container readiness |
-| `npm run typecheck` | Static TypeScript gate (`tsc --noEmit`) |
-| `npm run lint` | ESLint gate |
-| `npm run test:unit` | Unit tests (pricing, booking slots, state machine, theming, i18n parity) |
-| `npm run test:integration` | Integration tests against live PostgreSQL, MinIO & Mailpit containers |
-| `npm run test:e2e` | Playwright E2E suite (headless Chromium) |
-| `npm run db:generate` | Generate a Drizzle SQL migration from `src/infrastructure/db/schema.ts` |
-| `npm run db:migrate` | Apply pending database migrations |
-| `npm run db:seed` | Apply idempotent development seeds |
-| `npm run db:seed:clean` | Truncate and re-seed database cleanly (`scripts/seed.ts --clean`) |
-| `npm run db:studio` | Open Drizzle Studio |
-| `npm run admin:create -- <email> [pass] [role]` | Create or promote an `admin` or `collaborator` user via CLI |
-| `npm run theme:import -- <path>` | Validate a custom `ThemePack` (tokens + slot overrides) |
-| `npm run screens:import -- <path>` | Validate a custom `CommerceScreensPack` (full-screen overrides) |
+| Command                                         | Purpose                                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`                                   | Start the Next.js development server                                     |
+| `npm run build`                                 | Run production build                                                     |
+| `npm run verify`                                | Run full verification suite; writes an evidence report to `reports/`     |
+| `npm run doctor`                                | Diagnose local environment & container readiness                         |
+| `npm run typecheck`                             | Static TypeScript gate (`tsc --noEmit`)                                  |
+| `npm run lint`                                  | ESLint gate                                                              |
+| `npm run test:unit`                             | Unit tests (pricing, booking slots, state machine, theming, i18n parity) |
+| `npm run test:integration`                      | Integration tests against live PostgreSQL, MinIO & Mailpit containers    |
+| `npm run test:e2e`                              | Playwright E2E suite (headless Chromium)                                 |
+| `npm run db:generate`                           | Generate a Drizzle SQL migration from `src/infrastructure/db/schema.ts`  |
+| `npm run db:migrate`                            | Apply pending database migrations                                        |
+| `npm run db:seed`                               | Apply idempotent development seeds                                       |
+| `npm run db:seed:clean`                         | Truncate and re-seed database cleanly (`scripts/seed.ts --clean`)        |
+| `npm run db:studio`                             | Open Drizzle Studio                                                      |
+| `npm run admin:create -- <email> [pass] [role]` | Create or promote an `admin` or `collaborator` user via CLI              |
+| `npm run theme:import -- <path>`                | Validate a custom `ThemePack` (tokens + slot overrides)                  |
+| `npm run screens:import -- <path>`              | Validate a custom `CommerceScreensPack` (full-screen overrides)          |
 
 ---
 
 ## 🐳 Local Services
 
-| Service | URL / Address | Credentials |
-| --- | --- | --- |
-| PostgreSQL 16 | `localhost:5433` | user `commerce`, password `commerce`, db `commerce` |
-| Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | - |
-| MinIO (S3-compatible) | `http://localhost:9003` (API `:9002`) | `commerce` / `commerce-dev` |
+| Service                | URL / Address                          | Credentials                                         |
+| ---------------------- | -------------------------------------- | --------------------------------------------------- |
+| PostgreSQL 16          | `localhost:5433`                       | user `commerce`, password `commerce`, db `commerce` |
+| Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | -                                                   |
+| MinIO (S3-compatible)  | `http://localhost:9003` (API `:9002`)  | `commerce` / `commerce-dev`                         |
 
 Local ports are deliberately offset from defaults (`5433`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
 
@@ -196,6 +228,7 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/specs/PAGES_SPEC.md` | Storefront, Catalog, PDP, Portal & Institutional page contracts |
 | `docs/specs/ADMIN_SPEC.md` | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab) |
 | `docs/guides/INTEGRATION_GUIDE.md` | Step-by-step guide for rebranding or embedding Commerce Starter |
+| `docs/guides/HEADLESS-API.md` | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode |
 | `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md` | Agent Prompt #1: Extract style & generate compatible screens inside an existing project |
 | `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter |
 | `docs/prompts/THEME_EXTRACTION_PROMPT.md` | Agent Prompt: Extract a token + slot `ThemePack` from any codebase |
@@ -215,7 +248,7 @@ Verified through **Batch 19** (`typecheck`, `lint`, unit suites including bookin
 - Current plan: `docs/planning/PLAN.md`
 - Current baseline: `docs/planning/BASELINE.md`
 
-*Never trust a claim without evidence.*
+_Never trust a claim without evidence._
 
 ## Sessions
 
