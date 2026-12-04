@@ -3,6 +3,7 @@ import { db } from "@/infrastructure/db/client";
 import { sessions, users } from "@/infrastructure/db/schema";
 import { and, eq, gt } from "drizzle-orm";
 import { verifyPassword, hashPassword } from "@/modules/identity/password";
+import { type UserRole } from "@/modules/auth/permissions";
 
 export { hashPassword, verifyPassword };
 
@@ -11,7 +12,7 @@ export const SESSION_COOKIE_NAME = "commerce_session_user";
 export interface CurrentUser {
   id: string;
   email: string;
-  role: "customer" | "collaborator" | "admin";
+  role: UserRole;
 }
 
 export async function getUserForSessionToken(token: string): Promise<CurrentUser | null> {
@@ -29,7 +30,7 @@ export async function getUserForSessionToken(token: string): Promise<CurrentUser
     .limit(1);
 
   if (!row) return null;
-  return { id: row.id, email: row.email, role: row.role as CurrentUser["role"] };
+  return { id: row.id, email: row.email, role: row.role as UserRole };
 }
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {

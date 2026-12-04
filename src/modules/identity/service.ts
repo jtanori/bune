@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { users, sessions } from "@/infrastructure/db/schema";
+import { type UserRole } from "@/modules/auth/permissions";
 import { hashPassword, verifyPassword } from "./password";
 
 export interface RegisterInput {
@@ -13,7 +14,7 @@ export interface RegisterInput {
 export interface UserDTO {
   id: string;
   email: string;
-  role: "customer" | "admin";
+  role: UserRole;
   isActive: boolean;
 }
 
@@ -42,7 +43,7 @@ export async function registerUser(input: RegisterInput): Promise<UserDTO> {
   return {
     id: newUser.id,
     email: newUser.email,
-    role: newUser.role as "customer" | "admin",
+    role: newUser.role as UserRole,
     isActive: newUser.isActive,
   };
 }
@@ -77,7 +78,7 @@ export async function authenticateUser(
     user: {
       id: user.id,
       email: user.email,
-      role: user.role as "customer" | "admin",
+      role: user.role as UserRole,
       isActive: user.isActive,
     },
     sessionToken: token,
@@ -110,7 +111,7 @@ export async function validateSessionToken(token: string): Promise<UserDTO | nul
   return {
     id: session.user.id,
     email: session.user.email,
-    role: session.user.role as "customer" | "admin",
+    role: session.user.role as UserRole,
     isActive: session.user.isActive,
   };
 }

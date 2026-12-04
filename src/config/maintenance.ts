@@ -40,7 +40,7 @@ export function isMaintenanceBypassedPath(pathname: string): boolean {
   if (path === "/spec" || path.startsWith("/spec/")) return true;
 
   const root = withoutLocale(path)[0];
-  return root === "admin" || root === "login";
+  return root === "admin" || root === "login" || root === "owner-setup";
 }
 
 /** The worker route is paused so background writes do not race a migration. */

@@ -10,6 +10,7 @@ import {
   unique,
   index,
   uniqueIndex,
+  check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
@@ -22,16 +23,25 @@ const timestamps = {
 // ---------------------------------------------------------------------------
 // 1. Identity & RBAC
 // ---------------------------------------------------------------------------
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: varchar("email", { length: 255 }).notNull().unique(),
-  passwordHash: varchar("password_hash", { length: 255 }),
-  role: varchar("role", { length: 50 }).notNull().default("customer"),
-  isActive: boolean("is_active").notNull().default(true),
-  mfaSecret: varchar("mfa_secret", { length: 255 }),
-  mfaEnabled: boolean("mfa_enabled").notNull().default(false),
-  ...timestamps,
-});
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    passwordHash: varchar("password_hash", { length: 255 }),
+    role: varchar("role", { length: 50 }).notNull().default("customer"),
+    isActive: boolean("is_active").notNull().default(true),
+    mfaSecret: varchar("mfa_secret", { length: 255 }),
+    mfaEnabled: boolean("mfa_enabled").notNull().default(false),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "users_role_check",
+      sql`${table.role} in ('customer', 'collaborator', 'admin', 'owner')`
+    ),
+  ]
+);
 
 export const sessions = pgTable(
   "sessions",
@@ -46,6 +56,32 @@ export const sessions = pgTable(
   },
   (table) => [index("idx_sessions_token").on(table.token)]
 );
+
+/**
+ * Durable key/value settings. `owner_governance` is the advisory lock row for
+ * owner mutations (ISS-124): every owner change locks it FOR UPDATE and
+ * re-checks the active owner count.
+ */
+export const appSettings = pgTable("app_settings", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: jsonb("value").$type<Record<string, unknown>>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Append-only administrative audit trail (ISS-124). No update/delete action is
+ * exposed; role and owner changes write one row with actor, before, and after.
+ */
+export const adminAuditLog = pgTable("admin_audit_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+  action: varchar("action", { length: 100 }).notNull(),
+  entityType: varchar("entity_type", { length: 100 }).notNull(),
+  entityId: varchar("entity_id", { length: 255 }),
+  before: jsonb("before").$type<Record<string, unknown> | null>(),
+  after: jsonb("after").$type<Record<string, unknown> | null>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // ---------------------------------------------------------------------------
 // 2. Catalog & Products

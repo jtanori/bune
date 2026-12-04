@@ -5,6 +5,7 @@ import { db } from "@/infrastructure/db/client";
 import { orders, deliverables, bookings, users } from "@/infrastructure/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
+import { can } from "@/modules/auth/permissions";
 import { logoutAction } from "@/app/actions/auth";
 import { changeCustomerPasswordAction, toggleCustomerMfaAction } from "@/app/actions/portal";
 import { formatMoney } from "@/modules/pricing/calculator";
@@ -66,7 +67,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {(sessionUser.role === "admin" || sessionUser.role === "collaborator") && (
+          {can(sessionUser.role, "portal:access") && (
             <Link
               href={`/${locale}/admin`}
               className="rounded-md bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-600"

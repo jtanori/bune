@@ -75,7 +75,7 @@ export async function updateSessionStatus(
   bookingNumber: string,
   status: z.infer<typeof SessionStatusSchema>,
   collaboratorNotes: string | undefined,
-  actor: { role: "customer" | "collaborator" | "admin" },
+  actor: { role: "customer" | "collaborator" | "admin" | "owner" },
 ): Promise<UpdateSessionResult> {
   const [booking] = await db
     .select()

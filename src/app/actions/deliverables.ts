@@ -4,6 +4,7 @@ import { db } from "@/infrastructure/db/client";
 import { deliverables, orders } from "@/infrastructure/db/schema";
 import { eq, and } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
+import { isStaff } from "@/modules/auth/permissions";
 import { StorageService } from "@/modules/storage/service";
 
 export interface DownloadUrlResult {
@@ -31,7 +32,7 @@ export async function getDeliverableDownloadUrlAction(
 
     // Verify ownership: must match userId or order owner
     if (user) {
-      if (deliverable.userId && deliverable.userId !== user.id && user.role !== "admin") {
+      if (deliverable.userId && deliverable.userId !== user.id && !isStaff(user.role)) {
         return { success: false, error: "Unauthorized access to deliverable" };
       }
     } else {

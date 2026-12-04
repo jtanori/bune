@@ -7,11 +7,17 @@ Evidence lives in the referenced modules and their tests; this document records 
 
 - scrypt password hashing (`scrypt:salt:key`, 16-byte salt, 64-byte key), timing-safe comparison,
   legacy 2-part hash compatibility in `identity/auth-session.ts`.
-- Session cookie `commerce_session_user`: `httpOnly`, `sameSite=lax`, 7-day expiry. `getCurrentUser()`
-  re-validates the user id against PostgreSQL and rejects inactive users.
-- **Known risk:** the admin layout trusts the role in the cookie JSON without a database re-check.
-  A forged cookie cannot pass `getCurrentUser`, but it can satisfy the layout guard. Mitigation to track:
-  sign the cookie (HMAC) or call `getCurrentUser()` in the admin layout.
+- Session cookie `commerce_session_user`: `httpOnly`, `sameSite=lax`, 30-day expiry
+  (`SESSION_TTL_MS`), `Secure` in production. The cookie contains an opaque token only — no
+  identity fields and no role.
+- `getCurrentUser()` resolves the token through `sessions` joined to `users`, rejects expired
+  rows, and rejects `users.is_active = false`. The admin layout calls `getCurrentUser()`; there
+  is no trusted cookie JSON.
+- **Auth-authority invariant:** the actor's role is always resolved server-side from the
+  authenticated session joined to `users`. It is never accepted from a request body, form field,
+  cookie payload, header, JWT claim, `NEXT_PUBLIC_*` value, or client state. The only role-like
+  value accepted from a form is the **target** role in user management, validated against the
+  allowlist and the actor's capabilities.
 
 ## MFA
 
@@ -22,9 +28,19 @@ Evidence lives in the referenced modules and their tests; this document records 
 
 ## Authorization (RBAC)
 
-- Explicit capability matrix per role (`modules/auth/permissions.ts`); server actions call `assertCan`.
-- Collaborators receive **operational-only** data scoped to assigned orders/bookings; no financial totals.
-- Admin routes are guarded by `src/app/[locale]/admin/layout.tsx`.
+- Explicit capability matrix per role (`modules/auth/permissions.ts`); server actions call
+  `assertCan` and route handlers call `requireCapability`.
+- Roles: `customer`, `collaborator`, `admin`, `owner`. `owner` inherits every admin capability
+  plus `legal:manage` and `owners:manage`; `admin` has neither owner capability.
+- **Owner governance:** only an actor with `owners:manage` may assign/revoke `owner` or modify an
+  owner row. Admins may manage customers, collaborators, and admins, but cannot promote to owner
+  or touch an owner row. Owner changes lock the `app_settings('owner_governance')` row, re-check
+  the active owner count, refuse to demote the last active owner, and write an append-only
+  `admin_audit_log` row. The Vercel-safe claim route is active only while zero owners exist.
+- Collaborators receive **operational-only** data scoped to assigned orders/bookings; no
+  financial totals. Owner is staff for financial data; collaborator opacity is unchanged.
+- Admin routes are guarded by `src/app/[locale]/admin/layout.tsx`, and every page/action re-checks
+  its own capability.
 
 ## Input validation
 
@@ -72,9 +88,11 @@ docs in `OPERATIONS.md`):
   `id_rsa`, `id_ed25519`, and `credentials.json` fail the audit; `.env.example` is allowed.
 - **Config hygiene:** `src/config/**` must not hardcode localhost service URLs.
 - **Migration safety:** every `drizzle` journal entry must have its SQL + snapshot, no SQL file
-  may be orphaned, every journaled migration must be applied in the target database (read-only
-  count query), and `DROP TABLE`/`TRUNCATE`/`DELETE FROM` require an
-  `allow-destructive: <reason>` comment.
+  may be orphaned, and every journaled migration must be applied in the target database
+  (read-only count query through the direct/unpooled URL). New migrations declare
+  `-- migration-phase: expand|contract`. `DROP TABLE`, `TRUNCATE`, `DELETE FROM`, `DROP COLUMN`,
+  `RENAME COLUMN`, `ALTER COLUMN ... TYPE`, `SET NOT NULL`, and `DROP CONSTRAINT` require the
+  contract phase and an `-- allow-destructive: <reason>` annotation.
 - **Verification debt:** `docs/planning/VERIFICATION-DEBT.md` must have no open rows before the
   final release gate.
 - **Sole deploy path:** `.github/workflows/release.yml` is the only workflow allowed to use

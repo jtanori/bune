@@ -565,7 +565,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           properties: {
             id: { type: "string", format: "uuid" },
             email: { type: "string", format: "email" },
-            role: { type: "string", enum: ["customer", "collaborator", "admin"] },
+            role: { type: "string", enum: ["customer", "collaborator", "admin", "owner"] },
           },
         },
         AuthSession: {

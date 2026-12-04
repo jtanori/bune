@@ -43,6 +43,13 @@
       "when": 1796351796594,
       "tag": "0005_stormy_loa",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796401074725,
+      "tag": "0006_owner_governance",
+      "breakpoints": true
     }
   ]
 }

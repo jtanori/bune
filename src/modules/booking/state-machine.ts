@@ -1,7 +1,7 @@
 export type BookingStatus = "pending" | "confirmed" | "completed" | "cancelled" | "no_show";
 
 export interface StateTransitionContext {
-  role: "customer" | "collaborator" | "admin" | "system";
+  role: "customer" | "collaborator" | "admin" | "owner" | "system";
   scheduledStartAt: Date;
   now?: Date;
 }
@@ -17,8 +17,8 @@ export function validateBookingStatusTransition(
     return { allowed: true };
   }
 
-  // Admins & System have unrestricted authority
-  if (context.role === "admin" || context.role === "system") {
+  // Admins, owners, and System have unrestricted authority
+  if (context.role === "admin" || context.role === "owner" || context.role === "system") {
     return { allowed: true };
   }
 

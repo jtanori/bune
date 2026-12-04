@@ -1,4 +1,5 @@
 import { UserDTO } from "@/modules/identity/service";
+import { type UserRole } from "@/modules/auth/permissions";
 
 export class UnauthorizedError extends Error {
   constructor(message = "Authentication required") {
@@ -24,19 +25,29 @@ export function assertAuthenticated(user: UserDTO | null): asserts user is UserD
 }
 
 /**
- * Asserts that an authenticated user possesses the 'admin' role.
+ * Asserts that an authenticated user is administrative staff (admin or owner).
+ * `owner` inherits every admin capability, so guards that used to check for
+ * exactly "admin" must accept both.
  */
-export function assertAdmin(user: UserDTO | null): asserts user is UserDTO & { role: "admin" } {
+export function assertStaff(
+  user: UserDTO | null,
+): asserts user is UserDTO & { role: "admin" | "owner" } {
   assertAuthenticated(user);
-  if (user.role !== "admin") {
+  if (user.role !== "admin" && user.role !== "owner") {
     throw new ForbiddenError("Administrative role required");
   }
 }
 
+/** @deprecated Use `assertStaff`; owner is now administrative staff. */
+export const assertAdmin = assertStaff;
+
 /**
  * Asserts that a user has one of the permitted roles.
  */
-export function assertRole(user: UserDTO | null, allowedRoles: Array<"customer" | "admin">): asserts user is UserDTO {
+export function assertRole(
+  user: UserDTO | null,
+  allowedRoles: readonly UserRole[],
+): asserts user is UserDTO {
   assertAuthenticated(user);
   if (!allowedRoles.includes(user.role)) {
     throw new ForbiddenError(`Permitted roles: ${allowedRoles.join(", ")}`);

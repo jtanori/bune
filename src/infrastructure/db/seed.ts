@@ -7,6 +7,7 @@ const connectionString =
 // Deterministic IDs so re-seeding is idempotent and tests can reference rows.
 const IDS = {
   admin: "11111111-1111-4111-8111-111111111111",
+  owner: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   customer: "22222222-2222-4222-8222-222222222222",
   catApparel: "33333333-3333-4333-8333-333333333333",
   catDigital: "44444444-4444-4444-8444-444444444444",
@@ -17,22 +18,36 @@ const IDS = {
 } as const;
 
 export async function runSeeds(): Promise<void> {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
+    throw new Error(
+      "[db:seed] Refusing to run the development seed in production. Use the owner claim flow or db:seed:legal."
+    );
+  }
   console.log("[db:seed] connecting to database...");
   const sql = postgres(connectionString, { max: 1, onnotice: () => {} });
 
   try {
     console.log("[db:seed] seeding initial users...");
     const adminPasswordHash = await hashPassword("AdminSecret123!");
+    const ownerPasswordHash = await hashPassword("OwnerPassword123!");
     const customerPasswordHash = await hashPassword("CustomerSecret123!");
 
     await sql`
       INSERT INTO users (id, email, password_hash, role, is_active)
       VALUES
         (${IDS.admin}, 'admin@commerce.local', ${adminPasswordHash}, 'admin', true),
+        (${IDS.owner}, 'owner@commerce.local', ${ownerPasswordHash}, 'owner', true),
         (${IDS.customer}, 'customer@commerce.local', ${customerPasswordHash}, 'customer', true)
       ON CONFLICT (email) DO UPDATE SET
         password_hash = EXCLUDED.password_hash,
         role = EXCLUDED.role;
+    `;
+
+    // The owner-governance lock row must exist before any owner mutation.
+    await sql`
+      INSERT INTO app_settings (key, value)
+      VALUES ('owner_governance', '{}'::jsonb)
+      ON CONFLICT (key) DO NOTHING;
     `;
 
     console.log("[db:seed] seeding categories...");

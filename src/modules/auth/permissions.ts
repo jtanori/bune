@@ -1,4 +1,4 @@
-export type UserRole = "customer" | "collaborator" | "admin";
+export type UserRole = "customer" | "collaborator" | "admin" | "owner";
 
 export type Capability =
   | "portal:access"
@@ -12,7 +12,26 @@ export type Capability =
   | "catalog:manage"
   | "inventory:manage"
   | "users:manage"
-  | "jobs:manage";
+  | "jobs:manage"
+  | "legal:manage"
+  | "owners:manage";
+
+export const ASSIGNABLE_ROLES: readonly UserRole[] = ["customer", "collaborator", "admin", "owner"];
+
+const ADMIN_CAPABILITIES: readonly Capability[] = [
+  "portal:access",
+  "orders:view_assigned",
+  "orders:update_assigned",
+  "orders:view_all",
+  "orders:assign",
+  "bookings:manage_own_schedule",
+  "bookings:conduct_session",
+  "bookings:manage_all",
+  "catalog:manage",
+  "inventory:manage",
+  "users:manage",
+  "jobs:manage",
+];
 
 const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {
   customer: new Set<Capability>([]),
@@ -23,20 +42,10 @@ const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {
     "bookings:manage_own_schedule",
     "bookings:conduct_session",
   ]),
-  admin: new Set<Capability>([
-    "portal:access",
-    "orders:view_assigned",
-    "orders:update_assigned",
-    "orders:view_all",
-    "orders:assign",
-    "bookings:manage_own_schedule",
-    "bookings:conduct_session",
-    "bookings:manage_all",
-    "catalog:manage",
-    "inventory:manage",
-    "users:manage",
-    "jobs:manage",
-  ]),
+  admin: new Set<Capability>(ADMIN_CAPABILITIES),
+  // Owner inherits every admin capability plus the owner-only governance and
+  // legal capabilities (ADR-005, ADR-032).
+  owner: new Set<Capability>([...ADMIN_CAPABILITIES, "legal:manage", "owners:manage"]),
 };
 
 export function can(role: string | null | undefined, capability: Capability): boolean {
@@ -47,11 +56,25 @@ export function can(role: string | null | undefined, capability: Capability): bo
   return set.has(capability);
 }
 
+export function isStaff(role: string | null | undefined): boolean {
+  return role === "admin" || role === "owner";
+}
+
+export function isOwner(role: string | null | undefined): boolean {
+  return role === "owner";
+}
+
 export function assertCan(
   user: { id?: string; role: string } | null | undefined,
-  capability: Capability
+  capability: Capability,
 ): void {
   if (!user || !can(user.role, capability)) {
     throw new Error(`Forbidden: missing capability '${capability}'`);
+  }
+}
+
+export function assertStaff(user: { role: string } | null | undefined): void {
+  if (!user || !isStaff(user.role)) {
+    throw new Error("Forbidden: staff role required");
   }
 }

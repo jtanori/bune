@@ -10,7 +10,7 @@ import {
   bookings,
 } from "@/infrastructure/db/schema";
 import { eq, desc, and } from "drizzle-orm";
-import { assertCan } from "@/modules/auth/permissions";
+import { assertCan, isStaff } from "@/modules/auth/permissions";
 
 export interface WeeklyWindowInput {
   dayOfWeek: number;
@@ -261,7 +261,7 @@ export class CollaboratorService {
       throw new Error("Order not found");
     }
 
-    if (actor.role !== "admin" && order.assignedToUserId !== actor.id) {
+    if (!isStaff(actor.role) && order.assignedToUserId !== actor.id) {
       throw new Error("Forbidden: order is not assigned to this collaborator");
     }
 

@@ -1,6 +1,7 @@
 import { db } from "../src/infrastructure/db/client";
 import {
   users,
+  appSettings,
   collaboratorProfiles,
   collaboratorAvailability,
   products,
@@ -14,7 +15,19 @@ import { eq } from "drizzle-orm";
 async function seed() {
   console.log("[Seed] Starting idempotent database seed...");
 
+  const isProduction = process.env.NODE_ENV === "production";
+  if (isProduction && process.env.ALLOW_DEMO_SEED !== "true") {
+    console.error(
+      "[Seed] Refusing to run the development seed in production. Use the owner claim flow or db:seed:legal."
+    );
+    process.exit(1);
+  }
+
   const isClean = process.argv.includes("--clean");
+  if (isClean && isProduction) {
+    console.error("[Seed] --clean is always blocked in production.");
+    process.exit(1);
+  }
   if (isClean) {
     console.log("[Seed] --clean flag passed: clearing booking, catalog, and user data...");
     await db.delete(bookingConfigs);
@@ -49,6 +62,32 @@ async function seed() {
       },
     })
     .returning();
+
+  // 1b. Seed Owner User (ISS-124). Production never runs this seed; the owner
+  // is created by the claim flow or the CLI.
+  const ownerPasswordHash = await hashPassword("OwnerPassword123!");
+  await db
+    .insert(users)
+    .values({
+      email: "owner@example.com",
+      passwordHash: ownerPasswordHash,
+      role: "owner",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: users.email,
+      set: {
+        passwordHash: ownerPasswordHash,
+        role: "owner",
+        updatedAt: new Date(),
+      },
+    });
+
+  await db
+    .insert(appSettings)
+    .values({ key: "owner_governance", value: {} })
+    .onConflictDoNothing();
 
   // 2. Seed Collaborator User & Profile
   const collabPasswordHash = await hashPassword("CollaboratorPassword123!");

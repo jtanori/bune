@@ -31,12 +31,65 @@ Window: enable + redeploy current code → backup → expand migration → deplo
 smoke → disable + redeploy. Contract migrations run in a later release. On Vercel, an env
 change requires a redeploy.
 
+### Owner bootstrap and governance (ISS-124)
+
+- Roles: `customer`, `collaborator`, `admin`, `owner`. `owner` has every admin capability
+  plus `legal:manage` and `owners:manage`.
+- Only an owner can assign/revoke owner or modify an owner row. The last active owner cannot
+  be demoted. Every role change writes `admin_audit_log`.
+- Mutations lock `app_settings('owner_governance')` with `FOR UPDATE` and re-check the owner
+  count, so concurrent demotions cannot reach zero owners.
+
+**Primary path (Vercel, no terminal):**
+
+1. Set `OWNER_SETUP_TOKEN` (32+ random bytes) and optionally `OWNER_SETUP_EMAIL`; redeploy.
+2. Register or sign in with the intended owner account.
+3. Visit `/[locale]/owner-setup`, submit the token, and confirm the promotion.
+4. Remove `OWNER_SETUP_TOKEN` and redeploy. The route returns 404 once an owner exists.
+
+**CLI fallback (direct database access):**
+
+```bash
+npx tsx scripts/promote-owner.ts owner@example.com --confirm
+npx tsx scripts/promote-owner.ts owner@example.com --demote --confirm
+```
+
+The CLI uses `migrationDatabaseUrl()` and refuses to demote the last active owner.
+
+**Break-glass SQL (Neon SQL editor):**
+
+```sql
+BEGIN;
+INSERT INTO app_settings (key, value)
+VALUES ('owner_governance', '{}'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+SELECT 1 FROM app_settings WHERE key = 'owner_governance' FOR UPDATE;
+
+-- Abort if this returns > 0.
+SELECT count(*) FROM users WHERE role = 'owner' AND is_active = true;
+
+WITH before AS (
+  SELECT id, role FROM users WHERE email = 'owner@example.com' FOR UPDATE
+), updated AS (
+  UPDATE users SET role = 'owner', updated_at = now()
+  WHERE id = (SELECT id FROM before)
+  RETURNING id
+)
+INSERT INTO admin_audit_log (actor_user_id, action, entity_type, entity_id, before, after)
+SELECT before.id, 'owner.break_glass', 'user', before.id::text,
+       jsonb_build_object('role', before.role), '{"role":"owner"}'::jsonb
+FROM before;
+
+COMMIT;
+```
+
 ### Two seeders (different fixtures)
 
 ```bash
-npm run db:seed            # integration fixtures: admin@commerce.local, classic-hoodie
-npx tsx scripts/seed.ts    # storefront/E2E fixtures: admin@example.com, customer/collaborator,
-                           # booking + digital products
+npm run db:seed            # integration fixtures: admin@commerce.local, owner@commerce.local,
+                           # customer@commerce.local, classic-hoodie
+npx tsx scripts/seed.ts    # storefront/E2E fixtures: admin@example.com, owner@example.com,
+                           # customer/collaborator, booking + digital products
 ```
 
 CI runs both. `scripts/seed.ts --clean` truncates domain data first (destructive; dev only).

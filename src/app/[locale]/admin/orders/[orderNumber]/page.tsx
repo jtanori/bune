@@ -61,7 +61,7 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
       db
         .select({ id: users.id, email: users.email, role: users.role })
         .from(users)
-        .where(inArray(users.role, ["collaborator" as any, "admin" as any])),
+        .where(inArray(users.role, ["collaborator" as any, "admin" as any, "owner" as any])),
     ]);
 
   const t = await getTranslations({ locale, namespace: "Admin" });

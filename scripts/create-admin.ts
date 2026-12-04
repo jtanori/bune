@@ -10,7 +10,14 @@ async function main() {
   const role = (process.argv[4] || "admin") as "admin" | "collaborator" | "customer";
 
   if (!email) {
-    console.error("Usage: npm run admin:create -- <email> [password] [admin|collaborator]");
+    console.error(
+      "Usage: npm run admin:create -- <email> [password] [admin|collaborator|customer]"
+    );
+    process.exit(1);
+  }
+
+  if (!["admin", "collaborator", "customer"].includes(role)) {
+    console.error("Refusing to create an owner through create-admin. Use scripts/promote-owner.ts.");
     process.exit(1);
   }
 

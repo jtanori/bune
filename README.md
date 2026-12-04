@@ -68,9 +68,13 @@ npx tsx scripts/seed.ts  # storefront/E2E fixtures: admin@example.com, customer/
 
 Seeded baseline accounts:
 
+- **Owner**: `owner@example.com` / `OwnerPassword123!`
 - **Admin**: `admin@example.com` / `AdminPassword123!`
 - **Collaborator**: `collaborator@example.com` / `CollaboratorPassword123!` (Dr. Alex Rivera, Mon–Fri 09:00–17:00 UTC)
 - **Customer**: `customer@example.com` / `CustomerPassword123!`
+
+The integration seeder (`npm run db:seed`) creates `owner@commerce.local` /
+`OwnerPassword123!` alongside the admin and customer fixtures.
 
 Seeded baseline catalog:
 
@@ -122,6 +126,27 @@ Full guide: [`docs/guides/HEADLESS-API.md`](docs/guides/HEADLESS-API.md); decisi
 
 Full policy and runbooks:
 [`docs/guides/DATABASE-MIGRATIONS.md`](docs/guides/DATABASE-MIGRATIONS.md).
+
+### Roles and owner bootstrap (ISS-124)
+
+Roles are `customer`, `collaborator`, `admin`, and `owner`. `owner` inherits every admin
+capability plus `legal:manage` and `owners:manage`. Only an owner can assign or revoke owner,
+the last active owner cannot be demoted, and every role change writes `admin_audit_log`.
+
+First owner on Vercel (no terminal required):
+
+1. Set `OWNER_SETUP_TOKEN` (32+ random bytes) and optionally `OWNER_SETUP_EMAIL`, then redeploy.
+2. Register or sign in with the intended owner account.
+3. Visit `/[locale]/owner-setup` and submit the token.
+4. Remove `OWNER_SETUP_TOKEN` and redeploy; the route then returns 404.
+
+Break-glass CLI with direct database access:
+
+```bash
+npx tsx scripts/promote-owner.ts owner@example.com --confirm
+```
+
+The CLI uses the direct/unpooled migration URL and never accepts a password.
 
 ---
 
