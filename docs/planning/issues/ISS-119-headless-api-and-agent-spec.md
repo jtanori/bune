@@ -1,6 +1,6 @@
 # ISS-119: Headless HTTP API (/api/v1/*) & Self-Describing Agent Spec (/spec)
 
-- **Status**: Verification (implementation + local evidence complete; awaiting PR CI run)
+- **Status**: Done (2026-12-04 — PR #44, CI run [47272032372](https://github.com/jtanori/com/actions/runs/47272032372), all six gates ✓)
 - **Epic**: `EPIC-011`
 - **Priority**: P1 (High)
 - **Labels**: `api`, `headless`, `openapi`, `agent-workflow`, `security`
@@ -170,5 +170,22 @@ New `docs/adr/ADR-031-headless-api-and-spec-contract.md`,
 - [x] Admin/collaborator surface merged with revenue-opacity proof (API-AC-05).
 - [x] `/spec/agent` recipes validated against the shipped contracts (API-AC-02).
 - [x] `HEADLESS_STOREFRONT_ONLY` toggle + docs (API-AC-07).
-- [ ] Spec flipped to Done with CI run URL; GitHub #21 synced + closed. — pending the PR's
-      six-gate run; the admin prompts endpoint remains deferred to ISS-116 (documented above).
+- [x] Spec flipped to Done with CI run URL; GitHub #21 synced + closed. — PR #44, run
+      [47272032372](https://github.com/jtanori/com/actions/runs/47272032372); the admin prompts
+      endpoint remains deferred to ISS-116 (documented above). GitHub #21 is left open for the
+      maintainer lifecycle flip.
+
+## Final evidence — 2026-12-04
+
+- **PR**: [#44](https://github.com/jtanori/com/pull/44) (`feat/iss-119-headless-api`)
+- **Head**: `3f1638f` (rebased onto `main` `2539dda`, after ISS-114)
+- **CI**: [run 47272032372](https://github.com/jtanori/com/actions/runs/47272032372) — all six
+  gates ✓ (TypeScript, ESLint, unit + i18n parity, live integration, production build,
+  Playwright). Gate 6 covers the storefront/storefront-action refactor; Gate 4 covers
+  `tests/integration/headless-api.test.ts` (journey, CORS contract, revenue opacity, ownership
+  guards, newsletter).
+- **Local**: `tsc --noEmit` exit 0; `npm run lint` 0 issues; `npm run test:unit` 27 files /
+  150 tests; targeted integration 4 files / 15 tests. Playwright was deferred to CI per the
+  author's host limitation and passed there.
+- **Deferred**: `POST /api/v1/admin/products/{id}/prompts` (ISS-116), recorded in the OpenAPI
+  `x-deferred-endpoints` and the agent pack.
