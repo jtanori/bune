@@ -10,7 +10,7 @@
   `scripts/deploy/*`, `src/infrastructure/db/migrate.ts`,
   `src/app/api/jobs/process/route.ts`, `src/infrastructure/db/seed.ts`,
   `scripts/seed.ts`, `scripts/create-admin.ts`
-- **GitHub**: TBD — create from this spec after the planning PR merges
+- **GitHub**: #57 — https://github.com/jtanori/com/issues/57
 - **Depends on**: ISS-123 (database and migration safety), ISS-124 (owner bootstrap)
 - **Blocks**: the first production release, ISS-118 `REL-AC-05` execution, and the
   production deployment needed to exercise ISS-126's legal gate
