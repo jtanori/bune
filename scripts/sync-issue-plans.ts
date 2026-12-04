@@ -328,18 +328,25 @@ async function main(): Promise<void> {
         (isSyncedBody(p.remoteBody) ? " [previously synced]" : " [UNSYNCED remote body]"),
     );
     if (p.drift) {
-      blocked++;
-      driftIssues.push(p.spec.githubIssue);
-      if (apply) {
+      if (force) {
+        // --force overrides the drift guard: the push loop below will overwrite.
         console.log(
-          `[sync]   DRIFT-BLOCKED: remote body was not written by this tool. Not overwriting (use --force to override).`,
+          `[sync]   drift detected (remote body not written by this tool) — --force set, will overwrite.`,
         );
-        continue;
+      } else {
+        blocked++;
+        driftIssues.push(p.spec.githubIssue);
+        if (apply) {
+          console.log(
+            `[sync]   DRIFT-BLOCKED: remote body was not written by this tool. Not overwriting (use --force to override).`,
+          );
+        } else {
+          console.log(
+            `[sync]   would be DRIFT-BLOCKED on --apply: remote body was not written by this tool.` +
+              ` Inspect it (gh issue view ${p.spec.githubIssue}); re-run with --force once you confirm it is safe to replace.`,
+          );
+        }
       }
-      console.log(
-        `[sync]   would be DRIFT-BLOCKED on --apply: remote body was not written by this tool.` +
-          ` Inspect it (gh issue view ${p.spec.githubIssue}); re-run with --force once you confirm it is safe to replace.`,
-      );
     } else if (!apply) {
       console.log("[sync]   ready to sync. Re-run with --apply to push.");
     }
