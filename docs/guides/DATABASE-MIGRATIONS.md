@@ -4,11 +4,10 @@ This guide is the operational companion to ADR-003 and ADR-029. It covers the tw
 connection URLs, the expand/contract policy, the phase annotations enforced by the
 release audit, and the maintenance-mode window.
 
-> **ISS-123 implementation status:** §B (migration paths), §C (phase/destructive
-> enforcement), and §E (maintenance mode) are implemented. The runtime client options
-> (§A.2: `prepare: false` on pooled URLs, small Vercel pool, global cache) and the
-> broader env-contract diagnostics (§F) are still pending. Do not promote a Neon
-> production deployment until §A.2 lands.
+> **ISS-123 implementation status:** §A.2 (runtime client options), §B (migration
+> paths), §C (phase/destructive enforcement), §E (maintenance mode), and §F (env
+> diagnostics) are implemented. Only the real Neon branch smoke (DBM-AC-10) is pending
+> credentials; it is recorded as `BLOCKED` when they are unavailable.
 
 ## Two URLs, two jobs
 
@@ -133,8 +132,10 @@ that cannot be made backward-compatible.
 
 ## Troubleshooting
 
-- **`prepared statement already exists`**: the runtime is using a pooled URL without
-  `prepare: false`. Check `src/infrastructure/db/client.ts` and the ISS-123 runtime setup.
+- **`prepared statement already exists`**: the runtime client should set `prepare: false`
+  automatically for pooled URLs (`src/infrastructure/db/client-options.ts`). If it still
+  occurs, check that `DATABASE_URL` is classified as pooled and that no other client
+  creates its own `postgres()` connection.
 - **Migration hits the pooler**: set `DATABASE_URL_UNPOOLED` to the direct Neon URL.
 - **`column ... does not exist` after deploy**: the code shipped before its expand
   migration, or the migration ran against a different database.

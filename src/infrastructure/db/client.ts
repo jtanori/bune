@@ -1,26 +1,21 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { resolveDatabaseClientOptions } from "./client-options";
 import * as schema from "./schema";
+import { runtimeDatabaseUrl } from "./urls";
 
-const connectionString =
-  process.env.DATABASE_URL || "postgres://commerce:commerce@localhost:5433/commerce";
+const connectionString = runtimeDatabaseUrl();
 
-// Singleton connection pool for server environment
+// Cache the client globally in every environment so warm serverless instances
+// reuse the pool instead of opening a new one per request (ISS-123 §A.2).
 const globalForDb = globalThis as unknown as {
   conn: postgres.Sql | undefined;
 };
 
 export const sql =
-  globalForDb.conn ??
-  postgres(connectionString, {
-    max: process.env.NODE_ENV === "production" ? 20 : 5,
-    idle_timeout: 20,
-    connect_timeout: 5,
-  });
+  globalForDb.conn ?? postgres(connectionString, resolveDatabaseClientOptions(connectionString));
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.conn = sql;
-}
+globalForDb.conn = sql;
 
 export const db = drizzle(sql, { schema });
 export type Database = typeof db;

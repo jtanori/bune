@@ -126,7 +126,7 @@ still run. Do not leave this exemption enabled permanently.
 
 | Variable | Rule |
 |---|---|
-| `DATABASE_URL` | present; not localhost/127.0.0.1 |
+| `DATABASE_URL` | present; `postgres://` or `postgresql://`; not localhost/127.0.0.1 |
 | `NEXT_PUBLIC_APP_URL` / `APP_URL` | present; `https://`; not localhost |
 | `STRIPE_WEBHOOK_SECRET` | required when `STRIPE_SECRET_KEY` is set; no dev/CI default |
 | `CONEKTA_WEBHOOK_SECRET` | required when `CONEKTA_PRIVATE_KEY` is set; legacy `CONEKTA_SECRET_KEY` accepted; no dev default |
@@ -144,6 +144,8 @@ still run. Do not leave this exemption enabled permanently.
 | `S3_ENDPOINT` localhost | production storage endpoint warning |
 | `CRON_SECRET` shorter than 16 chars | weak-secret warning |
 | `MAINTENANCE_MODE` invalid | must be `true` or `false` |
+| `DATABASE_URL` pooled without `DATABASE_URL_UNPOOLED` | migrations/admin scripts will use the pooler |
+| Neon URL without `sslmode=require` | TLS should be explicit |
 
 Other audit checks: log-hygiene/OPENAI-boundary/committed-credentials/localhost-config
 (`check-security-smoke.ts`), journal/file/snapshot consistency + applied migrations + destructive-op

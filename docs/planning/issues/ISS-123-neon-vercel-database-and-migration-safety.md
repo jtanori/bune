@@ -1,7 +1,7 @@
 # ISS-123: Neon/Vercel database compatibility and production migration safety
 
 - **Issue**: ISS-123
-- **Status**: In progress — §B/§C/§E implemented; §A.2/§F pending; verification pending
+- **Status**: In progress — §A.2/§B/§C/§E/§F implemented; Neon smoke pending; verification pending
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `database`, `deployment`, `security`
 - **Subsystem**: `src/infrastructure/db/*`, `drizzle.config.ts`, `.github/workflows/release.yml`,
@@ -308,8 +308,11 @@ Playwright port 3000 are shared.
 
 ## Progress (2026-12-04)
 
-Implemented in the §B/§C/§E branch:
+Implemented:
 
+- **§A.2**: `src/infrastructure/db/client-options.ts` sets `max: 1` on Vercel, keeps the
+  local pool at 5, uses bounded timeouts, and disables prepared statements for pooled
+  URLs; `client.ts` uses `runtimeDatabaseUrl()` and caches globally in every environment.
 - **§B**: `src/infrastructure/db/urls.ts` helpers; `migrate.ts`, `drizzle.config.ts`, and
   `check-migration-safety.ts` resolve the direct URL; `scripts/setup.sh` refuses to migrate
   any non-local URL or alias.
@@ -320,13 +323,14 @@ Implemented in the §B/§C/§E branch:
 - **§E**: `MAINTENANCE_MODE` in `.env.example` and the env contract; middleware returns
   503 for storefront and storefront APIs, pauses `/api/jobs/process`, and keeps admin,
   login, health, readiness, spec, internals, and static assets reachable; runbook added.
+- **§F**: env contract rejects non-postgres schemes, warns on a pooled URL without
+  `DATABASE_URL_UNPOOLED`, and warns on a Neon URL without `sslmode=require`; doctor
+  classifies remote pooled/direct URLs without printing passwords.
 
 Still pending:
 
-- **§A.2**: runtime client `prepare: false`, Vercel pool size, and production global cache.
-- **§F**: broader env-contract and doctor diagnostics (pooled-without-direct warning,
-  SSL warning).
 - **DBM-AC-10**: Neon branch smoke (requires credentials; record as `BLOCKED` if absent).
+- Applied-migration evidence against the production database and a green CI run.
 
 ## Completion checklist
 

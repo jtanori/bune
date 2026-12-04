@@ -21,3 +21,16 @@ describe("Unit: migration paths consume the direct URL helper (DBM-AC-05)", () =
     expect(read(relativePath)).not.toContain("process.env.DATABASE_URL");
   });
 });
+
+describe("Unit: runtime client consumes the runtime URL helper (DBM-AC-03/04)", () => {
+  const client = read("src/infrastructure/db/client.ts");
+
+  it("imports runtimeDatabaseUrl and resolveDatabaseClientOptions", () => {
+    expect(client).toContain("runtimeDatabaseUrl");
+    expect(client).toContain("resolveDatabaseClientOptions");
+  });
+
+  it("does not read DATABASE_URL directly", () => {
+    expect(client).not.toContain("process.env.DATABASE_URL");
+  });
+});
