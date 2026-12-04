@@ -1,6 +1,6 @@
 # ISS-117: Minimal Commerce Dashboard (Phased)
 
-- **Status**: In progress — Phase 1 done (PR #43, run 47270504452); Phases 2–3 implemented, PR pending
+- **Status**: Done — Phase 1 (PR #43, run 47270504452); Phases 2–3 (PR #45, run 47284592120). Issue closure deferred to maintainer.
 - **Epic**: `EPIC-011`
 - **Priority**: P1 (High)
 - **Labels**: `admin`, `rbac`, `security`, `feature`
@@ -202,12 +202,15 @@ diff in the same commit.
 - **AC-06**: 93 new `Admin` keys in both `messages/en.json` and `messages/es-MX.json`;
   ISS-106 scanner green (Gate 3).
 
-### Evidence — Phases 2/3 (recorded 2026-12-04, PR pending — CI run URL appended on green)
+### Evidence — Phases 2/3 (recorded 2026-12-04)
+- **CI**: run [47284592120](https://github.com/jtanori/com/actions/runs/47284592120) on PR #45 —
+  all steps `success`, incl. Gate 4 live integration (Postgres/MinIO/Mailpit containers) and
+  Gate 6 Playwright (new `tests/e2e/admin-ops.spec.ts`).
 - **Local gates**: typecheck ✓, lint ✓, unit 166/166 (29 files, incl. ISS-106 scanner +
   `tests/unit/newsletter-csv.test.ts` 6/6), integration `tests/integration/admin-actions.test.ts`
   15/15 against real PostgreSQL (the only local integration failures are the seven
   MinIO/Mailpit-dependent files — `ECONNREFUSED :9002` in this sandbox; CI runs them on live
-  services as in run 47270504452).
+  services, confirmed green in run 47284592120).
 - **DASH-P2-AC-01** (sessions): `/admin/sessions` — upcoming/past/all tabs + collaborator/
   status/date-range GET filters; per-row assign form (`assignBookingAction`, revalidation of
   `/admin/sessions` + `/admin/my-sessions`), status correction, and copy buttons for
@@ -246,9 +249,9 @@ diff in the same commit.
 ## Completion checklist
 
 - [x] Phase 1 merged (DASH-P1-AC-01..06 evidenced) — unblocks ISS-116.
-- [x] Phase 2 implemented (DASH-P2-AC-01/02) — PR pending; merge flips this to "merged".
-- [x] Phase 3 implemented (DASH-P3-AC-01..03; newsletter unblocked by ISS-114/PR #42).
+- [x] Phase 2 done (DASH-P2-AC-01/02) — PR #45, run 47284592120.
+- [x] Phase 3 done (DASH-P3-AC-01..03; newsletter unblocked by ISS-114/PR #42) — PR #45.
 - [x] `ADMIN_SPEC.md` + Doc-Touch rows updated per phase (Phase 1 rows landed in PR #43;
       Phase 2/3 rows in the Phases 2/3 commit).
 - [x] Spec flipped to Done for Phase 1 with CI run URL (run 47270504452, PR #43).
-- [ ] GitHub #19 **closed** — deferred to the maintainer (standing order: agent does not close issues; sandbox token gets 403 on issue writes). Phase 2/3 ACs remain open until those phases ship.
+- [ ] GitHub #19 **closed** — deferred to the maintainer (standing order: agent does not close issues; sandbox token gets 403 on issue writes). All Phase 1–3 ACs are now implemented and CI-evidenced; closing is the only remaining step.
