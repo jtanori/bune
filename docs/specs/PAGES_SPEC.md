@@ -174,3 +174,73 @@ function CustomEditorialHero({ title, subtitle }: { title: string; subtitle: str
 // Register during app initialization:
 registerSlotOverride("HeroSection", CustomEditorialHero);
 ~~~
+
+## 6. SEO, Structured Data & Discovery (`ISS-114`)
+
+Search/discovery is a first-class storefront concern. Everything below is
+locale-aware (routing uses `localePrefix: "always"`, locales `en` + `es-MX`) and
+honors the canonical base URL from `siteUrl()` (`APP_URL` → `NEXT_PUBLIC_APP_URL`
+→ `http://localhost:3000`, no trailing slash) in `src/modules/seo/site-url.ts`
+— the single source of truth for absolute URLs (SEO-AC-06).
+
+### 6.1 Metadata contract (`generateMetadata`)
+- **Shared builder:** `buildPageMetadata({ locale, path, title, description?, images?, type? })`
+  in `src/modules/seo/metadata.ts` returns a Next `Metadata` object with:
+  - `alternates.canonical` — absolute, locale-prefixed URL for the current locale.
+  - `alternates.languages` — one hreflang entry per routed locale **plus**
+    `x-default` (pointing at the default locale).
+  - `openGraph` — `type` (default `website`), `url`, `siteName` (from
+    `storeConfig.brand.name`), `title`, `description`, `locale` (e.g. `es_MX`),
+    and absolutized `images`.
+  - `twitter` — `card` switches to `summary_large_image` when images exist,
+    otherwise `summary`; plus `title`, `description`, `images`.
+- **PDP** (`/[locale]/products/[slug]`): title = product title, description =
+  product description, images = product image URLs. Archived/unknown slugs
+  return empty metadata (the page 404s via `notFound()`).
+- **Catalog** (`/[locale]/catalog`): title/description from the `Catalog`
+  namespace; the canonical is the **unfiltered** `/[locale]/catalog` so faceted
+  `?q=&category=&attr_*` URLs do not fragment indexability.
+
+### 6.2 JSON-LD (structured data)
+Pure, unit-tested builders live in `src/modules/seo/json-ld.ts` (no DB/Next
+imports). All emit an explicit `@context: "https://schema.org"`.
+- **Placement:** rendered as a raw inline `<script type="application/ld+json">`
+  (not `next/script`) so the markup is guaranteed to be present in the SSR HTML
+  for crawlers and rich-snippet validators. Payloads pass through
+  `serializeJsonLd`, which escapes `<` as `\u003c` so a merchant-supplied value
+  containing `</script>` can never break out of the tag.
+- **PDP** uses `productPageJsonLd({ product, breadcrumb })` → a single
+  `@graph` of **Product** (with nested **Offer** per variant) + **BreadcrumbList**
+  (Home → Catalog → Product). Offer `price` is derived **only** from the
+  variant's `priceInCents` (minor → major units); the display-only
+  `compareAtPriceInCents` sale price is **never** emitted as an offer price.
+  `availability` is `InStock` when `availableStock > 0`, else `OutOfStock`
+  (SEO-AC-02).
+- **Catalog** uses `itemListJsonLd(products)` → an **ItemList** over the visible
+  grid with sequential `position` and absolute, locale-prefixed product URLs.
+
+### 6.3 Sitemap & robots
+- **`src/app/sitemap.ts`** (`MetadataRoute.Sitemap`): DB-driven at runtime.
+  Emits static `/[locale]` + `/[locale]/catalog` entries and one entry per
+  **non-archived** product PDP for **every** routed locale, each with
+  `lastModified` from `products.updated_at` (product routes only) and
+  `alternates.languages` hreflang parity (SEO-AC-01).
+- **`src/app/robots.ts`** (`MetadataRoute.Robots`): allows `/`, disallows the
+  sensitive routes (`/admin`, `/api`, `/checkout`, `/login`, `/account`,
+  `/orders`, `/cart`, `/register`) expanded across every routed locale **and**
+  an unprefixed fallback (these are locale-prefixed except `/api`), and
+  references the sitemap. Never exposes admin/API/order/booking internals.
+
+### 6.4 Newsletter lead capture
+The footer `<NewsletterSection>` (`src/components/sections/newsletter-section.tsx`)
+submits to `subscribeNewsletterAction` (`src/app/actions/newsletter.ts`), which:
+- validates + normalizes the email (`modules/marketing/newsletter.ts`: trim →
+  lowercase → Zod `email`), persists to `newsletter_subscribers` via
+  `ON CONFLICT DO NOTHING` on the `lower(email)` unique index (migration 0005)
+  so a repeat signup is idempotent and duplicate-safe (no 500s);
+- returns `{ status: "subscribed" | "duplicate" | "invalid" | "error" }`;
+- silently drops honeypot (`website` field) bot submissions;
+- **never logs the email address** (PII log-hygiene rule).
+The section respects `storeConfig.features.enableNewsletter` (SEO-AC-05) and all
+copy (`Home.newsletter*`) exists in en + es-MX. One-click unsubscribe is out of
+scope for v1; removal is manual SQL until the ISS-117 Phase 3 admin viewer ships.

@@ -14,6 +14,12 @@ Sources: `modules/catalog/*`, `modules/inventory/*`, `modules/pricing/*`, table 
   the pricing engine, and payment providers always charge `price_in_cents`; it never feeds money
   movement. `weight_grams` / `dimensions_json` (nullable) are reserved for future carrier
   integrations and are not used by any pricing or inventory math.
+- Cross-reference (ISS-114): `newsletter_subscribers` (marketing/lead-capture table,
+  `modules/marketing/*`, `actions/newsletter.ts`) is a sibling read-model — it is not catalog
+  data, but the runtime sitemap enumerates **non-archived** `products` (`is_archived = false`),
+  the same filter the catalog grid uses. Subscriber emails are normalized to lowercase and
+  deduped by a `lower(email)` unique index; the address is never logged. See
+  `docs/specs/PAGES_SPEC.md` §6.4 for the capture contract.
 
 ## JSON boundaries (authoritative 4-way distinction)
 

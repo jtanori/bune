@@ -18,6 +18,8 @@ Implemented modules live under `src/modules/`; empty scaffolding directories are
 | **Email** | Mailpit HTTP / Resend adapters, order + booking templates | `modules/email/*`, `modules/booking/email.ts` | `emailService.send`, `sendBookingEmail` |
 | **Storage** | S3/MinIO upload, presigned download, object info | `modules/storage/*` | `storageService.uploadFile/getSignedDownloadUrl/getObjectInfo` |
 | **AI Deliverables** | Generic LLM config, structured output + deterministic fallback, PDF render, async job | `modules/ai-deliverables/*` | `getLlmConfig`, `aiDeliverablesService.enqueueGenerationJob/processGenerationJob` |
+| **SEO** | Runtime sitemap/robots, JSON-LD builders (Product/Offer/BreadcrumbList/ItemList), canonical + hreflang + OG/Twitter metadata, single-source site URL | `modules/seo/*`, `app/sitemap.ts`, `app/robots.ts` | `siteUrl`, `absoluteUrl`, `buildPageMetadata`, `productJsonLd`, `breadcrumbListJsonLd`, `itemListJsonLd`, `serializeJsonLd` |
+| **Marketing / Newsletter** | Footer lead capture: normalized (lowercased) emails, case-insensitive dedupe via `lower(email)` unique index, honeypot drop, no PII in logs | `modules/marketing/newsletter.ts`, `actions/newsletter.ts` | `subscribeNewsletterAction`, `normalizeNewsletterEmail` |
 | **Themes / Slots / Screens** | Presets + CSS variables, slot/screen registries, pack loader, importers | `themes/*`, `scripts/import-*.ts` | `ThemeProvider`, `getSlotComponent`, `registerCommerceScreensPack` |
 | **i18n** | Locale routing, catalogs, parity + key scanner | `src/i18n/*`, `messages/*.json`, `tests/unit/i18n*` | `getMessages`, `routing` |
 

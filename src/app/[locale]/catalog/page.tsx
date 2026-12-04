@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/infrastructure/db/client";
@@ -9,6 +10,9 @@ import { CommerceScreen } from "@/themes/screen-registry";
 import { toCatalogScreenProps } from "@/themes/screen-props";
 import { StoreSlot } from "@/themes/slot-registry";
 import type { ProductCardSlotProps } from "@/themes/slot-contracts";
+import { absoluteUrl } from "@/modules/seo/site-url";
+import { buildPageMetadata } from "@/modules/seo/metadata";
+import { itemListJsonLd, serializeJsonLd } from "@/modules/seo/json-ld";
 
 interface CatalogPageProps {
   params: Promise<{ locale: string }>;
@@ -23,6 +27,22 @@ interface CatalogPageProps {
      */
     [key: `attr_${string}`]: string | undefined;
   }>;
+}
+
+/**
+ * SEO metadata for the catalog (ISS-114, SEO-AC-03). The canonical is the
+ * unfiltered catalog path (filter query params are intentionally excluded so
+ * faceted URLs do not fragment indexability).
+ */
+export async function generateMetadata({ params }: CatalogPageProps): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Catalog" });
+  return buildPageMetadata({
+    locale,
+    path: "/catalog",
+    title: t("title"),
+    description: t("subtitle"),
+  });
 }
 
 export default async function CatalogPage({ params, searchParams }: CatalogPageProps) {
@@ -182,25 +202,43 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
     </div>
   );
 
+  // SEO (ISS-114): ItemList structured data over the visible grid so search
+  // engines can enumerate catalog products (absolute, locale-prefixed URLs).
+  const catalogItemList = itemListJsonLd(
+    filtered.map((product) => ({
+      name: product.title,
+      url: absoluteUrl(`/${locale}/products/${product.slug}`),
+    })),
+  );
+
   return (
-    <CommerceScreen
-      name="CatalogScreen"
-      props={toCatalogScreenProps({
-        locale,
-        products: enriched.map((product) => ({
-          id: product.id,
-          slug: product.slug,
-          title: product.title,
-          priceInCents: product.priceInCents,
-          currency: product.currency,
-          productType: product.productType,
-        })),
-        searchQuery: q,
-        selectedCategory: category,
-        totalCount: enriched.length,
-      })}
-      fallback={content}
-    />
+    <>
+      {/* Raw inline script so the ItemList is in the SSR HTML for crawlers;
+          serializeJsonLd `<`-escapes values (safe for dangerouslySetInnerHTML). */}
+      <script
+        id="catalog-item-list-json-ld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(catalogItemList) }}
+      />
+      <CommerceScreen
+        name="CatalogScreen"
+        props={toCatalogScreenProps({
+          locale,
+          products: enriched.map((product) => ({
+            id: product.id,
+            slug: product.slug,
+            title: product.title,
+            priceInCents: product.priceInCents,
+            currency: product.currency,
+            productType: product.productType,
+          })),
+          searchQuery: q,
+          selectedCategory: category,
+          totalCount: enriched.length,
+        })}
+        fallback={content}
+      />
+    </>
   );
 }
 

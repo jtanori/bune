@@ -92,6 +92,15 @@ Individual verification commands:
 - **E2E Playwright Suite**: `npm run test:e2e`
 - **Production Build**: `npm run build`
 
+Storefront SEO & lead capture (ISS-114): runtime `sitemap.xml` / `robots.txt`
+(`src/app/sitemap.ts`, `src/app/robots.ts`), Product+Offer+BreadcrumbList JSON-LD
+on PDPs and ItemList JSON-LD on the catalog, locale-aware OG/Twitter/canonical
+metadata via `generateMetadata`, and newsletter signup backed by the
+`newsletter_subscribers` table (server action + honeypot + case-insensitive
+dedupe; the email is never logged). Coverage: `tests/unit/seo.test.ts`,
+`tests/integration/newsletter.test.ts`, `tests/e2e/seo-metadata.spec.ts`.
+Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
+
 ---
 
 ## 📁 Repository Structure
@@ -100,7 +109,7 @@ Individual verification commands:
 ├── src/
 │   ├── app/                      # Next.js 15 App Router (Localized routing /[locale])
 │   │   ├── [locale]/             # Storefront, Catalog, PDP, Institutional, Account & Admin pages
-│   │   ├── actions/              # Server Actions (commerce, auth, booking, deliverables)
+│   │   ├── actions/              # Server Actions (commerce, auth, booking, deliverables, newsletter)
 │   │   └── api/                  # Webhook, admin & cron background job endpoints
 │   ├── components/               # Storefront, layout, cart drawer, PDP, booking & compliance UI
 │   ├── config/                   # Centralized store configuration (store.config.ts)
@@ -119,7 +128,9 @@ Individual verification commands:
 │   │   ├── storage/              # S3/MinIO presigned object storage
 │   │   ├── email/                # Nodemailer + Mailpit transactional SMTP
 │   │   ├── jobs/                 # SKIP LOCKED durable PostgreSQL queue & worker
-│   │   └── ai-deliverables/      # Zod structured generation, rendering, PDFs
+│   │   ├── ai-deliverables/      # Zod structured generation, rendering, PDFs
+│   │   ├── seo/                  # Site URL, JSON-LD builders, page metadata (sitemap/robots helpers)
+│   │   └── marketing/            # Newsletter email normalization (lead capture)
 │   ├── providers/                # Client providers (CartProvider, CookieConsentProvider)
 │   ├── themes/                   # 3-Layer Theming Engine (presets, slot-registry, screen-registry, packs)
 │   └── i18n/                     # next-intl configuration & request handler
@@ -127,9 +138,9 @@ Individual verification commands:
 ├── docs/                         # Architecture, ADRs, specs, integration guides & AI agent prompts
 ├── scripts/                      # Seeders, CLI importers, admin creator, verification gates
 ├── tests/
-│   ├── unit/                     # Pricing, slots, state machine, permissions, themes, i18n parity
-│   ├── integration/              # Live DB, MinIO, Mailpit, booking engine, collaborators, payments, jobs
-│   └── e2e/                      # Playwright storefront, checkout, inventory, booking & auth journeys
+│   ├── unit/                     # Pricing, slots, state machine, permissions, themes, i18n parity, SEO builders
+│   ├── integration/              # Live DB, MinIO, Mailpit, booking engine, collaborators, payments, jobs, newsletter
+│   └── e2e/                      # Playwright storefront, checkout, inventory, booking & auth journeys, SEO metadata
 └── reports/                      # Machine-generated release verification records
 ~~~
 

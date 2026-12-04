@@ -1,6 +1,7 @@
 {
   "Navigation": {
     "store": "Commerce Starter",
+    "home": "Inicio",
     "catalog": "Catálogo",
     "about": "Nosotros",
     "faq": "Preguntas",
@@ -76,7 +77,11 @@
     "newsletterSubtitle": "Recibe lanzamientos de productos y actualizaciones directamente en tu correo.",
     "newsletterPlaceholder": "Ingresa tu correo",
     "newsletterButton": "Suscribirse",
-    "newsletterSuccess": "¡Gracias por suscribirte!"
+    "newsletterSuccess": "¡Bienvenido! Recibirás novedades de productos y actualizaciones de la tienda — sin spam.",
+    "newsletterPending": "Suscribiendo…",
+    "newsletterInvalid": "Por favor, ingresa un correo electrónico válido.",
+    "newsletterDuplicate": "Ya estás en la lista — ¡gracias por acompañarnos!",
+    "newsletterError": "Algo salió mal. Inténtalo de nuevo."
   },
   "Catalog": {
     "title": "Catálogo de Productos",

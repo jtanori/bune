@@ -9,9 +9,10 @@ import {
   jsonb,
   unique,
   index,
+  uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -552,3 +553,22 @@ export const bookings = pgTable("bookings", {
   reminder1hSentAt: timestamp("reminder_1h_sent_at", { withTimezone: true }),
   ...timestamps,
 });
+
+// ---------------------------------------------------------------------------
+// 12. Marketing (ISS-114)
+// ---------------------------------------------------------------------------
+// Newsletter lead capture. Duplicate protection is enforced at the DB level via
+// a case-insensitive unique index on lower(email); the app normalizes to
+// lowercase before insert, so the index is a backstop rather than the sole guard.
+export const newsletterSubscribers = pgTable(
+  "newsletter_subscribers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 255 }).notNull(),
+    source: varchar("source", { length: 100 }).notNull().default("footer"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("idx_newsletter_subscribers_email_lower").on(sql`lower(${table.email})`),
+  ]
+);
