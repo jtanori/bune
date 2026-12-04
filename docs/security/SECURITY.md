@@ -64,3 +64,26 @@ rows, and rejects `users.is_active = false`. Login rotates the token; logout del
 the row. TTL is 30 days for both the row and the cookie; the cookie is HTTP-only,
 SameSite=Lax, and `Secure` in production. Authorization is always re-checked
 server-side per page/action (`can(...)`), independent of layout guards.
+
+## Commerce dashboard RBAC (ISS-117)
+
+The admin portal re-checks capabilities **per page and per action**, independent of
+the layout guard (ADR-005):
+
+- Pages: `/admin/orders*` and `/admin/products*` require `orders:view_all` /
+  `catalog:manage` respectively; unauthenticated visitors are redirected to
+  `/login`, authenticated users without the capability are redirected to
+  `/admin`.
+- Actions: `updateProductAction` / `archiveProductAction` throw
+  `Forbidden: catalog:manage required` before any database access; the
+  assign/status actions keep their existing `orders:assign` /
+  `orders:update_assigned` guards.
+- Collaborator money separation is enforced at the query level:
+  `OperationalAssignedOrder` (collaborator order views) selects operational
+  columns only — `totalInCents`/`subtotalInCents` never leave the database layer
+  (ISS-117 DASH-P1-AC-05).
+- Product edits never hard-delete variants or options that orders, carts, or
+  bookings reference; omitted variants are deactivated instead, preserving
+  referential integrity of immutable snapshots.
+- Regression guard: `tests/integration/admin-rbac.test.ts` (collaborator and
+  anonymous denials + real-DB update flow). E2E: `tests/e2e/admin-product-prompts.spec.ts`.

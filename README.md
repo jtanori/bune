@@ -194,6 +194,7 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/domains/` | Per-domain specifications |
 | `docs/specs/THEMING_SPEC.md` | 3-Layer Theming, CSS tokens, Slot & Screen override specifications |
 | `docs/specs/PAGES_SPEC.md` | Storefront, Catalog, PDP, Portal & Institutional page contracts |
+| `docs/specs/ADMIN_SPEC.md` | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab) |
 | `docs/guides/INTEGRATION_GUIDE.md` | Step-by-step guide for rebranding or embedding Commerce Starter |
 | `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md` | Agent Prompt #1: Extract style & generate compatible screens inside an existing project |
 | `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter |

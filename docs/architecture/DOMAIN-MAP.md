@@ -22,6 +22,8 @@ Implemented modules live under `src/modules/`; empty scaffolding directories are
 | **Marketing / Newsletter** | Footer lead capture: normalized (lowercased) emails, case-insensitive dedupe via `lower(email)` unique index, honeypot drop, no PII in logs | `modules/marketing/newsletter.ts`, `actions/newsletter.ts` | `subscribeNewsletterAction`, `normalizeNewsletterEmail` |
 | **Themes / Slots / Screens** | Presets + CSS variables, slot/screen registries, pack loader, importers | `themes/*`, `scripts/import-*.ts` | `ThemeProvider`, `getSlotComponent`, `registerCommerceScreensPack` |
 | **i18n** | Locale routing, catalogs, parity + key scanner | `src/i18n/*`, `messages/*.json`, `tests/unit/i18n*` | `getMessages`, `routing` |
+| **Admin Commerce (ISS-117)** | Order detail on immutable snapshots (`options_snapshot`, addresses, payments, linked bookings), product list/edit with variant reconciliation (never deletes — deactivates), dashboard KPI enrichment, low-stock threshold | `src/app/[locale]/admin/**`, `src/app/actions/{admin,portal}.ts`, `src/modules/catalog/service.ts` | `updateProductAction`, `archiveProductAction`, `catalogService.updateProduct`, `updateOrderStatusAction`, `assignOrderAction` |
+| **Marketing Prompts (ISS-116)** | Deterministic, locale-aware marketing draft builder (5 drafts); no LLM/network/tables | `src/modules/catalog/marketing-prompts.ts` | `buildMarketingPrompts`, `MARKETING_PROMPT_IDS` |
 
 Cross-cutting: `infrastructure/db` (schema/client/migrations), `config/store.config.ts`,
 `app/api/{health,ready}`.
