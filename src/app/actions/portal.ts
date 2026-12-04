@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/infrastructure/db/client";
-import { users, bookings, orders } from "@/infrastructure/db/schema";
+import { users, bookings, orders, jobs } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { hashPassword } from "@/modules/identity/password";
 import { assertCan } from "@/modules/auth/permissions";
 import { collaboratorService, WeeklyWindowInput } from "@/modules/collaborators/service";
 import { defaultWorker } from "@/modules/jobs/worker";
+import { jobService } from "@/modules/jobs/service";
 import crypto from "crypto";
 
 /**
@@ -214,6 +215,76 @@ export async function updateBookingSessionStatusAction(formData: FormData): Prom
   revalidatePath("/es-MX/admin/my-sessions");
   revalidatePath("/en/admin/bookings");
   revalidatePath("/es-MX/admin/bookings");
+  revalidatePath("/en/admin/sessions");
+  revalidatePath("/es-MX/admin/sessions");
+}
+
+/**
+ * Assign or reassign a booking session to a collaborator
+ * (ISS-117 DASH-P2-AC-01). Admin-only (`bookings:manage_all`); the assignee
+ * must be an active collaborator. Sessions carry no monetary fields — the
+ * surface is operational by construction (DASH-P23-AC-04).
+ */
+export async function assignBookingAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentUser();
+  assertCan(actor, "bookings:manage_all");
+
+  const bookingId = String(formData.get("bookingId") || "");
+  const collaboratorId = String(formData.get("collaboratorId") || "");
+  if (!bookingId || !collaboratorId) {
+    throw new Error("bookingId and collaboratorId are required");
+  }
+
+  const [target] = await db
+    .select({ id: users.id, role: users.role, isActive: users.isActive })
+    .from(users)
+    .where(eq(users.id, collaboratorId))
+    .limit(1);
+  if (!target || target.role !== "collaborator" || !target.isActive) {
+    throw new Error("Forbidden: assignee must be an active collaborator");
+  }
+
+  await db
+    .update(bookings)
+    .set({ collaboratorId, updatedAt: new Date() })
+    .where(eq(bookings.id, bookingId));
+
+  revalidatePath("/en/admin/sessions");
+  revalidatePath("/es-MX/admin/sessions");
+  revalidatePath("/en/admin/my-sessions");
+  revalidatePath("/es-MX/admin/my-sessions");
+}
+
+/**
+ * Retry a failed job by re-enqueueing it through the existing jobs service
+ * (ISS-117 DASH-P3-AC-01): a fresh pending job row is created with the
+ * failed job's queue/name/payload and a full attempt budget. The failed
+ * record is retained for audit — no new queue semantics. Admin-only
+ * (`jobs:manage`).
+ */
+export async function retryJobAction(formData: FormData): Promise<void> {
+  const actor = await getCurrentUser();
+  assertCan(actor, "jobs:manage");
+
+  const jobId = String(formData.get("jobId") || "");
+  if (!jobId) {
+    throw new Error("jobId is required");
+  }
+
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  if (!job) {
+    throw new Error("Job not found");
+  }
+  if (job.status !== "failed") {
+    throw new Error("Only failed jobs can be retried");
+  }
+
+  await jobService.enqueue(job.queue, job.name, job.payload);
+
+  revalidatePath("/en/admin/jobs");
+  revalidatePath("/es-MX/admin/jobs");
+  revalidatePath("/en/admin");
+  revalidatePath("/es-MX/admin");
 }
 
 export async function drainJobsAction(): Promise<void> {

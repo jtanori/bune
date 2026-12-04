@@ -1,6 +1,6 @@
 # ISS-116: Admin Product "Prompts" Tab (local templates)
 
-- **Status**: Ready (blocked on ISS-117 Phase 1 — see Dependencies)
+- **Status**: Done (2026-12-04 — PR #43, runs 47270504452 + 47270988520; Prompts tab shipped; issue #18 closed by owner)
 - **Epic**: `EPIC-011`
 - **Priority**: P2
 - **Labels**: `admin`, `content`, `ai`
@@ -125,7 +125,7 @@ admin journey.
 - **AC-03**: `buildMarketingPrompts` (`src/modules/catalog/marketing-prompts.ts`) is pure —
   no DB, Next, network, or LLM imports; no migrations; `ai-deliverables` untouched.
 - **AC-04**: `catalog:manage` enforced server-side on the edit page and in
-  `updateProductAction`/`archiveProductAction`; `tests/integration/admin-rbac.test.ts`
+  `updateProductAction`/`archiveProductAction`; `tests/integration/admin-actions.test.ts`
   (the spec's `admin-prompts-rbac` intent) asserts collaborator + anonymous denial; the E2E
   asserts collaborators are redirected off the products screens.
 - **AC-05**: 10 unit tests — determinism, locale switch (en/es-MX), empty-input fallbacks,
