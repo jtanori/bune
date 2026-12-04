@@ -34,3 +34,7 @@ Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseli
 - [ ] `ISS-128`: Reliable production promotion and migration execution
   (single-environment) — planned; see
   `docs/planning/issues/ISS-128-production-promotion-and-migration-execution.md`.
+- [ ] `ISS-129`: Deployment setup tooling and environment promotion (PR A) — planned; see
+  `docs/planning/issues/ISS-129-deployment-setup-tooling-and-env-promotion.md`.
+- [ ] `ISS-130`: Starter distribution and downstream upgrade path (PR B) — planned; see
+  `docs/planning/issues/ISS-130-starter-distribution-and-downstream-upgrades.md`.
