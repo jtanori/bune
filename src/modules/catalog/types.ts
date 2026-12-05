@@ -18,7 +18,7 @@ export const CreateProductSchema = z.object({
   /** `physical` | `digital` | `booking` | `service` (ISS-113/117). */
   productType: z.enum(["physical", "digital", "booking", "service"]).default("physical"),
   /** Public, filterable product specs (ISS-113). */
-  attributes: z.record(z.string()).default({}),
+  attributes: z.record(z.string(), z.string()).default({}),
   variants: z
     .array(
       z.object({
@@ -26,11 +26,11 @@ export const CreateProductSchema = z.object({
         sku: z.string().min(1).max(100),
         priceInCents: z.number().int().nonnegative(),
         currency: z.enum(["USD", "MXN", "EUR", "CAD"]).default("USD"),
-        options: z.record(z.string()).default({}),
+        options: z.record(z.string(), z.string()).default({}),
         initialStock: z.number().int().nonnegative().default(0),
         compareAtPriceInCents: z.number().int().nonnegative().nullable().optional(),
         weightGrams: z.number().int().nonnegative().nullable().optional(),
-        dimensionsJson: z.record(z.number()).nullable().optional(),
+        dimensionsJson: z.record(z.string(), z.number()).nullable().optional(),
       })
     )
     .min(1, "At least one variant is required"),
@@ -43,7 +43,7 @@ export const CreateProductSchema = z.object({
       })
     )
     .optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   // Purchase-time customizations (ISS-115). Shape rules per type:
   // - "select": at least one value (pick one at purchase time)
   // - "checkbox": exactly one value (the add-on label + optional price delta)
@@ -110,7 +110,7 @@ export const UpdateProductSchema = z.object({
   description: z.string().max(10000).optional().nullable(),
   productType: ProductTypeSchema.default("physical"),
   isArchived: z.boolean().default(false),
-  attributes: z.record(z.string()).default({}),
+  attributes: z.record(z.string(), z.string()).default({}),
   categoryId: z.string().uuid().nullable().optional(),
   variants: z
     .array(
@@ -122,7 +122,7 @@ export const UpdateProductSchema = z.object({
         currency: z.enum(["USD", "MXN", "EUR", "CAD"]).default("USD"),
         compareAtPriceInCents: z.number().int().nonnegative().nullable().optional(),
         weightGrams: z.number().int().nonnegative().nullable().optional(),
-        dimensionsJson: z.record(z.number()).nullable().optional(),
+        dimensionsJson: z.record(z.string(), z.number()).nullable().optional(),
         isActive: z.boolean().default(true),
         /** Only used when inserting a new variant (no id). */
         initialStock: z.number().int().nonnegative().default(0),
@@ -186,7 +186,7 @@ export const OptionSelectionSchema = z.union([
 ]);
 
 /** Selections keyed by option id: `{ "<optionId>": { valueId } | { text } }`. */
-export const SelectedOptionsInputSchema = z.record(OptionSelectionSchema);
+export const SelectedOptionsInputSchema = z.record(z.string(), OptionSelectionSchema);
 export type SelectedOptionsInput = z.infer<typeof SelectedOptionsInputSchema>;
 
 /** Definition shape used by the pure validation/resolution helpers. */

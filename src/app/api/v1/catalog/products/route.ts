@@ -37,7 +37,7 @@ export const GET = handleApi(async (request: NextRequest) => {
     } catch {
       throw new ApiError(400, "invalid_attributes", "attributes must be a JSON object");
     }
-    attributes = z.record(z.string()).parse(parsed);
+    attributes = z.record(z.string(), z.string()).parse(parsed);
   }
 
   const products = await catalogService.listProducts({
