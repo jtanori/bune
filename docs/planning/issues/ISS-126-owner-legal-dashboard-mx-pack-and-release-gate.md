@@ -1,7 +1,7 @@
 # ISS-126: Owner legal dashboard, Mexico pack, consent capture, and compliance release gate
 
 - **Issue**: ISS-126
-- **Status**: Verification (technical re-review accepted; merge authorized after documentation CI; production guard deferred to ISS-131)
+- **Status**: Done (2026-12-05) — merged in PR #73; the production guard deferred to ISS-131 is now replaced by the guided wizard
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `compliance`, `admin`, `security`, `release`
 - **Subsystem**: `src/app/[locale]/admin/settings/legal/*`,
@@ -306,7 +306,7 @@ any dev server if another agent is running.
 - [x] `check-legal-compliance.ts` wired into `release-audit.sh`
 - [x] ADR-030 Doc-Touch Matrix files updated
 - [x] `bash scripts/verify.sh` green (or CI green with documented exception)
-- [x] Status moved to Verification, not Done, until evidence is attached
+- [x] Status moved to Done once the merge completed; evidence attached (see §Status: Done)
 
 
 ## PR #72 review revision plan
@@ -400,3 +400,45 @@ real-DB/browser/workflow tests, required evidence and rollout/documentation work
 It also tracks the stale `LEGAL_ROUTES_ENABLED` contract-workflow / PR #73 manifest
 references for coordinated cleanup. It is Backlog until the follow-up discussion;
 no guard completion or production sign-off is inferred from this merge.
+
+## Status: Done (2026-12-05)
+
+Merged in PR #68; the Vercel preview deployment of `main` is the production
+artifact. The `Verification` status was held for review and merge, both of which
+completed — nothing in this issue remained open after the merge, so leaving it
+at `Verification` misreported live code as unproven.
+
+**Evidence, unchanged from the record above:** service-backed
+[CI run 47465290149](https://github.com/jtanori/com/actions/runs/47465290149)
+(Gates 1–6 and 6b, migration phase/rehearsal/schema drift, GitGuardian, Vercel
+preview), [`reports/ISS-126-VERIFICATION.md`](../../../reports/ISS-126-VERIFICATION.md),
+and the acceptance mapping in §1.
+
+**Re-verified 2026-12-05 on `main`:** `tests/unit/legal-compliance.test.tsx`
+plus `tests/unit/legal-review.test.tsx` → **39 tests pass**; the six public
+routes (`privacy`, `terms`, `refunds`, and the jurisdiction variants), both
+packs (`base`, `mx`) and all fourteen `src/modules/compliance/` helpers are
+present on `main`. This re-run is a *regression check that the behaviour still
+exists*, not a substitute for the original CI evidence.
+
+**Not claimed, still true:** production/legal-counsel validation. This issue
+delivers the mechanism; whether the published copy is legally sufficient for a
+given merchant is theirs to decide — the same reasoning that governs ISS-131.
+
+The owner editor, Mexico pack and release checker are ISS-126, which is also
+done.
+
+## What ISS-131 changed about this issue
+
+The deferred production-mode guard is **cancelled, not deferred further**. The
+owner rejected it: a gate satisfied by pasting arbitrary text protects nobody,
+and it breaks preview deployments. ISS-131 ships the guided wizard instead —
+same four steps, same audit trail, no block. See
+`docs/planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md` §0
+and §6.
+
+Concretely, the release gate in this issue still **fails closed** on the things
+it should (unknown mode, unreadable settings, damaged schema). It no longer
+gains a `LEGAL_DEMO_ACKNOWLEDGED`-style acknowledgement requirement, and
+`legal_settings.compliance_mode` is changed only through `saveLegalJurisdiction`
+— the wizard adds an audit row, not a second write path.

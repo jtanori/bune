@@ -91,3 +91,17 @@ worse than asking again.
   comparable without storing the address.
 - A disclaimer edit that changes the version will make previously "complete"
   installs show the wizard as incomplete again. That is intended.
+
+## Status of the docs-to-issues sync
+
+`scripts/sync-issue-plans.ts` and `scripts/sync-issue-state.ts` are the two
+halves of ADR-033. As of 2026-12-05 the **push direction is broken for this
+environment**: `gh api PATCH /issues/{n}` returns
+`403 Resource not accessible by integration`. Reads still work, and
+`--dry-run` correctly reports the diff, so the failure is visible rather than
+silent.
+
+Consequence: the spec files in `docs/planning/issues/` are the canonical
+record, and the GitHub issue bodies lag behind them until someone with a
+properly-scoped token runs the apply step. Do not read an issue body as more
+current than its spec file.
