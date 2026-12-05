@@ -39,16 +39,20 @@ export type LegalIdentity = Record<LegalIdentityField, string> & { address: stri
 export type LegalIdentityInput = Partial<Record<LegalIdentityField, string | null>>;
 
 export const LegalSectionSchema = z.object({
-  id: z.string().regex(/^[a-z][a-z0-9-]*$/),
-  title: z.string().trim().min(1),
-  body: z.string().trim().min(1),
+  id: z
+    .string()
+    .max(80)
+    .regex(/^[a-z][a-z0-9-]*$/),
+  title: z.string().trim().min(1).max(255),
+  body: z.string().trim().min(1).max(20000),
 });
 export const LegalContentSchema = z.object({
-  title: z.string().trim().min(1),
-  summary: z.string().trim().min(1),
+  title: z.string().trim().min(1).max(255),
+  summary: z.string().trim().min(1).max(2000),
   sections: z
     .array(LegalSectionSchema)
     .min(1)
+    .max(40)
     .refine(
       (sections) => new Set(sections.map((section) => section.id)).size === sections.length,
       "Section IDs must be unique",
@@ -68,6 +72,10 @@ export interface LegalDocument extends LegalContent {
   lastReviewedAt: string | null;
   reviewedBy: string | null;
   source: "database" | "fallback";
+  /** True only when a matching immutable reviewed publication exists. */
+  publishedSnapshot: boolean;
+  /** Published row disagrees with immutable proof; warn publicly and block readiness. */
+  publicationMismatch: boolean;
 }
 
 export interface LegalPack {
@@ -95,6 +103,8 @@ export interface LegalBundle {
   identity: LegalIdentity;
   documents: Record<LegalDocumentKey, LegalDocument>;
   databaseAvailable: boolean;
+  /** Missing settings is unknown mode, not an implicit demo authorization. */
+  settingsAvailable: boolean;
 }
 
 export function legalLocale(locale: string): LegalLocale {

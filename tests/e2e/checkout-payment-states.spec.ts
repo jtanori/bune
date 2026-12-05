@@ -61,6 +61,9 @@ test.describe("Checkout payment states (ISS-105 client half)", () => {
     await page.goto("/en/checkout", { waitUntil: "domcontentloaded" });
     await fillCheckoutForm(page);
 
+    await page.check('input[name="acceptTerms"]');
+    await page.check('input[name="acceptPrivacy"]');
+
     await Promise.all([
       page.waitForURL(/\/orders\/ORD-/, { timeout: 20000 }),
       page.locator('button[type="submit"]').click(),

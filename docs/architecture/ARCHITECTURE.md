@@ -25,7 +25,7 @@ src/
 ├── providers/               # cart-provider, cookie-consent-provider
 └── themes/                  # types, presets, theme-provider, slot/screen contracts + registries,
                              # pack-loader, sample packs, importers live in scripts/
-drizzle/                     # journaled migrations 0000–0007 + meta snapshots
+drizzle/                     # journaled migrations 0000–0008 + meta snapshots
 scripts/                     # verify.sh, doctor.sh, setup.sh, seed.ts, migrate-16a.ts,
                              # import-theme-pack.ts, import-commerce-screens.ts, create-admin.ts
 tests/                       # unit (18 files), integration (21 files), e2e (7 specs)
@@ -71,19 +71,39 @@ Details per domain: `docs/domains/*.md`; map in `DOMAIN-MAP.md`.
 - AI deliverables: job -> provider adapter or deterministic fallback -> PDF -> MinIO -> presigned URL.
 - Payments: order created `pending_payment` -> provider webhook (HMAC + replay ledger) -> paid/cancelled + stock.
 
-### Legal rendering (ISS-125 / ADR-032)
+### Legal rendering and governance (ISS-125/126 / ADR-032)
 
 `/[locale]/{privacy,terms,cookies,shipping,refunds,accessibility}` → shared server
 `LegalDocumentPage` → tagged/locale-keyed `getLegalBundle` → repeatable-read
 PostgreSQL settings/documents/published-history snapshot → safe interpolation →
 plain React text. Empty/unavailable tables use explicitly marked draft defaults;
-a live draft never replaces the last published snapshot. Cache tag `legal` has a
-60-second TTL and is invalidated by future owner writes (ISS-126).
+a live draft never replaces a verified last published snapshot. Mismatched
+published rows show safe history/draft plus an integrity warning, and readiness
+blocks. Archive history carries immutable withdrawal boundaries; restore-to-draft
+is audited/CAS-guarded and requires new reviewed publication to go live. Cache tag `legal` has a
+60-second TTL and is invalidated by owner writes (ISS-126).
 
 The locale layout passes public `LegalIdentity` strings to the footer/slot, not a
 DB handle or public env setting. `config/legal.ts` is server-only. Base packs and
 readiness are pure domain code; the insert-only legal seed uses the direct
 migration connection and never creates demo users. See `docs/domains/compliance.md`.
+
+Owner pages/actions check `legal:manage` against the current DB session. Edits
+use settings revision/document version checks under transactional locks; reviewed
+publication appends immutable history and a body-free audit entry. Base + opt-in
+Mexico templates remain drafts until explicitly reviewed. The MX identity block
+is outside theme footer replacement. Web/API checkout validates both acceptances,
+resolves uncached active versions/time and persists them through
+`createCheckoutSession` → `orderService.checkout`; demo versions are marked and
+replays retain original acceptance. Both locales' dashboard/CLI checks use the
+same pure evaluator. Unknown mode fails closed, and outages retain an explicit
+unavailable statutory-identity region. Checkout only resolves new consent for
+new orders; settled/pending replay preserves the original snapshot despite later
+legal unreadiness. Preflight may defer an entirely absent pre-0007 legal schema
+only with a verified applied journal prefix; backup stays before migration/seed
+and the strict post-migration legal gate decides before deploy. Standalone audit
+never defers; seed-script existence is not clearance. Owner E2E mutations use a
+separate local migrated database and app/cache, never shared history restoration.
 
 ## 5. Testing and verification
 

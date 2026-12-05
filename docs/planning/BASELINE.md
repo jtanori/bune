@@ -4,6 +4,79 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## PR #72 merge / deferred-guard planning baseline (`2896416`)
+
+- Documentation-only follow-up authorized by the owner after the posted technical
+  re-review: merge PR #72, log production guard details, discuss in a later session.
+  Runtime/demo behavior is unchanged; [ISS-131](issues/ISS-131-production-legal-mode-guard-and-bootstrap.md)
+  is Backlog, not implemented. This does not enable or deploy production.
+- Fresh setup/doctor/verify were run before editing: setup/doctor exit 1 (Docker
+  unavailable; six existing doctor failures); typecheck/lint/**380 unit pass**,
+  **157 integration pass / the same eight Mailpit/MinIO failures**. The universal
+  command exits 1; the generated tracked release report was captured then restored.
+- Logs: `.cache/iss-126/merge/baseline-{setup,doctor,verify}.log` and
+  `baseline-report.md`; the same failure cases are durably captured in
+  [review evidence](../../reports/ISS-126-REVIEW-LOCAL-EVIDENCE.md).
+- Post-edit universal verification repeats typecheck/lint/**380 unit pass** and
+  **157 integration pass / eight unchanged infrastructure failures** (exit 1).
+  Logs: `.cache/iss-126/merge/verify-final.log` and `verify-final-report.md`.
+  Documentation-only scope, relative Markdown links and `git diff --check` pass.
+- Fresh read-only PR check confirms all seven checks green at `2896416`, run
+  47484959000, OPEN/MERGEABLE. A new documentation commit requires its own green
+  CI/GitGuardian before the authorized merge; no previous-head substitution.
+
+## PR #72 review revision baseline (`0d220f8`)
+
+- Prior-head CI is green, but the request-changes review found release-bootstrap,
+  recovery/publication, replay, outage and test-isolation gaps; it is not proof
+  that those review findings are resolved.
+- Fresh `bash scripts/setup.sh` and `npm run doctor` both exit 1. Setup reports
+  Docker missing; doctor reports **six** infrastructure/config failures (host PG
+  remains reachable, Docker/MinIO/Mailpit and `.env.local` unavailable). No env file
+  is overwritten. Logs: `.cache/iss-126/review/baseline-{setup,doctor}.log`.
+- Fresh `npm run verify` exits 1: typecheck/lint pass; **371 unit / 50 files pass**;
+  **150 integration pass / the same 8 Mailpit/MinIO failures** (7 failed / 32 passed
+  files). Generated report was captured then the tracked baseline report restored.
+- Review work stays on `arena/e20763fc-com`, PR #72, without production DB,
+  secrets, release-variable changes, issue closure or merge. The 403 variable
+  lookup leaves `LEGAL_ROUTES_ENABLED` unverified; smoke no longer relies on it.
+- Final review local verify: typecheck/lint/**380 unit pass**; **157 integration
+  pass / the same eight failures**. Separate build pass; browser **34 pass / one
+  theme skip**, separate theme **one pass**; focused **102 pass**. Fresh full-service
+  [CI 47484519834](https://github.com/jtanori/com/actions/runs/47484519834) for
+  `2467bdb` passed Gates 1–6/6b and migration checks; GitGuardian and all seven PR
+  contexts green. Local exceptions are unchanged; production/owner review remains
+  separate.
+- Current review evidence is tracked separately in
+  [ISS-126 review verification](../../reports/ISS-126-REVIEW-VERIFICATION.md).
+
+## ISS-126 implementation baseline (main `88715db`)
+
+- Active branch: `arena/e20763fc-com`; no implementation changes at baseline.
+- `npm ci` succeeds (479 packages); existing 17 audit vulnerabilities remain
+  outside this issue (12 moderate, 3 high, 2 critical).
+- `bash scripts/setup.sh` exits 1 (`docker not found`); `npm run doctor`
+  exits 1 with seven missing infrastructure/configuration checks. `.env.local`
+  was not created or overwritten.
+- Disposable real PostgreSQL 16.11 runs on loopback port 5433; eight migrations,
+  core seed and non-clean storefront seed succeed. No production DB is used.
+- `bash scripts/verify.sh`: Gates 1–3 pass (340 unit tests / 49 files).
+  Gate 4: 121 passes / eight unchanged infrastructure failures in seven files:
+  `ai-deliverables`, `deliverables`, `storage`, `worker-route` (MinIO),
+  `booking-email` (two), `booking-reminders`, `email` (Mailpit).
+  Build and browser gates were not reached; CI must prove them with real services.
+- Raw local command logs: `.cache/iss-126/baseline-*.log`; durable capture in
+  [ISS-126 local evidence](../../reports/ISS-126-LOCAL-EVIDENCE.md).
+- Final local verification: typecheck/lint pass, **371 unit pass**, **150
+  integration pass / the same 8 infrastructure failures**. Separate final build
+  passes, full browser **33 pass / 1 expected theme skip**, separate theme **1
+  pass**. Focused legal/consent suite **59 pass**.
+- Full-service [CI 47477328649](https://github.com/jtanori/com/actions/runs/47477328649)
+  passed Gates 1–6/6b and migration checks for implementation `ba29eda`; GitGuardian
+  green. Local exceptions remain unchanged; owner review/merge still pending.
+  See [ISS-126 verification](../../reports/ISS-126-VERIFICATION.md); no production
+  verification is inferred from these local results.
+
 ## ISS-125 implementation baseline (main `17b3182`)
 
 - Sandbox: Node 22.22.3 / npm 10.9.8; Docker, Mailpit, and MinIO unavailable.

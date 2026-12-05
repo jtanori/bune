@@ -16,6 +16,7 @@ import { paymentService } from "@/modules/payments/service";
 import type { PaymentProviderName } from "@/modules/payments/types";
 import { siteUrl } from "@/modules/seo/site-url";
 import { createCheckoutSession } from "@/modules/checkout/service";
+import { requireCheckoutConsent } from "@/modules/compliance/consent";
 
 const CART_COOKIE_NAME = "commerce_guest_session";
 
@@ -94,9 +95,6 @@ function resolveCheckoutProvider(formData: FormData): PaymentProviderName {
   return "stripe";
 }
 
-/** Fresh order attempts allowed for one submit after cancelled replays. */
-const MAX_CHECKOUT_ATTEMPTS = 3;
-
 export type CheckoutPaymentStatus =
   | "session_created"
   | "not_configured"
@@ -110,6 +108,10 @@ export interface CheckoutActionResult {
 }
 
 export async function checkoutAction(formData: FormData): Promise<CheckoutActionResult> {
+  const consent = requireCheckoutConsent({
+    acceptTerms: formData.get("acceptTerms") === "on",
+    acceptPrivacy: formData.get("acceptPrivacy") === "on",
+  });
   const sessionId = await getOrCreateSessionId();
   const cartId = await cartService.getOrCreateGuestCart(sessionId);
 
@@ -127,6 +129,7 @@ export async function checkoutAction(formData: FormData): Promise<CheckoutAction
   // compensation, and deterministic unconfigured-flow rules. The action keeps
   // only the cookie-cart plumbing and the post-mutation revalidation.
   const result = await createCheckoutSession({
+    ...consent,
     cartId,
     guestEmail: email,
     shippingAddress: { fullName, line1, city, state, postalCode, country },

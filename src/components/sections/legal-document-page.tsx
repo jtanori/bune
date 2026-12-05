@@ -26,6 +26,8 @@ export async function LegalDocumentPage({
         version: t("version"),
         draftNotice: t("draftNotice"),
         draftExplanation: t("draftExplanation"),
+        integrityNotice: t("integrityNotice"),
+        integrityExplanation: t("integrityExplanation"),
       }}
     >
       {documentKey === "cookies" && <CookiePreferencesButton />}

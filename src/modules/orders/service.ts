@@ -87,6 +87,7 @@ export class OrderService {
           shippingInCents: totals.shippingInCents,
           totalInCents: totals.totalInCents,
           idempotencyKey: input.idempotencyKey,
+          ...input.consent,
         })
         .returning();
 

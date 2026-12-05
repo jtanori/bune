@@ -30,6 +30,9 @@ test.describe("Full Checkout & Order Confirmation E2E", () => {
     await page.fill('input[name="postalCode"]', "90210");
     await page.fill('input[name="country"]', "US");
 
+    await page.check('input[name="acceptTerms"]');
+    await page.check('input[name="acceptPrivacy"]');
+
     await Promise.all([
       page.waitForURL(/\/orders\/ORD-/, { timeout: 20000 }),
       page.locator('button[type="submit"]').click(),

@@ -146,7 +146,7 @@ recipes: `docs/guides/HEADLESS-API.md`.
 ## Production release gate (ISS-118)
 
 `scripts/release-audit.sh` is the release gate distinct from the PR test gate. It runs the six
-`verify.sh` gates (including the themed Gate 6b) plus four audit checks and writes
+`verify.sh` gates (including the themed Gate 6b) plus five audit checks and writes
 `reports/release-audit.md`.
 
 ```bash
@@ -161,8 +161,8 @@ RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
 check resolves `DATABASE_URL_UNPOOLED` (falling back to `DATABASE_URL`) and connects
 directly, so it fails if the production database is not reachable from the runner
 (private VPC, firewall). It also warns when the resolved URL is pooled. In that case
-run the audit with the explicit exemption and verify applied migrations through your
-normal deploy channel instead:
+the migration-count exemption remains available when that count is verified
+through your normal deploy channel:
 
 ```bash
 RELEASE_AUDIT_SKIP_VERIFY=1 RELEASE_AUDIT_SKIP_DB_CHECK=1 bash scripts/release-audit.sh
@@ -171,7 +171,10 @@ RELEASE_AUDIT_SKIP_VERIFY=1 RELEASE_AUDIT_SKIP_DB_CHECK=1 bash scripts/release-a
 `RELEASE_AUDIT_SKIP_DB_CHECK=1` passes `--no-db` to `check-migration-safety.ts`,
 which reports `migration-applied` as `skip` (block-severity checks only fail the
 audit on `fail`). Journal/file/snapshot consistency and destructive-op scanning
-still run. Do not leave this exemption enabled permanently.
+still run. Do not leave this exemption enabled permanently. This is **not** a
+legal-readiness exemption: ISS-126 still requires a reachable explicit direct
+legal DB and fails closed without one. A skipped migration count cannot clear
+that BLOCK; use an approved direct connection rather than bypassing legal reads.
 
 ### Severity matrix
 
@@ -202,19 +205,22 @@ still run. Do not leave this exemption enabled permanently.
 
 Other audit checks: log-hygiene/OPENAI-boundary/committed-credentials/localhost-config
 (`check-security-smoke.ts`), journal/file/snapshot consistency + applied migrations + destructive-op
-allowlist (`check-migration-safety.ts`), and an empty `VERIFICATION-DEBT.md`
-(`check-verification-debt.ts`).
+allowlist (`check-migration-safety.ts`), an empty `VERIFICATION-DEBT.md`
+(`check-verification-debt.ts`), and actual legal state in both locales
+(`check-legal-compliance.ts`, see the ISS-126 section below).
 
 ### Release workflow (`.github/workflows/release.yml`)
 
 - It is the **only** workflow permitted to deploy code; the contract and rollback workflows
   may bind the same protected `production` environment for secrets and approvals, but they
   never deploy.
-- The six verification gates run against ephemeral Docker services. The audit step then receives
-  the production secrets (`PROD_*`) and checks the real env contract, security posture, and
-  applied migrations. It never migrates or seeds production.
-- Enable it after configuring the `production` environment secrets and setting the repository
-  variable:
+- The six verification gates run against ephemeral Docker services. Production
+  preflight then receives `PROD_*` values and checks the env contract, migration
+  plan/drift, verification debt and actual legal readiness. The standalone audit
+  above is read-only; the ISS-128 release pipeline below deliberately performs
+  backup, expand migrations and insert-only legal seeding before deploying.
+- Only after the protected environment, all secrets and first-release checklist
+  are ready **and the owner authorizes enablement**, set the repository variable:
 
   ```bash
   gh variable set RELEASE_GATE_ENABLED --body true
@@ -226,7 +232,10 @@ allowlist (`check-migration-safety.ts`), and an empty `VERIFICATION-DEBT.md`
   `PROD_S3_ACCESS_KEY_ID`, `PROD_S3_SECRET_ACCESS_KEY`, `PROD_S3_BUCKET_NAME`, `PROD_SMTP_HOST`,
   `PROD_SMTP_PORT`, and optionally `PROD_LLM_API_KEY`, `PROD_LLM_MODEL`, `PROD_LLM_BASE_URL`,
   `PROD_SENTRY_DSN`, `PROD_ANALYTICS_ID`.
-- `reports/release-audit.md` is uploaded as the `release-audit` artifact.
+- The standalone audit writes `reports/release-audit.md`. The production workflow
+  uploads `reports/releases/` as `release-evidence-<tag>`, including preflight and
+  the post-migration `legal-compliance.md`. Do not confuse a fixture audit with
+  a production deployment or a release authorization.
 
 ## Production release pipeline (ISS-128)
 
@@ -240,12 +249,14 @@ workflow is the sole production deploy path.
 | Preflight | `npx tsx scripts/deploy/preflight.ts` | `preflight.json` |
 | Backup | `npx tsx scripts/deploy/backup.ts` | `state.json` backup id |
 | Expand migration | `npm run db:migrate` | applied count + journal hash |
+| Legal seed + readiness | `npm run db:seed:legal` then `npx tsx scripts/check-legal-compliance.ts` | `legal-compliance.md` (also checked in preflight) |
 | Exact-SHA deploy | `npx tsx scripts/deploy/vercel.ts` | deployment id/URL |
 | Smoke | `npx tsx scripts/deploy/smoke.ts` | `smoke.json` |
 | Evidence | `npx tsx scripts/deploy/evidence.ts` | `reports/releases/<tag>.json/.md` |
 
 Release order is fixed: six gates → exact-SHA CI assertion → preflight → backup →
-expand migration → applied-count check → Vercel API deploy → smoke → evidence. The
+expand migration → insert-only legal seed → applied-count check → legal compliance
+check → Vercel API deploy → smoke → evidence. The
 applied-migration check never runs before the migration.
 
 **Required GitHub `production` environment secrets:** `PROD_*` audit/runtime values,
@@ -277,13 +288,25 @@ Evidence records the rollback target and post-rollback smoke.
 
 1. Configure Neon, Vercel, and the GitHub `production` environment (see the deployment
    setup guide in ISS-129 when it lands).
-2. Ensure the tag's CI run has the four required check-runs: Full System Verification,
-   Schema drift, Migration phase, Migration rehearsal.
-3. Publish the `v*` GitHub Release or dispatch the tag.
-4. Approve the `production` environment.
-5. Confirm the preflight, backup id, migration plan, deployment id, and smoke result in
+2. Have the authorized release operator confirm the actual applied journal. The
+   documented starting point is `0000–0006` (7/7), not a new production query.
+   Only a readable, hash/timestamp-matching journal prefix with 0007 expand pending
+   and all legal tables absent permits preflight deferral. Let the protected
+   workflow perform backup **before** expand/seed, then require its strict legal
+   gate before deployment. Do not run a manual out-of-band provisioning path.
+   Outages, missing/ambiguous journal, partial/already-migrated broken schema and
+   missing settings after migration remain BLOCK. Obtain owner review of both
+   locales before commercial go-live. Known demo remains nonblocking even in a
+   production runtime: whether unreviewed demo orders may be accepted there is
+   an **open product/legal decision**, not approval conveyed by this checklist.
+3. Ensure the tag's CI run has the required Full System Verification (all six
+   gates), Schema drift, Migration phase and Migration rehearsal checks, and
+   the pull request's GitGuardian result is green.
+4. Publish the `v*` GitHub Release or dispatch the tag only after approval.
+5. Approve the `production` environment.
+6. Confirm the preflight, backup id, migration plan, deployment id, and smoke result in
    the evidence artifact.
-6. Set `OWNER_SETUP_TOKEN`, claim the owner at `/[locale]/owner-setup`, remove the token,
+7. Set `OWNER_SETUP_TOKEN`, claim the owner at `/[locale]/owner-setup`, remove the token,
    and redeploy.
 
 ### Secret rotation
@@ -321,3 +344,48 @@ without an explicit development-environment guard.
   in-flight carts keep resolving. To fully retire a product use the archive toggle.
 - **Jobs KPI**: the dashboard counts `status = 'failed'` jobs; drain/retry via
   `/admin/jobs` (`drainJobsAction`) or the worker route.
+
+
+## Legal release readiness (ISS-126)
+
+Follow `docs/guides/LEGAL-COMPLIANCE.md` for owner identity, base/MX layering,
+draft/review/publication and checkout acceptance. `compliance_mode` is a DB
+setting, not an environment variable. Owner actions audit changes and invalidate
+`legal`; CLI and dashboard bypass that cache and evaluate both supported locales.
+
+Run `npx tsx scripts/check-legal-compliance.ts --report reports/legal-compliance.md`
+with an explicit direct URL (`DATABASE_URL_UNPOOLED` preferred). Live invalid/
+missing identity, TODO copy, unresolved tokens or missing reviewed immutable
+publication blocks (exit 1). Known demo warns (exit 0). Unavailable DB or absent
+settings blocks even when public pages render fallback drafts; no inference of
+safe demo mode is allowed.
+
+`release-audit.sh` appends Legal compliance and fails on a BLOCK in addition to
+all ISS-118 criteria. `RELEASE_AUDIT_SKIP_DB_CHECK` exempts only the migration
+count, **never** legal readiness. Actual readiness replaces the preflight seed-
+existence placeholder. A second gate after migration/seed prevents deployment
+if the resulting legal state is blocked. Its markdown is included in the existing
+release evidence upload. Preflight alone can record `legal-bootstrap-readiness`
+as WARN/SKIP for a proved pre-0007, entirely absent legal schema (readable direct
+DB, exact journal prefix/hash/timestamp/count, 0007 expand pending). This does not
+clear the post-migration gate or the standalone CLI/audit; it only permits backup
+and migration in their existing order. An absent journal is not proof. Preflight
+dry-run explicitly skips reads and is not release clearance.
+
+`--report` creates missing parent directories. All six public legal routes in
+both locales are unconditional smoke checks; no `LEGAL_ROUTES_ENABLED` variable
+is required. The former variable read returned HTTP 403, so its production value
+is unverified, not assumed false. No variable was changed.
+
+Archive recovery is in the owner editor: **Restore to draft**, then edit, explicitly
+review and publish. CAS/audit/versioning and immutable withdrawal boundaries
+prevent silent republishing; never delete history as a recovery procedure. On a
+DB/settings outage the layout retains an unavailable-identity block, including
+on cold starts, rather than hiding required MX disclosures. Generic legal outage
+diagnostics are coalesced per process until a successful read.
+
+This implementation does not set `RELEASE_GATE_ENABLED`, change secrets, dispatch
+a release or modify production DB data. Keep release enablement separate until
+the protected environment, all production/provider/backup secrets and first-release
+checklist are ready and the owner authorizes it. No production readiness is
+claimed from local fixtures or a passing demo check.

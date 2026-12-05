@@ -1,136 +1,202 @@
-# Compliance / Legal Documents (ISS-125)
+# Compliance / Legal Documents (ISS-125/126)
 
 ## Scope and authority
 
-The database is the legal identity/content source of truth (ADR-032). Typed code
-packs provide **draft** seed/fallback content, not reviewed legal advice. This
-slice implements public reads and an insert-only CLI seed. Owner editing,
-publishing/auditing actions, the Mexico pack, checkout consent persistence, and
-the release-checker integration belong to ISS-126; communications to ISS-127.
-No public write endpoint is added.
+The database is the identity/content source of truth (ADR-032). Typed packs are
+**DRAFT — REQUIRES LEGAL REVIEW** seeds/fallbacks, not legal advice or a compliance
+certification. The domain owns public reads, insert-only initialization, owner
+editing/publication/audit, Mexico layering, checkout acceptance and release
+readiness. Contact/newsletter delivery and consent remain ISS-127. There is no
+public legal write API, rich-text CMS, RLS or CFDI/SAT invoicing implementation.
 
-## Persistence
+Operator guide: [LEGAL-COMPLIANCE.md](../guides/LEGAL-COMPLIANCE.md).
 
-`src/infrastructure/db/schema.ts` defines three tables, introduced by the additive
-`drizzle/0007_legal_documents.sql` migration:
+## Persistence and concurrency
 
-| Table                     | Invariants                                                                                                                                                                                                                                                                                          |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `legal_settings`          | Primary key plus `CHECK (id = 1)` enforce a true singleton. Mode is `demo`/`live`; jurisdiction packs are a JSON array. Identity, contact, authority and update-attribution columns follow ADR-032.                                                                                                 |
-| `legal_documents`         | Unique `(document_key, pack, locale)`; positive integer version; `draft`/`published`/`archived` state; structured section/required-field arrays; review and update attribution.                                                                                                                     |
-| `legal_document_versions` | Unique `(document_id, version)`; append-only snapshots. Database triggers reject UPDATE, DELETE and TRUNCATE, including direct SQL. The document FK is RESTRICT, never CASCADE. Actor UUIDs are retained audit identifiers without mutable user FKs, so removing an account cannot rewrite history. |
+Canonical source: `src/infrastructure/db/schema.ts`; generated migrations 0007
+and additive `0008_legal_owner_consent.sql`.
 
-Tables, constraints and the migration snapshot are generated with Drizzle Kit.
-The migration additionally installs the history triggers because Drizzle's schema
-DSL does not represent them. The migration checker distinguishes a standalone
-`CREATE TRIGGER ... BEFORE TRUNCATE` guard from a real TRUNCATE command; negative
-fixtures prove actual/trailing/function-body truncation remains blocked.
+| Table | Invariants |
+|---|---|
+| `legal_settings` | PK + `CHECK (id = 1)` singleton; DB-backed `demo`/`live`, JSON pack array, public identity and attribution. Positive integer `revision` is the compare-and-swap token for both identity and jurisdiction writes. |
+| `legal_documents` | Unique key/pack/locale, positive version, draft/published/archived state, bounded structured text, requirements and review/update attribution. Every owner transition increments version. |
+| `legal_document_versions` | Unique document/version; immutable publication content + review attribution and archive withdrawal boundaries. DB triggers reject UPDATE, DELETE and TRUNCATE; parent FK is RESTRICT. Snapshot actor UUIDs are immutable identifiers without user-delete cascades. |
+| `admin_audit_log` | Transactional identity before/after, pack/mode changes, initialization, draft/publish/archive/restore. Document audit includes content hash and lifecycle metadata, never policy titles/bodies or customer data. |
+| `orders` | Nullable `privacy_version`, `terms_version`, `consent_accepted_at`; NULL preserves legacy/internal semantics. Public checkout writes server-derived acceptance atomically with order/reservations/addresses; replay never changes it. |
 
-Snapshots are created by the future owner publish/review workflow, not by the
-seed. There is no update/delete history API. PostgreSQL administrators who can
-disable triggers remain a trusted operational boundary, not an application role.
+The service locks settings, then the document when relevant, in one transaction.
+Expected revision/version is checked after locking, so concurrent editors cannot
+lose updates. Settings changes serialize with publication. Any failure rolls back
+both data and audit. History has no edit/delete application surface; privileged
+PostgreSQL operators who can disable triggers remain a trusted boundary.
 
-## Registry and customization
+## Owner write path
 
-`src/modules/compliance/` contains:
+`/[locale]/admin/settings/legal`: Identity, Jurisdiction, Documents, Readiness.
+`/[locale]/admin/compliance`: read-only readiness with edit/per-field links.
+Each route resolves `getCurrentUser()` and checks `legal:manage` before legal data
+access; admins/customers/collaborators are rejected. Owner navigation uses the
+same capability. Layout authorization is not the page/action security boundary.
 
-- `types.ts`: legal keys, locales, public DTOs and Zod content validation.
-- `packs/base/`: seven documents in **both** `en` and `es-MX`: privacy (integral),
-  privacy-simplified, terms, cookies, shipping, refunds, accessibility.
-- `registry.ts`: `base` is mandatory; later explicitly enabled registered packs
-  override individual keys, retaining base for keys a pack does not provide.
-- `src/config/legal-overrides.ts`: typed **document → pack → locale** copy and
-  requirement overrides. These affect seeds/defaults, never overwrite existing
-  DB rows and cannot self-publish a document.
-- `identity.ts`: resolve public strings and detect missing/demo identity values.
-  Brand fallback is allowed in demo mode only; live identity never silently
-  fills missing settings from `storeConfig.brand`.
-- `interpolate.ts`: resolves identity tokens including `legalName`, `address`,
-  `phone`, `contactEmail`, `privacyEmail`, `taxId`, `arcoEmail` and authority.
-  Unknown, malformed, missing or placeholder tokens become localized visible
-  `[information pending]` markers, with identifiers returned for readiness.
-- `readiness.ts`: pure `evaluateCompliance(bundle)` shared by future admin/CLI
-  consumers; detects missing identity, placeholders, unresolved tokens,
-  unregistered packs, fallback content and unpublished/unreviewed documents.
+`src/app/actions/legal.ts` checks the real session with `assertCan`, validates
+bounded Zod inputs and delegates to `modules/compliance/editor.ts`. Identity
+validation and readiness share pack requirements/format checks. Successful
+mutations invalidate tag `legal` and both owner pages. Database exceptions return
+a generic error without SQL, URLs or document contents. Input errors expose only
+field/check IDs. A stale editor must reload/reconcile, not silently overwrite.
 
-Every shipped template starts with **DRAFT — REQUIRES LEGAL REVIEW**, including
-Spanish-localized review guidance. Templates deliberately contain TODOs; they
-must not pass live readiness until the merchant has supplied and reviewed real
-policies. They make no claim of legal compliance or certification.
+- Saving sets draft, increments version, and clears current review metadata.
+- Preview renders current form values as plain text with safe interpolation; no
+  persistence or publication occurs.
+- Publication requires explicit owner attestation for the saved draft and uses
+  the same evaluator to reject unresolved tokens, missing/invalid identity,
+  placeholder copy and starter review banners, even in demo. It increments
+  version and creates the immutable reviewed snapshot in the same transaction.
+- Archive increments version and appends an immutable withdrawal boundary using
+  the existing history status. Explicit `restoreLegalDocument` / **Restore to
+  draft** requires archived state plus CAS, increments version, clears review and
+  audits `legal.restore`. It never reactivates publications at/before that
+  boundary; only a new reviewed publication does. A pre-revision archive gets
+  its boundary transactionally on restore. History remains owner-only/read-only.
 
-## Read and render path
+## Registry, packs and identity
 
-1. `readLegalBundle(locale)` performs a real, repeatable-read database transaction
-   for settings, locale/pack rows and the most recent published snapshots.
-2. Demo mode can show draft or published rows, always with a prominent banner.
-   Live mode selects a published row, or the latest published snapshot while a
-   newer draft is edited. Archived rows and drafts without published history do
-   not become live documents; the renderer uses visibly marked code defaults.
-3. `src/config/legal.ts` is guarded by `import "server-only"`. `getLegalBundle`
-   uses Next's `legal` cache tag, locale keys, a 60-second TTL and React request
-   memoization. ISS-126 owner saves must call `revalidateTag("legal")`.
-4. The locale layout passes the serializable `LegalIdentity` to the client
-   footer and its optional theme-slot prop. No database/config server import or
-   public environment variable is needed in the client component.
-5. `LegalDocumentPage` loads the bundle and localized UI labels;
-   `LegalDocumentView` interpolates it and renders plain React text through
-   `LegalPageLayout`. Stored HTML is escaped, never evaluated. Dates come from
-   the selected row/snapshot (or the template revision for a fallback), not the
-   request date. Version IDs include pack/key/locale and the version number.
+`types.ts` defines keys/locales/public DTOs; `registry.ts` always enables base
+and layers explicitly enabled packs. `config/legal-overrides.ts` remains typed
+**document → pack → locale** copy/requirement overrides for defaults/seeds only:
+it cannot overwrite DB rows or self-publish.
 
-Routes: `/[locale]/{privacy,terms,cookies,shipping,refunds,accessibility}`.
-The simplified notice is registry data for future collection-point consent UI,
-not a seventh public route. Footer links include refunds and accessibility.
-Cookie preferences retain a small client button; the cookie document itself is
-server-rendered.
+- Base: seven keys × both `en` and `es-MX` = 14 drafts: integral/simplified
+  privacy, terms, cookies, shipping, refunds, accessibility.
+- Mexico: `jurisdictionPacks: ["mx"]`, ten drafts overriding integral/simplified
+  privacy, terms, refunds (including booking changes) and cookies. Spanish is
+  primary in the editor; English is secondary. Shipping/accessibility remain
+  base. Enabling inserts absent MX drafts; disabling restores base without
+  deleting MX edits/history.
+- MX requirements include RFC format, Mexican address/country/postal code, phone,
+  contact/privacy/ARCO email and PROFECO name/URL. The pack contains the specified
+  privacy/consumer/retracto/complaint/conditional recurring-charge review topics,
+  not legal opinions. Booking copy discloses current reschedule enforcement
+  limitations instead of promising nonexistent cutoff/availability checks.
+- `identity.ts` allows brand fallback only in demo; live identity never silently
+  inherits `storeConfig.brand`. `validation.ts` shares missing/placeholder/format
+  checks between owner input and readiness; HTTP(S) URLs only.
+- `interpolate.ts` supports identity tokens, `address` and `authority`. Unknown,
+  malformed, missing or placeholder tokens become localized visible pending
+  markers and remain observable to readiness. React escapes all stored text.
 
-Privacy/Terms screen overrides remain supported. They receive safe rendered
-content in `children`, not HTML strings. The draft banner is **outside** the
-replaceable screen so a theme cannot accidentally remove it. Custom footers
-receive the server-resolved identity; the Mexico statutory block is ISS-126.
+## Public read/render path
 
-### Empty database / outage behavior
+1. `readLegalBundle(locale)` uses a consistent, repeatable-read transaction for
+   settings, locale/pack documents and latest published/archive history. The history
+   query still runs with zero documents so missing tables cannot masquerade as
+   known-demo readiness. Public/checker
+   settings reads deliberately omit the new revision column: preflight can read
+   legal data on schema 0007 **before** migration 0008 is applied.
+2. Demo can display DB drafts/publications with a conspicuous banner. Live uses
+   a row only with matching immutable reviewed history (content/version/reviewer/
+   date), or a verified publication after the latest archive boundary while a
+   draft is edited. A mismatched published row selects safe immutable history or
+   a marked code draft, displays an integrity warning, and blocks readiness/new
+   checkout even when the safe older snapshot is shown. Archived/missing/invalid/
+   unpublished-without-history rows render marked code defaults.
+3. Server-only `config/legal.ts` memoizes by locale and tag `legal`, TTL 60 seconds.
+   Owner saves invalidate the tag. Readiness and checkout bypass this cache.
+4. The locale layout passes public `LegalIdentity` strings to the footer/slot.
+   When MX is active it renders the statutory legal/trade name, RFC, address,
+   phone, email, website and authority block **outside** the replaceable footer.
+   Unknown settings/DB failure, including cold starts, always retain a visible
+   unavailable-identity block with pending fields: an unknown pack is never
+   silently interpreted as MX disabled. No competing environment identity/pack
+   authority is introduced. URLs are protocol-checked; text is never raw HTML.
+5. `LegalDocumentPage` → `LegalDocumentView` → `LegalPageLayout` safely renders
+   sections, the selected version and its actual date. Privacy/Terms screen
+   overrides receive rendered children; the draft banner is outside overrides.
 
-Empty or unavailable tables fall back to code drafts, preserving build/public
-page availability. A failed database read logs only a generic diagnostic, never
-a connection URL, identity value or document body. Fallback cache lifetime is
-bounded to 60 seconds. `databaseAvailable` remains observable: if settings cannot
-be read, readiness fails closed because live/demo mode cannot be established.
-Known demo mode with readable empty tables reports warnings rather than blocking.
+Routes remain `/[locale]/{privacy,terms,cookies,shipping,refunds,accessibility}`.
+Simplified privacy is registry/editor data, not a seventh route. Cookie
+preferences retain the existing banner and preference control.
 
-### Version contract for future consent consumers
+An empty/unavailable DB never breaks public builds: defaults remain marked draft
+and one generic diagnostic per continuous outage/process is logged (reset after
+a successful complete read), not one warning per request. **Unknown mode is not demo clearance**:
+`databaseAvailable`, `settingsAvailable` and an explicit known-mode check fail
+readiness/checkout closed. A null/unknown runtime value is not coerced to demo.
+Known demo settings with missing documents produce warnings.
 
-Use `getLegalVersions(locale)` on the server, or
-`getCurrentLegalVersions(bundle)` on the already-loaded active bundle. This is
-the dynamic `CURRENT_LEGAL_VERSIONS` contract from the issue, deliberately not an
-import-time constant that can become stale after an owner publishes. IDs look
-like `base/privacy/es-MX@2`. A draft/fallback ID is not evidence of acceptance;
-ISS-126 must validate readiness/publication before persisting consent.
+## Consent and version contract
 
-## Safe seeding and verification
+`getCurrentLegalVersions(bundle)` / server `getLegalVersions(locale)` dynamically
+derive `pack/key/locale@version`, not an import-time constant. Client versions and
+timestamps are not accepted as evidence. Future ISS-127 collection points reuse
+this contract with their own server-side acceptance checks.
+
+Web `checkoutAction` validates both checkbox values before cart work; API checkout
+requires literal `acceptTerms: true` and `acceptPrivacy: true`, returning 422 for
+missing/false/string values. Both call `createCheckoutSession`, which validates
+again, validates the order input, and checks idempotent orders first. Only new
+orders read an uncached legal bundle and resolve fresh acceptance. Live requires
+ready reviewed policies with matching immutable snapshots. Unknown/unavailable
+state returns `legal_unavailable` (API 503); web renders localized errors.
+
+`orderService.checkout` persists consent in the order transaction. Existing
+orders on idempotent replay retain the original values. Settled replay returns
+`already_settled` even after legal becomes unready; a pending replay reuses its
+original snapshot/session. A cancelled retry/changed cart requiring a new order
+must pass current readiness. Product/booking variants share the same path. Known demo checkout remains
+usable but prefixes IDs with `demo:` so later switching to live cannot make those
+orders look like reviewed live acceptance. This is not newsletter/marketing consent.
+
+## Shared readiness / release gate
+
+`evaluateCompliance(bundle)` is the only set of rules. `report.ts` projects the
+results for both locales; `readComplianceReport()` supplies the same uncached
+consistent read to dashboard and CLI.
+
+- Live: BLOCK missing/invalid/placeholder identity, unregistered packs, unresolved
+  tokens, draft copy, missing/unreviewed publications or unmatched history.
+- Demo: warnings, exit 0; never reported as live-ready.
+- Unknown/null mode, missing settings, unavailable DB or absent/pooled direct URL: BLOCK, exit 1;
+  never guess demo from environment or a seed script's presence.
+
+`check-legal-compliance.ts --report <path>` uses an explicitly configured direct
+URL and read-only connection; `--report` creates parent directories and contains
+check/field IDs, not secret or
+content values. `release-audit.sh` adds the section without altering ISS-118's
+other rules. Preflight alone may defer an entirely absent legal schema if a
+readable direct-DB journal exactly matches the committed applied prefix and
+proves 0007 expand pending. All outages, ambiguous/missing journals, partial or
+already-migrated broken schema and live failures still BLOCK. Workflow backup
+still precedes migration/seed; the strict post-migration gate decides before
+deploy. Standalone checker/audit never defer. All six public legal routes in both
+locales are mandatory smoke (no `LEGAL_ROUTES_ENABLED` opt-in). A dry-run is not
+clearance; no out-of-band manual migration/provisioning is prescribed.
+
+Known-demo remains nonblocking under any runtime. **Production acceptance of
+unreviewed demo orders is an open owner/product/legal decision**, not implicitly
+approved by a passing gate or initial demo seed. No production settings/secrets
+are configured by this code.
+
+## Verification and safe fixtures
 
 ```bash
 npm run db:migrate
 npm run db:seed:legal
-npm run db:seed:legal
-npx vitest run tests/unit/compliance-*.test.*
-npx vitest run tests/integration/legal-documents.test.ts
-npx playwright test tests/e2e/legal-pages.spec.ts
-bash scripts/verify.sh
+npx vitest run tests/unit/compliance-*.test.* tests/unit/legal-compliance.test.tsx
+npx vitest run tests/integration/legal-documents.test.ts tests/integration/legal-admin.test.ts tests/integration/checkout-consent.test.ts tests/integration/legal-release.test.ts
+npx playwright test tests/e2e/legal-pages.spec.ts tests/e2e/legal-owner.spec.ts tests/e2e/checkout-consent.spec.ts
+npm run verify
 ```
 
-The CLI uses the **direct migration URL** and one transaction. It inserts a demo
-settings row and 14 base drafts only when absent; conflicts do nothing. It never
-creates users or commerce fixtures, modifies owner edits, resets live mode,
-publishes content, or rewrites snapshots. Both existing demo seeders retain their
-production guards. Run the legal seeder deliberately after migrating; no build or
-public page implicitly seeds a database.
+Tests use real PostgreSQL/session rows. Framework request/cache/i18n stubs are
+limited to directly invoking server actions; the domain/DB/auth/provider absence
+paths are real. Immutable-history fixtures roll back, never disable triggers.
+CLI/concurrency tests create uniquely named, local-only schemas; they never clear
+public tables. `legal-bootstrap.test.ts` uses actual migrations/journal/triggers
+in a test-owned local database. Owner browser tests use a separate migrated DB,
+app and cache, assert shared settings/documents/history/audit unchanged, then
+drop only the guarded fixture DB. Repeated browser runs do not accumulate shared
+immutable history. These fixtures require local `CREATEDB`, never remote URLs.
 
-Tests use real PostgreSQL, including constraint/trigger rejection, seed
-after owner edits, database overrides, previous-publication selection, empty
-tables and an unreachable database. Test transactions roll back immutable
-snapshots rather than disabling their protection. Unit SSR tests cover escaping,
-token handling and banners outside screen overrides. Browser tests cover all six
-routes in both locales and the cookie-preferences interaction.
-
-Evidence: [ISS-125 verification record](../../reports/ISS-125-VERIFICATION.md).
+Evidence: [ISS-125](../../reports/ISS-125-VERIFICATION.md),
+[ISS-126](../../reports/ISS-126-VERIFICATION.md).

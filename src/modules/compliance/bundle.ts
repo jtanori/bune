@@ -47,7 +47,9 @@ export function buildLegalBundle(input: {
   databaseAvailable: boolean;
 }): LegalBundle {
   const locale = legalLocale(input.locale);
-  const mode = input.settings?.complianceMode ?? "demo";
+  // Missing settings renders a fallback (and blocks readiness via settingsAvailable).
+  // Never coerce an invalid mode on a present row into known demo authorization.
+  const mode = input.settings ? input.settings.complianceMode : "demo";
   const jurisdictionPacks = input.settings?.jurisdictionPacks ?? [];
   const documents = getDefaultLegalDocuments(locale, jurisdictionPacks);
 
@@ -61,27 +63,56 @@ export function buildLegalBundle(input: {
     );
     if (!row || row.status === "archived") continue;
 
-    // Live pages retain the last published snapshot while the current row is
-    // being edited. A draft without published history never leaks into live UI.
+    const versions = (input.publishedVersions ?? [])
+      .filter((version) => version.documentId === row.id)
+      .sort((a, b) => b.version - a.version);
+    const archiveVersion = versions.find((version) => version.status === "archived")?.version ?? 0;
+    const contentOf = (candidate: StoredLegalDocument | StoredLegalVersion) =>
+      LegalContentSchema.safeParse({
+        ...candidate,
+        requiredIdentityFields: row.requiredIdentityFields,
+      });
+    const publications = versions.filter(
+      (version) =>
+        version.status === "published" &&
+        version.version > archiveVersion &&
+        !!version.reviewedAt &&
+        !!version.reviewedBy &&
+        contentOf(version).success,
+    );
+    const matches = (version: StoredLegalVersion, candidate: StoredLegalDocument) =>
+      version.version === candidate.version &&
+      version.title === candidate.title &&
+      version.summary === candidate.summary &&
+      JSON.stringify(version.sections) === JSON.stringify(candidate.sections) &&
+      version.reviewedBy === candidate.reviewedBy &&
+      version.reviewedAt?.getTime() === candidate.lastReviewedAt?.getTime();
+    const rowPublication = publications.find((version) => matches(version, row));
+    const publicationMismatch = mode === "live" && row.status === "published" && !rowPublication;
+
+    // Never expose an unproven published row. A valid immutable snapshot is the
+    // public authority; an integrity warning still blocks readiness until repaired.
+    // An archive boundary prevents restore-to-draft from re-publishing withdrawn copy.
     const snapshot =
-      mode === "live" && row.status === "draft"
-        ? input.publishedVersions
-            ?.filter((version) => version.documentId === row.id && version.status === "published")
-            .sort((a, b) => b.version - a.version)[0]
+      mode === "live" && (row.status === "draft" || publicationMismatch)
+        ? publications[0]
         : undefined;
-    if (mode === "live" && row.status !== "published" && !snapshot) continue;
+    if (mode === "live" && (row.status !== "published" || publicationMismatch) && !snapshot) {
+      documents[key].publicationMismatch = publicationMismatch;
+      continue;
+    }
     const candidate = snapshot ?? row;
-    const content = LegalContentSchema.safeParse({
-      ...candidate,
-      requiredIdentityFields: row.requiredIdentityFields,
-    });
-    if (!content.success) continue; // Invalid stored JSON is never treated as published content.
+    const content = contentOf(candidate);
+    if (!content.success) continue;
+    const publication = snapshot ?? rowPublication;
     documents[key] = {
       ...fallback,
       ...content.data,
       version: candidate.version,
       status: candidate.status,
       source: "database",
+      publishedSnapshot: !!publication,
+      publicationMismatch,
       updatedAt: (snapshot
         ? (snapshot.reviewedAt ?? snapshot.createdAt)
         : row.updatedAt
@@ -98,11 +129,16 @@ export function buildLegalBundle(input: {
     documents,
     identity: resolveLegalIdentity(input.settings ?? null, input.fallbackIdentity, mode),
     databaseAvailable: input.databaseAvailable,
+    settingsAvailable: !!input.settings,
   };
 }
 
 export function needsDraftBanner(bundle: LegalBundle, document: LegalDocument): boolean {
   return (
-    bundle.mode === "demo" || document.source === "fallback" || document.status !== "published"
+    bundle.mode !== "live" ||
+    document.source === "fallback" ||
+    document.status !== "published" ||
+    document.publicationMismatch ||
+    !document.publishedSnapshot
   );
 }

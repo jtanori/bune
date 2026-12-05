@@ -67,6 +67,7 @@ if ls drizzle/*.sql >/dev/null 2>&1; then
     npm run db:migrate
     info "applying development seeds"
     npm run db:seed
+    npm run db:seed:legal
   else
     warn "migrations SKIPPED: a runtime or migration DATABASE_URL is not the local compose default"
     warn "local setup migrates only the local docker database (localhost:5433)"

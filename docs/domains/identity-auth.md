@@ -81,3 +81,14 @@ routes check `Authorization: Bearer <token>` first and fall back to the cookie, 
 `{ token, expiresAt, user }`; `logout` deletes the token and clears the cookie. `COOKIE_DOMAIN`
 is honored when setting the cookie for multi-subdomain deployments. No parallel auth system is
 introduced.
+
+
+### Legal owner surfaces (ISS-126)
+
+`legal:manage` now gates `/[locale]/admin/settings/legal`, `/admin/compliance`
+and all `actions/legal.ts` mutations, independently of layout/navigation.
+Inactive/expired/demoted owners are resolved from the live session and rejected.
+No form-supplied actor/role authorizes an edit. Identity, mode/pack and document
+changes are transactionally audited; these controls do not change owner bootstrap
+or last-active-owner governance. Real-session access tests live in
+`legal-admin.test.ts`, `checkout-consent.test.ts` and `legal-owner.spec.ts`.

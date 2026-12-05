@@ -4,6 +4,7 @@
  */
 
 import fs from "node:fs";
+import path from "node:path";
 
 export type Severity = "block" | "warn";
 export type CheckStatus = "pass" | "fail" | "warn" | "skip";
@@ -29,8 +30,8 @@ export function renderReportSection(title: string, checks: AuditCheck[]): string
     .map(
       (check) =>
         `| ${escapeCell(check.check)} | ${check.severity} | ${check.status} | ${escapeCell(
-          check.detail
-        )} |`
+          check.detail,
+        )} |`,
     )
     .join("\n");
 
@@ -67,6 +68,7 @@ export function finishChecker(title: string, checks: AuditCheck[]): never {
 
   const reportPath = reportPathFromArgv();
   if (reportPath) {
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
     fs.appendFileSync(reportPath, renderReportSection(title, checks), "utf8");
   }
 

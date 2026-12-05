@@ -180,3 +180,47 @@ the layout guard (ADR-005):
   can set `SPEC_PUBLIC_ENABLED=false` to require an admin Bearer token.
 - **API-only mode:** `HEADLESS_STOREFRONT_ONLY=true` 404s public storefront pages while keeping
   `/{locale}/admin`, `/{locale}/login`, `/api/*`, and `/spec*` available.
+
+
+## Owner legal governance and consent (ISS-126)
+
+`legal:manage` is owner-only on both legal pages and every action. Actions resolve
+live sessions before parsing/legal data access; a submitted actor/role is ignored.
+Business identity is public, but draft/history editing remains owner-only.
+Settings revision and document version checks under row locks prevent lost edits.
+Changes and audit writes commit together. Publication requires explicit review
+and clean copy/identity/tokens; the immutable publication table retains content,
+while document audit/log/error outputs contain only hashes/IDs/lifecycle metadata.
+Identity audits contain before/after business fields, never customer data or secrets.
+All document text and previews are escaped; HTTP(S)-only identity links prevent
+script URLs. No raw HTML editor or history deletion API is exposed. Archive
+appends an immutable withdrawal boundary; owner-only CAS restore increments
+version and clears review without reviving pre-archive publication. Published
+rows are verified against immutable content/version/reviewer/date before public
+rendering. A mismatch selects safe history/draft with a conspicuous warning and
+still blocks readiness. Unknown settings/outages retain a visible pending
+statutory-identity block; generic outage logs coalesce per process.
+
+Public web/API checkout requires both server-validated acceptances, reads legal
+versions uncached for new orders, and stores server time/IDs atomically on the order. Client
+version/time fields cannot override them. Replays preserve original acceptance;
+legacy NULLs are never backfilled, and `demo:` IDs cannot be confused with reviewed
+live acceptance. Marketing consent remains separate (ISS-127). Missing API
+acceptance is 422; unknown/unready live legal data is 503 with no new order write.
+Settled/pending replays validate input/acceptance but keep their original snapshot
+without requiring today's legal readiness. Cancelled retries that need new orders
+are gated again. Separate policy links/labels avoid accidental checkbox toggles.
+
+The direct read-only legal checker and dashboard use identical both-locale rules.
+Live failures block release; known demo warns; unavailable DB/missing settings
+always block because mode is unknown. Preflight no longer trusts seed presence;
+the workflow rechecks readiness after migration/seed before deployment. Only the
+pre-backup stage may defer an entirely absent legal schema when a reachable DB's
+readable journal matches the committed prefix/hash/timestamps/count and proves
+0007 expand pending. Missing/ambiguous journals, partial/already-migrated broken
+schema and outages never qualify; strict checker/audit/post-migration enforcement
+is unchanged. Production known-demo acceptance remains an open product/legal
+decision, not an environment-based prohibition silently added here. Existing
+ISS-118 checks and migration exemptions are not weakened: migration-only skip
+flags do not suppress the legal check. Actual production legal review remains an
+operator responsibility, not a certification performed by software.

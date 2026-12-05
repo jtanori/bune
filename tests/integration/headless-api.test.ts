@@ -21,6 +21,7 @@ import { POST as reservePOST } from "@/app/api/v1/booking/reserve/route";
 import { POST as checkoutPOST } from "@/app/api/v1/checkout/route";
 import { POST as reassignPOST } from "@/app/api/v1/admin/sessions/[bookingNumber]/reassign/route";
 import { PATCH as sessionPATCH } from "@/app/api/v1/admin/sessions/[bookingNumber]/route";
+import { seedLegalDefaults } from "@/modules/compliance/seed";
 import { ApiCheckoutSchema } from "@/modules/checkout/service";
 import { POST as newsletterPOST } from "@/app/api/v1/newsletter/route";
 import { GET as accountOrdersGET } from "@/app/api/v1/account/orders/route";
@@ -162,6 +163,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
   let sessionBookingNumber: string;
 
   beforeAll(async () => {
+    await seedLegalDefaults(db);
     // Deterministic provider flow: no outbound payment call, no fake keys.
     vi.stubEnv("STRIPE_SECRET_KEY", "");
     vi.stubEnv("CONEKTA_PRIVATE_KEY", "");
@@ -384,6 +386,8 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
         token: customerToken,
         cartId,
         body: {
+          acceptTerms: true,
+          acceptPrivacy: true,
           shippingAddress: {
             fullName: "API Buyer",
             line1: "1 Test Way",
@@ -451,14 +455,14 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
       postalCode: "78701",
       country: "US",
     };
-    const bad = ApiCheckoutSchema.safeParse({ shippingAddress: address, locale: "xx" });
+    const bad = ApiCheckoutSchema.safeParse({ acceptTerms: true, acceptPrivacy: true, shippingAddress: address, locale: "xx" });
     expect(bad.success).toBe(false);
 
-    const ok = ApiCheckoutSchema.safeParse({ shippingAddress: address });
+    const ok = ApiCheckoutSchema.safeParse({ acceptTerms: true, acceptPrivacy: true, shippingAddress: address });
     expect(ok.success).toBe(true);
     if (ok.success) expect(ok.data.locale).toBe("en");
 
-    const esmx = ApiCheckoutSchema.safeParse({ shippingAddress: address, locale: "es-MX" });
+    const esmx = ApiCheckoutSchema.safeParse({ acceptTerms: true, acceptPrivacy: true, shippingAddress: address, locale: "es-MX" });
     expect(esmx.success).toBe(true);
   });
 

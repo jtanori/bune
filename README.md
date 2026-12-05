@@ -9,14 +9,15 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 - **Deployment**: Single-store per deployment, Vercel-ready, containerized local infrastructure.
 - **Strict Integer Minor-Unit Pricing**: All amounts represented as `priceInCents` (integer). Zero floating-point rounding errors.
 - **Concurrency-Safe Inventory & Booking Slots**: Pessimistic row locking (`SELECT FOR UPDATE`) for deadlock-free stock reservations and consultation slot holds.
-- **3-Tier Role-Based Access Control (RBAC)**:
+- **Role-Based Access Control (RBAC)**:
   - `customer`: 5-tab self-service account portal (`overview`, `sessions`, `orders`, `deliverables`, `security`).
   - `collaborator`: Operational-only specialist portal scoped strictly to assigned orders and consultation sessions with **zero revenue exposure**.
-  - `admin`: Full store backoffice, catalog, inventory, order, booking, and specialist management.
+  - `admin`: Store backoffice, catalog, inventory, order, booking, and specialist management.
+  - `owner`: All admin capabilities plus owner governance and legal/compliance management.
 - **Calendar & Consultation Booking Engine**:
   - Weekly recurring specialist availability (`dayOfWeek`, `startMinutes`, `endMinutes`) + date-range exceptions (`blocked` / `open`).
   - Per-variant session durations (`booking_configs.durationMinutes`, `bufferMinutes`, `assigneeMode: "any" | "specific"`).
-  - State machine enforcing 24-hour customer cancellation/reschedule cutoff and 10-minute specialist no-show grace period.
+  - State machine enforcing a 24-hour customer cancellation cutoff and 10-minute specialist no-show grace period. Rescheduling cutoff/availability limitations require operational review (see the legal guide).
   - Open-source **Jitsi Meet** integration with unguessable room names and one-click voice-only fallback URLs.
 - **3-Layer Theming, Slot & Full-Screen Override Engine**:
   - **Layer 1 (Tokens)**: Ready-to-use CSS custom property presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) via `<ThemeProvider />`.
@@ -24,7 +25,7 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
   - **Layer 3 (Full Screens)**: Macro-level full commerce screen overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
 - **Headless JSON API & Agent Spec**: Versioned `/api/v1/*` endpoints over the existing domain services, Bearer-token auth (cookie optional), `X-Cart-Id` carts with zero cookie dependency, strict CORS allowlist, collaborator revenue-opacity projections, and self-describing `GET /spec` (OpenAPI 3.1) + `GET /spec/agent` (Markdown build recipes).
-- **Production Release Gate**: `scripts/release-audit.sh` adds an env-contract severity matrix, log-hygiene/credential/OPENAI-boundary scanners, migration-journal + destructive-op checks, and an empty-debt gate on top of the six verification gates. `.github/workflows/release.yml` is the only workflow with `environment: production` and uploads `reports/release-audit.md`.
+- **Production Release Gate**: `scripts/release-audit.sh` adds env/security/migration/debt and legal-readiness checks to the six verification gates. `.github/workflows/release.yml` is the sole production deploy path; preflight and the post-migration legal gate evaluate actual legal state and upload release evidence. Contract/rollback workflows also use the protected environment but do not deploy new code.
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
@@ -56,9 +57,10 @@ Mapped ports:
 ```bash
 npm run db:migrate
 npm run db:seed
+npm run db:seed:legal # explicit demo settings/legal drafts required for checkout
 ```
 
-### Two seeders, different fixtures
+### Two commerce seeders, different fixtures
 
 ```bash
 npm run db:seed          # integration fixtures: admin@commerce.local, classic-hoodie
@@ -131,7 +133,8 @@ Full guide: [`docs/guides/HEADLESS-API.md`](docs/guides/HEADLESS-API.md); decisi
 - The exact SHA must have green check-runs for Full System Verification, Schema drift,
   Migration phase, and Migration rehearsal.
 - The release backs up the database, applies **expand** migrations, deploys the exact SHA
-  through the Vercel API, runs smoke checks, and uploads a JSON/Markdown evidence record.
+  through the Vercel API only after insert-only legal seeding/readiness, runs smoke
+  checks, and uploads a JSON/Markdown evidence record.
 - Contract migrations run only through the separate manual contract workflow, after the
   dual-write code release is live and maintenance mode is verified.
 - Auto-rollback is limited to schema-compatible releases; contract releases and database
@@ -164,7 +167,7 @@ The CLI uses the direct/unpooled migration URL and never accepts a password.
 
 ---
 
-## Legal identity and documents (ISS-125)
+## Legal identity, owner review and consent (ISS-125/126)
 
 Legal pages read versioned database content through the server-only legal bundle.
 Migration `0007_legal_documents.sql` adds `legal_settings` (a constrained singleton),
@@ -181,7 +184,9 @@ This seeder is production-safe and idempotent: it does not create accounts, seed
 commerce fixtures, overwrite owner edits or publish legal documents. Existing
 demo seeders remain development-only. Draft/demo/fallback pages display a
 prominent review warning. Live pages never expose an unpublished draft; they
-retain the previous published snapshot or show a marked code fallback.
+retain a verified published snapshot or show a marked code fallback. A published
+row without matching reviewed immutable history is never trusted: show a safe
+snapshot/draft with an integrity warning and block new live checkout/release.
 
 Legal identity is DB-backed, resolved server-side and passed to the footer as
 public strings. Brand config is a **demo-only fallback**, not the production
@@ -189,12 +194,50 @@ legal authority. No public legal identity environment variables are introduced.
 Code copy overrides live in `src/config/legal-overrides.ts`; UI labels remain in
 `messages/*.json`. Content is rendered as escaped text, not raw HTML.
 
-**Templates are not legal advice and require legal review.** Owner editing,
-Mexico-specific documents, consent capture and the release-checker integration
-remain ISS-126; communications remain ISS-127.
+**Templates are not legal advice and require legal review.** Owners edit identity,
+choose base/Mexico and demo/live mode, preview drafts, explicitly publish reviewed
+immutable versions, archive/restore to draft, and inspect read-only history at `/{locale}/admin/settings/legal`.
+`/{locale}/admin/compliance` shows the same checks as the direct-DB CLI. Other roles
+are rejected server-side. Writes are audited, concurrency-checked and invalidate
+`legal`; disabling Mexico retains its content. MX disclosures remain outside a
+replaceable footer. Unknown settings/outages keep a visible unavailable-identity
+block with pending values, never silently treating Mexico as disabled. Archive
+boundaries are immutable; restoring a draft never revives withdrawn publication.
+
+Migration `0008_legal_owner_consent.sql` adds settings revision/CAS and nullable
+legacy order consent columns. Both checkout entry points require explicit terms
+and privacy acceptance; API fields `acceptTerms` / `acceptPrivacy` must be true
+(missing acceptance: 422). Server-resolved versions/time are stored on orders;
+replays cannot overwrite them. Settled/pending replays use their original
+acceptance even if legal readiness later fails; only a new order (including a
+cancelled retry) resolves current readiness. Mandatory acceptance/input validation
+still runs first. Policy links are separate from checkbox labels.
+Demo IDs carry `demo:` and are not live consent.
+Contact/newsletter communications and their consent remain ISS-127.
+
+```bash
+npx tsx scripts/check-legal-compliance.ts --report reports/legal-compliance.md
+```
+
+Configure an explicit direct URL (`DATABASE_URL_UNPOOLED` preferred). Live missing
+identity/drafts/unreviewed publications block; known demo warns. Unknown mode or
+unavailable settings/DB fail closed, not as demo. Release audit, preflight and the
+post-migration release step enforce this gate. Only pre-backup preflight may
+record a deferral for an entirely absent legal schema when a verified applied
+journal proves 0007 expand pending. Backup still precedes migrations/seed; the
+strict post-migration gate decides before deploy. No manual provisioning bypass
+is prescribed. All six legal routes/both locales are unconditional smoke checks.
+No production setting is enabled by this implementation. Production acceptance
+of unreviewed **known-demo** orders is an open product/legal decision; existing
+nonblocking demo semantics have not silently changed. See the
+[operator guide](docs/guides/LEGAL-COMPLIANCE.md) for review and bootstrap rules.
+The owner authorized merging PR #72 unchanged and deferred the production guard
+to [ISS-131](docs/planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md);
+this is not production launch approval or a claim that the guard exists.
 
 Details: [compliance domain](docs/domains/compliance.md),
-[verification evidence](reports/ISS-125-VERIFICATION.md).
+[foundation evidence](reports/ISS-125-VERIFICATION.md),
+[owner/consent/gate evidence](reports/ISS-126-VERIFICATION.md).
 
 ## 🧪 Verification Gates & Testing
 
@@ -213,7 +256,7 @@ Individual verification commands:
 - **Integration Tests (Live Containers)**: `npm run test:integration`
 - **E2E Playwright Suite**: `npm run test:e2e`
 - **Production Build**: `npm run build`
-- **Production Release Audit**: `bash scripts/release-audit.sh` (six gates + env/security/migration/debt checks; writes `reports/release-audit.md`)
+- **Production Release Audit**: `bash scripts/release-audit.sh` (six gates + env/security/migration/debt/legal checks; writes `reports/release-audit.md`)
 
 Storefront SEO & lead capture (ISS-114): runtime `sitemap.xml` / `robots.txt`
 (`src/app/sitemap.ts`, `src/app/robots.ts`), Product+Offer+BreadcrumbList JSON-LD
@@ -240,8 +283,8 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 │   ├── infrastructure/           # DB Client, Drizzle ORM Schema (source of truth), Migrations
 │   ├── modules/                  # Isolated Domain Modules
 │   │   ├── identity/             # Scrypt hashing, sessions, TOTP MFA
-│   │   ├── auth/                 # Cookie session resolution & 3-tier RBAC permissions
-│   │   ├── compliance/           # Versioned legal docs, identity, drafts, readiness, safe seed
+│   │   ├── auth/                 # Cookie sessions & owner-aware RBAC permissions
+│   │   ├── compliance/           # Owner legal review, MX drafts, consent, readiness, safe seed
 │   │   ├── catalog/              # Products (physical, digital, service, booking), variants, categories
 │   │   ├── pricing/              # Integer minor-unit calculations & currency formatting
 │   │   ├── inventory/            # Concurrency row-locking stock reservations

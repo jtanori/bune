@@ -30,7 +30,13 @@ the six verification gates.
    environment; production secrets are not pulled onto generic runners.
 5. **Preflight before migration.** Environment contract, security smoke, schema drift,
    migration phase/destructive checks, legal compliance, and verification debt run before any
-   migration. The applied-migration check runs after migration, not before.
+   migration. ISS-126 pre-backup preflight may defer only an entirely absent
+   legal schema when a reachable direct DB and readable, matching journal prefix
+   prove 0007 expand still pending. It never defers an outage, ambiguous journal,
+   partially/already-migrated broken schema or live readiness failure. The strict
+   post-migration/seed legal gate must pass before deploy; no out-of-band manual
+   provisioning is an alternative to backup-before-expand. The applied-migration
+   completeness check runs after migration, not before.
 6. **Backup, then expand.** A Neon branch or verified dump is created before migration. Only
    expand-phase migrations run in the release. Contract migrations run in a separate workflow
    after the code that stopped reading the legacy fields is live, with a maintenance window and

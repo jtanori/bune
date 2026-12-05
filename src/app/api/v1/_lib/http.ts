@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ZodError, type ZodTypeAny, type z } from "zod";
 import { CheckoutPaymentError } from "@/modules/payments/checkout";
 import { PaymentProviderError } from "@/modules/payments/types";
+import { LegalConsentError } from "@/modules/compliance/consent";
 import { InsufficientStockError } from "@/modules/inventory/types";
 
 export interface ApiRouteContext<TParams extends Record<string, string> = Record<string, string>> {
@@ -72,6 +73,9 @@ export function handleApi<TParams extends Record<string, string> = Record<string
 export function toErrorResponse(error: unknown): NextResponse {
   if (error instanceof ApiError) {
     return errorResponse(error.status, error.code, error.message, error.details);
+  }
+  if (error instanceof LegalConsentError) {
+    return errorResponse(error.code === "consent_required" ? 422 : 503, error.code, error.message);
   }
   if (error instanceof ZodError) {
     return errorResponse(400, "validation_error", "Invalid request payload", error.flatten());
