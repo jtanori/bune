@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mappedProductionEnv } from "../../scripts/deploy/preflight";
+import { isMissingMigrationsTable, mappedProductionEnv } from "../../scripts/deploy/preflight";
 
 describe("Unit: release preflight environment mapping (REL2-AC-03)", () => {
   it("maps PROD_* secrets onto the runtime contract names", () => {
@@ -23,5 +23,17 @@ describe("Unit: release preflight environment mapping (REL2-AC-03)", () => {
   it("leaves non-production values untouched", () => {
     const mapped = mappedProductionEnv({ DATABASE_URL: "postgres://local/app" });
     expect(mapped.DATABASE_URL).toBe("postgres://local/app");
+  });
+});
+
+describe("Unit: first-deploy migration table detection (REL2-AC-03)", () => {
+  it("treats a missing drizzle migrations table as zero applied", () => {
+    expect(isMissingMigrationsTable({ code: "42P01" })).toBe(true);
+  });
+
+  it("does not hide real database errors", () => {
+    expect(isMissingMigrationsTable({ code: "28P01" })).toBe(false);
+    expect(isMissingMigrationsTable({ code: "ECONNREFUSED" })).toBe(false);
+    expect(isMissingMigrationsTable(null)).toBe(false);
   });
 });
