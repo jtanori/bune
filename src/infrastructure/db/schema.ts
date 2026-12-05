@@ -150,7 +150,8 @@ export const legalDocuments = pgTable(
 );
 
 /**
- * Publish/review snapshots are immutable. Migration 0007 installs mutation
+ * Publish/review snapshots and archive boundaries are immutable. Restoring a
+ * draft cannot reactivate history before the latest archive. Migration 0007 installs mutation
  * guards (Drizzle cannot describe triggers); FKs never cascade history away.
  * User IDs are retained as audit identifiers, not mutable ON DELETE SET NULL
  * references, so account removal cannot rewrite an accepted legal version.

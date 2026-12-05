@@ -105,8 +105,11 @@ closed, and is required by release audit/preflight plus the post-migration gate.
 No new provider, secret, SDK or legal-mode environment variable is introduced.
 
 Web/API checkout requires terms/privacy acceptance and resolves current versions
-on the server before order/provider work (API missing acceptance 422; live-unready
-or unavailable state 503). Orders store immutable acceptance snapshots; demo IDs
+on the server for new orders before order/provider work (API missing acceptance
+422; live-unready or unavailable state 503). Existing settled/pending replays
+retain the original acceptance and do not consult today's legal readiness;
+literal acceptance and input validation still apply. Cancelled retries creating
+new orders must pass current readiness. Orders store immutable acceptance snapshots; demo IDs
 are explicitly prefixed. This is an intentional pre-launch API contract change;
 OpenAPI and the agent builder pack document it. Contact/newsletter integrations
 and marketing consent remain ISS-127.

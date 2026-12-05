@@ -37,7 +37,8 @@ export interface NavbarSlotProps {
 
 export interface FooterSlotProps {
   /** Server-resolved public identity; never read DB/env from a client slot.
-   * The mandatory MX identity block is rendered outside the Footer override;
+   * The mandatory MX block (or unavailable-identity region on unknown settings)
+   * is rendered outside the Footer override;
    * do not hide or replace it with theme-authored business data (ISS-126). */
   legalIdentity?: LegalIdentity;
   brandName: string;

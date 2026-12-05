@@ -15,6 +15,7 @@ import {
 } from "@/infrastructure/db/schema";
 import { seedLegalDefaults } from "@/modules/compliance/seed";
 import { legalIdentityFixture } from "../helpers/legal-fixtures";
+import { stableCheckoutIdempotencyKey } from "@/modules/payments/checkout";
 
 const cookies = new Map<string, { value: string }>();
 const invalidateTag = vi.fn();
@@ -233,6 +234,70 @@ describe("ISS-126 web/API consent persistence on real PostgreSQL", () => {
       await db.update(legalSettings).set({ complianceMode: "demo" });
     }
   });
+  it.each(["paid", "cancelled"] as const)(
+    "handles %s replay after legal becomes live-unready without rewriting consent",
+    async (status) => {
+      const cartId = await cart();
+      const current = (await cartService.getCart(cartId))!;
+      const acceptedAt = new Date();
+      const original = await orderService.checkout({
+        cartId,
+        guestEmail: "buyer@merchant.test",
+        shippingAddress: address,
+        billingAddress: address,
+        clearCart: false,
+        idempotencyKey: stableCheckoutIdempotencyKey(
+          cartId,
+          current.items.map((item) => ({ id: item.id, quantity: item.quantity })),
+        ),
+        consent: { privacyVersion, termsVersion, consentAcceptedAt: acceptedAt },
+      });
+      orderIds.push(original.id);
+      if (status === "paid") await orderService.updateOrderStatus(original.id, "paid");
+      else await orderService.cancelPendingOrderAndReleaseStock(original.id);
+      const before = await db.select({ count: count() }).from(orders);
+      await db.update(legalSettings).set({ complianceMode: "live" });
+      try {
+        await expect(web(form(false))).rejects.toMatchObject({ code: "consent_required" });
+        const payload = {
+          shippingAddress: address,
+          guestEmail: "buyer@merchant.test",
+          locale: "es-MX",
+          acceptTerms: true,
+          acceptPrivacy: true,
+        };
+        if (status === "paid") {
+          const invalidReplay = form(true);
+          invalidReplay.set("fullName", "");
+          await expect(web(invalidReplay)).rejects.toThrow();
+          expect(await web(form(true))).toMatchObject({
+            orderNumber: original.orderNumber,
+            paymentStatus: "already_settled",
+          });
+          const response = await api(request(payload, cartId), context);
+          expect(response.status).toBe(200);
+          expect((await response.json()).data).toMatchObject({
+            orderNumber: original.orderNumber,
+            paymentStatus: "already_settled",
+          });
+          // A changed cart is a NEW order, never exempted by the old paid order.
+          await cartService.updateItemQuantity(cartId, current.items[0]!.id, 2);
+        }
+        await expect(web(form(true))).rejects.toMatchObject({ code: "legal_unavailable" });
+        const denied = await api(request(payload, cartId), context);
+        expect(denied.status).toBe(503);
+        expect(await db.select({ count: count() }).from(orders)).toEqual(before);
+        expect(await orderService.getOrderById(original.id)).toMatchObject({
+          privacyVersion,
+          termsVersion,
+          consentAcceptedAt: acceptedAt,
+        });
+      } finally {
+        await db.update(legalSettings).set({ complianceMode: "demo" });
+      }
+    },
+  );
+
   it("idempotent order replays never rewrite acceptance; legacy/internal rows remain nullable", async () => {
     const cartId = await cart();
     const input = {
@@ -291,6 +356,7 @@ describe("ISS-126 real-session server action/page boundaries", () => {
         actions.saveLegalDraftAction,
         actions.publishLegalDocumentAction,
         actions.archiveLegalDocumentAction,
+        actions.restoreLegalDocumentAction,
       ]) {
         await expect(action({ status: "idle" }, data)).rejects.toThrow("legal:manage");
       }

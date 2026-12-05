@@ -230,7 +230,6 @@ jobs:
           APP_URL: ${{ secrets.PROD_APP_URL }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
-          LEGAL_ROUTES_ENABLED: ${{ vars.LEGAL_ROUTES_ENABLED }}
         run: |
           sleep 10
           npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"

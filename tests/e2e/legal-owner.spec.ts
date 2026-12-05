@@ -1,19 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
-import postgres from "postgres";
-import { drizzle } from "drizzle-orm/postgres-js";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import type { Page } from "@playwright/test";
+import { test, expect } from "../helpers/legal-app";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { and, eq } from "drizzle-orm";
 import * as schema from "../../src/infrastructure/db/schema";
-import { runtimeDatabaseUrl } from "../../src/infrastructure/db/urls";
 import { seedLegalDefaults } from "../../src/modules/compliance/seed";
 import { legalIdentityFixture } from "../helpers/legal-fixtures";
 
-const client = postgres(runtimeDatabaseUrl(), { max: 2, onnotice: () => {} });
-const db = drizzle(client, { schema });
+let db: PostgresJsDatabase<typeof schema>;
+let appUrl: string;
 const tokens: Record<string, string> = {};
-const userIds: string[] = [];
-let originalSettings: typeof schema.legalSettings.$inferSelect;
-let originalDocument: typeof schema.legalDocuments.$inferSelect;
 let mxPrivacyId: string;
 const title = `Reviewed browser policy ${randomUUID()}`;
 const newDraft = `Unpublished browser edit ${randomUUID()}`;
@@ -22,31 +18,22 @@ async function session(page: Page, role: string) {
   await page.context().clearCookies();
   await page
     .context()
-    .addCookies([
-      { name: "commerce_session_user", value: tokens[role]!, url: "http://localhost:3000" },
-    ]);
+    .addCookies([{ name: "commerce_session_user", value: tokens[role]!, url: appUrl }]);
 }
 async function submit(page: Page, testId: string) {
   await Promise.all([
     page.waitForResponse(
       (response) => response.request().method() === "POST" && response.status() < 400,
     ),
-    page
-      .getByTestId(testId)
-      .getByRole("button", { name: /Save|Publish/ })
-      .click(),
+    page.getByTestId(testId).locator('button[type="submit"]').click(),
   ]);
 }
 
-test.beforeAll(async () => {
-  if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(runtimeDatabaseUrl()).hostname))
-    throw new Error("Legal E2E fixtures require a local development DB");
-  await seedLegalDefaults(db);
-  [originalSettings] = (await db.select().from(schema.legalSettings)) as [
-    typeof schema.legalSettings.$inferSelect,
-  ];
+test.beforeAll(async ({ legalApp }) => {
+  db = legalApp.database;
+  appUrl = legalApp.url;
   await seedLegalDefaults(db, ["mx"]);
-  [originalDocument] = (await db
+  const [document] = await db
     .select()
     .from(schema.legalDocuments)
     .where(
@@ -55,48 +42,21 @@ test.beforeAll(async () => {
         eq(schema.legalDocuments.documentKey, "privacy"),
         eq(schema.legalDocuments.locale, "en"),
       ),
-    )) as [typeof schema.legalDocuments.$inferSelect];
-  mxPrivacyId = originalDocument.id;
+    );
+  mxPrivacyId = document!.id;
   for (const role of ["owner", "admin", "customer", "collaborator"]) {
     const [user] = await db
       .insert(schema.users)
       .values({ role, email: `legal-browser-${role}-${randomUUID()}@merchant.test` })
       .returning();
-    userIds.push(user!.id);
     tokens[role] = randomBytes(32).toString("hex");
     await db
       .insert(schema.sessions)
       .values({ userId: user!.id, token: tokens[role]!, expiresAt: new Date(Date.now() + 600000) });
   }
 });
-test.afterAll(async ({ browser }) => {
-  if (originalSettings) {
-    await db
-      .update(schema.legalSettings)
-      .set({ ...originalSettings, revision: sql`${schema.legalSettings.revision} + 1` })
-      .where(eq(schema.legalSettings.id, 1));
-  }
-  if (originalDocument) {
-    // Restore only mutable fixture content. Never delete history or reuse a version.
-    await db
-      .update(schema.legalDocuments)
-      .set({ ...originalDocument, version: sql`${schema.legalDocuments.version} + 1` })
-      .where(eq(schema.legalDocuments.id, mxPrivacyId));
-  }
-  // Use an owner action to invalidate public cache after restoring the fixture.
-  const page = await browser.newPage();
-  try {
-    await session(page, "owner");
-    await page.goto("/en/admin/settings/legal?tab=jurisdiction");
-    await submit(page, "legal-jurisdiction-form");
-  } finally {
-    await page.close();
-  }
-  if (userIds.length) await db.delete(schema.users).where(inArray(schema.users.id, userIds));
-  await client.end({ timeout: 1 });
-});
 
-test("owner edits identity, previews and publishes, and a later draft cannot replace the live publication", async ({
+test("owner reviews, edits, withdraws and restores without silently republishing; shared legal DB stays untouched", async ({
   page,
 }) => {
   await session(page, "owner");
@@ -168,6 +128,27 @@ test("owner edits identity, previews and publishes, and a later draft cannot rep
     await submit(page, "legal-draft-form");
     await publicPage.reload();
     await expect(publicPage.getByRole("heading", { level: 1 })).toHaveText(title);
+    await page.reload();
+    await page.getByTestId("legal-archive-form").getByRole("checkbox").check();
+    await submit(page, "legal-archive-form");
+    await expect(page.getByTestId("legal-restore-form")).toBeVisible();
+    await expect(page.getByTestId("legal-draft-form")).toHaveCount(0);
+    await publicPage.reload();
+    await expect(publicPage.getByTestId("legal-draft-banner")).toBeVisible();
+    await expect(publicPage.getByRole("heading", { level: 1 })).not.toHaveText(title);
+    await submit(page, "legal-restore-form");
+    await expect(page.getByTestId("legal-draft-form")).toBeVisible();
+    await publicPage.reload();
+    // Restoring is not publication: a withdrawn policy must not reappear.
+    await expect(publicPage.getByTestId("legal-draft-banner")).toBeVisible();
+    await expect(publicPage.getByRole("heading", { level: 1 })).not.toHaveText(newDraft);
+    await page.locator('input[name="reviewed"]').check();
+    await submit(page, "legal-publish-form");
+    await publicPage.reload();
+    await expect(publicPage.getByRole("heading", { level: 1 })).toHaveText(newDraft);
+    await expect(publicPage.getByTestId("legal-draft-banner")).toHaveCount(0);
+    await expect(page.getByTestId("legal-version-history")).toContainText("archived");
+    await expect(page.getByTestId("legal-version-history")).toContainText(title);
     await page.goto("/en/admin/compliance");
     await expect(page.getByTestId("legal-release-status")).toContainText("BLOCKED");
     // MX overrides only five keys: readiness links must still select the base

@@ -103,7 +103,7 @@ if [ -f .env.local ]; then
 fi
 
 echo "== doctor: legal content =="
-skip "legal identity is DB-backed (no public env variables); run db:seed:legal after migrations; live readiness checker is ISS-126"
+skip "legal identity is DB-backed; local: db:migrate then db:seed:legal; production: workflow backup first; check-legal-compliance.ts needs an explicit direct URL"
 
 echo "== doctor: connectivity =="
 if docker compose exec -T db pg_isready -U commerce -d commerce >/dev/null 2>&1; then

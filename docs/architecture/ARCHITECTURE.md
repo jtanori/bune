@@ -77,7 +77,10 @@ Details per domain: `docs/domains/*.md`; map in `DOMAIN-MAP.md`.
 `LegalDocumentPage` → tagged/locale-keyed `getLegalBundle` → repeatable-read
 PostgreSQL settings/documents/published-history snapshot → safe interpolation →
 plain React text. Empty/unavailable tables use explicitly marked draft defaults;
-a live draft never replaces the last published snapshot. Cache tag `legal` has a
+a live draft never replaces a verified last published snapshot. Mismatched
+published rows show safe history/draft plus an integrity warning, and readiness
+blocks. Archive history carries immutable withdrawal boundaries; restore-to-draft
+is audited/CAS-guarded and requires new reviewed publication to go live. Cache tag `legal` has a
 60-second TTL and is invalidated by owner writes (ISS-126).
 
 The locale layout passes public `LegalIdentity` strings to the footer/slot, not a
@@ -93,8 +96,14 @@ is outside theme footer replacement. Web/API checkout validates both acceptances
 resolves uncached active versions/time and persists them through
 `createCheckoutSession` → `orderService.checkout`; demo versions are marked and
 replays retain original acceptance. Both locales' dashboard/CLI checks use the
-same pure evaluator. Unknown mode fails closed. Preflight and the post-migration
-release gate read real data; seed-script existence is not clearance.
+same pure evaluator. Unknown mode fails closed, and outages retain an explicit
+unavailable statutory-identity region. Checkout only resolves new consent for
+new orders; settled/pending replay preserves the original snapshot despite later
+legal unreadiness. Preflight may defer an entirely absent pre-0007 legal schema
+only with a verified applied journal prefix; backup stays before migration/seed
+and the strict post-migration legal gate decides before deploy. Standalone audit
+never defers; seed-script existence is not clearance. Owner E2E mutations use a
+separate local migrated database and app/cache, never shared history restoration.
 
 ## 5. Testing and verification
 

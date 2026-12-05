@@ -1,9 +1,10 @@
 import React from "react";
+import { randomUUID } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { db, type DrizzleTx } from "@/infrastructure/db/client";
 import * as schema from "@/infrastructure/db/schema";
 import {
@@ -16,6 +17,8 @@ import {
 import { seedLegalDefaults } from "@/modules/compliance/seed";
 import { readLegalBundle } from "@/modules/compliance/repository";
 import { needsDraftBanner } from "@/modules/compliance/bundle";
+import { statutoryIdentityState } from "@/modules/compliance/identity";
+import { StatutoryIdentity } from "@/components/compliance/statutory-identity";
 import { getCurrentLegalVersions } from "@/modules/compliance/versions";
 import { evaluateCompliance } from "@/modules/compliance/readiness";
 import { LegalDocumentView } from "@/components/sections/legal-document-view";
@@ -175,9 +178,15 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
           privacyEmail: "privacy@merchant.test",
         })
         .where(eq(legalSettings.id, 1));
-      await tx
+      const [reviewer] = await tx
+        .insert(users)
+        .values({ email: `legal-render-${randomUUID()}@merchant.test`, role: "owner" })
+        .returning();
+      const [published] = await tx
         .update(legalDocuments)
         .set({
+          reviewedBy: reviewer!.id,
+          lastReviewedAt: new Date("2026-11-28T10:30:00Z"),
           title: "Published privacy notice",
           status: "published",
           version: 5,
@@ -190,7 +199,18 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
             },
           ],
         })
-        .where(eq(legalDocuments.id, document.id));
+        .where(eq(legalDocuments.id, document.id))
+        .returning();
+      await tx.insert(legalDocumentVersions).values({
+        documentId: document.id,
+        version: published!.version,
+        status: "published",
+        title: published!.title,
+        summary: published!.summary,
+        sections: published!.sections,
+        reviewedBy: reviewer!.id,
+        reviewedAt: published!.lastReviewedAt,
+      });
       const bundle = await readLegalBundle("en", tx);
       expect(bundle.databaseAvailable).toBe(true);
       expect(bundle.documents.privacy.source).toBe("database");
@@ -215,6 +235,22 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
       expect(html).toContain("base/privacy/en@5");
       expect(html).not.toContain("{{");
       expect(html).not.toContain('data-testid="legal-draft-banner"');
+      await tx
+        .update(legalDocuments)
+        .set({ title: "Unreviewed direct database edit" })
+        .where(eq(legalDocuments.id, document.id));
+      const protectedBundle = await readLegalBundle("en", tx);
+      expect(protectedBundle.documents.privacy).toMatchObject({
+        title: "Published privacy notice",
+        publicationMismatch: true,
+        publishedSnapshot: true,
+      });
+      expect(needsDraftBanner(protectedBundle, protectedBundle.documents.privacy)).toBe(true);
+      expect(
+        evaluateCompliance(protectedBundle).checks.find(
+          (check) => check.check === "legal-privacy-publication",
+        )?.status,
+      ).toBe("fail");
       await tx.update(legalSettings).set({ complianceMode: "demo" }).where(eq(legalSettings.id, 1));
       const demo = await readLegalBundle("en", tx);
       expect(needsDraftBanner(demo, demo.documents.privacy)).toBe(true);
@@ -226,17 +262,16 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
   it("retains the published snapshot, not an in-progress draft, in live mode", async () =>
     rollbackTest(async (tx) => {
       const document = await seedAndReadPrivacy(tx);
-      await tx
-        .insert(legalDocumentVersions)
-        .values({
-          documentId: document.id,
-          version: 5,
-          status: "published",
-          title: "Previously published",
-          summary: document.summary,
-          sections: document.sections,
-          reviewedAt: new Date("2026-11-20T12:00:00Z"),
-        });
+      await tx.insert(legalDocumentVersions).values({
+        documentId: document.id,
+        version: 5,
+        status: "published",
+        title: "Previously published",
+        summary: document.summary,
+        sections: document.sections,
+        reviewedAt: new Date("2026-11-20T12:00:00Z"),
+        reviewedBy: randomUUID(),
+      });
       await tx
         .update(legalDocuments)
         .set({ title: "SECRET DRAFT EDIT", version: 6, status: "draft" })
@@ -281,13 +316,35 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
       connect_timeout: 1,
       max: 1,
     });
+    await readLegalBundle("en"); // Reset outage diagnostic after a successful real read.
+    const warn = vi.spyOn(console, "warn");
     try {
       const bundle = await readLegalBundle("es-MX", drizzle(unavailable, { schema }));
+      await readLegalBundle("en", drizzle(unavailable, { schema }));
+      await readLegalBundle("es-MX", drizzle(unavailable, { schema }));
+      expect(warn).toHaveBeenCalledTimes(1);
+      const state = statutoryIdentityState(bundle);
+      expect(state).toMatchObject({ visible: true, unavailable: true });
+      const html = renderToStaticMarkup(
+        React.createElement(StatutoryIdentity, {
+          identity: state.identity,
+          label: "Merchant identity unavailable",
+          pending: "Information pending",
+          unavailableNotice: "New checkout unavailable",
+        }),
+      );
+      expect(html).toContain('data-testid="legal-identity-unavailable"');
+      expect(html).toContain("Information pending");
+      expect(html).not.toContain("Commerce Starter");
+      await readLegalBundle("en");
+      await readLegalBundle("en", drizzle(unavailable, { schema }));
+      expect(warn).toHaveBeenCalledTimes(2);
       expect(bundle.databaseAvailable).toBe(false);
       expect(bundle.documents.refunds.title).toContain("Reembolsos");
       expect(needsDraftBanner(bundle, bundle.documents.refunds)).toBe(true);
       expect(evaluateCompliance(bundle).canRelease).toBe(false);
     } finally {
+      warn.mockRestore();
       await unavailable.end({ timeout: 1 });
     }
   });

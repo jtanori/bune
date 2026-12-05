@@ -10,7 +10,8 @@ production communications remain ISS-127.
 
 ## 1. Initialize deliberately
 
-After the approved migration procedure, run:
+For local development, run the commands below. **Production runs these only
+inside the protected release workflow, after its verified backup** (section 6):
 
 ```bash
 npm run db:migrate
@@ -56,7 +57,10 @@ settings to store bootstrap tokens or provider/database credentials.
   code, country `MX`, phone, contact/privacy/ARCO emails, PROFECO name and a valid
   authority URL. Also fill any identity tokens used by the copy, such as trade
   name and website. A statutory identity block stays outside the replaceable
-  footer slot when Mexico is enabled.
+  footer slot when Mexico is enabled. If settings/DB are unavailable (including
+  a cold start), the layout shows an explicit unavailable-identity block with
+  pending fields instead of interpreting an unknown jurisdiction as MX disabled.
+  No brand fallback is presented as verified statutory identity.
 - **Mode:** demo produces warnings and explicit demo-consent records. Live blocks
   unready checkout and release. Switching modes does not publish anything and
   does not transform past demo acceptance into live consent. Enabling a pack or
@@ -83,12 +87,25 @@ There is no last-writer-wins overwrite.
    incomplete identity, draft/placeholder copy and missing review, even in demo.
    It increments the version, inserts an immutable snapshot and writes an audit
    entry in one transaction.
-6. The read-only history contains publication content and review timestamps.
-   There is no history-update/delete action. Draft/publish/archive actions use
-   expected versions; stale actions are rejected without a partial write/audit.
-7. Archive deliberately to withdraw a document. History remains, but live
-   readiness/checkout may block and the public route shows a marked fallback.
-   To restore content, save a new draft and review/publish a new version.
+6. The read-only history contains publication content/review timestamps and
+   immutable archive boundaries. There is no history-update/delete action.
+   Draft/publish/archive/restore actions use expected versions; stale actions are
+   rejected without a partial write/audit.
+7. Archive deliberately to withdraw a document. This increments its version,
+   records a withdrawal boundary in immutable history, and may block live
+   readiness/new checkout. The public route shows a marked fallback.
+8. In the archived document's editor, select **Restore to draft**. This audited,
+   version-checked transition increments the version and clears review metadata.
+   Edit the recovered draft as needed, then explicitly review/publish. Restoration
+   alone never revives a pre-archive publication. No SQL repair or history deletion
+   is needed. Archives created before this revision acquire their immutable
+   boundary in the same restoration transaction.
+
+Live public rendering also checks publication proof: a `published` row with
+missing/mismatched reviewed history is **not** displayed as authoritative copy.
+It shows a valid immutable snapshot or marked starter draft, with a conspicuous
+publication-integrity warning outside theme overrides. New checkout/release block
+until the owner saves a draft, reviews and republishes the correct content.
 
 Successful writes invalidate `legal` and both owner pages. The public cache is
 locale-keyed with a 60-second TTL. Readiness and checkout do **not** use that
@@ -121,6 +138,8 @@ manual process; changing an order/booking status does not return money.
 
 Both web checkout and `POST /api/v1/checkout` require explicit terms **and** privacy
 acceptance. Checkboxes are unchecked and required with locale-specific links.
+Policy links are outside checkbox labels and referenced with `aria-describedby`;
+reading a policy by mouse or keyboard must not toggle consent.
 Server validation remains mandatory if native validation is removed or a custom
 screen replaces the component. Acceptance is not marketing consent.
 
@@ -133,17 +152,22 @@ API request additions (intentional pre-launch contract change):
 Send these alongside the normal checkout fields. Missing, false or string-valued
 acceptance returns `422 consent_required`; malformed non-consent fields keep the
 existing 400 response. Unknown/unavailable legal data or incomplete live
-readiness returns `503 legal_unavailable`. No order/reservation is created by a
+readiness returns `503 legal_unavailable` for a **new order**. No order/reservation is created by a
 rejected checkout. The web form returns a localized consent error.
 
-The server performs an uncached, consistent legal read, derives IDs such as
+For each new order the server performs an uncached, consistent legal read, derives IDs such as
 `mx/privacy/es-MX@3`, and passes its timestamp and versions through
 `createCheckoutSession` → `orderService.checkout`. Client version/timestamp fields
 are ignored. Product and booking variants use the same checkout path.
 
 Orders persist `privacy_version`, `terms_version`, `consent_accepted_at` with
 inventory, prices and addresses. Replaying an existing order does not rewrite
-acceptance. Internal/legacy order creation can still leave NULLs; every public
+acceptance. Both required literal acceptances and the order-input schema are
+still validated on a replay, but an existing settled order returns
+`already_settled` even if legal readiness later fails. Existing pending orders
+reuse their original snapshot/session; a cancelled retry or changed cart that
+needs a new order must pass current readiness. Internal/legacy order creation can
+still leave NULLs; every public
 checkout entry point requires consent. Known demo orders prefix versions with
 `demo:` (for example `demo:base/terms/en@1`) and are not proof of reviewed live
 acceptance. Do not remove this prefix or backfill legacy NULLs.
@@ -163,7 +187,8 @@ Configure an explicit direct URL (`DATABASE_URL_UNPOOLED` preferred; the existin
 ISS-123 direct URL fallbacks are supported). Pooled endpoints and absent URLs
 block. The checker uses a read-only connection and checks both `en` and `es-MX`
 with exactly the same `evaluateCompliance()` results as the owner dashboard.
-Reports contain check IDs and field/token identifiers, not identity values,
+The `--report` parent directory is created if needed. Reports contain check IDs
+and field/token identifiers, not identity values,
 policy bodies, customer data or database credentials.
 
 | State | Result |
@@ -181,17 +206,58 @@ checking for a seed script. A second gate runs after expand migrations and the
 insert-only legal seed, before deployment; its report is uploaded with release
 artifacts. Preflight dry-run explicitly skips the DB check and is not clearance.
 
-**First deployment:** an uninitialized legal database blocks preflight, even if
-migrations are pending. Arrange explicitly approved, backed-up provisioning and
-legal seeding before attempting this gate; do not bypass it or treat an outage as
-demo. No release variable, production database or secret is configured by this
+### Migration-aware bootstrap (pre-backup only)
+
+The recorded production starting point is seven applied migrations (`0000–0006`);
+this is documentary context, **not a fresh production DB query**. The authorized
+release operator must confirm the actual journal before release.
+
+Preflight may defer **only** the entirely absent legal schema when a reachable
+direct DB has a readable applied journal whose timestamps and SQL hashes match
+an exact committed prefix, the count agrees with the plan, and expand migration
+`0007_legal_documents` is still pending. The report records
+`legal-bootstrap-readiness: warn/skip`, explicitly **not** demo or launch clearance.
+This permits the unchanged workflow order:
+
+`preflight → backup → expand 0007/0008 → insert-only seed → applied-count → strict legal gate → deploy`.
+
+The ordinary CLI, standalone release audit and post-migration gate **never** have
+this exception. Missing settings after migration, a partial/already-migrated
+broken schema, an outage, missing/ambiguous journal, a hash/count mismatch, or
+live-unready data still BLOCK. Stop and investigate rather than manually
+provisioning outside the workflow or misclassifying an outage as demo. The narrow
+exception is not permission to initialize an unmanaged database.
+
+All six legal routes in both locales are unconditional post-deploy smoke checks;
+`LEGAL_ROUTES_ENABLED` is no longer consulted. Its former production value could
+not be read (HTTP 403); it was never verified false or changed here.
+
+No release variable, production database or secret is configured by this
 implementation. Do not enable `RELEASE_GATE_ENABLED` until the production
 environment, secrets and first-release checklist are ready and the owner approves.
+
+### Open product/legal decision: production demo acceptance
+
+The specified known-demo behavior remains unchanged **even under a production
+runtime**: demo checks warn/exit 0 and new demo orders record `demo:` versions.
+The initial seed defaults to demo; this is not evidence of owner legal review or
+permission for commercial go-live. The owner/product/legal decision whether a
+production deployment may accept these unreviewed demo orders is **still open**.
+Do not claim that deployment environment alone enforces live readiness. For
+commercial launch, obtain explicit review of both locales and use live mode;
+any stronger production-only prohibition requires an approved policy change.
 
 ## 7. Verification
 
 See [ISS-126 evidence](../../reports/ISS-126-VERIFICATION.md), including real-session
 RBAC, PostgreSQL concurrency/audit/history, both checkout paths, CLI fixture exit
 codes, an audit that changes from pass to fail on mode alone, and browser
-publication/denial/consent journeys. Legal/business review of actual merchant copy
+publication/denial/consent journeys. PR #72 review regressions additionally
+exercise real `0006 → 0007/0008` migration, restore/CAS, tampered public rows,
+settled replay after legal becomes unready, outage disclosure/log coalescing and
+keyboard-safe consent links. The owner browser spec creates a local test-owned
+migrated database and separate app/cache, asserts shared legal data/history/audit
+unchanged, and drops only its own fixture database; it does not "restore" shared
+rows by incrementing their versions. It requires local PostgreSQL `CREATEDB` (the
+Compose development role has it). Legal/business review of actual merchant copy
 and production deployment remain separate operational responsibilities.

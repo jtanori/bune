@@ -9,6 +9,8 @@ import { legalDocuments, legalSettings, adminAuditLog } from "@/infrastructure/d
 import { seedLegalDefaults } from "@/modules/compliance/seed";
 import {
   publishLegalDocument,
+  archiveLegalDocument,
+  restoreLegalDocument,
   saveLegalDraft,
   saveLegalIdentity,
 } from "@/modules/compliance/editor";
@@ -98,6 +100,35 @@ describe("ISS-126 real PostgreSQL optimistic concurrency", () => {
   });
 });
 
+it("CAS permits exactly one concurrent archived-to-draft recovery, with one audit and an immutable boundary", async () => {
+  const [document] = await fixture.connection.select().from(legalDocuments);
+  const archived = await archiveLegalDocument(
+    owner,
+    { documentId: document!.id, expectedVersion: document!.version },
+    fixture.connection,
+  );
+  const before = await fixture.connection.select().from(adminAuditLog);
+  const results = await Promise.allSettled(
+    [1, 2].map(() =>
+      restoreLegalDocument(
+        owner,
+        {
+          documentId: archived.id,
+          expectedVersion: archived.version,
+        },
+        fixture.connection,
+      ),
+    ),
+  );
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(results.find((result) => result.status === "rejected")).toMatchObject({
+    reason: { code: "conflict" },
+  });
+  const after = await fixture.connection.select().from(adminAuditLog);
+  expect(after).toHaveLength(before.length + 1);
+  expect(after.filter((audit) => audit.action === "legal.restore")).toHaveLength(1);
+});
+
 describe("ISS-126 real CLI mode fixtures and release propagation", () => {
   it("exits zero for demo drafts and one for the same live fixture, with a report", async () => {
     const report = path.join(directory, "legal.md");
@@ -123,13 +154,11 @@ describe("ISS-126 real CLI mode fixtures and release propagation", () => {
       .set({ jurisdictionPacks: ["mx"], taxId: "", country: "US" });
     let checks = await checkLegalCompliance(env);
     expect(checks.find((check) => check.check === "en/legal-identity")?.detail).toContain("taxId");
-    await fixture.connection
-      .update(legalSettings)
-      .set({
-        ...legalIdentityFixture,
-        jurisdictionPacks: [],
-        legalName: "TODO private merchant identity",
-      });
+    await fixture.connection.update(legalSettings).set({
+      ...legalIdentityFixture,
+      jurisdictionPacks: [],
+      legalName: "TODO private merchant identity",
+    });
     checks = await checkLegalCompliance(env);
     expect(checks.find((check) => check.check === "en/legal-identity")?.status).toBe("fail");
     expect(JSON.stringify(checks)).not.toContain("private merchant identity");

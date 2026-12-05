@@ -116,8 +116,12 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   escaped preview. Save always creates a draft and resets review; live reads
   retain the last publication. Publishing the saved version requires explicit
   owner attestation and clean identity/copy/tokens, then appends immutable history.
-  Archive withdraws without deletion. Every transition increments version and
-  writes a body-free hash/metadata audit in the same transaction.
+  Archive withdraws without deletion and appends an immutable withdrawal boundary.
+  The archived editor exposes **Restore to draft** (CAS, incremented version,
+  cleared review, `legal.restore` audit). It cannot silently revive withdrawn
+  content: explicitly review/publish a new version afterward. Every transition
+  writes a body-free hash/metadata audit in the same transaction. Pre-revision
+  archives receive their boundary during restore; no manual SQL repair is needed.
 - Reload/reconcile on conflict. History has no mutation controls. Successful
   writes invalidate `legal` and both owner pages. Readiness uses the same uncached
   both-locale evaluator as CLI; technical check details match the report.

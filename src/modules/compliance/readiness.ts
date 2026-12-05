@@ -66,7 +66,8 @@ export function evaluateCompliance(bundle: LegalBundle) {
         document.status === "published" &&
         !!document.lastReviewedAt &&
         !!document.reviewedBy &&
-        document.publishedSnapshot,
+        document.publishedSnapshot &&
+        !document.publicationMismatch,
       "Requires a published, reviewed immutable database version",
     );
     const fields = missingFields(bundle.identity, document.requiredIdentityFields);

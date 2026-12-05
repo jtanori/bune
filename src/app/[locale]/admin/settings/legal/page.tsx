@@ -18,6 +18,7 @@ import {
   archiveLegalDocumentAction,
   initializeLegalAction,
   publishLegalDocumentAction,
+  restoreLegalDocumentAction,
   saveLegalIdentityAction,
   saveLegalJurisdictionAction,
 } from "@/app/actions/legal";
@@ -233,18 +234,32 @@ export default async function LegalSettingsPage({
                     {selected.pack}/{selected.documentKey}/{selected.locale}@{selected.version} ·{" "}
                     {selected.status}
                   </h2>
-                  <DocumentEditor
-                    key={`${selected.id}-${selected.version}`}
-                    documentId={selected.id}
-                    version={selected.version}
-                    content={{
-                      title: selected.title,
-                      summary: selected.summary,
-                      sections: selected.sections,
-                    }}
-                    identity={resolveLegalIdentity(settings, {}, "live")}
-                    locale={legalLocale(selected.locale)}
-                  />
+                  {selected.status === "archived" ? (
+                    <div data-testid="legal-archived-content" className="space-y-4">
+                      <p>{t("restoreHint")}</p>
+                      <LegalActionForm
+                        action={restoreLegalDocumentAction}
+                        label={t("restore")}
+                        testId="legal-restore-form"
+                      >
+                        <input type="hidden" name="documentId" value={selected.id} />
+                        <input type="hidden" name="expectedVersion" value={selected.version} />
+                      </LegalActionForm>
+                    </div>
+                  ) : (
+                    <DocumentEditor
+                      key={`${selected.id}-${selected.version}`}
+                      documentId={selected.id}
+                      version={selected.version}
+                      content={{
+                        title: selected.title,
+                        summary: selected.summary,
+                        sections: selected.sections,
+                      }}
+                      identity={resolveLegalIdentity(settings, {}, "live")}
+                      locale={legalLocale(selected.locale)}
+                    />
+                  )}
                   <div className="border-t pt-6">
                     <h3 className="mb-3 font-semibold">{t("publication")}</h3>
                     <p className="mb-4 text-sm text-zinc-600">{t("publishHint")}</p>
@@ -290,7 +305,7 @@ export default async function LegalSettingsPage({
                       <details key={version.id} className="rounded border p-3">
                         <summary className="cursor-pointer text-sm">
                           v{version.version} · {version.status} ·{" "}
-                          {version.reviewedAt?.toISOString()}
+                          {(version.reviewedAt ?? version.createdAt).toISOString()}
                         </summary>
                         <div className="mt-3 space-y-3">
                           <h4 className="font-bold">{version.title}</h4>

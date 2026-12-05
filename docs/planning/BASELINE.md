@@ -4,6 +4,28 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## PR #72 review revision baseline (`0d220f8`)
+
+- Prior-head CI is green, but the request-changes review found release-bootstrap,
+  recovery/publication, replay, outage and test-isolation gaps; it is not proof
+  that those review findings are resolved.
+- Fresh `bash scripts/setup.sh` and `npm run doctor` both exit 1. Setup reports
+  Docker missing; doctor reports **six** infrastructure/config failures (host PG
+  remains reachable, Docker/MinIO/Mailpit and `.env.local` unavailable). No env file
+  is overwritten. Logs: `.cache/iss-126/review/baseline-{setup,doctor}.log`.
+- Fresh `npm run verify` exits 1: typecheck/lint pass; **371 unit / 50 files pass**;
+  **150 integration pass / the same 8 Mailpit/MinIO failures** (7 failed / 32 passed
+  files). Generated report was captured then the tracked baseline report restored.
+- Review work stays on `arena/e20763fc-com`, PR #72, without production DB,
+  secrets, release-variable changes, issue closure or merge. The 403 variable
+  lookup leaves `LEGAL_ROUTES_ENABLED` unverified; smoke no longer relies on it.
+- Final review local verify: typecheck/lint/**380 unit pass**; **157 integration
+  pass / the same eight failures**. Separate build pass; browser **34 pass / one
+  theme skip**, separate theme **one pass**; focused **102 pass**. These results
+  do not replace new revision CI or production review.
+- Current review evidence is tracked separately in
+  [ISS-126 review verification](../../reports/ISS-126-REVIEW-VERIFICATION.md).
+
 ## ISS-126 implementation baseline (main `88715db`)
 
 - Active branch: `arena/e20763fc-com`; no implementation changes at baseline.

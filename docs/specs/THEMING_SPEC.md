@@ -233,13 +233,21 @@ consent surfaces, not a theme-owned policy. See `docs/domains/compliance.md`.
 MX statutory identity is rendered by the server layout **outside** the replaceable
 Footer slot. Do not duplicate or hide it. The existing footer prop remains public
 server-resolved `LegalIdentity`; never import DB/server-only config into a client
-slot. The review banner remains outside Privacy/Terms screen replacement.
+slot. Unknown settings/DB failures retain an explicit unavailable-identity
+region with pending fields, including cold starts; a theme cannot hide it or
+invent configured identity. Review/integrity warnings remain outside Privacy/Terms
+screen replacement. A mismatched published row uses safe immutable history/draft,
+not unchecked copy; archive restoration does not silently republish.
 
 A custom CheckoutScreen must use the reusable `LegalConsent` (or equivalent
-unchecked required terms/privacy controls with localized links), submit web
+unchecked required terms/privacy controls with localized links outside their
+labels, linked by `aria-describedby` so reading never toggles acceptance), submit web
 checkboxes `acceptTerms=on` / `acceptPrivacy=on`, and call `checkoutAction` rather
 than order persistence directly. Headless screens submit literal booleans to the
 API. Server validation and uncached version resolution cannot be replaced by a
 checkbox, hidden version field, localStorage value or a theme's state. Missing
 acceptance is rejected even if a screen omits these controls. Demo acceptance is
-explicitly not reviewed live consent. Update visual tests when replacing checkout.
+explicitly not reviewed live consent. Mandatory acceptance/order validation also
+runs on replay, but current readiness/version resolution is only for a new order;
+settled/pending replays keep original consent even after legal becomes unready.
+Update keyboard and visual tests when replacing checkout.

@@ -9,7 +9,7 @@ import { interpolateLegalIdentity } from "@/modules/compliance/interpolate";
 // temporarily unavailable database's draft fallback. Owner writes in ISS-126
 // must invalidate the shared `legal` tag, including identity and consent IDs.
 export const getLegalBundle = cache(
-  unstable_cache((locale: string) => readLegalBundle(locale), ["legal-bundle-v1"], {
+  unstable_cache((locale: string) => readLegalBundle(locale), ["legal-bundle-v2-integrity"], {
     tags: ["legal"],
     revalidate: 60,
   }),

@@ -48,6 +48,7 @@ export function getDefaultLegalDocument(
     status: "draft",
     source: "fallback",
     publishedSnapshot: false,
+    publicationMismatch: false,
     lastReviewedAt: null,
     reviewedBy: null,
   };

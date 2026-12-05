@@ -112,10 +112,13 @@ curl -s ${baseUrl}/api/v1/checkout \\
 
 Checkout requires explicit \`acceptTerms: true\` and \`acceptPrivacy: true\` on every request
 (ISS-126, intentional pre-launch contract change). Present locale-specific terms/privacy
-links and unchecked required controls. Missing/false acceptance returns \`422 consent_required\`.
+links outside checkbox labels and unchecked required controls. Missing/false acceptance returns \`422 consent_required\`.
 Versions and acceptance time are resolved server-side, never accepted from the client;
-booking checkout uses the same path. Unavailable/unknown/live-unready legal data returns
-\`503 legal_unavailable\`. Demo orders use \`demo:\`-prefixed versions and are not live consent.
+booking checkout uses the same path. Only new orders (including cancelled retries) resolve
+current readiness/versions; settled/pending replays retain original consent even if legal
+later becomes unready. Mandatory acceptance and input validation still apply to replays.
+Unavailable/unknown/live-unready legal data returns \`503 legal_unavailable\` for new orders.
+Demo orders use \`demo:\`-prefixed versions and are not live consent.
 This consent does not opt the buyer into marketing.
 
 Checkout semantics (ISS-105 contract):

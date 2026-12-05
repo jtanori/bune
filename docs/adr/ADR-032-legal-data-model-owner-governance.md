@@ -217,7 +217,10 @@ See [compliance domain](../domains/compliance.md) and
 
 `actions/legal.ts`, `compliance/editor.ts` and the owner settings/compliance
 routes implement session-derived owner authorization, bounded validation,
-transactional auditing and draft/preview/review/publication/archive/history.
+transactional auditing and draft/preview/review/publication/archive/restore/history.
+Archive appends an immutable withdrawal boundary in the existing versions table;
+CAS-guarded restore increments version and clears review without reactivating old
+publication. No additional migration or mutable-history operation is required.
 Generated expand migration `0008_legal_owner_consent.sql` adds settings revision
 (default 1, positive constraint) and nullable legacy order acceptance columns.
 Every document transition increments its existing version; settings/document
@@ -233,8 +236,10 @@ of automatic reschedule cutoff/availability revalidation; it does not promise
 unimplemented automation or legal certification.
 
 Both checkout transports require server-validated terms/privacy acceptance
-(API 422 when absent), then the shared service resolves uncached active versions
-and server time. Order insertion stores the snapshot; replay never rewrites it.
+(API 422 when absent). After input/idempotency validation, only a new order
+resolves uncached active versions and server time. Settled/pending replays keep
+the original snapshot even when legal readiness later fails; cancelled retries
+that need a new order are gated again. Order insertion stores the snapshot; replay never rewrites it.
 Known demo versions are prefixed `demo:` to distinguish them from reviewed live
 consent. NULL legacy values are not backfilled. Live/unknown-unavailable state
 fails closed before order/reservation/payment side effects (API 503).
@@ -245,13 +250,35 @@ required. Missing settings and unknown/null runtime mode cannot imply demo.
 The release audit adds the gate;
 preflight now reads actual data, and release rechecks after migration/seed before
 deploy. Preflight reads omit the additive revision column to remain compatible
-with schema 0007 during an upgrade. A fresh/uninitialized legal DB still requires
-approved provisioning/seeding before clearance; dry-run is explicitly not clearance.
+with schema 0007 during an upgrade. An entirely absent legal schema qualifies for
+a pre-backup deferral only when a readable direct-DB journal exactly matches the
+committed applied prefix and proves 0007 expand pending, with all legal tables
+absent. Backup remains before expand/seed, followed by the strict legal gate before
+deploy. No exception applies to outages, missing/ambiguous journals, partial or
+already-migrated broken schema or the standalone checker/audit. No out-of-band
+manual provisioning is prescribed; dry-run is explicitly not clearance.
 No release variable, production secret or database is changed by implementation.
 
 Guide: [LEGAL-COMPLIANCE](../guides/LEGAL-COMPLIANCE.md).
 Evidence: [ISS-126 verification](../../reports/ISS-126-VERIFICATION.md).
 Communications/newsletter/contact remain ISS-127.
+
+
+### PR #72 review hardening
+
+Live rendering verifies immutable content/version/reviewer/date, not just a row's
+published flag. A mismatch uses safe history or a marked draft, displays a warning,
+and still blocks readiness. The latest archive boundary prevents restored drafts
+from silently reviving withdrawn copy. On unknown settings/outages the statutory
+identity region stays visible with explicit pending/unavailable information even
+on a cold start, without a second environment authority. Consent policy links
+are outside checkbox labels. Legal smoke routes are unconditional in both locales.
+
+**Open product/legal decision:** production runtime alone does not reject known-
+demo consent. The specified demo WARN/exit-0 behavior and `demo:` order identifiers
+are unchanged. Whether production may accept unreviewed demo orders still requires
+explicit owner/product/legal approval; a seeded demo row is not that approval.
+
 
 ## References
 

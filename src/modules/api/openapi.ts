@@ -772,7 +772,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           required: ["shippingAddress", "acceptTerms", "acceptPrivacy"],
           properties: {
             acceptTerms: { type: "boolean", const: true, description: "Required explicit acceptance; missing/false is 422. Versions are resolved by the server." },
-            acceptPrivacy: { type: "boolean", const: true, description: "Required privacy acceptance, not marketing consent. Unknown/live-unready legal state returns 503." },
+            acceptPrivacy: { type: "boolean", const: true, description: "Required privacy acceptance, not marketing consent. Unknown/live-unready legal state returns 503 for new orders; existing settled/pending replays preserve original consent." },
             guestEmail: {
               type: "string",
               format: "email",

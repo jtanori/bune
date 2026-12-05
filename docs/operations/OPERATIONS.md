@@ -288,11 +288,17 @@ Evidence records the rollback target and post-rollback smoke.
 
 1. Configure Neon, Vercel, and the GitHub `production` environment (see the deployment
    setup guide in ISS-129 when it lands).
-2. Prepare legal settings with an explicitly approved, backed-up provisioning /
-   migration / `db:seed:legal` step if the target DB is new. Unknown mode/table
-   availability blocks preflight; seed-script presence is not a bypass. Obtain
-   owner review for live copy and confirm both locales' readiness. Known demo is
-   non-blocking but not permission to sell with unreviewed legal documents.
+2. Have the authorized release operator confirm the actual applied journal. The
+   documented starting point is `0000–0006` (7/7), not a new production query.
+   Only a readable, hash/timestamp-matching journal prefix with 0007 expand pending
+   and all legal tables absent permits preflight deferral. Let the protected
+   workflow perform backup **before** expand/seed, then require its strict legal
+   gate before deployment. Do not run a manual out-of-band provisioning path.
+   Outages, missing/ambiguous journal, partial/already-migrated broken schema and
+   missing settings after migration remain BLOCK. Obtain owner review of both
+   locales before commercial go-live. Known demo remains nonblocking even in a
+   production runtime: whether unreviewed demo orders may be accepted there is
+   an **open product/legal decision**, not approval conveyed by this checklist.
 3. Ensure the tag's CI run has the required Full System Verification (all six
    gates), Schema drift, Migration phase and Migration rehearsal checks, and
    the pull request's GitGuardian result is green.
@@ -359,8 +365,24 @@ all ISS-118 criteria. `RELEASE_AUDIT_SKIP_DB_CHECK` exempts only the migration
 count, **never** legal readiness. Actual readiness replaces the preflight seed-
 existence placeholder. A second gate after migration/seed prevents deployment
 if the resulting legal state is blocked. Its markdown is included in the existing
-release evidence upload. Preflight dry-run explicitly skips reads and is not
-release clearance.
+release evidence upload. Preflight alone can record `legal-bootstrap-readiness`
+as WARN/SKIP for a proved pre-0007, entirely absent legal schema (readable direct
+DB, exact journal prefix/hash/timestamp/count, 0007 expand pending). This does not
+clear the post-migration gate or the standalone CLI/audit; it only permits backup
+and migration in their existing order. An absent journal is not proof. Preflight
+dry-run explicitly skips reads and is not release clearance.
+
+`--report` creates missing parent directories. All six public legal routes in
+both locales are unconditional smoke checks; no `LEGAL_ROUTES_ENABLED` variable
+is required. The former variable read returned HTTP 403, so its production value
+is unverified, not assumed false. No variable was changed.
+
+Archive recovery is in the owner editor: **Restore to draft**, then edit, explicitly
+review and publish. CAS/audit/versioning and immutable withdrawal boundaries
+prevent silent republishing; never delete history as a recovery procedure. On a
+DB/settings outage the layout retains an unavailable-identity block, including
+on cold starts, rather than hiding required MX disclosures. Generic legal outage
+diagnostics are coalesced per process until a successful read.
 
 This implementation does not set `RELEASE_GATE_ENABLED`, change secrets, dispatch
 a release or modify production DB data. Keep release enablement separate until

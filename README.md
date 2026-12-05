@@ -184,7 +184,9 @@ This seeder is production-safe and idempotent: it does not create accounts, seed
 commerce fixtures, overwrite owner edits or publish legal documents. Existing
 demo seeders remain development-only. Draft/demo/fallback pages display a
 prominent review warning. Live pages never expose an unpublished draft; they
-retain the previous published snapshot or show a marked code fallback.
+retain a verified published snapshot or show a marked code fallback. A published
+row without matching reviewed immutable history is never trusted: show a safe
+snapshot/draft with an integrity warning and block new live checkout/release.
 
 Legal identity is DB-backed, resolved server-side and passed to the footer as
 public strings. Brand config is a **demo-only fallback**, not the production
@@ -194,17 +196,23 @@ Code copy overrides live in `src/config/legal-overrides.ts`; UI labels remain in
 
 **Templates are not legal advice and require legal review.** Owners edit identity,
 choose base/Mexico and demo/live mode, preview drafts, explicitly publish reviewed
-immutable versions and inspect read-only history at `/{locale}/admin/settings/legal`.
+immutable versions, archive/restore to draft, and inspect read-only history at `/{locale}/admin/settings/legal`.
 `/{locale}/admin/compliance` shows the same checks as the direct-DB CLI. Other roles
 are rejected server-side. Writes are audited, concurrency-checked and invalidate
 `legal`; disabling Mexico retains its content. MX disclosures remain outside a
-replaceable footer.
+replaceable footer. Unknown settings/outages keep a visible unavailable-identity
+block with pending values, never silently treating Mexico as disabled. Archive
+boundaries are immutable; restoring a draft never revives withdrawn publication.
 
 Migration `0008_legal_owner_consent.sql` adds settings revision/CAS and nullable
 legacy order consent columns. Both checkout entry points require explicit terms
 and privacy acceptance; API fields `acceptTerms` / `acceptPrivacy` must be true
 (missing acceptance: 422). Server-resolved versions/time are stored on orders;
-replays cannot overwrite them. Demo IDs carry `demo:` and are not live consent.
+replays cannot overwrite them. Settled/pending replays use their original
+acceptance even if legal readiness later fails; only a new order (including a
+cancelled retry) resolves current readiness. Mandatory acceptance/input validation
+still runs first. Policy links are separate from checkbox labels.
+Demo IDs carry `demo:` and are not live consent.
 Contact/newsletter communications and their consent remain ISS-127.
 
 ```bash
@@ -214,9 +222,15 @@ npx tsx scripts/check-legal-compliance.ts --report reports/legal-compliance.md
 Configure an explicit direct URL (`DATABASE_URL_UNPOOLED` preferred). Live missing
 identity/drafts/unreviewed publications block; known demo warns. Unknown mode or
 unavailable settings/DB fail closed, not as demo. Release audit, preflight and the
-post-migration release step enforce this gate. No production setting is enabled
-by this implementation. See the [operator guide](docs/guides/LEGAL-COMPLIANCE.md)
-for initialization, review and first-release provisioning.
+post-migration release step enforce this gate. Only pre-backup preflight may
+record a deferral for an entirely absent legal schema when a verified applied
+journal proves 0007 expand pending. Backup still precedes migrations/seed; the
+strict post-migration gate decides before deploy. No manual provisioning bypass
+is prescribed. All six legal routes/both locales are unconditional smoke checks.
+No production setting is enabled by this implementation. Production acceptance
+of unreviewed **known-demo** orders is an open product/legal decision; existing
+nonblocking demo semantics have not silently changed. See the
+[operator guide](docs/guides/LEGAL-COMPLIANCE.md) for review and bootstrap rules.
 
 Details: [compliance domain](docs/domains/compliance.md),
 [foundation evidence](reports/ISS-125-VERIFICATION.md),

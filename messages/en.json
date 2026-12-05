@@ -135,7 +135,9 @@
     "acceptPrivacy": "I accept the Privacy Notice",
     "consentRequired": "Accept both the terms and privacy notice before checkout.",
     "legalUnavailable": "Reviewed legal documents are unavailable. Please contact the merchant before purchasing.",
-    "demoConsent": "Demo checkout: these documents are drafts. Acceptance is recorded as demo-only, not reviewed live consent."
+    "demoConsent": "Demo checkout: these documents are drafts. Acceptance is recorded as demo-only, not reviewed live consent.",
+    "readTerms": "Read Terms and Conditions",
+    "readPrivacy": "Read Privacy Notice"
   },
   "Admin": {
     "title": "Store Administration",
@@ -508,7 +510,11 @@
     "draftNotice": "DRAFT — REQUIRES LEGAL REVIEW",
     "draftExplanation": "This is an unreviewed template or demo preview, not a published legal policy. Do not rely on it as legal advice.",
     "statutoryIdentity": "Merchant identity — Mexico",
-    "identityPending": "Information pending"
+    "identityPending": "Information pending",
+    "integrityNotice": "LEGAL PUBLICATION REQUIRES ATTENTION",
+    "integrityExplanation": "The current record could not be verified against reviewed history. Only a verified earlier snapshot or a marked starter draft is shown. New checkout is blocked until the owner resolves this.",
+    "identityUnavailableTitle": "Merchant identity unavailable",
+    "identityUnavailable": "Legal settings cannot be verified right now. Required identity information is pending, not silently omitted. New checkout is unavailable; try again later."
   },
   "LegalAdmin": {
     "title": "Legal settings",
@@ -557,7 +563,7 @@
     "archiveHint": "Archiving withdraws this document. Live readiness/checkout may block and the public page will show a marked fallback. History is retained.",
     "confirmArchive": "I intend to withdraw this document.",
     "history": "Immutable version history",
-    "historyHint": "Published snapshots are read-only. There is no delete or overwrite action.",
+    "historyHint": "Publication snapshots and archive boundaries are immutable. Restoring or editing never removes this history.",
     "noHistory": "No published versions yet.",
     "ready": "All checks pass. This is readiness evidence, not a legal certification.",
     "blocked": "BLOCKED — resolve the failed checks before release.",
@@ -580,6 +586,8 @@
       "website": "Website",
       "consumerAuthority": "Consumer authority",
       "consumerAuthorityUrl": "Consumer authority URL"
-    }
+    },
+    "restore": "Restore to draft",
+    "restoreHint": "This document is archived. Restore a new draft to edit it, then explicitly review and publish. Restoring does not revive any withdrawn publication."
   }
 }

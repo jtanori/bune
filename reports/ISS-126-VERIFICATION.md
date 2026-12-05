@@ -5,12 +5,13 @@ Scope: [#53](https://github.com/jtanori/com/issues/53),
 Base: `88715db681a7bdf0469c1115915109240e2b4600` (ISS-125 / PR #68).
 Working branch: `arena/e20763fc-com`.
 
-**Status: Verified — implementation and required CI; owner review/merge pending.**
-[PR #72](https://github.com/jtanori/com/pull/72) remains open, and the issue remains
-**Verification**, not Done. The full local `npm run verify` command is **Failed**
-because Mailpit/MinIO are unavailable; its eight tests are the same **Blocked**
-infrastructure cases as baseline. Real service-backed CI passed separately, as
-recorded below. No issue closure or merge is claimed.
+**Historical implementation evidence — superseded for PR #72 review corrections.**
+The green checks below apply to the original implementation, **not** to the later
+request-changes findings. Current revision status, regressions and CI are recorded
+in [ISS-126 review verification](ISS-126-REVIEW-VERIFICATION.md). The original
+archive recovery, public rendering, bootstrap ordering and fixture-isolation
+claims were incomplete; the review revision addresses them without implying that
+old green CI proved those cases. PR #72 remains unmerged.
 
 No production database, release variable, secret or release dispatch was changed.
 The value of `RELEASE_GATE_ENABLED` was not verified; this record does not assert
@@ -219,14 +220,19 @@ internal checkout leaves all three NULL.
 
 The canonical migrated-table transaction verifies publication then attempts an
 UPDATE of `legal_document_versions`; PostgreSQL rejects it with `append-only`.
-Archive keeps the one snapshot; document audit sequence is
+In this historical run, archive kept the one publication; the revision adds an
+immutable archive boundary and audited restore. The original audit sequence was
 `legal.draft → legal.publish → legal.draft → legal.archive`, ordered by the
 monotonic document version, with hashes and without titles/bodies. Transaction
 rollback cleans the fixture without disabling triggers. Existing ISS-125
 UPDATE/DELETE/TRUNCATE guards remain covered by the full integration suite.
 
-Browser fixtures retain immutable history and restore only mutable content.
-A captured read-only projection between browser runs showed MX/en privacy at draft v15,
+Historical browser fixtures retained immutable history and restored mutable
+content; that approach was rejected in review and is no longer used. The revision
+uses a disposable migrated database plus isolated app/cache and verifies shared
+legal data/history/audit unchanged. The historical read-only projection below is
+retained as evidence of the problem, not an endorsed cleanup procedure:
+MX/en privacy at draft v15,
 three publications, latest published v13. Retained audit rows had hashes and no
 `title`, `body` or `sections` payload keys. These accumulated test versions are
 not production content. CLI/concurrency schemas copy columns/indexes but not
@@ -263,8 +269,11 @@ expand migration/insert-only seed and applied-count check, before deploy. The
 second report is included in the release artifact directory. Real-PG evidence
 also removes the additive revision column **only in the disposable schema** and
 proves the legal reader works with schema 0007 before migration 0008. An entirely
-uninitialized legal DB still blocks: it requires approved backed-up provisioning,
-not seed-existence clearance or a gate bypass. **The production sequence itself
+uninitialized legal DB blocked the original preflight. The former recommendation
+for out-of-band backed-up provisioning was incorrect and is withdrawn. The review
+revision instead proves the actual 0006 prefix, permits only a narrow pre-backup
+deferral with 0007 pending, and retains the strict post-migration gate. See the
+current operator guide and review evidence. **The production sequence itself
 has not been executed for ISS-126.**
 
 Negative/regression controls actually executed:

@@ -17,7 +17,7 @@ import {
   type PaymentProviderName,
   type PaymentSessionResult,
 } from "@/modules/payments/types";
-import { AddressSchema, type AddressInput } from "@/modules/orders/types";
+import { AddressSchema, CheckoutInputSchema, type AddressInput } from "@/modules/orders/types";
 import { routing } from "@/i18n/routing";
 import {
   CheckoutConsentSchema,
@@ -87,8 +87,6 @@ export async function createCheckoutSession(
   input: CheckoutSessionInput,
 ): Promise<CheckoutSessionResult> {
   requireCheckoutConsent(input);
-  // Uncached, authoritative DB read; client privacyVersion/termsVersion are ignored.
-  const consent = resolveCheckoutConsent(await readLegalBundle(input.locale));
   const cart = await cartService.getCart(input.cartId);
   if (!cart || cart.items.length === 0) {
     throw new Error("Cart is empty or not found.");
@@ -104,8 +102,9 @@ export async function createCheckoutSession(
   const shippingAddress: AddressInput = input.shippingAddress;
   const billingAddress: AddressInput = input.billingAddress ?? shippingAddress;
 
-  const checkoutInput = {
-    consent,
+  // Preserve all order-input validation even when a replay avoids order creation.
+  const checkoutInput = CheckoutInputSchema.parse({
+    idempotencyKey: baseKey,
     cartId: input.cartId,
     userId: input.userId,
     guestEmail: input.guestEmail,
@@ -117,9 +116,20 @@ export async function createCheckoutSession(
     // Clearing is deferred until a payment session exists (or the deterministic
     // unconfigured flow completes), keeping definitive failures retryable.
     clearCart: false,
-  };
+  });
+  if (!checkoutInput.userId && !checkoutInput.guestEmail) {
+    throw new Error("Checkout requires either an authenticated userId or a guestEmail.");
+  }
 
-  let order = await orderService.checkout({ ...checkoutInput, idempotencyKey: baseKey });
+  const createOrder = async (idempotencyKey: string) => {
+    // Only a new attempt needs current readiness and a new acceptance snapshot.
+    // Existing orders (including settled replays) keep their original consent;
+    // policy edits/outages cannot retroactively make a paid order un-replayable.
+    const consent = resolveCheckoutConsent(await readLegalBundle(input.locale));
+    return orderService.checkout({ ...checkoutInput, consent, idempotencyKey });
+  };
+  let order = await orderService.getLatestOrderByIdempotencyPrefix(baseKey);
+  if (!order) order = await createOrder(baseKey);
 
   for (let attempt = 0; planCheckoutReplay(order.status) === "retry_new_order"; attempt += 1) {
     if (attempt >= MAX_CHECKOUT_ATTEMPTS) {
@@ -133,10 +143,7 @@ export async function createCheckoutSession(
     }
 
     const cancelledOrderId = latest?.id ?? order.id;
-    order = await orderService.checkout({
-      ...checkoutInput,
-      idempotencyKey: nextOrderAttemptKey(baseKey, cancelledOrderId),
-    });
+    order = await createOrder(nextOrderAttemptKey(baseKey, cancelledOrderId));
   }
 
   const replayAction = planCheckoutReplay(order.status);

@@ -8,6 +8,7 @@ import {
   archiveLegalDocument,
   initializeLegal,
   publishLegalDocument,
+  restoreLegalDocument,
   saveLegalDraft,
   saveLegalIdentity,
   saveLegalJurisdiction,
@@ -99,6 +100,15 @@ export async function publishLegalDocumentAction(_previous: LegalActionState, fo
 export async function archiveLegalDocumentAction(_previous: LegalActionState, form: FormData) {
   return mutate((owner) =>
     archiveLegalDocument(owner, {
+      documentId: form.get("documentId"),
+      expectedVersion: Number(form.get("expectedVersion")),
+    }),
+  );
+}
+
+export async function restoreLegalDocumentAction(_previous: LegalActionState, form: FormData) {
+  return mutate((owner) =>
+    restoreLegalDocument(owner, {
       documentId: form.get("documentId"),
       expectedVersion: Number(form.get("expectedVersion")),
     }),

@@ -1,6 +1,6 @@
 # EPIC-012 — Legal, Compliance & Communications
 
-- **Status**: In Progress — ISS-123 verification, ISS-124 merged, ISS-125 merged; ISS-126 verification; ISS-127 ready
+- **Status**: In Progress — ISS-123 verification, ISS-124 merged, ISS-125 merged; ISS-126 review revisions; ISS-127 ready
 - **Baseline**: `main` @ `db54079`
 - **ADR**: [ADR-032](../../adr/ADR-032-legal-data-model-owner-governance.md) (Proposed)
 - **Goal**: ship a production-safe legal/compliance layer, owner governance, and the
@@ -29,7 +29,7 @@ but never persisted.
 | ISS-123 | Neon/Vercel DB and migration safety | P0 | — | [#50](https://github.com/jtanori/com/issues/50) | Merged #63; real Neon smoke pending |
 | ISS-124 | Owner governance and bootstrap | P0 | ISS-123 | [#51](https://github.com/jtanori/com/issues/51) | Merged #64; follow-ups #66/#67 merged |
 | ISS-125 | Legal model, base pack, public rendering | P0 | ISS-124 | [#52](https://github.com/jtanori/com/issues/52) | Merged [PR #68](https://github.com/jtanori/com/pull/68) as `88715db`; premerge CI green; [evidence](../../../reports/ISS-125-VERIFICATION.md) |
-| ISS-126 | Owner legal editor, Mexico pack, consent and gate | P1 | ISS-125, ISS-118 | [#53](https://github.com/jtanori/com/issues/53) | Verification; owner/MX/consent/gate implemented; [evidence](../../../reports/ISS-126-VERIFICATION.md); [PR #72](https://github.com/jtanori/com/pull/72) CI green; owner review/merge pending |
+| ISS-126 | Owner legal editor, Mexico pack, consent and gate | P1 | ISS-125, ISS-118 | [#53](https://github.com/jtanori/com/issues/53) | Verification; [PR #72](https://github.com/jtanori/com/pull/72) review fixes locally verified; [review evidence](../../../reports/ISS-126-REVIEW-VERIFICATION.md); new revision CI/owner re-review pending |
 | ISS-127 | Production email, newsletter, contact inbox and consent audit | P1 | ISS-125, ISS-126 | [#54](https://github.com/jtanori/com/issues/54) | Ready; not implemented |
 
 Specs are the source of truth:

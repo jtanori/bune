@@ -12,6 +12,8 @@ export interface LegalLabels {
   version: string;
   draftNotice: string;
   draftExplanation: string;
+  integrityNotice?: string;
+  integrityExplanation?: string;
 }
 
 /** Plain React text rendering escapes all DB content; no HTML/MDX evaluation. */
@@ -58,8 +60,16 @@ export function LegalDocumentView({
           data-testid="legal-draft-banner"
           className="mx-auto mt-8 max-w-5xl rounded-lg border-2 border-amber-600 bg-amber-50 p-5 text-amber-950"
         >
-          <p className="font-bold">{labels.draftNotice}</p>
-          <p className="mt-1 text-sm">{labels.draftExplanation}</p>
+          <p className="font-bold">
+            {original.publicationMismatch
+              ? (labels.integrityNotice ?? labels.draftNotice)
+              : labels.draftNotice}
+          </p>
+          <p className="mt-1 text-sm">
+            {original.publicationMismatch
+              ? (labels.integrityExplanation ?? labels.draftExplanation)
+              : labels.draftExplanation}
+          </p>
         </aside>
       )}
       {screen ? (

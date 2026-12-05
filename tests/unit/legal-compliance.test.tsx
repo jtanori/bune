@@ -245,8 +245,8 @@ describe("ISS-126 consent, mode and publication rules", () => {
       buildLegalBundle({
         ...input,
         publishedVersions: [{ ...snapshot, title: "different content" }],
-      }).documents.privacy.publishedSnapshot,
-    ).toBe(false);
+      }).documents.privacy.publicationMismatch,
+    ).toBe(true);
   });
 });
 
@@ -283,7 +283,10 @@ describe("ISS-126 dashboard / CLI parity and integration wiring", () => {
       'run_checker "Legal compliance" "check-legal-compliance.ts"',
     );
     const preflight = fs.readFileSync("scripts/deploy/preflight.ts", "utf8");
-    expect(preflight).toContain("await checkLegalCompliance(env)");
+    expect(preflight).toContain("await checkPreflightLegal(root, env, plan)");
+    expect(fs.readFileSync("scripts/deploy/legal-preflight.ts", "utf8")).toContain(
+      "return checkLegalCompliance(env)",
+    );
     expect(preflight).not.toContain("legal seed/checker configured");
     const workflow = fs.readFileSync(".github/workflows/release.yml", "utf8");
     expect(workflow.indexOf("check-legal-compliance.ts --report")).toBeLessThan(

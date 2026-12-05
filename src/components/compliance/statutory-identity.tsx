@@ -6,10 +6,12 @@ export function StatutoryIdentity({
   identity,
   label,
   pending,
+  unavailableNotice,
 }: {
   identity: LegalIdentity;
   label: string;
   pending: string;
+  unavailableNotice?: string;
 }) {
   const value = (text: string) => text || pending;
   const url = (text: string) =>
@@ -28,6 +30,11 @@ export function StatutoryIdentity({
     >
       <div className="mx-auto max-w-7xl space-y-1">
         <h2 className="mb-2 font-semibold">{label}</h2>
+        {unavailableNotice && (
+          <p role="status" data-testid="legal-identity-unavailable">
+            {unavailableNotice}
+          </p>
+        )}
         <p>
           {value(identity.legalName)} · {value(identity.tradeName)} · RFC: {value(identity.taxId)}
         </p>

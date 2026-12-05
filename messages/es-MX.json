@@ -135,7 +135,9 @@
     "acceptPrivacy": "Acepto el Aviso de Privacidad",
     "consentRequired": "Acepta los términos y el aviso de privacidad antes de comprar.",
     "legalUnavailable": "Los documentos legales revisados no están disponibles. Contacta al comercio antes de comprar.",
-    "demoConsent": "Checkout de demostración: los documentos son borradores. La aceptación se registra solo como demo, no como consentimiento de una política live revisada."
+    "demoConsent": "Checkout de demostración: los documentos son borradores. La aceptación se registra solo como demo, no como consentimiento de una política live revisada.",
+    "readTerms": "Leer Términos y Condiciones",
+    "readPrivacy": "Leer Aviso de Privacidad"
   },
   "Admin": {
     "title": "Administración de la Tienda",
@@ -508,7 +510,11 @@
     "draftNotice": "BORRADOR — REQUIERE REVISIÓN LEGAL",
     "draftExplanation": "Esta es una plantilla sin revisar o una vista de demostración, no una política legal publicada. No constituye asesoría legal.",
     "statutoryIdentity": "Identidad del proveedor — México",
-    "identityPending": "Información pendiente"
+    "identityPending": "Información pendiente",
+    "integrityNotice": "LA PUBLICACIÓN LEGAL REQUIERE ATENCIÓN",
+    "integrityExplanation": "El registro actual no coincide con el historial revisado. Solo se muestra una versión anterior verificada o un borrador marcado. Se bloquean nuevas compras hasta que el propietario lo resuelva.",
+    "identityUnavailableTitle": "Identidad del comercio no disponible",
+    "identityUnavailable": "No se puede verificar la configuración legal. La información de identidad requerida está pendiente, no se omite silenciosamente. No se admiten nuevas compras; intenta más tarde."
   },
   "LegalAdmin": {
     "title": "Configuración legal",
@@ -557,7 +563,7 @@
     "archiveHint": "Archivar retira este documento. La preparación y el checkout live pueden bloquearse y la página pública mostrará un borrador de respaldo. Se conserva el historial.",
     "confirmArchive": "Confirmo que quiero retirar este documento.",
     "history": "Historial inmutable de versiones",
-    "historyHint": "Las versiones publicadas son de solo lectura. No existe acción para borrarlas ni sobrescribirlas.",
+    "historyHint": "Las publicaciones y los registros de retiro son inmutables. Restaurar o editar no elimina este historial.",
     "noHistory": "Aún no hay versiones publicadas.",
     "ready": "Todas las verificaciones pasan. Es evidencia de preparación, no certificación legal.",
     "blocked": "BLOQUEADO — resuelve las verificaciones fallidas antes de lanzar.",
@@ -580,6 +586,8 @@
       "website": "Sitio web",
       "consumerAuthority": "Autoridad de consumo",
       "consumerAuthorityUrl": "URL de la autoridad de consumo"
-    }
+    },
+    "restore": "Restaurar como borrador",
+    "restoreHint": "Este documento está archivado. Restaura un borrador para editarlo; después revisa y publica explícitamente. Restaurar no reactiva publicaciones retiradas."
   }
 }

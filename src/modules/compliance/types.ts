@@ -74,6 +74,8 @@ export interface LegalDocument extends LegalContent {
   source: "database" | "fallback";
   /** True only when a matching immutable reviewed publication exists. */
   publishedSnapshot: boolean;
+  /** Published row disagrees with immutable proof; warn publicly and block readiness. */
+  publicationMismatch: boolean;
 }
 
 export interface LegalPack {

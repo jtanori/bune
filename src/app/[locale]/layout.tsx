@@ -14,6 +14,7 @@ import { CookieConsentProvider } from "@/providers/cookie-consent-provider";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { StatutoryIdentity } from "@/components/compliance/statutory-identity";
+import { statutoryIdentityState } from "@/modules/compliance/identity";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { CookieBanner } from "@/components/consent/cookie-banner";
 import { CookiePreferencesModal } from "@/components/consent/preferences-modal";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
   const user = await getCurrentUser();
   const legalIdentity = await getLegalIdentity(locale);
   const legalBundle = await getLegalBundle(locale);
+  const statutory = statutoryIdentityState(legalBundle);
   const tLegal = await getTranslations({ locale, namespace: "Legal" });
 
   const HeaderFallback = (_props: NavbarSlotProps) => <Header user={user} />;
@@ -77,7 +79,12 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                   legalIdentity,
                 }}
               />
-              {legalBundle.jurisdictionPacks.includes("mx") && <StatutoryIdentity identity={legalIdentity} label={tLegal("statutoryIdentity")} pending={tLegal("identityPending")} />}
+              {statutory.visible && <StatutoryIdentity
+                identity={statutory.unavailable ? statutory.identity : legalIdentity}
+                label={statutory.unavailable ? tLegal("identityUnavailableTitle") : tLegal("statutoryIdentity")}
+                pending={tLegal("identityPending")}
+                unavailableNotice={statutory.unavailable ? tLegal("identityUnavailable") : undefined}
+              />}
               <CartDrawer />
               <CookieBanner />
               <CookiePreferencesModal />

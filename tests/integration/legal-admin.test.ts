@@ -15,6 +15,7 @@ import {
   initializeLegal,
   publishLegalDocument,
   readLegalEditor,
+  restoreLegalDocument,
   saveLegalDraft,
   saveLegalIdentity,
   saveLegalJurisdiction,
@@ -93,6 +94,7 @@ describe("ISS-126 real session owner-only access matrix", () => {
         saveLegalDraft,
         publishLegalDocument,
         archiveLegalDocument,
+        restoreLegalDocument,
       ]) {
         await expect(mutate(actor, { role: "owner", actorUserId: owner().id })).rejects.toThrow(
           "legal:manage",
@@ -230,6 +232,31 @@ describe("ISS-126 real PostgreSQL editing / audit / history", () => {
       ).toHaveLength(10);
     }));
 
+  it("restores a pre-revision archive without reviving withdrawn history or altering immutable snapshots", async () =>
+    rollbackTest(async (tx) => {
+      const { document } = await fixture(tx);
+      // Simulate the former archive implementation: version bumped, no marker.
+      const [archived] = await tx
+        .update(legalDocuments)
+        .set({ status: "archived", version: document.version + 1 })
+        .where(eq(legalDocuments.id, document.id))
+        .returning();
+      const restored = await restoreLegalDocument(
+        owner(),
+        { documentId: archived!.id, expectedVersion: archived!.version },
+        tx,
+      );
+      expect(restored.status).toBe("draft");
+      const history = (await readLegalEditor(owner(), restored.id, tx)).history;
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({ status: "archived", version: archived!.version });
+      await expect(
+        tx.transaction((nested) =>
+          nested.delete(legalDocumentVersions).where(eq(legalDocumentVersions.id, history[0]!.id)),
+        ),
+      ).rejects.toThrow("append-only");
+    }));
+
   it("requires review, publishes an immutable snapshot, retains it during edits and archives without erasing history", async () =>
     rollbackTest(async (tx) => {
       const { settings, document } = await fixture(tx);
@@ -327,13 +354,59 @@ describe("ISS-126 real PostgreSQL editing / audit / history", () => {
           tx,
         ),
       ).rejects.toMatchObject({ code: "conflict" });
-      await archiveLegalDocument(
+      const archived = await archiveLegalDocument(
         owner(),
         { documentId: draft.id, expectedVersion: edited.version },
         tx,
       );
       expect((await readLegalBundle("en", tx)).documents.privacy.source).toBe("fallback");
-      expect((await readLegalEditor(owner(), draft.id, tx)).history).toHaveLength(1);
+      const archivedHistory = (await readLegalEditor(owner(), draft.id, tx)).history;
+      expect(archivedHistory).toHaveLength(2);
+      expect(archivedHistory.map((entry) => entry.status)).toEqual(["archived", "published"]);
+      await expect(
+        saveLegalDraft(
+          owner(),
+          {
+            documentId: draft.id,
+            expectedVersion: archived.version,
+            content: legalContentFixture(),
+          },
+          tx,
+        ),
+      ).rejects.toMatchObject({ code: "invalid" });
+      const restored = await restoreLegalDocument(
+        owner(),
+        { documentId: draft.id, expectedVersion: archived.version },
+        tx,
+      );
+      expect(restored).toMatchObject({
+        status: "draft",
+        version: archived.version + 1,
+        lastReviewedAt: null,
+        reviewedBy: null,
+      });
+      expect((await readLegalBundle("en", tx)).documents.privacy.source).toBe("fallback");
+      await expect(
+        restoreLegalDocument(
+          owner(),
+          { documentId: draft.id, expectedVersion: archived.version },
+          tx,
+        ),
+      ).rejects.toMatchObject({ code: "conflict" });
+      await expect(
+        publishLegalDocument(
+          owner(),
+          { documentId: draft.id, expectedVersion: restored.version, reviewed: false },
+          tx,
+        ),
+      ).rejects.toThrow();
+      await publishLegalDocument(
+        owner(),
+        { documentId: draft.id, expectedVersion: restored.version, reviewed: true },
+        tx,
+      );
+      expect((await readLegalBundle("en", tx)).documents.privacy.title).toBe(edited.title);
+      expect((await readLegalEditor(owner(), draft.id, tx)).history).toHaveLength(3);
       const audit = await tx
         .select()
         .from(adminAuditLog)
@@ -346,6 +419,8 @@ describe("ISS-126 real PostgreSQL editing / audit / history", () => {
         "legal.publish",
         "legal.draft",
         "legal.archive",
+        "legal.restore",
+        "legal.publish",
       ]);
       const serialized = JSON.stringify(audit);
       expect(serialized).not.toContain("First reviewed publication");

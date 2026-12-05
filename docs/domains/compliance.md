@@ -20,8 +20,8 @@ and additive `0008_legal_owner_consent.sql`.
 |---|---|
 | `legal_settings` | PK + `CHECK (id = 1)` singleton; DB-backed `demo`/`live`, JSON pack array, public identity and attribution. Positive integer `revision` is the compare-and-swap token for both identity and jurisdiction writes. |
 | `legal_documents` | Unique key/pack/locale, positive version, draft/published/archived state, bounded structured text, requirements and review/update attribution. Every owner transition increments version. |
-| `legal_document_versions` | Unique document/version; immutable publication content + review attribution. DB triggers reject UPDATE, DELETE and TRUNCATE; parent FK is RESTRICT. Snapshot actor UUIDs are immutable identifiers without user-delete cascades. |
-| `admin_audit_log` | Transactional identity before/after, pack/mode changes, initialization, draft/publish/archive. Document audit includes content hash and lifecycle metadata, never policy titles/bodies or customer data. |
+| `legal_document_versions` | Unique document/version; immutable publication content + review attribution and archive withdrawal boundaries. DB triggers reject UPDATE, DELETE and TRUNCATE; parent FK is RESTRICT. Snapshot actor UUIDs are immutable identifiers without user-delete cascades. |
+| `admin_audit_log` | Transactional identity before/after, pack/mode changes, initialization, draft/publish/archive/restore. Document audit includes content hash and lifecycle metadata, never policy titles/bodies or customer data. |
 | `orders` | Nullable `privacy_version`, `terms_version`, `consent_accepted_at`; NULL preserves legacy/internal semantics. Public checkout writes server-derived acceptance atomically with order/reservations/addresses; replay never changes it. |
 
 The service locks settings, then the document when relevant, in one transaction.
@@ -52,9 +52,12 @@ field/check IDs. A stale editor must reload/reconcile, not silently overwrite.
   the same evaluator to reject unresolved tokens, missing/invalid identity,
   placeholder copy and starter review banners, even in demo. It increments
   version and creates the immutable reviewed snapshot in the same transaction.
-- Archive increments version and withdraws the current document without deleting
-  any content/history. A new draft and reviewed publication are required to
-  restore it. History is owner-only/read-only.
+- Archive increments version and appends an immutable withdrawal boundary using
+  the existing history status. Explicit `restoreLegalDocument` / **Restore to
+  draft** requires archived state plus CAS, increments version, clears review and
+  audits `legal.restore`. It never reactivates publications at/before that
+  boundary; only a new reviewed publication does. A pre-revision archive gets
+  its boundary transactionally on restore. History remains owner-only/read-only.
 
 ## Registry, packs and identity
 
@@ -85,19 +88,27 @@ it cannot overwrite DB rows or self-publish.
 ## Public read/render path
 
 1. `readLegalBundle(locale)` uses a consistent, repeatable-read transaction for
-   settings, locale/pack documents and latest published history. Public/checker
+   settings, locale/pack documents and latest published/archive history. The history
+   query still runs with zero documents so missing tables cannot masquerade as
+   known-demo readiness. Public/checker
    settings reads deliberately omit the new revision column: preflight can read
    legal data on schema 0007 **before** migration 0008 is applied.
-2. Demo can display DB drafts or publications with a conspicuous banner. Live
-   uses a published row or its latest published immutable snapshot while a new
-   draft is edited. Archived/missing/invalid/unpublished-without-history rows
-   render marked code defaults. Matching reviewed history is checked by readiness.
+2. Demo can display DB drafts/publications with a conspicuous banner. Live uses
+   a row only with matching immutable reviewed history (content/version/reviewer/
+   date), or a verified publication after the latest archive boundary while a
+   draft is edited. A mismatched published row selects safe immutable history or
+   a marked code draft, displays an integrity warning, and blocks readiness/new
+   checkout even when the safe older snapshot is shown. Archived/missing/invalid/
+   unpublished-without-history rows render marked code defaults.
 3. Server-only `config/legal.ts` memoizes by locale and tag `legal`, TTL 60 seconds.
    Owner saves invalidate the tag. Readiness and checkout bypass this cache.
 4. The locale layout passes public `LegalIdentity` strings to the footer/slot.
    When MX is active it renders the statutory legal/trade name, RFC, address,
    phone, email, website and authority block **outside** the replaceable footer.
-   URLs are protocol-checked; text/identity interpolation is never raw HTML.
+   Unknown settings/DB failure, including cold starts, always retain a visible
+   unavailable-identity block with pending fields: an unknown pack is never
+   silently interpreted as MX disabled. No competing environment identity/pack
+   authority is introduced. URLs are protocol-checked; text is never raw HTML.
 5. `LegalDocumentPage` → `LegalDocumentView` → `LegalPageLayout` safely renders
    sections, the selected version and its actual date. Privacy/Terms screen
    overrides receive rendered children; the draft banner is outside overrides.
@@ -107,7 +118,8 @@ Simplified privacy is registry/editor data, not a seventh route. Cookie
 preferences retain the existing banner and preference control.
 
 An empty/unavailable DB never breaks public builds: defaults remain marked draft
-and only a generic diagnostic is logged. **Unknown mode is not demo clearance**:
+and one generic diagnostic per continuous outage/process is logged (reset after
+a successful complete read), not one warning per request. **Unknown mode is not demo clearance**:
 `databaseAvailable`, `settingsAvailable` and an explicit known-mode check fail
 readiness/checkout closed. A null/unknown runtime value is not coerced to demo.
 Known demo settings with missing documents produce warnings.
@@ -122,13 +134,16 @@ this contract with their own server-side acceptance checks.
 Web `checkoutAction` validates both checkbox values before cart work; API checkout
 requires literal `acceptTerms: true` and `acceptPrivacy: true`, returning 422 for
 missing/false/string values. Both call `createCheckoutSession`, which validates
-again, reads an uncached legal bundle and resolves acceptance. Live requires
+again, validates the order input, and checks idempotent orders first. Only new
+orders read an uncached legal bundle and resolve fresh acceptance. Live requires
 ready reviewed policies with matching immutable snapshots. Unknown/unavailable
 state returns `legal_unavailable` (API 503); web renders localized errors.
 
 `orderService.checkout` persists consent in the order transaction. Existing
-orders on idempotent replay retain the original values, even if a newer policy
-exists. Product/booking variants share the same path. Known demo checkout remains
+orders on idempotent replay retain the original values. Settled replay returns
+`already_settled` even after legal becomes unready; a pending replay reuses its
+original snapshot/session. A cancelled retry/changed cart requiring a new order
+must pass current readiness. Product/booking variants share the same path. Known demo checkout remains
 usable but prefixes IDs with `demo:` so later switching to live cannot make those
 orders look like reviewed live acceptance. This is not newsletter/marketing consent.
 
@@ -145,12 +160,22 @@ consistent read to dashboard and CLI.
   never guess demo from environment or a seed script's presence.
 
 `check-legal-compliance.ts --report <path>` uses an explicitly configured direct
-URL and read-only connection; reports contain check/field IDs, not secret or
+URL and read-only connection; `--report` creates parent directories and contains
+check/field IDs, not secret or
 content values. `release-audit.sh` adds the section without altering ISS-118's
-other rules. Preflight runs actual readiness; the release workflow rechecks
-post-migration/seed, before deployment. A dry-run is explicitly not clearance.
-An uninitialized first-deploy DB requires approved provisioning/seeding, not a
-gate bypass. No production settings/secrets are configured by this code.
+other rules. Preflight alone may defer an entirely absent legal schema if a
+readable direct-DB journal exactly matches the committed applied prefix and
+proves 0007 expand pending. All outages, ambiguous/missing journals, partial or
+already-migrated broken schema and live failures still BLOCK. Workflow backup
+still precedes migration/seed; the strict post-migration gate decides before
+deploy. Standalone checker/audit never defer. All six public legal routes in both
+locales are mandatory smoke (no `LEGAL_ROUTES_ENABLED` opt-in). A dry-run is not
+clearance; no out-of-band manual migration/provisioning is prescribed.
+
+Known-demo remains nonblocking under any runtime. **Production acceptance of
+unreviewed demo orders is an open owner/product/legal decision**, not implicitly
+approved by a passing gate or initial demo seed. No production settings/secrets
+are configured by this code.
 
 ## Verification and safe fixtures
 
@@ -167,8 +192,11 @@ Tests use real PostgreSQL/session rows. Framework request/cache/i18n stubs are
 limited to directly invoking server actions; the domain/DB/auth/provider absence
 paths are real. Immutable-history fixtures roll back, never disable triggers.
 CLI/concurrency tests create uniquely named, local-only schemas; they never clear
-public tables. Browser tests use retained immutable MX history and restore mutable
-fixture content with monotonically increasing versions.
+public tables. `legal-bootstrap.test.ts` uses actual migrations/journal/triggers
+in a test-owned local database. Owner browser tests use a separate migrated DB,
+app and cache, assert shared settings/documents/history/audit unchanged, then
+drop only the guarded fixture DB. Repeated browser runs do not accumulate shared
+immutable history. These fixtures require local `CREATEDB`, never remote URLs.
 
 Evidence: [ISS-125](../../reports/ISS-125-VERIFICATION.md),
 [ISS-126](../../reports/ISS-126-VERIFICATION.md).

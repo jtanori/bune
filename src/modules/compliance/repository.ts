@@ -6,6 +6,9 @@ import { buildLegalBundle } from "./bundle";
 import { evaluateComplianceReport } from "./report";
 import { LEGAL_LOCALES, legalLocale, type LegalBundle } from "./types";
 
+// One generic diagnostic per continuous outage in each server process.
+let outageReported = false;
+
 const demoIdentity = {
   legalName: storeConfig.brand.name,
   tradeName: storeConfig.brand.name,
@@ -43,27 +46,32 @@ export async function readLegalBundle(
               inArray(legalDocuments.pack, ["base", ...(settings?.jurisdictionPacks ?? [])]),
             ),
           );
-        const versions = rows.length
-          ? await tx
-              .selectDistinctOn([legalDocumentVersions.documentId])
-              .from(legalDocumentVersions)
-              .where(
-                and(
-                  inArray(
-                    legalDocumentVersions.documentId,
-                    rows.map((row) => row.id),
-                  ),
-                  eq(legalDocumentVersions.status, "published"),
-                ),
-              )
-              .orderBy(legalDocumentVersions.documentId, desc(legalDocumentVersions.version))
-          : [];
+        // Query history even when documents are empty: a missing history table
+        // is schema unavailability, never known-demo readiness. inArray(column, [])
+        // compiles to FALSE, but PostgreSQL still verifies the table/columns.
+        const versions = await tx
+          .selectDistinctOn([legalDocumentVersions.documentId, legalDocumentVersions.status])
+          .from(legalDocumentVersions)
+          .where(
+            and(
+              inArray(
+                legalDocumentVersions.documentId,
+                rows.map((row) => row.id),
+              ),
+              inArray(legalDocumentVersions.status, ["published", "archived"]),
+            ),
+          )
+          .orderBy(
+            legalDocumentVersions.documentId,
+            legalDocumentVersions.status,
+            desc(legalDocumentVersions.version),
+          );
         return { settings, rows, versions };
       },
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );
 
-    return buildLegalBundle({
+    const bundle = buildLegalBundle({
       locale: resolvedLocale,
       settings: data.settings,
       documents: data.rows,
@@ -71,10 +79,15 @@ export async function readLegalBundle(
       fallbackIdentity: demoIdentity,
       databaseAvailable: true,
     });
+    outageReported = false;
+    return bundle;
   } catch {
     // A deployment may render before migrations/seeding, or during an outage.
     // No error details/URLs/document content are logged or exposed to clients.
-    console.warn("[legal] Database content unavailable; rendering draft defaults");
+    if (!outageReported) {
+      outageReported = true;
+      console.warn("[legal] Database content unavailable; rendering draft defaults");
+    }
     return buildLegalBundle({
       locale: resolvedLocale,
       fallbackIdentity: demoIdentity,

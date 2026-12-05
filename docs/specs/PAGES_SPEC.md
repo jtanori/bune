@@ -125,8 +125,12 @@ server-resolved legal identity. The simplified privacy notice is registry data
 for current/future collection points, not an additional route.
 
 Draft/demo/fallback content displays `data-testid="legal-draft-banner"` outside
-replaceable screen content. Live mode uses a published database row or the last
-published snapshot while a new draft is edited. Without publication, it renders
+replaceable screen content. Live mode requires a matching immutable reviewed
+publication (content/version/reviewer/date), or uses verified history while a new
+draft is edited. A mismatched published row never exposes unreviewed copy: it
+shows safe history/draft with an integrity warning and blocks readiness. Archive
+boundaries prevent restore-to-draft from reviving withdrawn publications.
+Without publication, it renders
 code defaults **as drafts**, not as a live policy. The layout uses the selected
 version's date and pack/key/locale/version ID. Unknown/missing interpolation
 values become localized pending-information markers, never raw tokens. All DB
@@ -135,7 +139,7 @@ content is escaped plain text; no raw HTML/MDX rendering.
 `PrivacyScreen`/`TermsScreen` overrides receive safe document markup as `children`.
 They must preserve the legal content/version information; the mandatory banner
 remains outside the override. See `docs/domains/compliance.md` for caching,
-identity resolution, seeding and the pending owner editor/consent scope.
+identity resolution, seeding and the owner editor/consent scope.
 
 ---
 
@@ -296,20 +300,27 @@ actions.
 
 - `/{locale}/admin/settings/legal`: owner-only Identity/Jurisdiction/Documents/
   Readiness tabs, structured draft editing, unsaved safe preview, explicit saved-
-  version review/publication, archive, read-only history and conflict errors.
+  version review/publication, archive, explicit **Restore to draft**, immutable
+  publication/withdrawal history and conflict errors. Restore is audited/CAS-guarded,
+  increments version and requires a new reviewed publication.
 - `/{locale}/admin/compliance`: owner-only read-only both-locale checks with
   field/document edit links. Each page checks the current session capability
   before legal reads; admin/customer/collaborator cannot open either route.
 - MX activation renders the statutory merchant identity outside the Footer slot
   and uses Spanish-primary bilingual drafts; disabling restores base selection.
+  Unknown settings/outages retain an explicit unavailable-identity region with
+  pending fields, including on cold starts; unknown is never treated as MX off.
 - Checkout uses `components/consent/legal-consent.tsx`: two unchecked required
-  controls linking locale-specific terms/privacy. Native validation is only a
+  controls with separate labels and locale-specific policy links connected by
+  `aria-describedby`; opening a link must not toggle consent. Native validation is only a
   convenience: web action/shared service/API enforce both acceptances on server.
   Web errors return `?consent=consent_required|legal_unavailable` with localized
   text. API missing/false acceptance is 422; unknown/unready live state is 503.
 - Server derives active document IDs/time; client versions are ignored. Known
   demo explicitly labels acceptance as demo-only. Product and booking checkout
-  persist the same three order consent columns; idempotent replay retains them.
+  persist the same three order consent columns. Settled/pending replay retains
+  them even if today's legal state is unready; only new orders resolve current
+  readiness/versions. Acceptance and order-input validation still apply first.
 - Custom checkout screens must retain these controls and call the shared server
   path. A theme cannot bypass server validation. Consent does not enable marketing.
 

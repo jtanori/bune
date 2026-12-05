@@ -183,7 +183,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           </div>
         </div>
 
-        <LegalConsent locale={locale} termsLabel={t("acceptTerms")} privacyLabel={t("acceptPrivacy")} demoNotice={legal.mode === "demo" ? t("demoConsent") : undefined} />
+        <LegalConsent locale={locale} termsLabel={t("acceptTerms")} privacyLabel={t("acceptPrivacy")} termsLinkLabel={t("readTerms")} privacyLinkLabel={t("readPrivacy")} demoNotice={legal.mode === "demo" ? t("demoConsent") : undefined} />
 
         <div className="pt-6 border-t border-slate-200 flex items-center justify-between">
           <div>

@@ -1,7 +1,7 @@
 # ISS-126: Owner legal dashboard, Mexico pack, consent capture, and compliance release gate
 
 - **Issue**: ISS-126
-- **Status**: Verification (implemented; local and CI evidence attached; owner review/merge pending)
+- **Status**: Verification (PR #72 review fixes locally verified; new revision CI and owner re-review pending)
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `compliance`, `admin`, `security`, `release`
 - **Subsystem**: `src/app/[locale]/admin/settings/legal/*`,
@@ -307,3 +307,67 @@ any dev server if another agent is running.
 - [x] ADR-030 Doc-Touch Matrix files updated
 - [x] `bash scripts/verify.sh` green (or CI green with documented exception)
 - [x] Status moved to Verification, not Done, until evidence is attached
+
+
+## PR #72 review revision plan
+
+Review baseline: `0d220f8`, with prior full CI green. Re-ran setup/doctor/verify:
+setup and doctor remain blocked by local infrastructure; typecheck/lint and 371
+unit tests pass, integration 150 pass / the same eight Mailpit/MinIO failures.
+No production access or release-setting change is authorized by this revision.
+
+1. Defer only the **provably not-yet-migrated, entirely absent legal schema** in
+   preflight. Confirm the applied journal prefix and pending 0007 expand migration
+   on a reachable DB; retain BLOCK for outage, partial schema, missing settings
+   after 0007 or unready live data. Backup stays before migration/seed; the
+   post-migration legal check is mandatory before deploy. Rehearse actual 0006 →
+   0007/0008 on a disposable database, including fail-closed negative paths.
+2. Expose explicit audited/CAS archived → draft recovery. Draft recovery must not
+   revive a withdrawn publication: record immutable archive boundaries in the
+   existing version table and require a new reviewed publication afterward.
+3. Live rendering must prefer verified immutable history over a tampered or
+   unproven published row, display an integrity warning, and block readiness.
+4. Keep acceptance validation first, but resolve fresh legal versions only for
+   new orders. Existing settled/pending replays retain their original consent;
+   cancelled retries that create a new order still require current readiness.
+5. Keep a visible unavailable-identity block on unknown settings/DB failure,
+   including cold starts, without inventing MX identity or duplicate environment
+   authority. Coalesce outage diagnostics per process until a successful read.
+6. Make legal smoke routes unconditional, create standalone report directories,
+   separate checkbox labels from policy links, and isolate owner E2E in its own
+   migrated database/app instance. No shared legal-history accumulation.
+7. Document the existing known-demo policy explicitly; do not silently change
+   approved demo semantics based on deployment environment. Commercial go-live
+   still requires the owner's live-mode/legal review decision.
+8. Capture focused/negative/browser evidence, rerun universal verification and
+   required CI/GitGuardian on this same PR. Keep it unmerged for owner review.
+
+`LEGAL_ROUTES_ENABLED` read returned HTTP 403; its value is **unverified**. No
+variable was changed. The unconditional smoke fix removes reliance on that flag.
+
+
+## PR #72 review revision verification
+
+Current evidence: [review verification](../../../reports/ISS-126-REVIEW-VERIFICATION.md)
+and [durable command capture](../../../reports/ISS-126-REVIEW-LOCAL-EVIDENCE.md).
+The original green implementation CI is historical, not proof of these fixes.
+
+- [x] Real 0006 journal/schema fixture permits only proven pre-0007 deferral;
+  post-migration missing settings/live drafts still block. Outage, partial/broken
+  schema and missing/mismatched journal/count negative cases remain blocked.
+- [x] Audited/CAS archive restore, immutable withdrawal boundary and explicit
+  reviewed republication; real-session, concurrent-write and browser evidence.
+- [x] Public snapshot-integrity warning/safe fallback, settled checkout replay,
+  fail-visible cold-start identity, mandatory legal smoke, nested report output,
+  isolated E2E, keyboard-safe consent links and coalesced outage diagnostics.
+- [x] Four deliberate regressions reproduced failures, then restored **102**
+  focused tests passed. Full verify: typecheck/lint/**380 unit pass**;
+  **157 integration pass / eight unchanged Mailpit/MinIO failures**. Separate
+  build pass; full browser **34 pass / one theme skip**, separate theme **one
+  pass**; repeated owner/consent **10 pass**. No migration drift.
+- [ ] New revision Gates 1–6/6b, migration checks and GitGuardian attached.
+- [ ] Owner re-review/merge authorization. Production demo-consent policy remains
+  an explicit product/legal decision, not silently changed or approved here.
+
+Production journal/flags are unverified. No production database, release settings,
+secrets, deployment, merge or #54 changes were made.

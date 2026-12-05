@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
 import { checkEnvContract, type EnvMap } from "../check-env-contract";
-import { checkLegalCompliance } from "../check-legal-compliance";
+import { checkPreflightLegal } from "./legal-preflight";
 import { checkVerificationDebt } from "../check-verification-debt";
 import { readMigrationPlan, type MigrationPlan } from "../migrations/plan";
 import {
@@ -121,14 +121,14 @@ async function appliedCount(url: string): Promise<number> {
 
 export async function runPreflight(
   root: string,
-  options: { dryRun?: boolean; contractOnly?: boolean } = {},
+  options: { dryRun?: boolean; contractOnly?: boolean; env?: EnvMap } = {},
 ): Promise<{
   checks: Check[];
   plan: MigrationPlan;
   journalHash: string;
   ok: boolean;
 }> {
-  const env = mappedProductionEnv();
+  const env = mappedProductionEnv(options.env);
   const checks: Check[] = [];
 
   const contractChecks = checkEnvContract(env);
@@ -230,9 +230,11 @@ export async function runPreflight(
   }
 
   if (options.dryRun) {
-    checks.push(warn("legal-readiness", "skip", "dry-run: legal DB not read; this is not release clearance"));
+    checks.push(
+      warn("legal-readiness", "skip", "dry-run: legal DB not read; this is not release clearance"),
+    );
   } else {
-    const legal = await checkLegalCompliance(env);
+    const legal = await checkPreflightLegal(root, env, plan);
     checks.push(...legal.map(({ check, ...entry }) => ({ ...entry, name: check })));
   }
 

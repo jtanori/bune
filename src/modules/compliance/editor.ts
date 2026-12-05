@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, type Database, type DrizzleTx } from "@/infrastructure/db/client";
 import {
   adminAuditLog,
@@ -186,6 +186,7 @@ export async function saveLegalDraft(actor: Actor, raw: unknown, connection: Con
   return connection.transaction(async (tx) => {
     await lockedSettings(tx);
     const before = await lockedDocument(tx, input.documentId, input.expectedVersion);
+    if (before.status === "archived") throw new LegalEditError("invalid");
     const [after] = await tx
       .update(legalDocuments)
       .set({
@@ -310,11 +311,82 @@ export async function archiveLegalDocument(
   return connection.transaction(async (tx) => {
     await lockedSettings(tx);
     const before = await lockedDocument(tx, input.documentId, input.expectedVersion);
+    if (before.status === "archived") throw new LegalEditError("invalid");
     const [after] = await tx
       .update(legalDocuments)
       .set({
         version: before.version + 1,
         status: "archived",
+        lastReviewedAt: null,
+        reviewedBy: null,
+        updatedBy: owner.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(legalDocuments.id, before.id))
+      .returning();
+    await recordArchiveBoundary(tx, after!, owner);
+    await audit(
+      tx,
+      owner,
+      "legal.archive",
+      "legal_documents",
+      before.id,
+      documentAudit(before),
+      documentAudit(after!),
+    );
+    return after!;
+  });
+}
+
+/** Existing version-table status supports immutable withdrawal markers. This
+ * prevents restore/save-draft from silently reviving a pre-archive publication. */
+async function recordArchiveBoundary(tx: DrizzleTx, document: DocumentRow, owner: CurrentUser) {
+  const [existing] = await tx
+    .select()
+    .from(legalDocumentVersions)
+    .where(
+      and(
+        eq(legalDocumentVersions.documentId, document.id),
+        eq(legalDocumentVersions.version, document.version),
+      ),
+    );
+  if (existing) {
+    if (existing.status !== "archived") throw new LegalEditError("invalid");
+    return;
+  }
+  await tx.insert(legalDocumentVersions).values({
+    documentId: document.id,
+    version: document.version,
+    status: "archived",
+    title: document.title,
+    summary: document.summary,
+    sections: document.sections,
+    createdBy: owner.id,
+    reviewedBy: null,
+    reviewedAt: null,
+  });
+}
+
+export async function restoreLegalDocument(
+  actor: Actor,
+  raw: unknown,
+  connection: Connection = db,
+) {
+  const owner = requireOwner(actor);
+  const input = DocumentTransitionSchema.parse(raw);
+  return connection.transaction(async (tx) => {
+    await lockedSettings(tx);
+    const before = await lockedDocument(tx, input.documentId, input.expectedVersion);
+    if (before.status !== "archived") throw new LegalEditError("invalid");
+    // Also record the boundary for archives made by an earlier owner editor.
+    await recordArchiveBoundary(tx, before, owner);
+    const [after] = await tx
+      .update(legalDocuments)
+      .set({
+        version: before.version + 1,
+        status: "draft",
+        lastReviewedAt: null,
+        reviewedBy: null,
         updatedBy: owner.id,
         updatedAt: new Date(),
       })
@@ -323,7 +395,7 @@ export async function archiveLegalDocument(
     await audit(
       tx,
       owner,
-      "legal.archive",
+      "legal.restore",
       "legal_documents",
       before.id,
       documentAudit(before),
