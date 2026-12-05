@@ -4,7 +4,7 @@
 #   bash scripts/release-audit.sh
 #
 # Runs the six verification gates (unless RELEASE_AUDIT_SKIP_VERIFY=1) plus the
-# env-contract, security-smoke, migration-safety, and verification-debt checks.
+# env-contract, security-smoke, migration-safety, verification-debt, and legal-compliance checks.
 # Writes reports/release-audit.md and exits 1 on any BLOCK-severity failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -34,7 +34,7 @@ if [ "$SKIP_VERIFY" = "1" ]; then
   VERIFY_STATUS="${RELEASE_AUDIT_VERIFY_STATUS:-skip}"
   printf '| verify.sh | block | %s | not re-run by the audit; caller asserts the six gates (the release workflow runs them earlier in the same job) |\n' "$VERIFY_STATUS" >> "$REPORT"
 else
-  echo "== Release audit 1/5: verify.sh =="
+  echo "== Release audit 1/6: verify.sh =="
   if bash scripts/verify.sh; then
     printf '| verify.sh | block | pass | six gates passed |\n' >> "$REPORT"
   else
@@ -64,6 +64,8 @@ else
   run_checker "Migration safety" "check-migration-safety.ts"
 fi
 run_checker "Verification debt" "check-verification-debt.ts"
+# No SKIP_DB exemption for legal: an unknown mode is never inferred as demo.
+run_checker "Legal compliance" "check-legal-compliance.ts"
 
 {
   echo ""

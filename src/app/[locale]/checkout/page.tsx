@@ -11,6 +11,9 @@ import {
   type CheckoutPaymentErrorCode,
 } from "@/modules/payments/checkout";
 import { CommerceScreen } from "@/themes/screen-registry";
+import { LegalConsent } from "@/components/consent/legal-consent";
+import { LegalConsentError } from "@/modules/compliance/consent";
+import { getLegalBundle } from "@/config/legal";
 import { toCheckoutScreenProps } from "@/themes/screen-props";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +26,7 @@ const PAYMENT_ERROR_CODES: readonly CheckoutPaymentErrorCode[] = [
 ];
 
 interface CheckoutPageProps {
-  searchParams: Promise<{ payment?: string }>;
+  searchParams: Promise<{ payment?: string; consent?: string }>;
 }
 
 export default async function CheckoutPage({ searchParams }: CheckoutPageProps) {
@@ -38,7 +41,8 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     redirect("/cart");
   }
 
-  const { payment } = await searchParams;
+  const { payment, consent } = await searchParams;
+  const legal = await getLegalBundle(locale);
   const paymentError = PAYMENT_ERROR_CODES.includes(payment as CheckoutPaymentErrorCode)
     ? (payment as CheckoutPaymentErrorCode)
     : null;
@@ -52,6 +56,9 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
       (result) => ({ result }) as const,
       (error: unknown) => ({ error }) as const
     );
+    if ("error" in outcome && outcome.error instanceof LegalConsentError) {
+      redirect(`/${locale}/checkout?consent=${outcome.error.code}`);
+    }
     const plan = planCheckoutNavigation(outcome);
     switch (plan.kind) {
       case "provider_redirect":
@@ -91,6 +98,8 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           {t(CHECKOUT_FAILURE_TRANSLATION_KEYS[paymentError])}
         </div>
       )}
+
+      {(consent === "consent_required" || consent === "legal_unavailable") && <p role="alert" data-testid="consent-error" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{consent === "consent_required" ? t("consentRequired") : t("legalUnavailable")}</p>}
 
       <form action={handleCheckout} className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm space-y-6">
         <div className="space-y-4">
@@ -173,6 +182,8 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
             </div>
           </div>
         </div>
+
+        <LegalConsent locale={locale} termsLabel={t("acceptTerms")} privacyLabel={t("acceptPrivacy")} termsLinkLabel={t("readTerms")} privacyLinkLabel={t("readPrivacy")} demoNotice={legal.mode === "demo" ? t("demoConsent") : undefined} />
 
         <div className="pt-6 border-t border-slate-200 flex items-center justify-between">
           <div>

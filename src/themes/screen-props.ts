@@ -99,6 +99,9 @@ export function toProductDetailScreenProps(input: {
   };
 }
 
+/** Checkout presentation projection: intentionally no client-controlled legal
+ * versions/acceptance snapshot. The shared service resolves them for new orders;
+ * settled/pending replays preserve original consent, never client replacements. */
 export function toCheckoutScreenProps(input: {
   locale: string;
   items: Array<{ variantId: string; title: string; quantity: number; priceInCents: number }>;

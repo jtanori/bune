@@ -114,6 +114,7 @@ describe("active legal document selection", () => {
       title: "Published v2",
       createdAt: new Date("2026-11-20T10:00:00Z"),
       reviewedAt: new Date("2026-11-20T11:00:00Z"),
+      reviewedBy: "reviewed-owner",
     };
     const bundle = buildLegalBundle({
       locale: "en",

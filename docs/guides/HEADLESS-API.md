@@ -81,8 +81,25 @@ curl -s http://localhost:3000/api/v1/checkout \
   -H "Authorization: Bearer $TOKEN" \
   -H "X-Cart-Id: $CART_ID" \
   -H 'content-type: application/json' \
-  -d '{"shippingAddress":{"fullName":"Ada Lovelace","line1":"1 Analytical Way","city":"Austin","state":"TX","postalCode":"78701","country":"US"},"paymentProvider":"stripe"}'
+  -d '{"shippingAddress":{"fullName":"Ada Lovelace","line1":"1 Analytical Way","city":"Austin","state":"TX","postalCode":"78701","country":"US"},"paymentProvider":"stripe","acceptTerms":true,"acceptPrivacy":true}'
 ```
+
+ISS-126 intentionally adds required `acceptTerms: true` and `acceptPrivacy: true`.
+Show unchecked controls and the correct locale's reviewed legal links; send the
+booleans only after the customer accepts. Missing/false/nonboolean acceptance
+returns `422 consent_required`. The shared server checkout resolves the current
+policy versions/time only for a new order; never supply or hardcode them in the
+client. Accepted product/booking orders store the snapshot. Settled replay still
+returns `already_settled` even if legal later becomes unready; pending replay keeps
+its original consent/session. Both literal acceptances and order-input validation
+remain mandatory. Cancelled retries/changed carts creating new orders are gated.
+Keep policy links outside checkbox labels so reading does not imply acceptance.
+
+`503 legal_unavailable` means legal data is unreadable/unknown or live readiness
+is blocked for a new order. It creates no order or inventory reservation. For local setup, run
+`npm run db:seed:legal` after migrations: explicitly known demo remains usable,
+but versions are marked `demo:` and are not reviewed live consent. See
+[Legal compliance](LEGAL-COMPLIANCE.md) for owner review and production readiness.
 
 | `paymentStatus`   | Meaning                                                                    |
 | ----------------- | -------------------------------------------------------------------------- |
@@ -162,4 +179,6 @@ prompt drafts.
 | `404` on storefront pages | `HEADLESS_STOREFRONT_ONLY=true`; use the admin/API/spec paths.                  |
 | `402 payment_failed`      | Definitive provider rejection; the order was cancelled and stock released.      |
 | `409 payment_pending`     | Ambiguous provider outcome; retry or wait for the webhook.                      |
+| `422 consent_required`    | Present both legal controls and send literal true booleans after acceptance. |
+| `503 legal_unavailable`   | Owner legal readiness/DB availability; do not bypass consent or invent demo. |
 | `/spec` returns `401`     | `SPEC_PUBLIC_ENABLED=false`; send an admin Bearer token.                        |

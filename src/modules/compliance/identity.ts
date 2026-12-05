@@ -1,6 +1,7 @@
 import {
   LEGAL_IDENTITY_FIELDS,
   type ComplianceMode,
+  type LegalBundle,
   type LegalIdentity,
   type LegalIdentityField,
   type LegalIdentityInput,
@@ -47,4 +48,19 @@ export function missingFields(
     const value = identity[field];
     return !value.trim() || isPlaceholder(value);
   });
+}
+
+/** Fail visible on cold-start/outage: unknown jurisdiction is NOT evidence that
+ * MX is disabled. Show a pending identity block without inventing merchant data.
+ * This avoids a second env/config authority for owner-managed jurisdiction. */
+export function statutoryIdentityState(bundle: LegalBundle) {
+  const unavailable =
+    !bundle.databaseAvailable ||
+    !bundle.settingsAvailable ||
+    (bundle.mode !== "demo" && bundle.mode !== "live");
+  return {
+    visible: bundle.jurisdictionPacks.includes("mx") || unavailable,
+    unavailable,
+    identity: unavailable ? resolveLegalIdentity(null, {}, "live") : bundle.identity,
+  };
 }

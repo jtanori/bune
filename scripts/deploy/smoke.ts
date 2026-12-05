@@ -6,8 +6,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
+import { LEGAL_LOCALES } from "../../src/modules/compliance/types";
 import { readMigrationPlan } from "../migrations/plan";
 import { releaseDir, updateState, type SmokeCheckResult } from "./state";
+
+/** Public legal routes are part of the release contract, not a repo-variable opt-in. */
+export const LEGAL_SMOKE_PATHS = LEGAL_LOCALES.flatMap((locale) =>
+  ["privacy", "terms", "cookies", "shipping", "refunds", "accessibility"].map(
+    (key) => `/${locale}/${key}`,
+  ),
+);
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);
@@ -57,7 +65,7 @@ async function main(): Promise<void> {
     ),
   );
 
-  for (const pathname of ["/en", "/es-MX", "/en/privacy", "/es-MX/privacy"]) {
+  for (const pathname of ["/en", "/es-MX", ...LEGAL_SMOKE_PATHS]) {
     const response = await fetchWithTimeout(`${baseUrl}${pathname}`);
     const html = await response.text();
     const leaksLocalhost = /(?:localhost|127\.0\.0\.1)/i.test(html);
@@ -68,18 +76,6 @@ async function main(): Promise<void> {
         `status ${response.status}${leaksLocalhost ? ", localhost in HTML" : ""}`,
       ),
     );
-  }
-
-  if (process.env.LEGAL_ROUTES_ENABLED === "true") {
-    for (const pathname of [
-      "/en/refunds",
-      "/es-MX/refunds",
-      "/en/accessibility",
-      "/es-MX/accessibility",
-    ]) {
-      const response = await fetchWithTimeout(`${baseUrl}${pathname}`);
-      checks.push(check(`legal:${pathname}`, response.status === 200, `status ${response.status}`));
-    }
   }
 
   const admin = await fetchWithTimeout(`${baseUrl}/en/admin`, { redirect: "manual" });

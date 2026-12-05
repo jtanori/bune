@@ -30,7 +30,21 @@ INSTRUCTIONS:
   never rebuild them from client environment variables or copied message text.
 - A Privacy/Terms screen override receives safe rendered `children`; preserve
   the document, version and date. Do not use raw HTML for database content.
-- Do not suppress the draft/review warning, which sits outside the override.
+- Do not suppress draft/review/integrity warnings outside the override. Live
+  content requires matching immutable reviewed history; tampered published rows
+  show safe history/drafts with a warning, never unreviewed authoritative copy.
 - Use `FooterSlotProps.legalIdentity` (public server-resolved strings) and retain
   the refunds/accessibility links. Never import the DB or server-only legal
-  config from a client component. Mexico's statutory block belongs to ISS-126.
+  config from a client component. Mexico's statutory block is rendered outside
+  the Footer override (ISS-126); never hide it. Unknown settings/outages retain
+  a pending/unavailable identity region rather than silently hiding MX disclosure.
+
+- Checkout overrides must retain unchecked required terms/privacy controls with
+  locale links outside checkbox labels, associated via `aria-describedby`.
+  Reading a policy must not toggle consent. Reuse `components/consent/legal-consent.tsx` and submit through
+  `checkoutAction` or `/api/v1/checkout`; never call order persistence directly.
+  The API requires `acceptTerms: true` and `acceptPrivacy: true` (422 if missing).
+  Versions/time are resolved on the server; do not send hardcoded IDs. Live
+  unready/unknown legal state blocks new orders (503); settled/pending replays
+  retain original consent, but acceptance/input validation still runs. Demo records
+  are marked `demo:`; deployment environment alone does not prohibit demo orders.

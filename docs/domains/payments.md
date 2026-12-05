@@ -154,3 +154,22 @@ presented as a placed order.
 `tests/integration/payments.test.ts`, `tests/integration/webhooks.test.ts`,
 `tests/integration/payments-checkout.test.ts` (checkout-persist → webhook upsert, and
 cancel → fresh order retry). Integration suites run in CI Gate 4; the checkout journey runs in Gate 6.
+
+
+## Legal acceptance at checkout (ISS-126)
+
+Both `checkoutAction` and `/api/v1/checkout` now require explicit terms/privacy
+acceptance; API `acceptTerms` / `acceptPrivacy` are literal true and omission is
+422. The shared `createCheckoutSession` validates acceptance and the order schema,
+then resolves idempotency before consulting current legal readiness. Only a new
+order resolves versions/time from the uncached DB, never client version fields.
+Unknown/legal-unready live state rejects new orders before provider/stock side
+effects (API 503). A settled replay still returns `already_settled`; an existing
+pending replay uses its original acceptance/session even after legal becomes
+unready. Cancelling/retrying or changing the cart creates a new gated order. Known demo remains deterministic with `demo:`-prefixed IDs.
+`orderService.checkout` writes privacy/terms version and accepted-at in the order
+transaction. Existing idempotent orders retain the first snapshot; cancelled
+attempts that create a new order receive the new submit's snapshot. Nullable
+legacy/internal columns do not weaken the two public transport guards. Booking
+variants use the same path. Pricing, provider retry/compensation and cart-clearing
+rules above are unchanged. See `docs/guides/LEGAL-COMPLIANCE.md`.

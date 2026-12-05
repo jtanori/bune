@@ -2,6 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildLegalBundle } from "@/modules/compliance/bundle";
+import { getDefaultLegalDocument } from "@/modules/compliance/registry";
 import { LegalDocumentView, type LegalLabels } from "@/components/sections/legal-document-view";
 import { clearCommerceScreens, registerCommerceScreen } from "@/themes/screen-registry";
 
@@ -32,19 +33,26 @@ describe("safe public legal rendering (LEG-AC-04/05/07/11)", () => {
   });
 
   it("hides the banner only for a live published database version", () => {
+    const reviewedAt = new Date("2026-11-21T15:25:00.000Z");
+    const document = {
+      ...getDefaultLegalDocument("privacy", "en"),
+      id: "rendering-publication",
+      status: "published" as const,
+      version: 8,
+      updatedAt: reviewedAt,
+      lastReviewedAt: reviewedAt,
+      reviewedBy: "reviewed-owner",
+      sections: [{ id: "notice", title: "Reviewed", body: "Reviewed policy." }],
+    };
     const bundle = buildLegalBundle({
       locale: "en",
       settings: { complianceMode: "live", jurisdictionPacks: [] },
       databaseAvailable: true,
+      documents: [document],
+      publishedVersions: [
+        { ...document, documentId: document.id, createdAt: reviewedAt, reviewedAt },
+      ],
     });
-    bundle.documents.privacy = {
-      ...bundle.documents.privacy,
-      status: "published",
-      source: "database",
-      version: 8,
-      updatedAt: "2026-11-21T15:25:00.000Z",
-      sections: [{ id: "notice", title: "Reviewed", body: "Reviewed policy." }],
-    };
     const render = () =>
       renderToStaticMarkup(
         <LegalDocumentView bundle={bundle} documentKey="privacy" labels={labels} />,
