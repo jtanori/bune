@@ -220,6 +220,33 @@ jobs:
             --report-format=sarif \
             --report-path=gitleaks-results.sarif
 
+      # Findings as annotations, not just an artifact. The artifact host is not
+      # always reachable from wherever this failure is being triaged, and a
+      # secret scan that says only "exit code 2" wastes the first hour.
+      # Redaction is on, so this never prints the value — only file, line, rule.
+      - name: Annotate findings
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          path = "gitleaks-results.sarif"
+          if not os.path.exists(path):
+              print("::warning::gitleaks produced no SARIF report")
+              raise SystemExit(0)
+          report = json.load(open(path))
+          count = 0
+          for run in report.get("runs", []):
+              for result in run.get("results", []):
+                  locations = result.get("locations") or [{}]
+                  phys = locations[0].get("physicalLocation", {})
+                  uri = phys.get("artifactLocation", {}).get("uri", "unknown")
+                  line = phys.get("region", {}).get("startLine", 1)
+                  rule = result.get("ruleId", "unknown-rule")
+                  print(f"::error file={uri},line={line}::{rule}")
+                  count += 1
+          print(f"gitleaks reported {count} finding(s)")
+          PY
+
       - name: Upload SARIF
         if: always()
         uses: actions/upload-artifact@v4
