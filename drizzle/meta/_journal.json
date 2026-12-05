@@ -64,6 +64,13 @@
       "when": 1796441667945,
       "tag": "0008_legal_owner_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796503709319,
+      "tag": "0009_salty_moon_knight",
+      "breakpoints": true
     }
   ]
 }

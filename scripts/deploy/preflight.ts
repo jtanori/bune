@@ -166,6 +166,17 @@ export async function runPreflight(
   }
 
   checks.push(checkDrift());
+  // Audit G-S02: /spec and /spec/agent are public by default. Not a block
+  // (ISS-119 deliberately exposes them), but operators must opt in knowingly.
+  checks.push(
+    env.SPEC_PUBLIC_ENABLED === "true"
+      ? warn(
+          "SEC-B-spec-public",
+          "warn",
+          "SPEC_PUBLIC_ENABLED=true: /spec and /spec/agent are publicly readable",
+        )
+      : warn("SEC-B-spec-public", "pass", "agent spec is not public"),
+  );
 
   let applied = 0;
   if (options.dryRun) {

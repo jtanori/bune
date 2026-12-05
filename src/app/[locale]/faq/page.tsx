@@ -1,6 +1,24 @@
 import { getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
+import { buildPageMetadata } from "@/modules/seo/metadata";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toInstitutionalScreenProps } from "@/themes/screen-props";
+import { serializeJsonLd } from "@/modules/seo/json-ld";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Pages" });
+  return buildPageMetadata({
+    locale,
+    path: "/faq",
+    title: t("faqPageTitle"),
+    description: t("faqPageSubtitle"),
+  });
+}
 
 export default async function FaqPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -12,6 +30,18 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
     { q: tHome("faq2Q"), a: tHome("faq2A") },
     { q: tHome("faq3Q"), a: tHome("faq3A") },
   ];
+
+  // Audit F-SEO03: FAQPage structured data, built from the rendered Q&A so it
+  // can never drift from visible copy.
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  };
 
   const content = (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
@@ -30,14 +60,20 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
   );
 
   return (
-    <CommerceScreen
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
+      />
+      <CommerceScreen
       name="FaqScreen"
       props={toInstitutionalScreenProps({
         locale,
         title: tPages("faqPageTitle"),
         description: tPages("faqPageSubtitle"),
       })}
-      fallback={content}
-    />
+        fallback={content}
+      />
+    </>
   );
 }

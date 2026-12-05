@@ -56,8 +56,16 @@ export default async function CartPage() {
                   ))}
                 </div>
               )}
+              {/* F-S04: `totalPriceInCents` already includes per-unit option
+                  deltas × quantity (ISS-115). Showing the unit price here made
+                  the line disagree with the cart subtotal. */}
               <p className="mt-1 text-sm font-bold text-slate-900">
-                {formatMoney(item.unitPriceInCents, item.currency as CurrencyCode)}
+                {formatMoney(item.totalPriceInCents, item.currency as CurrencyCode)}
+                {item.quantity > 1 && (
+                  <span className="ml-1 text-xs font-normal text-slate-500">
+                    × {item.quantity}
+                  </span>
+                )}
               </p>
             </div>
 
@@ -73,7 +81,7 @@ export default async function CartPage() {
                   className="w-16 px-2 py-1 text-sm border border-slate-300 rounded text-center"
                 />
                 <button type="submit" className="text-xs text-sky-600 hover:underline">
-                  Update
+                  {t("update")}
                 </button>
               </form>
 

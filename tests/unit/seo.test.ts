@@ -281,8 +281,11 @@ describe("Unit: sitemap construction (SEO-AC-01)", () => {
     const entries = await generateSitemap();
     const urls = entries.map((entry) => entry.url);
 
-    // 2 static routes x 2 locales + 2 products x 2 locales = 8 entries.
-    expect(entries).toHaveLength(8);
+    // 11 static routes x 2 locales + 2 products x 2 locales = 26 entries.
+    // (Audit F-SEO02: institutional pages are now in the sitemap.)
+    expect(entries).toHaveLength(26);
+    expect(urls).toContain("https://shop.test/en/about");
+    expect(urls).toContain("https://shop.test/es-MX/privacy");
     expect(urls).toContain("https://shop.test/en");
     expect(urls).toContain("https://shop.test/es-MX");
     expect(urls).toContain("https://shop.test/en/catalog");

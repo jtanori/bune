@@ -1,21 +1,21 @@
 == doctor: toolchain ==
-  [1;32mPASS[0m node 22.23.1
-  [1;32mPASS[0m npm 10.9.8
-  [1;32mPASS[0m docker present
+  PASS node 22.23.1
+  PASS npm 10.9.8
+  PASS docker present
 == doctor: docker ==
-  [1;32mPASS[0m docker daemon running
-  [1;32mPASS[0m service db running
-  [1;32mPASS[0m service mailpit running
-  [1;32mPASS[0m service minio running
+  PASS docker daemon running
+  PASS service db running
+  PASS service mailpit running
+  PASS service minio running
 == doctor: environment ==
-  [1;32mPASS[0m .env.local exists
-  [1;32mPASS[0m DATABASE_URL matches the local compose default (localhost:5433)
+  PASS .env.local exists
+  PASS DATABASE_URL matches the local compose default (localhost:5433)
 == doctor: connectivity ==
-  [1;32mPASS[0m postgres accepting connections (container)
-  [1;32mPASS[0m postgres reachable on host port 5433
-  [1;32mPASS[0m mailpit reachable (http://localhost:8026)
-  [1;32mPASS[0m minio reachable (http://localhost:9002)
+  PASS postgres accepting connections (container)
+  PASS postgres reachable on host port 5433
+  PASS mailpit reachable (http://localhost:8026)
+  PASS minio reachable (http://localhost:9002)
 == doctor: application (informational) ==
-  [1;33mSKIP[0m app not running (start with: npm run dev)
+  SKIP app not running (start with: npm run dev)
 
-[1;32mdoctor: all required checks passed[0m
+doctor: all required checks passed
