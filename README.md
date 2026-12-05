@@ -144,6 +144,22 @@ Full policy and runbooks:
 [`docs/guides/DATABASE-MIGRATIONS.md`](docs/guides/DATABASE-MIGRATIONS.md) and
 [`docs/operations/OPERATIONS.md`](docs/operations/OPERATIONS.md).
 
+### Deployment setup
+
+A new target is configured from one file:
+
+```bash
+cp .env.production.example .env.production
+npm run env:check        -- --file .env.production
+npm run env:push:all     -- --file .env.production --apply
+```
+
+`npm run env:push:*` writes the runtime values to Vercel and the release/audit
+copies to the GitHub `production` environment; it is dry-run by default and never
+prints a value. Full Neon/Vercel/GitHub setup, the environment matrix, preview
+isolation, and the verification checklist are in
+[`docs/operations/DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md).
+
 ### Roles and owner bootstrap (ISS-124)
 
 Roles are `customer`, `collaborator`, `admin`, and `owner`. `owner` inherits every admin
@@ -322,6 +338,10 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 | `npm run build`                                 | Run production build                                                     |
 | `npm run verify`                                | Run full verification suite; writes an evidence report to `reports/`     |
 | `npm run doctor`                                | Diagnose local environment & container readiness                         |
+| `npm run env:check`                             | Validate `.env.production` against the deployment manifest (names only)  |
+| `npm run env:push:all`                          | Dry-run promotion to Vercel + GitHub; add `-- --apply` to write          |
+| `npm run env:push:vercel`                       | Promote only the Vercel runtime values                                   |
+| `npm run env:push:github`                       | Promote only the GitHub `production` values                              |
 | `npm run typecheck`                             | Static TypeScript gate (`tsc --noEmit`)                                  |
 | `npm run lint`                                  | ESLint gate                                                              |
 | `npm run test:unit`                             | Unit tests (pricing, booking slots, state machine, theming, i18n parity) |

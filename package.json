@@ -36,6 +36,10 @@
     "deploy:smoke": "npx tsx scripts/deploy/smoke.ts",
     "deploy:rollback": "npx tsx scripts/deploy/rollback.ts",
     "deploy:evidence": "npx tsx scripts/deploy/evidence.ts",
+    "env:check": "npx tsx scripts/deploy/push-env.ts --check",
+    "env:push:vercel": "npx tsx scripts/deploy/push-env.ts --target vercel",
+    "env:push:github": "npx tsx scripts/deploy/push-env.ts --target github",
+    "env:push:all": "npx tsx scripts/deploy/push-env.ts --target all",
     "theme:import": "tsx scripts/import-theme-pack.ts",
     "screens:import": "tsx scripts/import-commerce-screens.ts",
     "test:e2e:theme": "THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts"

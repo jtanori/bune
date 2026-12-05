@@ -143,6 +143,22 @@ curl -si -X OPTIONS "$NEXT_PUBLIC_APP_URL/api/v1/cart" \
 Use `Authorization: Bearer <token>` for clients; `X-Cart-Id` replaces third-party cookies. Full
 recipes: `docs/guides/HEADLESS-API.md`.
 
+## Deployment setup (ISS-129)
+
+Use [`docs/operations/DEPLOYMENT.md`](DEPLOYMENT.md) for the Neon/Vercel/GitHub
+setup. The short version is one local file and one manifest:
+
+```bash
+cp .env.production.example .env.production
+npm run env:check    -- --file .env.production
+npm run env:push:all -- --file .env.production          # dry-run
+npm run env:push:all -- --file .env.production --apply  # write
+```
+
+`scripts/deploy/env-manifest.ts` is the only key mapping; `scripts/deploy/push-env.ts`
+validates required/dev values before any write, refuses a tracked env file, and
+never prints a value. `OWNER_SETUP_TOKEN` is temporary and needs `--include-temp`.
+
 ## Production release gate (ISS-118)
 
 `scripts/release-audit.sh` is the release gate distinct from the PR test gate. It runs the six
@@ -262,7 +278,9 @@ applied-migration check never runs before the migration.
 **Required GitHub `production` environment secrets:** `PROD_*` audit/runtime values,
 `PROD_DATABASE_URL_UNPOOLED`, `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_ORG_ID`,
 `NEON_API_KEY`, `NEON_PROJECT_ID`, and `BACKUP_PASSPHRASE` (dump fallback only). Runtime
-values live in Vercel; the GitHub copies are for the audit and migration steps.
+values live in Vercel; the GitHub copies are for the audit and migration steps. Use the
+[deployment setup guide](DEPLOYMENT.md) and `npm run env:push:all` so the two stores do not
+drift.
 
 **Required Vercel runtime variables:** pooled `DATABASE_URL`, `APP_URL`,
 `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, S3/SMTP/payment provider values, and
@@ -286,8 +304,8 @@ Evidence records the rollback target and post-rollback smoke.
 
 ### First production release checklist
 
-1. Configure Neon, Vercel, and the GitHub `production` environment (see the deployment
-   setup guide in ISS-129 when it lands).
+1. Configure Neon, Vercel, and the GitHub `production` environment with the
+   [deployment setup guide](DEPLOYMENT.md) and `npm run env:push:all`.
 2. Have the authorized release operator confirm the actual applied journal. The
    documented starting point is `0000–0006` (7/7), not a new production query.
    Only a readable, hash/timestamp-matching journal prefix with 0007 expand pending
