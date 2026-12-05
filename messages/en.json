@@ -339,7 +339,8 @@
     "upcoming": "Upcoming",
     "voiceOnlyLink": "Voice-only",
     "legalSettings": "Legal settings",
-    "compliance": "Compliance"
+    "compliance": "Compliance",
+    "setup": "Setup"
   },
   "Auth": {
     "signInTitle": "Sign in to your account",
@@ -598,5 +599,23 @@
     "retry": "Try again",
     "home": "Back to store",
     "reference": "Reference"
+  },
+  "Setup": {
+    "title": "Set up your store",
+    "intro": "Four steps to a live storefront. Every step is optional and you can come back at any time — nothing here blocks you from going live.",
+    "complete": "Setup is complete. You can revisit any step below.",
+    "done": "Done",
+    "pending": "Pending",
+    "claimOwner": "Claim the owner account",
+    "disclaimerVersion": "Disclaimer version",
+    "acceptDisclaimer": "I have read and accept this",
+    "openLegalEditors": "Open the legal editors",
+    "markReviewed": "I have reviewed my documents",
+    "liveMeans": "Going live means checkout will record your published legal versions as the consent a customer accepted, instead of the demo-prefixed ones. You can switch back to demo at any time.",
+    "warningsHeading": "Still unresolved:",
+    "goLiveAnyway": "You can go live now and fix these later. Draft notices will stay visible on your storefront until you replace the draft copy.",
+    "noWarnings": "Nothing is outstanding. Going live will record your current published documents.",
+    "goLive": "Go live",
+    "liveNow": "Your store is live."
   }
 }

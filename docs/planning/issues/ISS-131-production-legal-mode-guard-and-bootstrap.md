@@ -1,7 +1,7 @@
 # ISS-131: Guided first-run setup wizard (owner → disclaimer → legal editors → GO LIVE)
 
 - **Issue**: ISS-131
-- **Status**: Ready for design review — owner direction recorded (§0): **guided wizard, no enforcement gate**. Implementation not started
+- **Status**: **Implemented** (2026-12-05) — see §6. Wizard ships with no enforcement gate, per §0
 - **Epic**: [EPIC-012](../epics/EPIC-012-legal-compliance-and-communications.md)
 - **Priority**: P1 — replaces the deferred production guard; unblocks first-run onboarding
 - **Subsystems**: compliance readiness/consent, checkout, owner bootstrap, release/maintenance workflows, deployment configuration/docs
@@ -216,3 +216,73 @@ Contact/newsletter work remains ISS-127, not bundled into this follow-up.
 - [ ] Separate production rollout authorization and merchant legal review recorded
 
 **Do not mark this guard implemented or verified based on merging PR #72.**
+
+## 6. Implementation (2026-12-05)
+
+| Piece | Path |
+|---|---|
+| Wizard state + audit writes | `src/modules/setup/wizard.ts` |
+| Server actions | `src/app/actions/setup.ts` |
+| Page (four steps, resumable) | `src/app/[locale]/admin/setup/page.tsx` |
+| Admin nav entry with incomplete marker | `src/app/[locale]/admin/layout.tsx` |
+| Disclaimer text + version | `src/config/legal-disclaimer.ts` |
+| CLI state reader | `scripts/setup-state.ts` |
+| Operator doc | `docs/operations/SETUP.md` |
+| Unit tests | `tests/unit/setup-wizard.test.ts` (7) |
+
+### How each acceptance criterion is met
+
+- **SETUP-AC-01** — `/admin/setup` is owner-only (`legal:manage`), reads its
+  state from the database so it is resumable across deploys, and marks the nav
+  entry with a dot until complete (`data-incomplete`).
+- **SETUP-AC-02** — step 1 *links* to the existing `/owner-setup` flow instead
+  of reimplementing it, so the token, email allowlist, rate limit and
+  zero-owner lock stay in one place.
+- **SETUP-AC-03** — the acceptance is an append-only `admin_audit_log` row with
+  actor, disclaimer version, timestamp and a salted IP **hash** (not the
+  address). The exact wording is stored alongside the version, so a later edit
+  to the disclaimer file cannot silently rewrite what was accepted.
+- **SETUP-AC-04** — step 3 deep-links to the legal editors and records that
+  they were opened; skipping leaves the step "pending" rather than blocking
+  anything after it.
+- **SETUP-AC-05** — step 4 renders every failing readiness check and then
+  submits. `goLive` never consults readiness to decide whether to proceed; it
+  re-reads the settings revision, calls `saveLegalJurisdiction`, and writes a
+  `setup.went_live` row carrying the warning list and whether it was
+  acknowledged.
+- **SETUP-AC-06** — going live does not touch the draft banner. It stays
+  visible until the draft copy is replaced; `demo:`-prefixed consent rows taken
+  before the switch are unchanged.
+- **SETUP-AC-07** — nothing in the wizard writes to orders or bookings. The
+  replay/cancel/legal-read paths are untouched (regression-covered by the
+  existing checkout-consent suite).
+- **SETUP-AC-08** — unknown mode / unreadable settings / damaged schema still
+  fail closed in the ordinary gates. The *wizard page* degrades to a warning
+  instead of a 500, which is a UI decision, not a weakening: `readSetupState`
+  reports `mode: "unknown"` and the CLI prints the same.
+- **SETUP-AC-09** — `docs/operations/SETUP.md` plus a README section. State is
+  exportable via `scripts/setup-state.ts --json` for the evidence bundle.
+
+### Two decisions worth recording
+
+`readSetupState` swallows read failures for the owner count and audit rows and
+reports `mode: "unknown"` rather than propagating. The wizard must answer
+"where am I?" precisely when the database is broken. This does not touch the
+fail-closed gates — `evaluateCompliance` and `resolveCheckoutConsent` are
+unchanged and still refuse.
+
+`goLive` routes through `saveLegalJurisdiction` rather than updating
+`legal_settings` directly. That function already serializes on the settings row,
+checks the revision, seeds absent jurisdiction drafts and writes the
+`legal.jurisdiction` audit projection; a second write path would be a second
+place for those invariants to drift. The wizard adds an audit row, not a write
+path.
+
+### Not done here
+
+- A browser E2E for the wizard (needs a disposable DB + Chromium; this sandbox
+  has no Docker). The unit tests cover the two decisions a refactor is most
+  likely to invert: version-scoped acceptance and GO-LIVE-proceeds-anyway.
+- Wiring the wizard state into the `release-audit` markdown bundle. `--json` is
+  the interface; the formatter is a separate change.
+

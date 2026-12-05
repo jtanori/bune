@@ -183,6 +183,20 @@ npx tsx scripts/promote-owner.ts owner@example.com --confirm
 
 The CLI uses the direct/unpooled migration URL and never accepts a password.
 
+### Setup wizard
+
+`/[locale]/admin/setup` walks the owner through four resumable steps: claim
+ownership (the flow above), read our software disclaimer, review the legal
+editors, and go live. **Nothing in it blocks.** Going live shows what is still
+unresolved — draft copy, missing identity fields, disabled jurisdiction packs —
+records that you were shown it, and proceeds. Draft notices stay visible on the
+storefront until you replace the draft copy.
+
+You can stay in `demo` indefinitely, and you can return to `demo` after going
+live. Enforcing a transition would not protect anyone: any gate can be
+satisfied by pasting arbitrary text into the editors. See
+`docs/operations/SETUP.md` and ISS-131 for the reasoning.
+
 ---
 
 ## Legal identity, owner review and consent (ISS-125/126)

@@ -339,7 +339,8 @@
     "upcoming": "Próximas",
     "voiceOnlyLink": "Solo voz",
     "legalSettings": "Configuración legal",
-    "compliance": "Preparación legal"
+    "compliance": "Preparación legal",
+    "setup": "Configuración"
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",
@@ -598,5 +599,23 @@
     "retry": "Reintentar",
     "home": "Volver a la tienda",
     "reference": "Referencia"
+  },
+  "Setup": {
+    "title": "Configura tu tienda",
+    "intro": "Cuatro pasos para tener una tienda en línea. Todos son opcionales y puedes regresar cuando quieras — nada aquí te impide publicar.",
+    "complete": "La configuración está completa. Puedes volver a cualquier paso.",
+    "done": "Listo",
+    "pending": "Pendiente",
+    "claimOwner": "Reclamar la cuenta de propietario",
+    "disclaimerVersion": "Versión del aviso",
+    "acceptDisclaimer": "He leído y acepto este aviso",
+    "openLegalEditors": "Abrir los editores legales",
+    "markReviewed": "He revisado mis documentos",
+    "liveMeans": "Publicar significa que el checkout registrará tus versiones legales publicadas como el consentimiento que aceptó el cliente, en lugar de las de demostración. Puedes volver al modo demostración cuando quieras.",
+    "warningsHeading": "Aún sin resolver:",
+    "goLiveAnyway": "Puedes publicar ahora y corregir esto después. Los avisos de borrador seguirán visibles en tu tienda hasta que reemplaces el texto de borrador.",
+    "noWarnings": "No queda nada pendiente. Al publicar se registrarán tus documentos publicados actuales.",
+    "goLive": "Publicar tienda",
+    "liveNow": "Tu tienda está en línea."
   }
 }
