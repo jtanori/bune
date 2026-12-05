@@ -22,6 +22,7 @@ import {
   vercelName,
   type EnvEntry,
 } from "./env-manifest";
+import { isNeonDatabaseUrl, isPooledDatabaseUrl } from "../../src/infrastructure/db/urls";
 
 // ---------------------------------------------------------------------------
 // Pure helpers (unit-tested in tests/unit/push-env.test.ts)
@@ -30,6 +31,47 @@ import {
 export interface ParsedEnv {
   values: Record<string, string>;
   errors: string[];
+}
+
+/**
+ * Match `@next/env` (dotenv) value handling without truncating a `#` that is
+ * part of a token: quoted values may be followed by a comment, and an unquoted
+ * ` #` starts an inline comment. `a#b` stays `a#b` so secrets/URLs are intact.
+ */
+function parseEnvValue(raw: string): { value: string } | { error: string } {
+  const trimmed = raw.trim();
+  const quote = trimmed[0];
+  if (quote !== '"' && quote !== "'") {
+    return { value: trimmed.replace(/\s+#.*$/, "").trim() };
+  }
+
+  let closing = -1;
+  for (let position = 1; position < trimmed.length; position += 1) {
+    if (quote === '"' && trimmed[position] === "\\") {
+      const next = trimmed[position + 1];
+      if (next === '"' || next === "\\") {
+        position += 1;
+        continue;
+      }
+    }
+    if (trimmed[position] === quote) {
+      closing = position;
+      break;
+    }
+  }
+  if (closing === -1) {
+    return { error: `unterminated ${quote === '"' ? "double" : "single"} quote` };
+  }
+
+  const trailing = trimmed.slice(closing + 1).trim();
+  if (trailing && !trailing.startsWith("#")) {
+    return { error: "unexpected characters after closing quote" };
+  }
+
+  const quoted = trimmed.slice(1, closing);
+  return {
+    value: quote === '"' ? quoted.replace(/\\n/g, "\n").replace(/\\r/g, "\r") : quoted,
+  };
 }
 
 /** Parse dotenv-style content. Never logs a value. */
@@ -49,20 +91,17 @@ export function parseEnvFile(content: string): ParsedEnv {
     }
 
     const key = assignment.slice(0, equals).trim();
-    let value = assignment.slice(equals + 1).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
       errors.push(`line ${index + 1}: invalid key`);
       return;
     }
 
-    const quote = value[0];
-    if ((quote === '"' || quote === "'") && !value.endsWith(quote)) {
-      errors.push(`line ${index + 1}: unterminated ${quote === '"' ? "double" : "single"} quote`);
+    const parsedValue = parseEnvValue(assignment.slice(equals + 1));
+    if ("error" in parsedValue) {
+      errors.push(`line ${index + 1}: ${parsedValue.error}`);
       return;
     }
-    if (value.length >= 2 && quote && value.endsWith(quote)) {
-      value = value.slice(1, -1);
-    }
+    const value = parsedValue.value;
 
     if (Object.hasOwn(values, key)) {
       errors.push(`duplicate key: ${key}`);
@@ -117,11 +156,18 @@ export function devValueProblems(entry: EnvEntry, value: string): string[] {
   ) {
     problems.push("must use https");
   }
-  if (
-    (entry.source === "DATABASE_URL" || entry.source === "DATABASE_URL_UNPOOLED") &&
-    !/^postgres(ql)?:\/\//i.test(value)
-  ) {
-    problems.push("must be a postgres:// or postgresql:// URL");
+  if (entry.source === "DATABASE_URL" || entry.source === "DATABASE_URL_UNPOOLED") {
+    if (!/^postgres(ql)?:\/\//i.test(value)) {
+      problems.push("must be a postgres:// or postgresql:// URL");
+    } else if (entry.source === "DATABASE_URL_UNPOOLED" && isPooledDatabaseUrl(value)) {
+      problems.push("must be the direct (non-pooled) Neon endpoint");
+    } else if (
+      entry.source === "DATABASE_URL" &&
+      isNeonDatabaseUrl(value) &&
+      !isPooledDatabaseUrl(value)
+    ) {
+      problems.push("must be the pooled Neon runtime endpoint");
+    }
   }
   return problems;
 }
@@ -190,6 +236,29 @@ function targetKinds(entry: EnvEntry, target: PlanOptions["target"]): PushTarget
   return kinds;
 }
 
+/** A known `--only` key can still be unplannable: never-pushed, wrong target, or
+ * temporary without `--include-temp`. Without this, the CLI exits 0 with no
+ * planned rows and looks successful. */
+function selectionProblems(options: PlanOptions, entries: readonly EnvEntry[]): string[] {
+  const problems: string[] = [];
+  for (const name of options.only ?? []) {
+    const entry = entries.find((candidate) => candidate.source === name);
+    if (!entry) continue; // reported as unknown --only by validateInputs
+    if (entry.targets === "never") {
+      problems.push(`--only ${name}: never pushed by this tool`);
+      continue;
+    }
+    if (targetKinds(entry, options.target).length === 0) {
+      problems.push(`--only ${name}: not selected by --target ${options.target}`);
+      continue;
+    }
+    if (entry.temporary && !options.includeTemp) {
+      problems.push(`--only ${name}: temporary key requires --include-temp`);
+    }
+  }
+  return problems;
+}
+
 /** Validate selection + required/dev values. Runs before any remote read or write. */
 export function validateInputs(
   values: Record<string, string>,
@@ -208,6 +277,7 @@ export function validateInputs(
   for (const name of options.skip ?? []) {
     if (!entries.some((entry) => entry.source === name)) errors.push(`unknown --skip key: ${name}`);
   }
+  errors.push(...selectionProblems(options, entries));
 
   for (const entry of entries) {
     if (entry.targets === "never" || !selected(entry, options)) continue;
@@ -594,6 +664,11 @@ async function ingest(
       entry.reason !== "empty" && entry.reason !== "temporary" && entry.reason !== "not-selected",
   );
 
+  if (writes.length === 0) {
+    console.log("nothing to do: no selected value would be pushed");
+    return { writes, failures: 0 };
+  }
+
   let failures = 0;
   for (const entry of writes) {
     if (entry.action === "skip") {
@@ -669,7 +744,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
 
   if (!options.apply) {
     const plan = planPush(parsed.values, options);
-    for (const line of formatPlan(plan, false)) console.log(line);
+    const lines = formatPlan(plan, false);
+    if (lines.length === 0) {
+      console.log("nothing to do: no selected value would be pushed");
+    } else {
+      for (const line of lines) console.log(line);
+    }
     return 0;
   }
 

@@ -59,6 +59,33 @@ describe("parseEnvFile", () => {
     });
   });
 
+  it("strips unquoted inline comments and ignores text after quoted values", () => {
+    const parsed = parseEnvFile(
+      [
+        "APP_URL=https://shop.bretu.dev # production origin",
+        "SMTP_PORT=587  # resend",
+        "HASH=plain#literal",
+        'QUOTED="a # b" # trailing',
+        "SINGLE='c # d' # trailing",
+      ].join("\n"),
+    );
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.values).toEqual({
+      APP_URL: "https://shop.bretu.dev",
+      SMTP_PORT: "587",
+      HASH: "plain#literal",
+      QUOTED: "a # b",
+      SINGLE: "c # d",
+    });
+  });
+
+  it("rejects text after a closing quote that is not a comment", () => {
+    const parsed = parseEnvFile('A="value"junk\n');
+    expect(parsed.values).toEqual({});
+    expect(parsed.errors).toHaveLength(1);
+    expect(parsed.errors[0]).toContain("unexpected characters after closing quote");
+  });
+
   it("supports export and values containing '='", () => {
     const parsed = parseEnvFile("export A=1\nB=a=b=c\n");
     expect(parsed.errors).toEqual([]);
@@ -182,6 +209,27 @@ describe("validateInputs", () => {
     expect(result.errors).toContain("unknown --only key: NOPE");
   });
 
+  it("rejects a known --only key that can never produce a planned write", () => {
+    const never = validateInputs({}, { target: "all", only: new Set(["BETTER_AUTH_SECRET"]) });
+    expect(never.errors).toContain("--only BETTER_AUTH_SECRET: never pushed by this tool");
+
+    const wrongTarget = validateInputs({}, { target: "github", only: new Set(["DATABASE_URL"]) });
+    expect(wrongTarget.errors).toContain("--only DATABASE_URL: not selected by --target github");
+
+    const temporary = validateInputs({}, { target: "all", only: new Set(["OWNER_SETUP_TOKEN"]) });
+    expect(temporary.errors).toContain(
+      "--only OWNER_SETUP_TOKEN: temporary key requires --include-temp",
+    );
+  });
+
+  it("accepts an --only key that applies to the chosen target", () => {
+    const result = validateInputs(
+      { APP_URL: BASE_VALUES.APP_URL! },
+      { target: "all", only: new Set(["APP_URL"]) },
+    );
+    expect(result.errors).toEqual([]);
+  });
+
   it("flags localhost, dev S3 credentials, and CI webhook secrets before writes", () => {
     const local = validateInputs(
       {
@@ -218,6 +266,25 @@ describe("validateInputs", () => {
     expect(isPlaceholderValue("Bretu <no-reply@bretu.dev>")).toBe(false);
     expect(isLocalValue("http://127.0.0.1:3000")).toBe(true);
     expect(isLocalValue("https://shop.bretu.dev")).toBe(false);
+  });
+
+  it("enforces the pooled/direct database URL contract", () => {
+    const pooled = ENV_MANIFEST.find((entry) => entry.source === "DATABASE_URL")!;
+    const direct = ENV_MANIFEST.find((entry) => entry.source === "DATABASE_URL_UNPOOLED")!;
+    const neonPooled = "postgres://u:p@ep-x-pooler.us-east-2.aws.neon.tech/db?sslmode=require";
+    const neonDirect = "postgres://u:p@ep-x.us-east-2.aws.neon.tech/db?sslmode=require";
+
+    expect(devValueProblems(direct, neonPooled)).toContain(
+      "must be the direct (non-pooled) Neon endpoint",
+    );
+    expect(devValueProblems(pooled, neonDirect)).toContain(
+      "must be the pooled Neon runtime endpoint",
+    );
+    expect(devValueProblems(pooled, neonPooled)).toEqual([]);
+    expect(devValueProblems(direct, neonDirect)).toEqual([]);
+    expect(
+      devValueProblems(pooled, "postgres://commerce:commerce@db.internal:5432/commerce"),
+    ).toEqual([]);
   });
 });
 
