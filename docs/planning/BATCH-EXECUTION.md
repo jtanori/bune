@@ -177,6 +177,34 @@ default, explicit apply) while ending the "open issue that shipped" problem.
 
 ---
 
+## 5.1 Follow-up queue after PR #74 (`de5cf11`)
+
+PR #74 merged 2026-12-05T08:28Z with all seven checks green (verification,
+schema drift, migration phase, migration rehearsal, GitGuardian, Vercel,
+preview comments). The merged tree re-verified: `tsc` clean, 53 unit files /
+416 tests pass.
+
+Ordered by "unblocks the most, costs the least":
+
+| # | Task | Who | Why first |
+|---|---|---|---|
+| 1 | `npm run issues:state:apply` — closes #15, #18, #29, #50 | operator (write token) | The merged PR already unblocked it; the sandbox token is read-only for issues |
+| 2 | Close #52, #53, #57 by hand with evidence links | operator | All three are `Verification`; deliberately never auto-closed. #53/#52 shipped in PR #72, #57 shipped `v0.1.1` |
+| 3 | `gh issue create` for the 12 new specs (`ISS-156`…`167`) + paste numbers into each `GitHub:` line, then `npm run issues:sync:apply` | operator | Their bodies are already written; until numbered they are local-only |
+| 4 | Run `00-run-all.sh --apply` as its own PR | agent | Unblocks the rest: indexes speed later work, error boundaries make later bugs debuggable, CI gates protect later PRs |
+| 5 | ISS-160 (dependency majors) in an isolated worktree | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
+| 6 | ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE) | agent | Replaces the deleted enforcement guard; unblocks first-run onboarding |
+| 7 | Audit Sprint 0 (`ISS-170`…): inventory adjust, product-create bypass, checkout identity, order-page auth, inactive variants, free shipping | agent | Live correctness/security bugs, cheap fixes |
+| 8 | ISS-167 contact inbox | agent | Pre-audit issue + closes F-S01/F-S02 |
+| 9 | Drills: rollback + N-1 (ISS-159), then close ISS-128/#57 | operator + agent | Needs a preview target; script the drill, operator triggers |
+| 10 | ISS-158 observability, ISS-157 LLM cost | agent | Before enabling the AI module or taking real traffic |
+| 11 | ISS-163 ARCO rights, ISS-164 incident readiness | agent | Compliance/launch, after the above |
+| 12 | ISS-130 distribution | other agent | No runtime surface; branch from `main`, avoid `package.json` scripts |
+
+**Do not batch**: ISS-118/ISS-128 drills (production), ISS-131's policy step
+(now a wizard, so no policy decision remains — but the disclaimer wording is
+the owner's), anything already `Done`.
+
 ## 6. Batch summary
 
 | Batch | Items | Risk | Gate |
