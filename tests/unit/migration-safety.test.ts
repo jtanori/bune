@@ -52,6 +52,31 @@ describe("Unit: destructive operation detection (DBM-AC-06)", () => {
     expect(findDestructiveOps("/* TRUNCATE users */\nselect 1;")).toEqual([]);
   });
 
+  it("accepts a standalone append-only trigger but still detects actual truncation", () => {
+    const guard =
+      'CREATE TRIGGER "history_guard" BEFORE TRUNCATE ON "history" FOR EACH STATEMENT EXECUTE FUNCTION "reject_mutation"();';
+    expect(findDestructiveOps(guard)).toEqual([]);
+    expect(
+      scanDestructiveOps([file("0007_history.sql", `-- migration-phase: expand\n${guard}`)]).status,
+    ).toBe("pass");
+    for (const separator of ["\n", "\n--> statement-breakpoint\n"]) {
+      expect(findDestructiveOps(`${guard}${separator}TRUNCATE history;`)).toContain("TRUNCATE");
+      expect(
+        scanDestructiveOps([
+          file(
+            "0007_history.sql",
+            `-- migration-phase: expand\n${guard}${separator}TRUNCATE history;`,
+          ),
+        ]).status,
+      ).toBe("fail");
+    }
+    expect(
+      findDestructiveOps(
+        `CREATE FUNCTION bad() RETURNS void AS $$ BEGIN TRUNCATE history; END $$ LANGUAGE plpgsql;`,
+      ),
+    ).toContain("TRUNCATE");
+  });
+
   it("pairs an ALTER TABLE with its own statement, not a later one", () => {
     const content = [
       "ALTER TABLE users ADD COLUMN nickname text;",

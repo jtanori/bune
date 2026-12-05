@@ -1,6 +1,7 @@
 import { ThemeProvider } from "@/themes/theme-provider";
 import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
 import { StoreSlot } from "@/themes/slot-registry";
+import { getLegalIdentity } from "@/config/legal";
 import { storeConfig } from "@/config/store.config";
 import type { NavbarSlotProps, FooterSlotProps } from "@/themes/slot-contracts";
 import type { Metadata } from "next";
@@ -41,9 +42,10 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
   const activeTheme = getActiveThemePreset();
   const messages = await getMessages();
   const user = await getCurrentUser();
+  const legalIdentity = await getLegalIdentity(locale);
 
   const HeaderFallback = (_props: NavbarSlotProps) => <Header user={user} />;
-  const FooterFallback = (_props: FooterSlotProps) => <Footer />;
+  const FooterFallback = (_props: FooterSlotProps) => <Footer legalIdentity={legalIdentity} />;
 
   return (
     <html lang={locale} className="h-full bg-white text-zinc-900 antialiased">
@@ -69,6 +71,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                   brandName: storeConfig.brand.name,
                   currentYear: new Date().getFullYear(),
                   policyLinks: storeConfig.navigation.footerLegalLinks,
+                  legalIdentity,
                 }}
               />
               <CartDrawer />

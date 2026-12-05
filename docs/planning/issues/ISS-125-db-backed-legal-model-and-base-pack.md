@@ -1,7 +1,7 @@
 # ISS-125: DB-backed legal document model, `base` pack, and public legal rendering
 
 - **Issue**: ISS-125
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification — implementation and local unit/PostgreSQL/build evidence recorded; full CI/browser gates required before merge
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (High) — `compliance`, `content`, `database`, `i18n`
 - **Subsystem**: `src/modules/compliance/*`, `src/config/legal.ts`,
@@ -254,14 +254,40 @@ Use a dedicated worktree/branch off `main`. This issue touches `schema.ts` and
 `drizzle/`; coordinate migration numbering with ISS-126/127. Serialize `verify.sh` and
 any dev server if another agent is running.
 
+## Implementation and verification record
+
+Implemented on `arena/209b6e00-com`, based on `main` `17b3182`:
+
+- Generated additive migration 0007 plus DB-enforced append-only version guards.
+- Pure registry/identity/interpolation/readiness helpers and fourteen bilingual
+  base templates; per-key/pack/locale copy overrides remain drafts.
+- DB-first public reads with `legal`-tag caching, a serializable footer identity,
+  six server routes, retained cookie preferences, data-driven dates/version IDs
+  and a draft banner outside screen overrides.
+- Live draft edits cannot replace a published snapshot. Real DB outages render
+  defaults but do not become release-ready. No owner-write UI is added.
+- Insert-only `db:seed:legal` uses the direct URL; first run inserted 1/14 rows,
+  second run inserted 0/0. Owner edits and live mode survive re-seeding.
+- **338 unit tests / 49 files**, **8 new real PostgreSQL integration tests**, and
+  production builds (including an unreachable database) pass locally.
+- A deliberate live-draft regression makes the registry test fail; restoring
+  the guard passes. The full local gate run has only the eight recorded
+  baseline Mailpit/MinIO infrastructure failures; browser execution is a CI gate.
+
+Full commands, acceptance mapping, baseline limitations and rendered HTML proof:
+[`reports/ISS-125-VERIFICATION.md`](../../../reports/ISS-125-VERIFICATION.md).
+The PR supplies full service-backed CI and browser evidence; do not mark Done
+until those checks and review are green. Production/legal-counsel validation is
+not claimed. The owner editor, Mexico pack and release checker remain ISS-126.
+
 ## Completion checklist
 
-- [ ] Schema and additive migration added
-- [ ] Compliance module and `base` pack implemented
-- [ ] Public routes switched and new routes added
-- [ ] Identity resolution is server-only with fallback
-- [ ] Draft banner and interpolation tested
-- [ ] Seed is idempotent and production-safe
-- [ ] ADR-030 Doc-Touch Matrix files updated
+- [x] Schema and additive migration added
+- [x] Compliance module and `base` pack implemented
+- [x] Public routes switched and new routes added
+- [x] Identity resolution is server-only with fallback
+- [x] Draft banner and interpolation tested
+- [x] Seed is idempotent and production-safe
+- [x] ADR-030 Doc-Touch Matrix files updated
 - [ ] `bash scripts/verify.sh` green (or CI green with documented exception)
-- [ ] Status moved to Verification, not Done, until evidence is attached
+- [x] Status moved to Verification, not Done, until evidence is attached

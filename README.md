@@ -28,7 +28,7 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
-- **Accessible Design & Compliance**: Semantic design tokens built on Tailwind CSS complying with WCAG 2.2 AA, granular Cookie Consent banner/preferences modal, and 7 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`).
+- **Accessible Design & Compliance**: Semantic design tokens built on Tailwind CSS complying with WCAG 2.2 AA, granular Cookie Consent banner/preferences modal, and 9 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`, `/refunds`, `/accessibility`).
 
 ---
 
@@ -164,6 +164,38 @@ The CLI uses the direct/unpooled migration URL and never accepts a password.
 
 ---
 
+## Legal identity and documents (ISS-125)
+
+Legal pages read versioned database content through the server-only legal bundle.
+Migration `0007_legal_documents.sql` adds `legal_settings` (a constrained singleton),
+`legal_documents` (unique key/pack/locale), and database-protected append-only
+`legal_document_versions`. The bilingual `base` pack includes integral/simplified
+privacy, terms, cookies, shipping, refunds and accessibility drafts.
+
+```bash
+npm run db:migrate
+npm run db:seed:legal # direct URL; inserts missing settings/drafts only
+```
+
+This seeder is production-safe and idempotent: it does not create accounts, seed
+commerce fixtures, overwrite owner edits or publish legal documents. Existing
+demo seeders remain development-only. Draft/demo/fallback pages display a
+prominent review warning. Live pages never expose an unpublished draft; they
+retain the previous published snapshot or show a marked code fallback.
+
+Legal identity is DB-backed, resolved server-side and passed to the footer as
+public strings. Brand config is a **demo-only fallback**, not the production
+legal authority. No public legal identity environment variables are introduced.
+Code copy overrides live in `src/config/legal-overrides.ts`; UI labels remain in
+`messages/*.json`. Content is rendered as escaped text, not raw HTML.
+
+**Templates are not legal advice and require legal review.** Owner editing,
+Mexico-specific documents, consent capture and the release-checker integration
+remain ISS-126; communications remain ISS-127.
+
+Details: [compliance domain](docs/domains/compliance.md),
+[verification evidence](reports/ISS-125-VERIFICATION.md).
+
 ## 🧪 Verification Gates & Testing
 
 We enforce an evidence-driven verification standard where claims are backed by executable proof:
@@ -209,6 +241,7 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 │   ├── modules/                  # Isolated Domain Modules
 │   │   ├── identity/             # Scrypt hashing, sessions, TOTP MFA
 │   │   ├── auth/                 # Cookie session resolution & 3-tier RBAC permissions
+│   │   ├── compliance/           # Versioned legal docs, identity, drafts, readiness, safe seed
 │   │   ├── catalog/              # Products (physical, digital, service, booking), variants, categories
 │   │   ├── pricing/              # Integer minor-unit calculations & currency formatting
 │   │   ├── inventory/            # Concurrency row-locking stock reservations

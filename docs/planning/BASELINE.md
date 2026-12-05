@@ -4,6 +4,27 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## ISS-125 implementation baseline (main `17b3182`)
+
+- Sandbox: Node 22.22.3 / npm 10.9.8; Docker, Mailpit, and MinIO unavailable.
+- `npm ci`: succeeds; existing audit reports 17 vulnerabilities (12 moderate,
+  3 high, 2 critical). Dependency remediation is not part of ISS-125.
+- `bash scripts/setup.sh`: exits 1 (`docker not found`), without creating or
+  overwriting `.env.local`. `npm run doctor`: exits 1 with seven missing local
+  infrastructure/configuration checks.
+- Disposable **real PostgreSQL 16.11** provisioned outside tracked files, bound
+  to loopback port 5433. Existing migrations and both non-clean development
+  seeders succeed. No remote/production database is used.
+- `bash scripts/verify.sh` after both seeders: Gates 1–3 pass (284 unit tests /
+  45 files); Gate 4 has 113 passes and eight existing infrastructure failures:
+  `ai-deliverables`, `deliverables`, `storage`, `worker-route` (MinIO),
+  `booking-email` (two cases), `booking-reminders`, `email` (Mailpit).
+  Build and Playwright are not reached by this command. An initial run before
+  the storefront seeder additionally failed five `seeded-users` assertions;
+  running the required seeder resolved all five.
+- CI must still prove all gates with its real Postgres/MinIO/Mailpit services;
+  local infrastructure failures must not be hidden or mocked away.
+
 ## Environment
 - Recorded: 2026-12-01 06:10 UTC
 - Node: v22.23.1 / npm: 10.9.8

@@ -31,8 +31,11 @@
       "shippingReturns": "Envíos y Devoluciones",
       "termsOfService": "Términos del Servicio",
       "privacyPolicy": "Política de Privacidad",
-      "cookiePolicy": "Política de Cookies"
-    }
+      "cookiePolicy": "Política de Cookies",
+      "refunds": "Devoluciones y Reembolsos",
+      "accessibility": "Accesibilidad"
+    },
+    "legalIdentityPending": "Identidad legal pendiente de revisión"
   },
   "Home": {
     "heroBadge": "Comercio Modular de Grado de Producción",
@@ -447,37 +450,7 @@
     "contactHours": "Lunes a Viernes, 9:00 AM – 6:00 PM CST",
     "faqPageTitle": "Preguntas Frecuentes",
     "faqPageSubtitle": "Todo lo que necesitas saber sobre pedidos, pagos y productos digitales.",
-    "termsTitle": "Términos de Servicio",
-    "termsSubtitle": "Por favor lee estos términos cuidadosamente antes de realizar un pedido.",
-    "termsSection1Title": "1. Condiciones Generales",
-    "termsSection1Body": "Al acceder y realizar un pedido en Commerce Starter, confirmas que estás de acuerdo con estos términos de servicio.",
-    "termsSection2Title": "2. Precios y Procesamiento de Pagos",
-    "termsSection2Body": "Todos los precios se procesan en unidades menores enteras. Los pagos se procesan de forma segura con Stripe o Conekta.",
-    "termsSection3Title": "3. Entrega Física y Digital",
-    "termsSection3Body": "Los productos físicos se reservan atómicamente. Los entregables digitales se generan de forma asíncrona mediante enlaces firmados.",
-    "privacyTitle": "Política de Privacidad",
-    "privacySubtitle": "Cómo recopilamos, usamos y protegemos tu información personal.",
-    "privacySection1Title": "1. Información que Recopilamos",
-    "privacySection1Body": "Recopilamos datos de contacto y envío necesarios para cumplir con tus pedidos y brindar soporte.",
-    "privacySection2Title": "2. Seguridad de Pagos",
-    "privacySection2Body": "Los datos de tarjetas se transmiten directamente a Stripe o Conekta y nunca se almacenan en nuestros servidores.",
-    "privacySection3Title": "3. Tus Derechos de Privacidad",
-    "privacySection3Body": "Puedes solicitar acceso, corrección o eliminación de tus datos personales en cualquier momento.",
-    "cookiesTitle": "Política de Cookies",
-    "cookiesSubtitle": "Transparencia sobre las cookies utilizadas en nuestra tienda.",
-    "cookiesSection1Title": "1. Cookies Esenciales de Sesión y Carrito",
-    "cookiesSection1Body": "Usamos cookies estrictamente necesarias para mantener tu sesión autenticada y los artículos de tu carrito.",
-    "cookiesSection2Title": "2. Cookies de Preferencias y Analítica",
-    "cookiesSection2Body": "Las cookies opcionales guardan tu idioma y preferencias de consentimiento.",
-    "cookiesOpenModal": "Abrir Modal de Preferencias de Cookies",
-    "shippingTitle": "Política de Envíos y Devoluciones",
-    "shippingSubtitle": "Tiempos de entrega y lineamientos de devolución para artículos físicos y digitales.",
-    "shippingSection1Title": "1. Envío de Pedidos Físicos",
-    "shippingSection1Body": "Los artículos físicos disponibles se envían en 1–2 días hábiles con guía de rastreo.",
-    "shippingSection2Title": "2. Entregables Digitales Instantáneos",
-    "shippingSection2Body": "Los productos digitales en PDF se generan automáticamente tras el pago y se descargan desde la página del pedido.",
-    "shippingSection3Title": "3. Garantía de Devolución de 30 Días",
-    "shippingSection3Body": "Los artículos físicos sin usar pueden devolverse dentro de los 30 días posteriores a la entrega."
+    "cookiesOpenModal": "Abrir Modal de Preferencias de Cookies"
   },
   "Collaborator": {
     "sessions": "Sesiones Asignadas",
@@ -520,5 +493,12 @@
     "noBookings": "Aún no hay reservas.",
     "joinVideoCall": "Unirse a Videollamada",
     "joinVoiceOnly": "Unirse Solo Audio"
+  },
+  "Legal": {
+    "lastUpdated": "Última actualización",
+    "onThisPage": "En esta página",
+    "version": "Versión",
+    "draftNotice": "BORRADOR — REQUIERE REVISIÓN LEGAL",
+    "draftExplanation": "Esta es una plantilla sin revisar o una vista de demostración, no una política legal publicada. No constituye asesoría legal."
   }
 }

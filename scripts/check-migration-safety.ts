@@ -118,7 +118,13 @@ export function findDestructiveOps(content: string): string[] {
 
   for (const statement of statements) {
     if (/\bDROP\s+TABLE\b/i.test(statement)) found.add("DROP TABLE");
-    if (/\bTRUNCATE\b/i.test(statement)) found.add("TRUNCATE");
+    // A standalone trigger declaration registers a guard; it does not truncate.
+    // Match the complete, narrow syntax so trailing SQL still gets scanned.
+    const truncateGuard =
+      /^\s*CREATE\s+TRIGGER\s+(?:"[^"]+"|\w+)\s+BEFORE\s+TRUNCATE\s+ON\s+(?:"[^"]+"|\w+)\s+FOR\s+EACH\s+STATEMENT\s+EXECUTE\s+FUNCTION\s+(?:"[^"]+"|\w+)\s*\(\s*\)\s*;\s*$/i.test(
+        statement,
+      );
+    if (/\bTRUNCATE\b/i.test(statement) && !truncateGuard) found.add("TRUNCATE");
     if (/\bDELETE\s+FROM\b/i.test(statement)) found.add("DELETE FROM");
 
     if (/\bALTER\s+TABLE\b/i.test(statement)) {

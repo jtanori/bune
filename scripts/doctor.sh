@@ -102,6 +102,9 @@ if [ -f .env.local ]; then
   fi
 fi
 
+echo "== doctor: legal content =="
+skip "legal identity is DB-backed (no public env variables); run db:seed:legal after migrations; live readiness checker is ISS-126"
+
 echo "== doctor: connectivity =="
 if docker compose exec -T db pg_isready -U commerce -d commerce >/dev/null 2>&1; then
   pass "postgres accepting connections (container)"

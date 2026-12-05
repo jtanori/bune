@@ -65,3 +65,9 @@
   CI six-gate runs.
 - **Tracker:** [EPIC-012](epics/EPIC-012-legal-compliance-and-communications.md)
 - **ADR:** [ADR-032](../adr/ADR-032-legal-data-model-owner-governance.md) (Proposed)
+
+- **ISS-125 status:** Verification — migration 0007, DB-backed legal reads/base
+  pack/seed, 338 unit tests and eight real-PostgreSQL tests plus builds verified
+  locally; full CI/browser gates remain required for merge. Evidence:
+  [`reports/ISS-125-VERIFICATION.md`](../../reports/ISS-125-VERIFICATION.md).
+- ISS-126/127 remain implementation work; this is not a claim that EPIC-012 is Done.

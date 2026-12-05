@@ -1,13 +1,13 @@
 # EPIC-012 — Legal, Compliance & Communications
 
-- **Status**: Planning (specs ready for review; no implementation started)
+- **Status**: In Progress — ISS-123 verification, ISS-124 merged, ISS-125 verification; ISS-126/127 ready
 - **Baseline**: `main` @ `db54079`
 - **ADR**: [ADR-032](../../adr/ADR-032-legal-data-model-owner-governance.md) (Proposed)
 - **Goal**: ship a production-safe legal/compliance layer, owner governance, and the
   communications surfaces (Resend email, newsletter lifecycle, contact inbox) without
   weakening the existing commerce, auth, or release contracts.
 
-## Why this epic exists
+## Why this epic exists (original planning context)
 
 The storefront currently renders legal pages from i18n catalogs and reads merchant
 identity from a client-bundled config. That is not enough for a real Mexican business:
@@ -24,13 +24,13 @@ but never persisted.
 
 ## Children
 
-| Issue       | Scope                                                                       | Priority | Depends on       | GitHub |
-| ----------- | --------------------------------------------------------------------------- | -------- | ---------------- | ------ |
-| **ISS-123** | Neon/Vercel database compatibility and production migration safety          | P0       | —                | TBD    |
-| **ISS-124** | Owner role, owner-only governance, and Vercel-safe owner bootstrap          | P0       | ISS-123          | TBD    |
-| **ISS-125** | DB-backed legal document model, `base` pack, public legal rendering         | P0       | ISS-124          | TBD    |
-| **ISS-126** | Owner legal dashboard, `mx` pack, consent capture, compliance release gate  | P1       | ISS-125, ISS-118 | TBD    |
-| **ISS-127** | Resend production email, newsletter lifecycle, contact inbox, consent audit | P1       | ISS-125, ISS-126 | TBD    |
+| Issue | Scope | Priority | Depends on | GitHub | Current implementation state |
+| --- | --- | --- | --- | --- | --- |
+| ISS-123 | Neon/Vercel DB and migration safety | P0 | — | [#50](https://github.com/jtanori/com/issues/50) | Merged #63; real Neon smoke pending |
+| ISS-124 | Owner governance and bootstrap | P0 | ISS-123 | [#51](https://github.com/jtanori/com/issues/51) | Merged #64; follow-ups #66/#67 merged |
+| ISS-125 | Legal model, base pack, public rendering | P0 | ISS-124 | [#52](https://github.com/jtanori/com/issues/52) | Verification; see [evidence](../../../reports/ISS-125-VERIFICATION.md); full CI required before merge |
+| ISS-126 | Owner legal editor, Mexico pack, consent and gate | P1 | ISS-125, ISS-118 | [#53](https://github.com/jtanori/com/issues/53) | Ready; not implemented |
+| ISS-127 | Production email, newsletter, contact inbox and consent audit | P1 | ISS-125, ISS-126 | [#54](https://github.com/jtanori/com/issues/54) | Ready; not implemented |
 
 Specs are the source of truth:
 
