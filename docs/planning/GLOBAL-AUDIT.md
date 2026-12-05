@@ -94,6 +94,16 @@ No gitleaks/trufflehog step; a secret committed by accident is only caught
 by review. **Fix (S, mechanical):** add gitleaks to CI (scripted:
 `scripts/fixes/01-ci-hygiene.sh`).
 
+> **Applied, then corrected.** The first implementation used
+> `gitleaks/gitleaks-action@v2`. That action resolves the repository owner's
+> type through the API and requires a `GITLEAKS_LICENSE` for organizations, so
+> it failed (15s) on a repo whose contents were clean — a gate that fails for
+> reasons unrelated to the code is worse than no gate. Replaced with the
+> gitleaks **CLI**, pinned by version and sha256, reading `.gitleaks.toml`
+> (upstream defaults + exact-value allowlist for this repo's documented
+> local-dev credentials). History is scanned in full: a deleted secret is still
+> leaked.
+
 **G-S02 · `SPEC_PUBLIC_ENABLED=true` by default (L).**
 `/spec` and `/spec/agent` are public unless the operator sets false.
 Documented in `.env.example`, but the safe default is off. **Fix (S):**
@@ -225,6 +235,15 @@ Scripted: `scripts/fixes/01-ci-hygiene.sh`.
 **Fix (S, mechanical):** add `npm audit --omit=dev --audit-level=high` to
 CI (non-blocking initially, blocking after G-SEC01 remediation). Scripted:
 `scripts/fixes/01-ci-hygiene.sh`.
+
+> **Applied, then corrected.** Bare `npm audit --audit-level=high` is
+> permanently red while G-SEC01's advisories are open, which trains everyone to
+> ignore the job. Instead `scripts/check-dependency-audit.ts` blocks every high
+> advisory *except* those in `.github/audit-allowlist.json` — and each entry
+> there names its owning issue and a `reviewBy` date, after which it blocks
+> again. So a new CVE fails immediately, the four known ones stay visible as
+> WARN, and the allowance cannot silently rot. Verified against the live audit
+> report, an injected unknown critical (blocks) and expired dates (blocks).
 
 **G-T03 · No Dependabot (M).**
 No `.github/dependabot.yml` — vulnerabilities age silently until someone

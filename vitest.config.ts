@@ -14,6 +14,20 @@ export default defineConfig({
         isolate: false,
       },
     },
+    // Audit G-T01: coverage floors, ratcheted up as Sprint 0/1 issues land.
+    // Run with `npm run test:coverage` (requires @vitest/coverage-v8).
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "lcov"],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.d.ts", "src/themes/**", "src/**/types.ts"],
+      thresholds: {
+        lines: 60,
+        functions: 60,
+        branches: 50,
+        statements: 60,
+      },
+    },
   },
   resolve: {
     alias: {

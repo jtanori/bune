@@ -21,7 +21,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const localeLanguages = (path: string) =>
     Object.fromEntries(routing.locales.map((locale) => [locale, absoluteUrl(`/${locale}${path}`)]));
 
-  const staticEntries: MetadataRoute.Sitemap = ["", "/catalog"].flatMap((path) =>
+  const staticEntries: MetadataRoute.Sitemap = [
+    "",
+    "/catalog",
+    "/about",
+    "/contact",
+    "/faq",
+    "/terms",
+    "/privacy",
+    "/cookies",
+    "/shipping",
+    "/refunds",
+    "/accessibility",
+  ].flatMap((path) =>
     routing.locales.map((locale) => ({
       url: absoluteUrl(`/${locale}${path}`),
       alternates: { languages: localeLanguages(path) },

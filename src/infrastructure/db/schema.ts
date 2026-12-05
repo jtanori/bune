@@ -81,7 +81,13 @@ export const adminAuditLog = pgTable("admin_audit_log", {
   before: jsonb("before").$type<Record<string, unknown> | null>(),
   after: jsonb("after").$type<Record<string, unknown> | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  },
+  (table) => [
+    index("idx_admin_audit_log_created").on(table.createdAt),
+    index("idx_admin_audit_log_entity").on(table.entityType, table.entityId),
+    index("idx_admin_audit_log_actor").on(table.actorUserId),
+  ],
+);
 
 // ---------------------------------------------------------------------------
 // Legal content (ISS-125/126 / ADR-032). Owner-only audited writes and public reads.
@@ -193,7 +199,12 @@ export const categories = pgTable("categories", {
   isActive: boolean("is_active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   ...timestamps,
-});
+  },
+  (table) => [
+    index("idx_categories_parent").on(table.parentId),
+    index("idx_categories_active_sort").on(table.isActive, table.sortOrder),
+  ],
+);
 
 export const products = pgTable(
   "products",
@@ -255,7 +266,11 @@ export const productImages = pgTable("product_images", {
   altText: varchar("alt_text", { length: 255 }),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  },
+  (table) => [
+    index("idx_product_images_product_sort").on(table.productId, table.sortOrder),
+  ],
+);
 
 // Purchase-time customizations (ISS-115): per-item personalization/add-ons that
 // do not create separate inventory SKUs ("Engraving Text", "Gift Wrap (+$5.00)").
@@ -515,7 +530,12 @@ export const deliverables = pgTable("deliverables", {
   fileSize: integer("file_size").notNull(),
   metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  },
+  (table) => [
+    index("idx_deliverables_order").on(table.orderId),
+    index("idx_deliverables_user").on(table.userId),
+  ],
+);
 
 // ---------------------------------------------------------------------------
 // Relations
@@ -619,7 +639,11 @@ export const collaboratorProfiles = pgTable("collaborator_profiles", {
   timezone: text("timezone").notNull().default("America/New_York"),
   isAcceptingBookings: boolean("is_accepting_bookings").notNull().default(true),
   ...timestamps,
-});
+  },
+  (table) => [
+    index("idx_collaborator_profiles_accepting").on(table.isAcceptingBookings),
+  ],
+);
 
 export const collaboratorAvailability = pgTable("collaborator_availability", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -631,7 +655,11 @@ export const collaboratorAvailability = pgTable("collaborator_availability", {
   endMinutes: integer("end_minutes").notNull(),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  },
+  (table) => [
+    index("idx_collab_availability_collab_day").on(table.collaboratorId, table.dayOfWeek),
+  ],
+);
 
 export const availabilityExceptions = pgTable("availability_exceptions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -643,7 +671,11 @@ export const availabilityExceptions = pgTable("availability_exceptions", {
   type: text("type").notNull().default("blocked"),
   reason: text("reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  },
+  (table) => [
+    index("idx_availability_exceptions_collab_start").on(table.collaboratorId, table.startsAt),
+  ],
+);
 
 export const bookingConfigs = pgTable("booking_configs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -659,7 +691,11 @@ export const bookingConfigs = pgTable("booking_configs", {
   minLeadHours: integer("min_lead_hours").notNull().default(4),
   rescheduleCutoffHours: integer("reschedule_cutoff_hours").notNull().default(24),
   ...timestamps,
-});
+  },
+  (table) => [
+    index("idx_booking_configs_collaborator").on(table.collaboratorId),
+  ],
+);
 
 export const bookings = pgTable("bookings", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -689,7 +725,15 @@ export const bookings = pgTable("bookings", {
   reminder24hSentAt: timestamp("reminder_24h_sent_at", { withTimezone: true }),
   reminder1hSentAt: timestamp("reminder_1h_sent_at", { withTimezone: true }),
   ...timestamps,
-});
+  },
+  (table) => [
+    index("idx_bookings_user").on(table.userId),
+    index("idx_bookings_customer_email").on(table.customerEmail),
+    index("idx_bookings_collaborator_start").on(table.collaboratorId, table.scheduledStartAt),
+    index("idx_bookings_status_start").on(table.status, table.scheduledStartAt),
+    index("idx_bookings_order").on(table.orderId),
+  ],
+);
 
 // ---------------------------------------------------------------------------
 // 12. Marketing (ISS-114)

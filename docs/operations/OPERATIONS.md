@@ -407,3 +407,51 @@ a release or modify production DB data. Keep release enablement separate until
 the protected environment, all production/provider/backup secrets and first-release
 checklist are ready and the owner authorizes it. No production readiness is
 claimed from local fixtures or a passing demo check.
+
+## Incident response
+
+Audit G-I01: this section is the runbook of record for production incidents.
+Keep it short enough to read during an incident.
+
+### Severity
+
+| Sev | Definition | Response | Comms |
+|---|---|---|---|
+| **SEV-1** | Checkout, payment webhooks, or auth broken; data loss or exposure | Drop everything, mitigate first | Status page + affected customers within 30 min |
+| **SEV-2** | Feature degraded, no data loss (e.g. newsletter, deliverables, admin slow) | Start within 1 business hour | Status page if customer-visible |
+| **SEV-3** | Cosmetic, single-customer, or internal-only | Next business day | None required |
+
+### First 30 minutes (SEV-1)
+
+1. **Confirm** — `curl -sf https://<prod>/api/ready` (503 = DB unreachable);
+   `/api/health` (200 = process alive). Check the Vercel deployment list for a
+   release that started around the incident time.
+2. **Decide rollback vs. fix** using this tree:
+   - Release within the last 60 min and the symptom started with it → **rollback now**
+     (`gh workflow run rollback.yml -f target=<previous-tag>`), then investigate.
+   - Contract migration in the window → rollback is refused by design; go to
+     **restore** (`scripts/deploy/backup.ts` artifacts) and see
+     `docs/guides/DATABASE-MIGRATIONS.md`.
+   - Infrastructure (Neon/Vercel/S3/provider) → enable maintenance mode
+     (`OPERATIONS.md` → Maintenance mode) so traffic sees an honest 503.
+3. **Preserve evidence** — export the failing request IDs, Vercel build logs,
+   and `reports/verify-*.md` before touching state.
+4. **Communicate** — status page entry with impact, start time, and next update
+   time. Never promise an ETA you have not verified.
+
+### On-call
+
+Single-owner project at this stage: the owner is primary on-call. Paging is
+the Vercel + provider email alerts plus the uptime monitor (audit G-O03).
+When a second operator joins, add a rotation table here.
+
+### Post-incident review (within 5 business days, SEV-1/SEV-2)
+
+Blameless, one page, stored in `docs/operations/incidents/YYYY-MM-DD-<slug>.md`:
+
+- Timeline (UTC, one line per event, include the detection time)
+- Customer impact (duration, affected surface, estimated orders/messages)
+- Root cause (why the code/config allowed it, not who typed it)
+- What detected it (if a customer did, that is the finding)
+- Action items with issue numbers (link ISS-…), owner, and due date
+- Did any audit finding predict this? Link it — that closes the loop.

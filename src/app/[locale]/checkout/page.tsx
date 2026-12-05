@@ -38,7 +38,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
   const cart = sessionId ? await cartService.getCart(await cartService.getOrCreateGuestCart(sessionId)) : null;
 
   if (!cart || cart.items.length === 0) {
-    redirect("/cart");
+    redirect(`/${locale}/cart`);
   }
 
   const { payment, consent } = await searchParams;
@@ -187,7 +187,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
 
         <div className="pt-6 border-t border-slate-200 flex items-center justify-between">
           <div>
-            <div className="text-sm text-slate-500">Order Subtotal:</div>
+            <div className="text-sm text-slate-500">{t("orderSubtotal")}</div>
             <div className="text-2xl font-extrabold text-slate-900">
               {formatMoney(cart.subtotalInCents, cart.currency as CurrencyCode)}
             </div>

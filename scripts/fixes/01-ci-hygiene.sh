@@ -50,6 +50,26 @@ updates:
 YAML
 fi
 
+section "Secret-scan + advisory gate support files (G-S01, G-T02)"
+# Canvases live in scripts/fixes/assets so the bundle is self-contained: the
+# workflow job is useless without the config it reads and the checker it runs.
+install_asset() {
+  local src="scripts/fixes/assets/$1" dest="$2"
+  if [ -f "$dest" ]; then
+    skip "$dest" "already exists"
+  elif [ "$APPLY" -eq 1 ]; then
+    mkdir -p "$(dirname "$dest")"
+    cp "$src" "$dest"
+    N_WRITTEN=$((N_WRITTEN+1))
+    printf '   %s %s  (from %s)\n' "+" "$dest" "$src"
+  else
+    planned "$dest" "(from $src; dry-run)"
+  fi
+}
+install_asset gitleaks.toml .gitleaks.toml
+install_asset audit-allowlist.json .github/audit-allowlist.json
+install_asset check-dependency-audit.ts scripts/check-dependency-audit.ts
+
 section "ci.yml — secret scan + dependency audit jobs"
 if grep -q "gitleaks" .github/workflows/ci.yml; then
   skip ".github/workflows/ci.yml" "gitleaks job present"
@@ -58,6 +78,12 @@ else
     cat >> .github/workflows/ci.yml <<'YAML'
 
   # Audit G-S01: block commits that contain credentials. Runs on every push/PR.
+  #
+  # Deliberately the gitleaks *CLI*, not gitleaks/gitleaks-action. The action
+  # requires a GITLEAKS_LICENSE for organization-owned repos and resolves the
+  # owner type through the API, so it fails closed in ways that have nothing to
+  # do with this repo's contents. The CLI is the same scanner, MIT-licensed,
+  # pin-able, and reads the same .gitleaks.toml.
   security-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
@@ -67,13 +93,46 @@ else
         with:
           fetch-depth: 0
 
-      - name: gitleaks
-        uses: gitleaks/gitleaks-action@v2
+      # Pinned by version *and* checksum: a scanned-for-secrets job should not
+      # itself pull a mutable binary.
+      - name: Install gitleaks CLI
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.28.0
+          GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+        run: |
+          set -euo pipefail
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o gitleaks.tar.gz "${url}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      # Full history on purpose: a secret committed and then deleted is still
+      # leaked. Redaction keeps the value out of CI logs and the SARIF artifact.
+      - name: Run gitleaks
+        run: |
+          gitleaks detect \
+            --config .gitleaks.toml \
+            --redact \
+            --verbose \
+            --exit-code=2 \
+            --report-format=sarif \
+            --report-path=gitleaks-results.sarif
+
+      - name: Upload SARIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-results
+          path: gitleaks-results.sarif
+          if-no-files-found: ignore
 
   # Audit G-T02: fail on high/critical production dependency advisories.
-  # `continue-on-error` is intentionally absent: a known-high CVE must block.
+  # `continue-on-error` is intentionally absent. Known, issue-owned advisories
+  # are carried in .github/audit-allowlist.json with a reviewBy date; everything
+  # else blocks, and an expired allowance blocks again. See
+  # scripts/check-dependency-audit.ts for why this is not just `npm audit`.
   dependency-audit:
     name: Dependency audit (npm, production)
     runs-on: ubuntu-latest
@@ -90,8 +149,23 @@ else
       - name: Install Dependencies
         run: npm ci
 
-      - name: npm audit (production, high and above)
-        run: npm audit --omit=dev --audit-level=high
+      # Capture the report first: `npm audit` exits non-zero when it finds
+      # anything, so piping it straight into the checker would short-circuit.
+      - name: Collect npm audit report
+        run: npm audit --omit=dev --json > npm-audit.json || true
+
+      - name: Evaluate advisories (high and above)
+        run: npx tsx scripts/check-dependency-audit.ts --report reports/audit/dependency-audit.md < npm-audit.json
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: |
+            npm-audit.json
+            reports/audit/dependency-audit.md
+          if-no-files-found: ignore
 YAML
     N_WRITTEN=$((N_WRITTEN+1)); planned ".github/workflows/ci.yml" "appended security-scan + dependency-audit"
   else

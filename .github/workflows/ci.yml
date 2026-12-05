@@ -90,6 +90,9 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test
 
+      - name: Gate 7 - Evidence hygiene
+        run: npx tsx scripts/check-evidence-hygiene.ts
+
       - name: Gate 6b - Themed E2E (THEME_PACKS=atelier-sample)
         run: THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts
 
@@ -173,3 +176,129 @@ jobs:
         env:
           DATABASE_URL: postgres://commerce:commerce@localhost:5433/commerce
         run: npx tsx scripts/check-migration-safety.ts
+
+  # Audit G-S01: block commits that contain credentials. Runs on every push/PR.
+  #
+  # Deliberately the gitleaks *CLI*, not gitleaks/gitleaks-action. The action
+  # requires a GITLEAKS_LICENSE for organization-owned repos and resolves the
+  # owner type through the API, so it fails closed in ways that have nothing to
+  # do with this repo's contents. The CLI is the same scanner, MIT-licensed,
+  # pin-able, and reads the same .gitleaks.toml.
+  security-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Pinned by version *and* checksum: a scanned-for-secrets job should not
+      # itself pull a mutable binary.
+      - name: Install gitleaks CLI
+        env:
+          GITLEAKS_VERSION: 8.28.0
+          GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+        run: |
+          set -euo pipefail
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o gitleaks.tar.gz "${url}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      # Full history on purpose: a secret committed and then deleted is still
+      # leaked. Redaction keeps the value out of CI logs and the SARIF artifact.
+      - name: Run gitleaks
+        run: |
+          gitleaks detect \
+            --config .gitleaks.toml \
+            --redact \
+            --verbose \
+            --exit-code=2 \
+            --report-format=sarif \
+            --report-path=gitleaks-results.sarif
+
+      # Findings as annotations, not just an artifact. The artifact host is not
+      # always reachable from wherever this failure is being triaged, and a
+      # secret scan that says only "exit code 2" wastes the first hour.
+      # Redaction is on, so this never prints the value — only file, line, rule.
+      - name: Annotate findings
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          path = "gitleaks-results.sarif"
+          if not os.path.exists(path):
+              print("::warning::gitleaks produced no SARIF report")
+              raise SystemExit(0)
+          report = json.load(open(path))
+          count = 0
+          for run in report.get("runs", []):
+              for result in run.get("results", []):
+                  locations = result.get("locations") or [{}]
+                  phys = locations[0].get("physicalLocation", {})
+                  uri = phys.get("artifactLocation", {}).get("uri", "unknown")
+                  line = phys.get("region", {}).get("startLine", 1)
+                  rule = result.get("ruleId", "unknown-rule")
+                  # --redact replaced the secret with REDACTED before the report
+                  # was written, so the snippet is safe to print and is the
+                  # difference between "a scan failed" and "this value, here".
+                  snippet = (
+                      phys.get("region", {}).get("snippet", {}).get("text", "")
+                      if isinstance(phys.get("region"), dict)
+                      else ""
+                  )
+                  snippet = " ".join(snippet.split())[:120]
+                  print(f"::error file={uri},line={line}::{rule} :: {snippet}")
+                  count += 1
+          print(f"gitleaks reported {count} finding(s)")
+          PY
+
+      - name: Upload SARIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-results
+          path: gitleaks-results.sarif
+          if-no-files-found: ignore
+
+  # Audit G-T02: fail on high/critical production dependency advisories.
+  # `continue-on-error` is intentionally absent. Known, issue-owned advisories
+  # are carried in .github/audit-allowlist.json with a reviewBy date; everything
+  # else blocks, and an expired allowance blocks again. See
+  # scripts/check-dependency-audit.ts for why this is not just `npm audit`.
+  dependency-audit:
+    name: Dependency audit (npm, production)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      # Capture the report first: `npm audit` exits non-zero when it finds
+      # anything, so piping it straight into the checker would short-circuit.
+      - name: Collect npm audit report
+        run: npm audit --omit=dev --json > npm-audit.json || true
+
+      - name: Evaluate advisories (high and above)
+        run: npx tsx scripts/check-dependency-audit.ts --report reports/audit/dependency-audit.md < npm-audit.json
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: |
+            npm-audit.json
+            reports/audit/dependency-audit.md
+          if-no-files-found: ignore

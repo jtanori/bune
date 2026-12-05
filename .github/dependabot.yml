@@ -1,0 +1,31 @@
+version: 2
+# Audit G-T03: automated dependency + action updates (grouped, weekly).
+# Security advisories are opened immediately regardless of schedule.
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "America/Mexico_City"
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    groups:
+      production-dependencies:
+        dependency-type: production
+        update-types: [patch, minor]
+      development-dependencies:
+        dependency-type: development
+        update-types: [patch, minor]
+    ignore:
+      # Canvas/native build tooling is pinned by the Playwright image.
+      - dependency-name: "canvas"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]

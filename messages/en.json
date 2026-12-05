@@ -114,7 +114,8 @@
     "away": "away from free shipping",
     "unlockedFreeShipping": "You unlocked Free Shipping!",
     "shippingTaxes": "Shipping and taxes calculated at checkout.",
-    "viewFullCart": "View Full Cart"
+    "viewFullCart": "View Full Cart",
+    "update": "Update quantity"
   },
   "Checkout": {
     "title": "Checkout",
@@ -137,7 +138,8 @@
     "legalUnavailable": "Reviewed legal documents are unavailable. Please contact the merchant before purchasing.",
     "demoConsent": "Demo checkout: these documents are drafts. Acceptance is recorded as demo-only, not reviewed live consent.",
     "readTerms": "Read Terms and Conditions",
-    "readPrivacy": "Read Privacy Notice"
+    "readPrivacy": "Read Privacy Notice",
+    "orderSubtotal": "Order Subtotal:"
   },
   "Admin": {
     "title": "Store Administration",
@@ -589,5 +591,12 @@
     },
     "restore": "Restore to draft",
     "restoreHint": "This document is archived. Restore a new draft to edit it, then explicitly review and publish. Restoring does not revive any withdrawn publication."
+  },
+  "Errors": {
+    "title": "Something went wrong",
+    "body": "An unexpected error occurred while rendering this page. Please retry.",
+    "retry": "Try again",
+    "home": "Back to store",
+    "reference": "Reference"
   }
 }

@@ -114,7 +114,8 @@
     "away": "para envío gratis",
     "unlockedFreeShipping": "¡Desbloqueaste Envío Gratis!",
     "shippingTaxes": "Envío e impuestos calculados al finalizar la compra.",
-    "viewFullCart": "Ver Carrito"
+    "viewFullCart": "Ver Carrito",
+    "update": "Actualizar cantidad"
   },
   "Checkout": {
     "title": "Finalizar Compra",
@@ -137,7 +138,8 @@
     "legalUnavailable": "Los documentos legales revisados no están disponibles. Contacta al comercio antes de comprar.",
     "demoConsent": "Checkout de demostración: los documentos son borradores. La aceptación se registra solo como demo, no como consentimiento de una política live revisada.",
     "readTerms": "Leer Términos y Condiciones",
-    "readPrivacy": "Leer Aviso de Privacidad"
+    "readPrivacy": "Leer Aviso de Privacidad",
+    "orderSubtotal": "Subtotal del pedido:"
   },
   "Admin": {
     "title": "Administración de la Tienda",
@@ -589,5 +591,12 @@
     },
     "restore": "Restaurar como borrador",
     "restoreHint": "Este documento está archivado. Restaura un borrador para editarlo; después revisa y publica explícitamente. Restaurar no reactiva publicaciones retiradas."
+  },
+  "Errors": {
+    "title": "Algo salió mal",
+    "body": "Ocurrió un error inesperado al mostrar esta página. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "home": "Volver a la tienda",
+    "reference": "Referencia"
   }
 }

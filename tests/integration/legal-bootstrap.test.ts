@@ -55,10 +55,16 @@ describe("ISS-126 review: real 0006 bootstrap before backup/migration", () => {
       JSON.stringify(result.checks),
     ).toEqual([]);
     expect(result.ok).toBe(true);
-    expect(result.plan).toMatchObject({
-      applied: 7,
-      pending: ["0007_legal_documents", "0008_legal_owner_consent"],
-    });
+    // Pending is "everything after the fixture's 0006 head", derived rather than
+    // hard-coded: every new migration would otherwise fail this unrelated test.
+    const journalTags = (
+      JSON.parse(fs.readFileSync(path.join(root, "drizzle/meta/_journal.json"), "utf8")) as {
+        entries: { tag: string }[];
+      }
+    ).entries.map((entry) => entry.tag);
+    expect(result.plan).toMatchObject({ applied: 7, pending: journalTags.slice(7) });
+    expect(result.plan.pending).toContain("0007_legal_documents");
+    expect(result.plan.pending).toContain("0008_legal_owner_consent");
     expect(result.checks.find((check) => check.name === "legal-bootstrap-readiness")).toMatchObject(
       { severity: "warn", status: "skip" },
     );

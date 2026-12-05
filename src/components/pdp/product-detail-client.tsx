@@ -57,6 +57,7 @@ export function ProductDetailClient({
 }: ProductDetailClientProps) {
   const t = useTranslations("pdp");
   const tCatalog = useTranslations("Catalog");
+  const tNavigation = useTranslations("Navigation");
   const { addItem, isUpdating } = useCart();
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>(variants[0]?.id ?? "");
@@ -179,9 +180,13 @@ export function ProductDetailClient({
       <div className="lg:col-span-5 flex flex-col justify-between">
         <div>
           <nav className="text-xs font-medium text-zinc-500 mb-3">
-            <Link href={`/${locale}`} className="hover:text-zinc-900">Home</Link>
+            <Link href={`/${locale}`} className="hover:text-zinc-900">
+              {tNavigation("home")}
+            </Link>
             <span className="mx-2">/</span>
-            <Link href={`/${locale}/catalog`} className="hover:text-zinc-900">Catalog</Link>
+            <Link href={`/${locale}/catalog`} className="hover:text-zinc-900">
+              {tNavigation("catalog")}
+            </Link>
             <span className="mx-2">/</span>
             <span className="text-zinc-900">{product.title}</span>
           </nav>
