@@ -42,7 +42,11 @@
     "env:push:all": "npx tsx scripts/deploy/push-env.ts --target all",
     "theme:import": "tsx scripts/import-theme-pack.ts",
     "screens:import": "tsx scripts/import-commerce-screens.ts",
-    "test:e2e:theme": "THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts"
+    "test:e2e:theme": "THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts",
+    "issues:sync": "npx tsx scripts/sync-issue-plans.ts --all",
+    "issues:sync:apply": "npx tsx scripts/sync-issue-plans.ts --all --apply",
+    "issues:state": "npx tsx scripts/sync-issue-state.ts",
+    "issues:state:apply": "npx tsx scripts/sync-issue-state.ts --apply"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

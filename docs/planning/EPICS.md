@@ -72,3 +72,15 @@
   passes all gates/browser checks; review/merge pending. Evidence:
   [`reports/ISS-125-VERIFICATION.md`](../../reports/ISS-125-VERIFICATION.md).
 - ISS-126/127 remain implementation work; this is not a claim that EPIC-012 is Done.
+
+## EPIC-013: Operational Maturity & Hardening (audit-derived)
+
+- **Purpose:** close the reliability, security, and operational gaps found in
+  `docs/planning/GLOBAL-AUDIT.md` across the 12 audit categories.
+- **Scope:** RLS (G-156), LLM cost controls (G-157), observability (G-158),
+  restore/rollback drills (G-159), dependency advisories (G-160), CSP (G-161),
+  CDN/ISR (G-162), ARCO data rights (G-163), incident readiness (G-164).
+- **Prerequisite:** the mechanical fix session (`scripts/fixes/00-run-all.sh`)
+  and the Sprint-0 correctness issues from the three page audits.
+- **Tracker:** `docs/planning/issues/ISS-15*.md`, `ISS-16*.md` (synced via
+  `scripts/sync-issue-plans.ts` once GitHub issues are created).

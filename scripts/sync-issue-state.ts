@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+/**
+ * Issue-state reconciliation (ISS-166).
+ *
+ * `sync-issue-plans.ts` is body-only by design: it never touches issue state.
+ * That is safe, but it means shipped specs stay open. This script closes the
+ * gap without weakening the drift guard:
+ *
+ *  - Dry-run by DEFAULT. `--apply` is required to write.
+ *  - Reads `- **Status**:` from each `docs/planning/issues/*.md`.
+ *  - **Closes only `Done` specs.** `Verification` is reported and NEVER closed
+ *    automatically — a human confirms the evidence first.
+ *  - Never edits bodies. Use `sync-issue-plans.ts` for that.
+ *
+ * Usage:
+ *   npx tsx scripts/sync-issue-state.ts               # dry-run, every spec
+ *   npx tsx scripts/sync-issue-state.ts --apply        # close Done issues
+ *   npx tsx scripts/sync-issue-state.ts ISS-129 --apply
+ *   npx tsx scripts/sync-issue-state.ts --json         # machine-readable plan
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+type Action = "close" | "report" | "skip";
+
+export interface SpecState {
+  id: string;
+  file: string;
+  githubIssue: number | null;
+  status: string;
+  classification: "done" | "verification" | "open";
+  action: Action;
+  reason: string;
+}
+
+const ISSUES_DIR = "docs/planning/issues";
+const STATUS_LINE = /^-\s+\*\*Status\*\*:\s*(.+)$/m;
+const GITHUB_LINE = /^-\s+\*\*GitHub\*\*:\s*#(\d+)/m;
+
+/**
+ * `Done` means the work shipped and was verified. Anything containing
+ * "verification" is deliberately treated as "needs a human" even when it also
+ * says "done" — evidence confirmation is not this script's job.
+ */
+export function classifyStatus(status: string): SpecState["classification"] {
+  const text = status.toLowerCase();
+  if (/verification/.test(text)) return "verification";
+  if (/^done\b|\bdone\b/.test(text) && !/not started|backlog|ready/.test(text)) return "done";
+  return "open";
+}
+
+export function planFromSpecs(root: string, only?: string[]): SpecState[] {
+  const dir = path.join(root, ISSUES_DIR);
+  if (!fs.existsSync(dir)) return [];
+
+  return fs
+    .readdirSync(dir)
+    .filter((name) => /^ISS-\d+.*\.md$/.test(name))
+    .sort()
+    .map((name) => {
+      const file = path.join(ISSUES_DIR, name);
+      const text = fs.readFileSync(path.join(root, file), "utf8");
+      const id = /^(ISS-\d+)/.exec(name)?.[1] ?? name.replace(/\.md$/, "");
+      const status = STATUS_LINE.exec(text)?.[1]?.trim() ?? "(missing)";
+      const githubIssue = GITHUB_LINE.exec(text)?.[1] ? Number(GITHUB_LINE.exec(text)![1]) : null;
+      const classification = classifyStatus(status);
+
+      let action: Action = "skip";
+      let reason = "";
+      if (githubIssue === null) {
+        reason = "no GitHub issue linked";
+      } else if (classification === "done") {
+        action = "close";
+        reason = "spec is Done — safe to close";
+      } else if (classification === "verification") {
+        action = "report";
+        reason = "Verification — confirm evidence, then close by hand";
+      } else {
+        reason = "still open work";
+      }
+
+      return { id, file, githubIssue, status, classification, action, reason };
+    })
+    .filter((spec) => !only || only.some((id) => spec.id === id));
+}
+
+function gh(args: string[]): { ok: boolean; output: string } {
+  const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
+  try {
+    const output = execFileSync("gh", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { ok: true, output: output.trim() };
+  } catch (error) {
+    const err = error as { stdout?: Buffer | string; stderr?: Buffer | string };
+    return { ok: false, output: String(err.stderr ?? err.stdout ?? error) };
+  }
+}
+
+function fetchOpenIssues(): Map<number, string> {
+  const result = gh([
+    "issue",
+    "list",
+    "--state",
+    "open",
+    "--limit",
+    "200",
+    "--json",
+    "number,title",
+  ]);
+  if (!result.ok) return new Map();
+  try {
+    const rows = JSON.parse(result.output) as { number: number; title: string }[];
+    return new Map(rows.map((row) => [row.number, row.title]));
+  } catch {
+    return new Map();
+  }
+}
+
+export function formatPlan(
+  plan: SpecState[],
+  options: { apply: boolean; openIssues?: Map<number, string> },
+): string[] {
+  const lines: string[] = [];
+  const closes = plan.filter((spec) => spec.action === "close");
+  const reports = plan.filter((spec) => spec.action === "report");
+
+  lines.push(
+    `[sync-state] ${options.apply ? "APPLY" : "DRY-RUN"} · ` +
+      `${plan.length} spec(s) · ${closes.length} to close · ${reports.length} need review`,
+  );
+
+  for (const spec of plan) {
+    const issue = spec.githubIssue === null ? "—" : `#${spec.githubIssue}`;
+    const state =
+      spec.githubIssue !== null && options.openIssues
+        ? options.openIssues.has(spec.githubIssue)
+          ? "open"
+          : "closed"
+        : "";
+    const flag = spec.action === "close" ? "CLOSE" : spec.action === "report" ? "REVIEW" : "skip";
+    lines.push(
+      `[sync-state]   ${flag.padEnd(6)} ${spec.id.padEnd(9)} ${issue.padEnd(5)} ${state.padEnd(7)} ${spec.reason}`,
+    );
+  }
+
+  if (reports.length > 0) {
+    lines.push(
+      `[sync-state] ${reports.length} Verification spec(s) are NOT auto-closed. ` +
+        `Confirm the evidence bundle, then: gh issue close <n> -c "Evidence: <link>"`,
+    );
+  }
+  if (!options.apply) {
+    lines.push(`[sync-state] no writes. Re-run with --apply to close the Done issues.`);
+  }
+  return lines;
+}
+
+function main(): void {
+  const args = process.argv.slice(2);
+  const apply = args.includes("--apply");
+  const json = args.includes("--json");
+  const ids = args.filter((arg) => /^ISS-\d+$/i.test(arg)).map((arg) => arg.toUpperCase());
+  const root = process.cwd();
+
+  const plan = planFromSpecs(root, ids.length ? ids : undefined);
+  const openIssues = plan.some((spec) => spec.githubIssue !== null) ? fetchOpenIssues() : new Map();
+
+  if (json) {
+    console.log(JSON.stringify({ apply, plan }, null, 2));
+  } else {
+    for (const line of formatPlan(plan, { apply, openIssues })) console.log(line);
+  }
+
+  if (!apply) return;
+
+  for (const spec of plan) {
+    if (spec.action !== "close" || spec.githubIssue === null) continue;
+    const comment = `Closed by \`scripts/sync-issue-state.ts\` — spec status: ${spec.status} (${spec.file}).`;
+    const result = gh(["issue", "close", String(spec.githubIssue), "--comment", comment]);
+    console.log(
+      result.ok
+        ? `[sync-state] closed #${spec.githubIssue} (${spec.id})`
+        : `[sync-state] FAILED #${spec.githubIssue}: ${result.output}`,
+    );
+  }
+}
+
+if (process.argv[1]?.endsWith("sync-issue-state.ts")) main();

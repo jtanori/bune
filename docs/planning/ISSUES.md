@@ -29,3 +29,34 @@
 | **DELIV-02** | EPC-09 | Async Deliverable Job Engine | Durable queue processing with status lifecycle | Integration |
 | **E2E-01** | EPC-09 | Playwright E2E Test Suite | Full guest/user purchase & admin lifecycle tests | E2E |
 | **SEC-01** | EPC-09 | Security Audit & Triage | Dependency audit resolution (`SEC-001`) & header audit | Security Gate |
+| **ISS-156** | EPC-13 | Postgres Row-Level Security | RLS forced on orders/bookings/deliverables/carts/sessions + cross-tenant integration tests | Integration (Real DB) |
+| **ISS-157** | EPC-13 | LLM Cost Controls & Prompt-Injection Hardening | Per-order/daily budgets, `max_tokens`, rate limit, cost attribution, delimited customer notes | Unit + Integration |
+| **ISS-158** | EPC-13 | Observability: Logging, Errors, Uptime | JSON logger + `x-request-id`, error tracker, `/api/ready` component detail + alerts | Unit + Operational |
+| **ISS-159** | EPC-13 | Restore & Rollback Drills | `restore.ts`, rollback drill evidence, N-1 compatibility, release-gate check | Operational Drill |
+| **ISS-160** | EPC-13 | Dependency Advisory Remediation | zod 4 / drizzle 0.45 / next 16 / next-intl upgrades; `npm audit --omit=dev` clean | CI (all gates) |
+| **ISS-161** | EPC-13 | Nonce CSP & Asset Origins | Remove `unsafe-inline`/`unsafe-eval`, enumerate img/connect hosts | E2E + Manual |
+| **ISS-162** | EPC-13 | CDN/Caching Strategy & ISR | Timed + tag revalidation, immutable static assets, image optimization | Integration + Manual |
+| **ISS-163** | EPC-13 | Data-Subject Rights (ARCO) | Export, deletion + grace, rectification inbox, retention schedule | Integration + E2E |
+| **ISS-164** | EPC-13 | Incident Readiness | Severity model, runbook, status page, on-call, post-incident template | Operational Drill |
+| **ISS-165** | EPC-13 | Release-Evidence Hygiene | ANSI-free, provenance-headed, credential-URL-checked evidence; CI Gate 7 | CI gate + Doc |
+| **ISS-166** | EPC-13 | Issue-State Reconciliation | Dry-run/apply state sync; closes Done only, never Verification | Unit + Manual |
+| **ISS-167** | EPC-12 | Contact Inbox Persistence (ISS-127 C) | Persist-first contact inbox, real errors, honeypot, Reply-To | Integration + E2E |
+| **ISS-131** | EPC-12 | Production Legal-Mode Guard & Bootstrap | Production-mode requirement reusing `isProductionClassified` + audited demo acknowledgement + first-owner bootstrap path; new orders only | Integration + E2E + Workflow |
+
+> **Audit-derived issue numbering (final, re-planned 2026-12-05).**
+> `ISS-131` is taken by the legal-mode guard (PR #72), `ISS-156`…`ISS-167` are
+> taken by `GLOBAL-AUDIT.md` §14/§17 + the batch plan. The page-audit blocks
+> therefore start above them and never reuse a number:
+>
+> | Block | Range | Source |
+> |---|---|---|
+> | Global audit (created) | `ISS-156`…`ISS-167` | `GLOBAL-AUDIT.md` §14, §17 |
+> | Dashboard remediation | **`ISS-170`…`ISS-179`** | `DASHBOARD-AUDIT.md` §14 |
+> | Account remediation | **`ISS-180`…`ISS-189`** | `ACCOUNT-AUDIT.md` §10 |
+> | Storefront remediation | **`ISS-190`…`ISS-199`** | `STOREFRONT-AUDIT.md` §7 |
+> | Unallocated | `ISS-200+` | new findings |
+>
+> Stable references remain the in-document IDs (`C-01`, `U-C01`, `F-C01`,
+> `G-###`). The `ISS-` number is only the tracker handle — quote the document
+> ID in commits and PRs so a renumber never breaks a cross-reference.
+> `scripts/sync-issue-state.ts` enforces one spec file per `ISS-` number.
