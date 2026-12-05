@@ -2,6 +2,8 @@
 
 A modular monolith e-commerce & consultation booking starter built on **Next.js 15 (App Router)**, **React 19**, **TypeScript**, **PostgreSQL 16**, **Drizzle ORM**, **Stripe & Conekta**, **next-intl**, **MinIO/S3 Storage**, **Jitsi Meet**, **3-Layer Theming/Screen Packs**, and **Durable Async Jobs**.
 
+**Starter version:** `0.1.1` (tracked in [`STARTER_VERSION`](./STARTER_VERSION)). Downstream copies upgrade by merging `v*` tags from an `upstream` remote — see [`docs/guides/STARTER-UPGRADES.md`](docs/guides/STARTER-UPGRADES.md).
+
 ---
 
 ## 🏛 Architecture & Engineering Standards
@@ -384,6 +386,7 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/specs/PAGES_SPEC.md` | Storefront, Catalog, PDP, Portal & Institutional page contracts |
 | `docs/specs/ADMIN_SPEC.md` | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab) |
 | `docs/guides/INTEGRATION_GUIDE.md` | Step-by-step guide for rebranding or embedding Commerce Starter |
+| `docs/guides/STARTER-UPGRADES.md` | Downstream upgrade workflow: upstream remote, tagged merges, migration caveat, rollback |
 | `docs/guides/HEADLESS-API.md` | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode |
 | `docs/guides/DATABASE-MIGRATIONS.md` | Pooled/direct URLs, expand/contract, phase annotations, maintenance mode |
 | `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md` | Agent Prompt #1: Extract style & generate compatible screens inside an existing project |
