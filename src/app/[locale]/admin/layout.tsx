@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can, isStaff } from "@/modules/auth/permissions";
+import { readSetupState } from "@/modules/setup/wizard";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -21,6 +22,11 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   const tAdmin = await getTranslations({ locale, namespace: "Admin" });
   const tCollab = await getTranslations({ locale, namespace: "Collaborator" });
   const isAdmin = isStaff(user.role);
+  // A setup-state read must never break the admin area itself; if it fails the
+  // nav entry simply renders without its "unfinished" marker.
+  const setupIncomplete = await readSetupState()
+    .then((state) => !state.complete)
+    .catch(() => false);
 
   return (
     <div className="min-h-screen bg-zinc-50">
@@ -118,6 +124,17 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
               </>
             )}
             {can(user.role, "legal:manage") && <>
+              <Link
+                href={`/${locale}/admin/setup`}
+                className={`rounded-md px-3 py-1.5 hover:bg-zinc-100 ${
+                  setupIncomplete ? "text-amber-700 font-bold" : "text-zinc-700"
+                }`}
+                data-testid="nav-setup"
+                data-incomplete={setupIncomplete}
+              >
+                {tAdmin("setup")}
+                {setupIncomplete && <span aria-hidden> •</span>}
+              </Link>
               <Link href={`/${locale}/admin/settings/legal`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-legal">{tAdmin("legalSettings")}</Link>
               <Link href={`/${locale}/admin/compliance`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-compliance">{tAdmin("compliance")}</Link>
             </>}

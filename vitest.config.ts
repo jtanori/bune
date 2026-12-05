@@ -32,6 +32,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      /** See tests/helpers/server-only-marker.ts. */
+      "server-only": path.resolve(__dirname, "./tests/helpers/server-only-marker.ts"),
     },
   },
 });

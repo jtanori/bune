@@ -7,14 +7,6 @@
   ],
   "allow": [
     {
-      "advisory": "GHSA-gpj5-g38j-94v9",
-      "package": "drizzle-orm",
-      "severity": "high",
-      "issue": "ISS-160",
-      "reviewBy": "2026-12-31",
-      "rationale": "SQL injection via improperly escaped identifiers, fixed in 0.45.2. Zero call sites are reachable (all identifiers are static column references, no user-supplied table/column names), but the upgrade is a major and is scheduled under ISS-160."
-    },
-    {
       "advisory": "GHSA-6g55-p6wh-862q",
       "package": "postcss",
       "severity": "high",

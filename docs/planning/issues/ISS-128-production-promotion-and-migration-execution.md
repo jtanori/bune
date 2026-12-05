@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Verification — first production release `v0.1.1` green; drills/N-1 pending
+- **Status**: Verification — first production release `v0.1.1` green. **The implementation is complete and on `main`**; the only open items are the rollback and restore drills, which need a live preview target and are tracked in ISS-159
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new
@@ -525,6 +525,41 @@ Still pending before Done:
 - [ ] Negative fixtures, rollback drill, and restore drill recorded
 - [ ] `bash scripts/verify.sh` green (or CI green with documented exception)
 - [ ] Status moved to Verification, not Done, until production evidence is attached
+
+## Status annotation (2026-12-05)
+
+The checklist above was written before implementation and was never updated, so
+it reads as though the work is unstarted. It is not. Every build item is on
+`main`:
+
+| Checklist line | Where it lives |
+|---|---|
+| Drift, phase, N-1 gates | `scripts/deploy/preflight.ts`, `ci-assert.ts` |
+| Backup guard | `scripts/deploy/backup.ts` (Neon branch, else verified `pg_dump`) |
+| Expand migration execution | `scripts/migrations/plan.ts`, `src/infrastructure/db/migrate.ts` |
+| Contract migration workflow | `.github/workflows/contract-migration.yml` |
+| Exact-SHA Vercel deploy | `scripts/deploy/vercel.ts`, `release.ts` |
+| Post-deploy smoke + cron GET | `scripts/deploy/smoke.ts` (read-only) |
+| Rollback guards and dry-run | `scripts/deploy/rollback.ts`, `rollback-policy.ts`, `.github/workflows/rollback.yml` |
+| Seed/admin production guards | `scripts/deploy/ci-assert.ts`, `preflight.ts` |
+| Evidence artifact + Deployment | `scripts/deploy/evidence.ts`, `release.yml` |
+| Runbooks and ADR-030 matrix | `docs/operations/OPERATIONS.md`, `docs/adr/ADR-030-*` |
+
+What is genuinely open is the last three lines: **the rollback drill, the
+restore drill, and the resulting evidence artifact**. Those require a live
+preview target and real credentials, so they cannot be scripted to completion
+in a sandbox — the drill can be scripted, the operator triggers it. That work is
+tracked as **ISS-159** and is queue item 9.
+
+This issue therefore stays at `Verification`: its own exit criterion
+("Status moved to Done, not before production evidence") is correct, and it
+should move to `Done` when ISS-159 records the drills — not before. The
+checkboxes below are left in place rather than ticked, because ticking them
+without an evidence link would claim exactly the proof this issue exists to
+require.
+
+**Deliberately not automated:** flipping a release variable. Per the audit
+procedure, only the *check* is automated; the *flip* stays a human action.
 
 ## References
 

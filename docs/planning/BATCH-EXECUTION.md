@@ -192,8 +192,8 @@ Ordered by "unblocks the most, costs the least":
 | 2 | Close #52, #53, #57 by hand with evidence links | operator | All three are `Verification`; deliberately never auto-closed. #53/#52 shipped in PR #72, #57 shipped `v0.1.1` |
 | 3 | `gh issue create` for the 12 new specs (`ISS-156`…`167`) + paste numbers into each `GitHub:` line, then `npm run issues:sync:apply` | operator | Their bodies are already written; until numbered they are local-only |
 | 4 | ~~Run `00-run-all.sh --apply` as its own PR~~ **done** — PR #89 `97cc761` | agent | Shipped 2026-12-05T21:15Z, 9/9 checks green |
-| 5 | ISS-160 (dependency majors) in an isolated worktree | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
-| 6 | ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE) | agent | Replaces the deleted enforcement guard; unblocks first-run onboarding |
+| 5 | ISS-160 (dependency majors) — **3 of 4 steps done**, see §5.1.2. Steps 1–2 + the wizard sit together in PR #97, blocked on billing | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
+| 6 | ~~ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE)~~ **done** — in PR #97 | agent | Implemented 2026-12-05; merges with item 5 once billing is restored |
 | 7 | Audit Sprint 0 (`ISS-170`…): inventory adjust, product-create bypass, checkout identity, order-page auth, inactive variants, free shipping | agent | Live correctness/security bugs, cheap fixes |
 | 8 | ISS-167 contact inbox | agent | Pre-audit issue + closes F-S01/F-S02 |
 | 9 | Drills: rollback + N-1 (ISS-159), then close ISS-128/#57 | operator + agent | Needs a preview target; script the drill, operator triggers |
@@ -231,6 +231,55 @@ because ISS-160 touches the same CI gates:
 `.github/audit-allowlist.json` as each advisory clears, and the migrations/
 checkout gates above are the ones most likely to react. Sequence the dependency
 bumps one package at a time.
+
+### 5.1.2 ISS-160 progress and the CI billing block (2026-12-05)
+
+Four migrations, one advisory group each. Steps 1–2 are merged; step 3 is
+verified locally but blocked on GitHub Actions billing; step 4 is subsumed by
+step 3.
+
+| Step | Package | PR | State |
+|---|---|---|---|
+| 1 | zod 3 → 4.6.7 | #96 `6092f5b` | **merged**, 9/9 green |
+| 2 | drizzle-orm 0.39 → 0.45.4 (+ kit 0.31) | #97 `ceab6a9` | open, CI blocked |
+| 3 | next 15 → 16 + next-intl 3 → 4 | `arena/next16-hold` `dc6517a` | open, CI blocked |
+| 4 | postcss | — | resolved by step 3 |
+
+**The billing block.** From 2026-12-05T22:58Z every workflow run fails in ~3s
+with *"The job was not started because recent account payments have failed or
+your spending limit needs to be increased."* This is account-wide: `main` at
+`6092f5b` and Dependabot PRs fail identically. It is **not** a code failure —
+do not chase it. Only the operator can clear it, in GitHub → Settings →
+Billing & plans. Until then, verify locally and say so in the PR.
+
+**Step 3 is pushed to `arena/next16-hold`, not the session branch.** It is a
+large, mostly-mechanical diff (lint migration + 6 real React fixes) and pushing
+it into the session branch would leave CI-red commits as the branch tip. Apply
+it after billing is restored:
+
+```bash
+git fetch origin arena/next16-hold
+git cherry-pick dc6517a          # or: git am reports/handoff/iss-160-step3-next16.patch
+```
+
+A patch copy is committed at `reports/handoff/iss-160-step3-next16.patch` so
+the work survives even if the branch is pruned.
+
+**What step 3 costs, so it is not a surprise next time** — Next 16 is not a
+version bump:
+
+- `revalidateTag(tag)` now *requires* a cacheLife profile and only expires.
+  The single call site is a Server Action doing read-your-own-writes, so the
+  correct replacement is `updateTag(tag)`, not `revalidateTag(tag, "max")`
+  (which compiles and silently shows stale content after a save).
+- `next lint` is removed. `eslint-config-next` 16 needs ESLint ≥9 + flat
+  config: `.eslintrc.json` → `eslint.config.mjs`, `next lint` → `eslint .`.
+- The stricter ruleset surfaced **10 pre-existing problems**, 6 of them real
+  (three providers reading storage in effects, a props-mirroring modal, an
+  impure `Date.now()` in render). Budget a day for this, not an hour.
+- Next 16 ships no `exports` map, so `next/server` stops resolving under
+  Node's ESM resolver. Vitest needs `ssr.noExternal: ["next-intl"]` plus a
+  `next/server` → `next/server.js` alias; the Next build is unaffected.
 
 **Do not batch**: ISS-118/ISS-128 drills (production), ISS-131's policy step
 (now a wizard, so no policy decision remains — but the disclaimer wording is
