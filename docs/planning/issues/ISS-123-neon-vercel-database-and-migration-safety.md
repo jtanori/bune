@@ -1,7 +1,7 @@
 # ISS-123: Neon/Vercel database compatibility and production migration safety
 
 - **Issue**: ISS-123
-- **Status**: Verification — §A.2/§B/§C/§E/§F implemented; CI green; Neon smoke BLOCKED (no credentials)
+- **Status**: Done — implemented and verified against the production Neon database
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `database`, `deployment`, `security`
 - **Subsystem**: `src/infrastructure/db/*`, `drizzle.config.ts`, `.github/workflows/release.yml`,
@@ -335,23 +335,32 @@ Verification evidence (2026-12-04):
   `npx tsx scripts/check-migration-safety.ts --no-db`.
 - `drizzle.config.ts` module load and `bash -n` on `setup.sh`/`doctor.sh`.
 
-Still pending:
+Production verification (2026-12-05, release `v0.1.1`):
 
-- **DBM-AC-10**: Neon branch smoke — `BLOCKED`; no Neon credentials in this environment.
-- Applied-migration evidence against the production database.
+- Pooled `DATABASE_URL` (`-pooler`) connected and `SELECT 1` succeeded.
+- Direct `DATABASE_URL_UNPOOLED` connected and `SELECT 1` succeeded.
+- `npm run db:migrate` applied all 7 journaled migrations to the production Neon
+  database; `drizzle.__drizzle_migrations` reported 7/7.
+- Production schema: 26 public tables; `app_settings('owner_governance')` row present.
+- Release smoke reported `migration-count: 7/7 applied`.
+- Release run: https://github.com/jtanori/com/actions/runs/47469111497
+  (deployment `dpl_34pEgNdGA5iBQPyGV28eq7zk2xN5`, backup branch
+  `br-orange-field-bd22aow5`).
+
+**DBM-AC-10 is no longer blocked.**
 
 ## Completion checklist
 
-- [ ] URL helpers and client options implemented and unit-tested
-- [ ] Migration paths use the direct URL
-- [ ] Expand/contract policy documented and enforced by the checker
-- [ ] Maintenance mode implemented and tested
-- [ ] Release workflow migration/deploy path documented and reviewed
-- [ ] Local Docker migration evidence captured
-- [ ] Neon smoke evidence captured, or AC recorded as BLOCKED
-- [ ] ADR-030 Doc-Touch Matrix files updated in the same commit
-- [ ] `bash scripts/verify.sh` green (or CI green with the documented exception)
-- [ ] Status moved to Verification, not Done, until evidence is attached
+- [x] URL helpers and client options implemented and unit-tested
+- [x] Migration paths use the direct URL
+- [x] Expand/contract policy documented and enforced by the checker
+- [x] Maintenance mode implemented and tested
+- [x] Release workflow migration/deploy path documented and reviewed
+- [x] Local Docker migration evidence captured
+- [x] Neon smoke evidence captured, or AC recorded as BLOCKED
+- [x] ADR-030 Doc-Touch Matrix files updated in the same commit
+- [x] `bash scripts/verify.sh` green (or CI green with the documented exception)
+- [x] Status moved to Done with production evidence
 
 ## Addendum — ISS-128 supersedes the §D deploy mechanics (2026-12-04, owner-approved)
 
