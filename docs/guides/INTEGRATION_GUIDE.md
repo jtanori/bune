@@ -19,6 +19,11 @@ Commerce Starter is architected as a **modular monolith** with strict boundaries
 
 ## 2. Pattern A: White-Label Standalone Store (Recommended)
 
+> **Pulling starter updates later?** Each copy becomes its own repository. Keep this starter as an
+> `upstream` remote and merge tagged releases (`v*`) — never `main`. The current anchor is
+> [`STARTER_VERSION`](../../STARTER_VERSION) (`0.1.1`). Full procedure:
+> [`STARTER-UPGRADES.md`](./STARTER-UPGRADES.md).
+
 ### Step 1: Clone & Configure Environment
 1. Clone this repository into your new project directory.
 2. Copy `.env.example` to `.env.local` (never overwrite existing production secrets) and configure:

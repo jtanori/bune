@@ -1,7 +1,7 @@
 # ISS-130: Starter distribution and downstream upgrade path (PR B)
 
 - **Issue**: ISS-130
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification — docs, version anchor, and read-only preflight implemented; PR/CI pending
 - **Epic**: `EPIC-010` (post-baseline production hardening; distribution track)
 - **Priority**: P2 — `documentation`, `operations`
 - **Subsystem**: new `docs/guides/STARTER-UPGRADES.md`, new `STARTER_VERSION`, optional
@@ -115,21 +115,21 @@ issue number for it in v1.
 
 ## Acceptance criteria
 
-- [ ] **UPG-AC-01**: `STARTER_VERSION` exists, is semver, and is referenced by the guide
+- [x] **UPG-AC-01**: `STARTER_VERSION` exists, is semver, and is referenced by the guide
       and `README.md`.
-- [ ] **UPG-AC-02**: The guide documents the upstream remote, tag-based merge, conflict
+- [x] **UPG-AC-02**: The guide documents the upstream remote, tag-based merge, conflict
       policy, migration caveat, verification, and rollback.
-- [ ] **UPG-AC-03**: The guide lists the supported customization surfaces and the
+- [x] **UPG-AC-03**: The guide lists the supported customization surfaces and the
       core-owned paths that should not be edited.
-- [ ] **UPG-AC-04**: The single `drizzle/` journal limitation is documented with the
+- [x] **UPG-AC-04**: The single `drizzle/` journal limitation is documented with the
       expected conflict and a recommended workaround.
-- [ ] **UPG-AC-05**: `scripts/upgrade-check.sh` reports newer tags, modified core files,
+- [x] **UPG-AC-05**: `scripts/upgrade-check.sh` reports newer tags, modified core files,
       and new migrations, and refuses a dirty tree; a fixture or dry-run is recorded.
-- [ ] **UPG-AC-06**: The future document compares the four approaches and recommends an
+- [x] **UPG-AC-06**: The future document compares the four approaches and recommends an
       ADR before the package split.
-- [ ] **UPG-AC-07**: `README.md` and `docs/guides/INTEGRATION_GUIDE.md` link to the
+- [x] **UPG-AC-07**: `README.md` and `docs/guides/INTEGRATION_GUIDE.md` link to the
       upgrade guide.
-- [ ] **UPG-AC-08**: ADR-030 Doc-Touch Matrix files are updated in the same commit.
+- [x] **UPG-AC-08**: ADR-030 Doc-Touch Matrix files are updated in the same commit.
 
 ## Security considerations
 
@@ -164,6 +164,13 @@ git diff --check
 - Prettier and `git diff --check` output.
 - CI run URL with all six gates green (docs-only change).
 
+## Evidence
+
+Recorded in [`reports/ISS-130-VERIFICATION.md`](../../../reports/ISS-130-VERIFICATION.md):
+`STARTER_VERSION` value and tag, clean-tree `--dry-run`, dirty-tree refusal, a local fixture
+showing newer-tag/migration/conflict reporting, Prettier and `git diff --check` results, and the
+CI placeholder for the open PR. This issue stays in **Verification** until the PR's CI run is green.
+
 ## Documentation updates (ADR-030)
 
 | File                                                      | Change                |
@@ -181,13 +188,13 @@ Docs and a read-only shell script. No database or dev server required.
 
 ## Completion checklist
 
-- [ ] `STARTER_VERSION` added
-- [ ] Upgrade guide complete
-- [ ] `upgrade-check.sh` added and dry-run recorded
-- [ ] Future distribution plan added
-- [ ] README and integration guide linked
-- [ ] ADR-030 files updated
-- [ ] Status moved to Verification until CI is green
+- [x] `STARTER_VERSION` added
+- [x] Upgrade guide complete
+- [x] `upgrade-check.sh` added and dry-run recorded
+- [x] Future distribution plan added
+- [x] README and integration guide linked
+- [x] ADR-030 files updated
+- [x] Status moved to Verification until CI is green
 
 ## References
 
