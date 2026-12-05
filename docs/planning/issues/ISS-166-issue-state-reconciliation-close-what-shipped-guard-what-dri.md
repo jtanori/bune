@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-013`
 - **Priority**: P2 — `operations`, `tracker`
 - **Subsystem**: new `scripts/sync-issue-state.ts`, `docs/planning/ISSUES.md`, GitHub issue state
-- **GitHub**: — (not yet created; run `gh issue create` then paste the number here)
+- **GitHub**: #87 — https://github.com/jtanori/com/issues/87
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` §17 / `docs/planning/BATCH-EXECUTION.md`
 
 ## Problem

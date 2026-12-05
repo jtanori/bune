@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `compliance`, `privacy` (LFPDPPP ARCO)
 - **Subsystem**: new `src/modules/privacy/**`, `src/app/[locale]/account/page.tsx`, new `src/app/[locale]/admin/arco/`, `src/app/api/v1/account/export/route.ts`, `docs/domains/compliance.md`, `docs/operations/OPERATIONS.md`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #84 — https://github.com/jtanori/com/issues/84
 - **Depends on**: ISS-126 (legal pack + consent persistence), ACCOUNT-AUDIT U-C05 (identity linking)
 - **Blocks**: Production launch in Mexico (LFPDPPP rights are mandatory)
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

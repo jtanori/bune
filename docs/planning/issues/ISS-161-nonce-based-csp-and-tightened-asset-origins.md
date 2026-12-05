@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P2 — `security`
 - **Subsystem**: `next.config.ts`, new `middleware.ts`, `src/app/[locale]/layout.tsx`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #82 — https://github.com/jtanori/com/issues/82
 - **Depends on**: ISS-158 (middleware already introduced there)
 - **Blocks**: none
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

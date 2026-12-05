@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`
 - **Subsystem**: `docs/operations/OPERATIONS.md`, new `docs/operations/incidents/`, `.github/workflows/rollback.yml`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #85 — https://github.com/jtanori/com/issues/85
 - **Depends on**: ISS-158 (alerting), ISS-159 (drills)
 - **Blocks**: none; partially scripted by fix 06
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

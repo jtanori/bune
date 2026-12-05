@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES`
 - **Subsystem**: `src/modules/ai-deliverables/{llm-config,service,prompts}.ts`, `adapters/openai.ts`, `actions/deliverables.ts`, new admin cost view
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #78 — https://github.com/jtanori/com/issues/78
 - **Depends on**: none
 - **Blocks**: Any production enablement of the AI deliverables module
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

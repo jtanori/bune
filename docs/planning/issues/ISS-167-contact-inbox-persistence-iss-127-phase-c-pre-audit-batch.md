@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012`
 - **Priority**: P1 — `commerce`, `trust` (canonical F-S01/F-S02)
 - **Subsystem**: new `contact_messages` migration, `src/modules/contact/service.ts`, `src/app/actions/contact.ts`, `/admin/contact`, tests
-- **GitHub**: — (not yet created; run `gh issue create` then paste the number here)
+- **GitHub**: #88 — https://github.com/jtanori/com/issues/88
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` §17 / `docs/planning/BATCH-EXECUTION.md`
 
 ## Problem

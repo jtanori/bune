@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`, `observability`
 - **Subsystem**: new `src/infrastructure/logging/`, `middleware.ts`, `src/app/global-error.tsx`, `src/app/api/{health,ready}/route.ts`, `src/modules/{jobs,payments}`, `.env.example`, `docs/adr/ADR-022-observability.md`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #79 — https://github.com/jtanori/com/issues/79
 - **Depends on**: none (prerequisite for ISS-157 alerting and ISS-164 incident response)
 - **Blocks**: ISS-157 alerting, ISS-163 data-subject request SLAs, ISS-164
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

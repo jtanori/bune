@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`, `database`
 - **Subsystem**: new `scripts/deploy/restore.ts`, `scripts/deploy/rollback-drill.ts`, `.github/workflows/rollback.yml`, `docs/operations/OPERATIONS.md`, `docs/guides/DATABASE-MIGRATIONS.md`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #80 — https://github.com/jtanori/com/issues/80
 - **Depends on**: ISS-128 (release pipeline), ISS-129 (env promotion)
 - **Blocks**: Confidence in G-R04 (rollback refused on contract migrations)
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-013`
 - **Priority**: P2 — `operations`, `security`
 - **Subsystem**: `reports/**`, new `docs/operations/EVIDENCE.md`, new `scripts/check-evidence-hygiene.ts`, `.github/workflows/ci.yml`
-- **GitHub**: — (not yet created; run `gh issue create` then paste the number here)
+- **GitHub**: #86 — https://github.com/jtanori/com/issues/86
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` §17 / `docs/planning/BATCH-EXECUTION.md`
 
 ## Problem

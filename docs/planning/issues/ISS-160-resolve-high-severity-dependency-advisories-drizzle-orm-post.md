@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 — `security`
 - **Subsystem**: `package.json`, `package-lock.json`, `src/infrastructure/db/**` (drizzle API surface), `src/modules/**` (zod), `next.config.ts`, `.github/workflows/ci.yml`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #81 — https://github.com/jtanori/com/issues/81
 - **Depends on**: None; conflicts with in-flight drizzle/zod worktrees
 - **Blocks**: ISS-156 urgency (SQLi + no RLS)
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P2 — `performance`
 - **Subsystem**: `vercel.json`, `src/app/[locale]/{page,catalog,products/[slug]}.tsx`, `next.config.ts` images config, `docs/operations/OPERATIONS.md`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #83 — https://github.com/jtanori/com/issues/83
 - **Depends on**: STOREFRONT-AUDIT F-C01/F-P02 (same files)
 - **Blocks**: none
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)

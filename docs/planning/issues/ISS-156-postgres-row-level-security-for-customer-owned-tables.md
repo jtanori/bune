@@ -5,7 +5,7 @@
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `security`, `database`
 - **Subsystem**: `src/infrastructure/db/{schema.ts,client.ts}`, new `drizzle/0009_rls.sql`, `src/modules/**` query helpers, `tests/integration/rls.test.ts`
-- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **GitHub**: #77 — https://github.com/jtanori/com/issues/77
 - **Depends on**: none
 - **Blocks**: ISS-142 (authorization hardening) benefits; ISS-160 (dependency upgrade) reduces urgency
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)
