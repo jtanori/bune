@@ -25,7 +25,7 @@ src/
 ├── providers/               # cart-provider, cookie-consent-provider
 └── themes/                  # types, presets, theme-provider, slot/screen contracts + registries,
                              # pack-loader, sample packs, importers live in scripts/
-drizzle/                     # journaled migrations 0000–0005 + meta snapshots
+drizzle/                     # journaled migrations 0000–0007 + meta snapshots
 scripts/                     # verify.sh, doctor.sh, setup.sh, seed.ts, migrate-16a.ts,
                              # import-theme-pack.ts, import-commerce-screens.ts, create-admin.ts
 tests/                       # unit (18 files), integration (21 files), e2e (7 specs)
@@ -38,7 +38,7 @@ Do not describe them as working code; either implement them or remove them in a 
 ## 2. Implemented domains
 
 `ai-deliverables`, `api` (transport projections/spec), `auth`, `authorization`, `booking`, `cart`,
-`catalog`, `checkout` (headless orchestration), `collaborators`, `contact`, `deliverables`, `email`,
+`catalog`, `checkout` (headless orchestration), `collaborators`, `compliance` (legal documents), `contact`, `deliverables`, `email`,
 `identity`, `inventory`, `jobs`, `marketing` (newsletter), `orders`, `payments`, `pricing`, `seo`,
 `storage`.
 
@@ -70,6 +70,20 @@ Details per domain: `docs/domains/*.md`; map in `DOMAIN-MAP.md`.
   maintenance (expiry sweep + 24h/1h reminders).
 - AI deliverables: job -> provider adapter or deterministic fallback -> PDF -> MinIO -> presigned URL.
 - Payments: order created `pending_payment` -> provider webhook (HMAC + replay ledger) -> paid/cancelled + stock.
+
+### Legal rendering (ISS-125 / ADR-032)
+
+`/[locale]/{privacy,terms,cookies,shipping,refunds,accessibility}` → shared server
+`LegalDocumentPage` → tagged/locale-keyed `getLegalBundle` → repeatable-read
+PostgreSQL settings/documents/published-history snapshot → safe interpolation →
+plain React text. Empty/unavailable tables use explicitly marked draft defaults;
+a live draft never replaces the last published snapshot. Cache tag `legal` has a
+60-second TTL and is invalidated by future owner writes (ISS-126).
+
+The locale layout passes public `LegalIdentity` strings to the footer/slot, not a
+DB handle or public env setting. `config/legal.ts` is server-only. Base packs and
+readiness are pure domain code; the insert-only legal seed uses the direct
+migration connection and never creates demo users. See `docs/domains/compliance.md`.
 
 ## 5. Testing and verification
 

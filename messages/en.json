@@ -31,8 +31,11 @@
       "shippingReturns": "Shipping & Returns",
       "termsOfService": "Terms of Service",
       "privacyPolicy": "Privacy Policy",
-      "cookiePolicy": "Cookie Policy"
-    }
+      "cookiePolicy": "Cookie Policy",
+      "refunds": "Returns & Refunds",
+      "accessibility": "Accessibility"
+    },
+    "legalIdentityPending": "Legal identity pending review"
   },
   "Home": {
     "heroBadge": "Production-Grade Modular Commerce",
@@ -447,37 +450,7 @@
     "contactHours": "Monday – Friday, 9:00 AM – 6:00 PM CST",
     "faqPageTitle": "Frequently Asked Questions",
     "faqPageSubtitle": "Everything you need to know about orders, payments, and digital goods.",
-    "termsTitle": "Terms of Service",
-    "termsSubtitle": "Please read these terms carefully before placing an order.",
-    "termsSection1Title": "1. General Conditions",
-    "termsSection1Body": "By accessing and placing an order with Commerce Starter, you confirm that you are in agreement with and bound by these terms of service.",
-    "termsSection2Title": "2. Pricing & Payment Processing",
-    "termsSection2Body": "All prices are processed in integer minor units in the displayed currency. Payments are securely handled via Stripe or Conekta.",
-    "termsSection3Title": "3. Physical & Digital Fulfillment",
-    "termsSection3Body": "Physical goods are reserved atomically upon checkout. Digital deliverables are generated asynchronously and provided via time-limited signed URLs.",
-    "privacyTitle": "Privacy Policy",
-    "privacySubtitle": "How we collect, use, and protect your personal information.",
-    "privacySection1Title": "1. Information We Collect",
-    "privacySection1Body": "We collect contact and shipping details necessary to fulfill your orders and provide customer support.",
-    "privacySection2Title": "2. Payment Security",
-    "privacySection2Body": "Payment card details are transmitted directly to Stripe or Conekta and are never stored on our servers.",
-    "privacySection3Title": "3. Your Privacy Rights",
-    "privacySection3Body": "You may request access to, correction of, or deletion of your personal account data at any time.",
-    "cookiesTitle": "Cookie Policy",
-    "cookiesSubtitle": "Transparency around the cookies used by our storefront.",
-    "cookiesSection1Title": "1. Essential Session & Cart Cookies",
-    "cookiesSection1Body": "We use strictly necessary HTTP-only cookies to maintain your authenticated session and shopping cart items.",
-    "cookiesSection2Title": "2. Preference & Analytics Cookies",
-    "cookiesSection2Body": "Optional cookies store your language selection and consent preferences.",
-    "cookiesOpenModal": "Open Cookie Preferences Modal",
-    "shippingTitle": "Shipping & Returns Policy",
-    "shippingSubtitle": "Delivery timelines and return guidelines for physical and digital items.",
-    "shippingSection1Title": "1. Physical Order Dispatch",
-    "shippingSection1Body": "In-stock physical items ship within 1–2 business days with full tracking.",
-    "shippingSection2Title": "2. Instant Digital Deliverables",
-    "shippingSection2Body": "Digital PDF products are generated automatically upon payment and can be downloaded from your order confirmation page.",
-    "shippingSection3Title": "3. 30-Day Return Guarantee",
-    "shippingSection3Body": "Unused physical items may be returned within 30 days of delivery for a full refund."
+    "cookiesOpenModal": "Open Cookie Preferences Modal"
   },
   "Collaborator": {
     "sessions": "Assigned Sessions",
@@ -520,5 +493,12 @@
     "noBookings": "No bookings yet.",
     "joinVideoCall": "Join Video Call",
     "joinVoiceOnly": "Join Voice Only"
+  },
+  "Legal": {
+    "lastUpdated": "Last updated",
+    "onThisPage": "On this page",
+    "version": "Version",
+    "draftNotice": "DRAFT — REQUIRES LEGAL REVIEW",
+    "draftExplanation": "This is an unreviewed template or demo preview, not a published legal policy. Do not rely on it as legal advice."
   }
 }

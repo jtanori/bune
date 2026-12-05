@@ -17,6 +17,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/infrastructure/db/migrate.ts",
     "db:seed": "tsx src/infrastructure/db/seed.ts",
+    "db:seed:legal": "tsx src/infrastructure/db/seed-legal.ts",
     "db:studio": "drizzle-kit studio",
     "test": "vitest run tests/unit",
     "test:unit": "vitest run tests/unit",

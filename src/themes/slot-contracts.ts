@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LegalIdentity } from "@/modules/compliance/types";
 
 export interface HeroSlotProps {
   title?: string;
@@ -35,6 +36,8 @@ export interface NavbarSlotProps {
 }
 
 export interface FooterSlotProps {
+  /** Server-resolved public identity; never read DB/env from a client slot. */
+  legalIdentity?: LegalIdentity;
   brandName: string;
   currentYear: number;
   socialLinks?: Array<{ label: string; href: string }>;

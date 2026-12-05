@@ -211,3 +211,18 @@ inside `Header` rather than through its own slot. Three integrations are worth c
   keeps the current letter placeholder; the stock badge stays client-side.
 - `BookingSlotPicker` renders on `productType === "booking"` and wraps the existing client picker
   (`src/components/pdp/booking-slot-picker.tsx`) with the `{ variantId, durationMinutes }` slot contract.
+
+
+## Legal content boundary (ISS-125)
+
+`FooterSlotProps.legalIdentity` is an optional, serializable public identity DTO
+resolved on the server; new footers should render it rather than treating
+`storeConfig.brand` as legal authority. Refunds and accessibility are included
+in `policyLinks`. Never import `config/legal.ts` or the DB repository into a
+client theme component.
+
+Privacy/Terms screen overrides receive safe legal content in `children`, not an
+HTML string. Preserve the document/version/date; style the content without
+replacing it with hard-coded policies. Draft/demo/fallback warnings are rendered
+outside the replaceable screen. The simplified privacy notice is data for future
+consent surfaces, not a theme-owned policy. See `docs/domains/compliance.md`.

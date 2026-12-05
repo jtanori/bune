@@ -22,3 +22,15 @@ INSTRUCTIONS:
      engine powering state, cart, auth, booking, and checkout.
    - The verification suite passes: `bash scripts/verify.sh`
 ~~~
+
+
+## Legal-content integration boundary (ISS-125)
+
+- Keep legal documents DB-backed via the shared server `LegalDocumentPage`;
+  never rebuild them from client environment variables or copied message text.
+- A Privacy/Terms screen override receives safe rendered `children`; preserve
+  the document, version and date. Do not use raw HTML for database content.
+- Do not suppress the draft/review warning, which sits outside the override.
+- Use `FooterSlotProps.legalIdentity` (public server-resolved strings) and retain
+  the refunds/accessibility links. Never import the DB or server-only legal
+  config from a client component. Mexico's statutory block belongs to ISS-126.

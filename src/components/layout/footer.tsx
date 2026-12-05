@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
+import type { LegalIdentity } from "@/modules/compliance/types";
 import { storeConfig } from "@/config/store.config";
 import { useCookieConsent } from "@/providers/cookie-consent-provider";
 
-export function Footer() {
+export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
   const t = useTranslations("Navigation");
   const params = useParams();
   const locale = (params?.locale as string) || "en";
@@ -25,6 +26,8 @@ export function Footer() {
     "footerLinks.termsOfService": t("footerLinks.termsOfService"),
     "footerLinks.privacyPolicy": t("footerLinks.privacyPolicy"),
     "footerLinks.cookiePolicy": t("footerLinks.cookiePolicy"),
+    "footerLinks.refunds": t("footerLinks.refunds"),
+    "footerLinks.accessibility": t("footerLinks.accessibility"),
   };
 
   return (
@@ -42,8 +45,12 @@ export function Footer() {
               </span>
             </div>
             <p className="text-sm text-zinc-500">{t("footerTagline")}</p>
-            <p className="text-sm text-zinc-500">{storeConfig.brand.address}</p>
-            <p className="text-sm text-zinc-500">{storeConfig.brand.email}</p>
+            <div data-testid="legal-identity" className="space-y-1 text-sm text-zinc-500">
+              <p>{legalIdentity.legalName || t("legalIdentityPending")}</p>
+              <p>{legalIdentity.address}</p>
+              <p>{legalIdentity.contactEmail}</p>
+              <p>{legalIdentity.phone}</p>
+            </div>
           </div>
 
           {/* Shop Links */}

@@ -116,6 +116,8 @@ export const storeConfig: StoreConfig = {
         href: "/privacy",
       },
       { label: "Cookie Policy", labelKey: "footerLinks.cookiePolicy", href: "/cookies" },
+      { label: "Returns & Refunds", labelKey: "footerLinks.refunds", href: "/refunds" },
+      { label: "Accessibility", labelKey: "footerLinks.accessibility", href: "/accessibility" },
     ],
   },
 };

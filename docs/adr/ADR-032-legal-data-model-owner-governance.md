@@ -193,6 +193,26 @@ email, consent version, and issue timestamp, with a server-side maximum age.
 | PostgreSQL RLS now                                               | Neon pooled transaction mode does not support the session-state pattern RLS would need; app-level owner guards plus audit are sufficient for a single-tenant deployment. Revisit after production. |
 | Separate ADRs for legal data, owner governance, and release gate | The decisions are one coupled system: the model determines the gate, and the gate is only meaningful with owner governance. One ADR keeps the contract reviewable.                                 |
 
+## ISS-125 implementation cross-reference
+
+The legal model/base pack/public read slice is implemented in
+`src/modules/compliance/*`, `src/config/legal.ts`, and generated migration
+`0007_legal_documents.sql`. The migration adds database triggers to enforce
+append-only version history, including rejection of direct UPDATE/DELETE/TRUNCATE;
+snapshot actor UUIDs remain immutable identifiers without user-delete cascades.
+The singleton uses both a primary key and `CHECK (id = 1)`.
+
+Live reads retain the latest published snapshot while a draft is being edited;
+missing/invalid/unavailable content uses visibly marked code defaults. Unknown
+mode during a DB outage is not release-ready. Server cache tag `legal` includes
+locale and expires after 60 seconds. `getLegalVersions(locale)` derives the
+consent-version projection from that active bundle, not an import-time constant.
+No owner write UI, Mexico pack, consent capture or release-checker wiring is
+claimed by this slice; those remain ISS-126.
+
+See [compliance domain](../domains/compliance.md) and
+[verification record](../../reports/ISS-125-VERIFICATION.md).
+
 ## References
 
 - `docs/adr/ADR-003-database-access-orm.md`

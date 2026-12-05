@@ -84,6 +84,98 @@ export const adminAuditLog = pgTable("admin_audit_log", {
 });
 
 // ---------------------------------------------------------------------------
+// Legal content (ISS-125 / ADR-032). Public reads only; owner write UI is ISS-126.
+// ---------------------------------------------------------------------------
+export const legalSettings = pgTable(
+  "legal_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    complianceMode: varchar("compliance_mode", { length: 10 }).$type<"demo" | "live">().notNull().default("demo"),
+    jurisdictionPacks: jsonb("jurisdiction_packs").$type<string[]>().notNull().default([]),
+    legalName: text("legal_name"),
+    tradeName: text("trade_name"),
+    taxId: text("tax_id"),
+    addressLine1: text("address_line1"),
+    addressLine2: text("address_line2"),
+    city: text("city"),
+    state: text("state"),
+    postalCode: text("postal_code"),
+    country: text("country"),
+    phone: text("phone"),
+    contactEmail: text("contact_email"),
+    privacyEmail: text("privacy_email"),
+    arcoEmail: text("arco_email"),
+    website: text("website"),
+    consumerAuthority: text("consumer_authority"),
+    consumerAuthorityUrl: text("consumer_authority_url"),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // PK alone would allow id=2: this CHECK makes the row a true singleton.
+    check("legal_settings_singleton", sql`${table.id} = 1`),
+    check("legal_settings_mode_check", sql`${table.complianceMode} in ('demo', 'live')`),
+    check("legal_settings_packs_array", sql`jsonb_typeof(${table.jurisdictionPacks}) = 'array'`),
+  ],
+);
+
+export const legalDocuments = pgTable(
+  "legal_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentKey: varchar("document_key", { length: 80 }).notNull(),
+    pack: varchar("pack", { length: 80 }).notNull(),
+    locale: varchar("locale", { length: 20 }).notNull(),
+    version: integer("version").notNull().default(1),
+    status: varchar("status", { length: 20 }).$type<"draft" | "published" | "archived">().notNull().default("draft"),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    sections: jsonb("sections").$type<Array<{ id: string; title: string; body: string }>>().notNull(),
+    requiredIdentityFields: jsonb("required_identity_fields").$type<string[]>().notNull().default([]),
+    lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("legal_documents_key_pack_locale_unique").on(table.documentKey, table.pack, table.locale),
+    check("legal_documents_version_positive", sql`${table.version} > 0`),
+    check("legal_documents_status_check", sql`${table.status} in ('draft', 'published', 'archived')`),
+    check("legal_documents_sections_array", sql`jsonb_typeof(${table.sections}) = 'array'`),
+    check("legal_documents_fields_array", sql`jsonb_typeof(${table.requiredIdentityFields}) = 'array'`),
+  ],
+);
+
+/**
+ * Publish/review snapshots are immutable. Migration 0007 installs mutation
+ * guards (Drizzle cannot describe triggers); FKs never cascade history away.
+ * User IDs are retained as audit identifiers, not mutable ON DELETE SET NULL
+ * references, so account removal cannot rewrite an accepted legal version.
+ */
+export const legalDocumentVersions = pgTable(
+  "legal_document_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id").notNull().references(() => legalDocuments.id, { onDelete: "restrict" }),
+    version: integer("version").notNull(),
+    status: varchar("status", { length: 20 }).$type<"draft" | "published" | "archived">().notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    sections: jsonb("sections").$type<Array<{ id: string; title: string; body: string }>>().notNull(),
+    createdBy: uuid("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    reviewedBy: uuid("reviewed_by"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("legal_document_versions_document_version_unique").on(table.documentId, table.version),
+    check("legal_document_versions_version_positive", sql`${table.version} > 0`),
+    check("legal_document_versions_status_check", sql`${table.status} in ('draft', 'published', 'archived')`),
+    check("legal_document_versions_sections_array", sql`jsonb_typeof(${table.sections}) = 'array'`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // 2. Catalog & Products
 // ---------------------------------------------------------------------------
 export const categories = pgTable("categories", {

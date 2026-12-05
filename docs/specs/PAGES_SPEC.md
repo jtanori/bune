@@ -107,20 +107,35 @@ Every public and customer-facing route is wrapped in the localized root shell:
   never presented as placed.
 
 ### 3.5 Institutional & Legal Pages
-All 7 institutional routes share a clean editorial layout under `Pages` i18n namespace.
-The about, contact, FAQ, terms, and privacy routes render through `<CommerceScreen>` with
-`toInstitutionalScreenProps` (`AboutScreen`, `ContactScreen`, `FaqScreen`, `TermsScreen`,
-`PrivacyScreen`); the existing server-rendered markup is passed as `fallback`, so a registered
-screen pack can replace it without changing the default output. The contact route keeps its
-interactive form in a client component (`src/components/sections/contact-content.tsx`) so screen
-resolution still happens on the server.
-- `/[locale]/about` — Brand story, mission, and architectural principles.
-- `/[locale]/contact` — Interactive support form wired to `submitContactAction` (dispatches SMTP email).
-- `/[locale]/faq` — Categorized accordion questions covering shipping, returns, and consultations.
-- `/[locale]/terms` — Terms of Service.
-- `/[locale]/privacy` — GDPR/CCPA Privacy Policy.
-- `/[locale]/cookies` — Cookie Policy and preference trigger.
-- `/[locale]/shipping` — Global logistics, customs, and return policy.
+
+There are nine institutional/legal routes. `/about`, `/contact`, and `/faq`
+retain their existing `Pages` UI and `CommerceScreen` hooks. The six legal routes
+use DB-backed `LegalDocumentPage` (ISS-125), with `Legal` UI labels and document
+body copy in the registry/database, not message catalogs:
+
+- `/[locale]/privacy` — integral privacy notice (`PrivacyScreen` supported).
+- `/[locale]/terms` — purchase/service terms (`TermsScreen` supported).
+- `/[locale]/cookies` — server-rendered cookie document plus a client preference button.
+- `/[locale]/shipping` — delivery policy.
+- `/[locale]/refunds` — returns/refunds and booking cancellation/rescheduling.
+- `/[locale]/accessibility` — assistance and accessibility statement.
+
+All six support `en` and `es-MX`. The footer links refunds/accessibility and renders
+server-resolved legal identity. The simplified privacy notice is registry data
+for ISS-126/127 collection points, not an additional route.
+
+Draft/demo/fallback content displays `data-testid="legal-draft-banner"` outside
+replaceable screen content. Live mode uses a published database row or the last
+published snapshot while a new draft is edited. Without publication, it renders
+code defaults **as drafts**, not as a live policy. The layout uses the selected
+version's date and pack/key/locale/version ID. Unknown/missing interpolation
+values become localized pending-information markers, never raw tokens. All DB
+content is escaped plain text; no raw HTML/MDX rendering.
+
+`PrivacyScreen`/`TermsScreen` overrides receive safe document markup as `children`.
+They must preserve the legal content/version information; the mandatory banner
+remains outside the override. See `docs/domains/compliance.md` for caching,
+identity resolution, seeding and the pending owner editor/consent scope.
 
 ---
 
