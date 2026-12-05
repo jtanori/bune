@@ -1,0 +1,42 @@
+{
+  "_comment": [
+    "Temporary, dated allowances for `scripts/check-dependency-audit.ts` (audit G-T02).",
+    "Rules: an entry is only valid with an open issue and a reviewBy date; once that",
+    "date passes the advisory blocks again. Removing an entry is the fix — never",
+    "widen this file to make a build green. Everything above is enforced in CI."
+  ],
+  "allow": [
+    {
+      "advisory": "GHSA-gpj5-g38j-94v9",
+      "package": "drizzle-orm",
+      "severity": "high",
+      "issue": "ISS-160",
+      "reviewBy": "2026-12-31",
+      "rationale": "SQL injection via improperly escaped identifiers, fixed in 0.45.2. Zero call sites are reachable (all identifiers are static column references, no user-supplied table/column names), but the upgrade is a major and is scheduled under ISS-160."
+    },
+    {
+      "advisory": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "severity": "high",
+      "issue": "ISS-160",
+      "reviewBy": "2026-12-31",
+      "rationale": "Memory exhaustion validating oversized constrained collections, fixed in 4.6.6. No schema in this repo accepts unbounded collection input from an untrusted caller. zod 3 -> 4 is a major and is scheduled under ISS-160."
+    },
+    {
+      "advisory": "GHSA-6g55-p6wh-862q",
+      "package": "postcss",
+      "severity": "high",
+      "issue": "ISS-160",
+      "reviewBy": "2026-12-31",
+      "rationale": "Arbitrary file read via attacker-controlled sourceMappingURL. postcss here is build-time tooling over first-party CSS, so no attacker-controlled CSS reaches it. postcss is a transitive dependency of Next; the fix arrives with Next 16 under ISS-160."
+    },
+    {
+      "advisory": "GHSA-r28c-9q8g-f849",
+      "package": "postcss",
+      "severity": "high",
+      "issue": "ISS-160",
+      "reviewBy": "2026-12-31",
+      "rationale": "Path traversal in previous-source-map auto-loading, same component and same upgrade as GHSA-6g55-p6wh-862q. Not reachable: builds compile first-party CSS only."
+    }
+  ]
+}

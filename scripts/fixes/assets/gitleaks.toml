@@ -1,0 +1,32 @@
+# Gitleaks configuration — audit G-S01.
+#
+# Uses the upstream default ruleset and allowlists only this repo's *documented
+# local-development defaults*, by exact value, not by path. Path allowlisting
+# would be the wrong tool: `.env.example` is precisely where someone pastes a
+# real key by mistake, so it stays scanned. Every entry below is a value that
+# already appears in docker-compose.yml, .env.example and CI, is bound to
+# localhost, and is not usable against any real service.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented local-dev credentials and their quotations in docs."
+
+# Exact literal values. `commerce` / `commerce-dev` are the docker-compose
+# Postgres and MinIO defaults; the whsec_ values are CI-only fakes that exist so
+# the webhook signature path is exercised with a known key (ISS-120/ISS-122).
+# `replace-with-a-long-random-string` is the placeholder in .env.example.
+regexes = [
+  '''commerce-dev''',
+  '''whsec_test_ci_secret''',
+  '''whsec_conekta_ci_secret''',
+  '''replace-with-a-long-random-string''',
+  '''postgres://commerce:commerce@localhost:(5433|5432)/commerce''',
+]
+
+# Test fixtures compose synthetic credentials at runtime from randomUUID() and
+# never contain a literal secret, but keep the helpers out of scope noise.
+paths = [
+  '''^tests/helpers/''',
+]

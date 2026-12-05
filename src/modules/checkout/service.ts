@@ -87,10 +87,12 @@ export async function createCheckoutSession(
   input: CheckoutSessionInput,
 ): Promise<CheckoutSessionResult> {
   requireCheckoutConsent(input);
-  // Audit G-C05: resolve readiness once, before any cart/provider work. A
-  // missing bundle fails closed here instead of after stock is touched, and
-  // cancelled retries reuse this snapshot instead of re-reading the bundle.
-  const consent = await resolveCheckoutConsent(await readLegalBundle(input.locale));
+  // Audit G-C05: read the bundle exactly once, up front, so cancelled retries
+  // cannot re-read it per attempt. readLegalBundle never throws (an outage
+  // returns databaseAvailable:false), so hoisting the read is safe; the
+  // *resolution* stays lazy below, because a settled replay must never be
+  // blocked by a policy edit or outage that happened after the customer paid.
+  const legalBundle = await readLegalBundle(input.locale);
   const cart = await cartService.getCart(input.cartId);
   if (!cart || cart.items.length === 0) {
     throw new Error("Cart is empty or not found.");
@@ -125,10 +127,16 @@ export async function createCheckoutSession(
     throw new Error("Checkout requires either an authenticated userId or a guestEmail.");
   }
 
-  // Only new attempts create an order; the consent snapshot above is captured
-  // once per submission so cancelled retries cannot pick up a policy edit.
+  // Only new attempts create an order, so only they need current readiness and
+  // a fresh acceptance snapshot. Existing orders — including settled replays —
+  // keep their original consent: policy edits and outages must not retroactively
+  // make a paid order un-replayable. The bundle itself was read once above.
   const createOrder = async (idempotencyKey: string) =>
-    orderService.checkout({ ...checkoutInput, consent, idempotencyKey });
+    orderService.checkout({
+      ...checkoutInput,
+      consent: resolveCheckoutConsent(legalBundle),
+      idempotencyKey,
+    });
   let order = await orderService.getLatestOrderByIdempotencyPrefix(baseKey);
   if (!order) order = await createOrder(baseKey);
 
