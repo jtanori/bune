@@ -87,7 +87,10 @@ export function planFromSpecs(root: string, only?: string[]): SpecState[] {
 function gh(args: string[]): { ok: boolean; output: string } {
   const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
   try {
-    const output = execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const output = execFileSync("gh", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     return { ok: true, output: output.trim() };
   } catch (error) {
     const err = error as { stdout?: Buffer | string; stderr?: Buffer | string };
@@ -96,7 +99,16 @@ function gh(args: string[]): { ok: boolean; output: string } {
 }
 
 function fetchOpenIssues(): Map<number, string> {
-  const result = gh(["issue", "list", "--state", "open", "--limit", "200", "--json", "number,title"]);
+  const result = gh([
+    "issue",
+    "list",
+    "--state",
+    "open",
+    "--limit",
+    "200",
+    "--json",
+    "number,title",
+  ]);
   if (!result.ok) return new Map();
   try {
     const rows = JSON.parse(result.output) as { number: number; title: string }[];
@@ -127,8 +139,7 @@ export function formatPlan(
           ? "open"
           : "closed"
         : "";
-    const flag =
-      spec.action === "close" ? "CLOSE" : spec.action === "report" ? "REVIEW" : "skip";
+    const flag = spec.action === "close" ? "CLOSE" : spec.action === "report" ? "REVIEW" : "skip";
     lines.push(
       `[sync-state]   ${flag.padEnd(6)} ${spec.id.padEnd(9)} ${issue.padEnd(5)} ${state.padEnd(7)} ${spec.reason}`,
     );

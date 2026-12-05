@@ -14,7 +14,7 @@ procedure (Understand → Inspect → Plan → Baseline → Implement → Verify
 Review → Report). Two gaps surfaced during the December 2026 audit cycle:
 
 1. **The tracker drifted from the specs.** `scripts/sync-issue-plans.ts` is
-   body-only *by design* ("Never touches issue state"). Correct and safe, but
+   body-only _by design_ ("Never touches issue state"). Correct and safe, but
    nothing closed a shipped issue: at `befd513`, #52 (ISS-125), #53 (ISS-126)
    and #57 (ISS-128) were open with implementations merged and `v0.1.1`
    released. The open list stopped meaning "unfinished work", and #53's body
@@ -32,10 +32,10 @@ Review → Report). Two gaps surfaced during the December 2026 audit cycle:
 A spec's `- **Status**:` line is the source of truth. Two scripts, one per
 concern, both dry-run by default:
 
-| Script | Touches | Never touches |
-|---|---|---|
+| Script                        | Touches                        | Never touches           |
+| ----------------------------- | ------------------------------ | ----------------------- |
 | `scripts/sync-issue-plans.ts` | issue **body** (drift-guarded) | state, labels, comments |
-| `scripts/sync-issue-state.ts` | issue **state** (close) | body, labels |
+| `scripts/sync-issue-state.ts` | issue **state** (close)        | body, labels            |
 
 Rules:
 
@@ -84,7 +84,7 @@ ADR-028's "no mock substitution for real infrastructure claims".
 
 ## Consequences
 
-- The open-issue list regains a single meaning: *work that is not finished*.
+- The open-issue list regains a single meaning: _work that is not finished_.
 - Closing becomes mechanical for `Done`, and explicitly human for `Verification`
   — evidence never becomes a script's opinion.
 - Audits stay comparable across sessions: same format, stable IDs, visible
@@ -95,9 +95,9 @@ ADR-028's "no mock substitution for real infrastructure claims".
 
 ## Alternatives considered
 
-| Alternative | Why rejected |
-|---|---|
+| Alternative                                   | Why rejected                                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Fold state changes into `sync-issue-plans.ts` | The body sync's drift guard is deliberately conservative; adding state mutation would make one `--apply` do two irreversible things. |
-| Auto-close `Verification` after N days | Turns a human evidence check into a timer; the exact failure mode this ADR exists to prevent. |
-| One audit document per session | Loses cross-references; the second session re-files what the first already found. |
-| Enforce tracker freshness in CI | A stale issue body is a hygiene problem, not a release blocker; it would teach people to bypass CI. |
+| Auto-close `Verification` after N days        | Turns a human evidence check into a timer; the exact failure mode this ADR exists to prevent.                                        |
+| One audit document per session                | Loses cross-references; the second session re-files what the first already found.                                                    |
+| Enforce tracker freshness in CI               | A stale issue body is a hygiene problem, not a release blocker; it would teach people to bypass CI.                                  |
