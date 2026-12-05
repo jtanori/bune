@@ -242,7 +242,16 @@ jobs:
                   uri = phys.get("artifactLocation", {}).get("uri", "unknown")
                   line = phys.get("region", {}).get("startLine", 1)
                   rule = result.get("ruleId", "unknown-rule")
-                  print(f"::error file={uri},line={line}::{rule}")
+                  # --redact replaced the secret with REDACTED before the report
+                  # was written, so the snippet is safe to print and is the
+                  # difference between "a scan failed" and "this value, here".
+                  snippet = (
+                      phys.get("region", {}).get("snippet", {}).get("text", "")
+                      if isinstance(phys.get("region"), dict)
+                      else ""
+                  )
+                  snippet = " ".join(snippet.split())[:120]
+                  print(f"::error file={uri},line={line}::{rule} :: {snippet}")
                   count += 1
           print(f"gitleaks reported {count} finding(s)")
           PY
