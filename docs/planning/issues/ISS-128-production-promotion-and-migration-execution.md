@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Verification — release pipeline implemented; CI green; production evidence pending
+- **Status**: Verification — first production release `v0.1.1` green; drills/N-1 pending
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new
@@ -477,9 +477,32 @@ Verification evidence (2026-12-04):
   `scripts/deploy/release.ts --tag v0.0.0-dry-run` produce the expected output.
 - All workflows parse as YAML.
 
+Production release evidence (2026-12-05):
+
+- **Release**: `v0.1.1`, exact SHA `a976dcb4914730d49877705b4553bec46a9c564c`.
+- **Run**: https://github.com/jtanori/com/actions/runs/47469111497 — success (5m15s).
+  - Six gates ✅, exact-SHA CI assertion ✅, preflight ✅, backup ✅, expand
+    migrations ✅, applied-count check ✅, Vercel deploy ✅, smoke ✅, evidence ✅.
+- **Deployment**: `dpl_34pEgNdGA5iBQPyGV28eq7zk2xN5`
+  (`https://commerce-starter-t4s2hveoa-jaime-tanoris-projects.vercel.app`),
+  previous `dpl_Bp4dDhh5cUzif5RGnD1hQxq4jjoy`.
+- **Backup**: Neon branch `br-orange-field-bd22aow5`.
+- **Migrations**: 7/7 applied; journal hash
+  `d13fc7938c4ded6e6ddb0f93e973b0997aba781b13b67bce17995072c6ad3b5c`.
+- **Smoke**: 14/14 checks passed, including health/readiness, both locales, privacy,
+  admin redirect, cron GET/POST 401, security headers, migration count, no-localhost.
+- **Evidence**: workflow artifact `release-evidence-v0.1.1`; release asset `v0.1.1.md`;
+  GitHub Deployment created for `v0.1.1` / `production`.
+- **Owner bootstrap**: `jaime.tanori@gmail.com` claimed owner; `owner.bootstrap` audit row
+  recorded; `OWNER_SETUP_TOKEN` removed and the release redeployed successfully
+  (https://github.com/jtanori/com/actions/runs/47472575524).
+- **Fixes required during the first release**: #69 (`checks: read` for the check-runs API)
+  and #70 (treat a missing migrations table as `0 applied` on first deploy).
+- **`v0.1.0`**: failed first attempt (same two issues) and was removed after `v0.1.1`
+  succeeded.
+
 Still pending before Done:
 
-- Real production release evidence (deployment ID, backup ID, smoke output).
 - Vercel API preview-target validation before first production use.
 - Contract N-1 job (currently a manual `n1_verified` precondition).
 - Rollback-selection and backup/restore drills.
