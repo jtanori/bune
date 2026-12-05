@@ -1,32 +1,34 @@
 # Gitleaks configuration — audit G-S01.
 #
 # Uses the upstream default ruleset and allowlists only this repo's *documented
-# local-development defaults*, by exact value, not by path. Path allowlisting
-# would be the wrong tool: `.env.example` is precisely where someone pastes a
-# real key by mistake, so it stays scanned. Every entry below is a value that
-# already appears in docker-compose.yml, .env.example and CI, is bound to
-# localhost, and is not usable against any real service.
+# local-development and test-fixture* credentials, by exact value, not by path.
+# Path allowlisting would be the wrong tool: `.env.example` is precisely where
+# someone pastes a real key by mistake, so it stays scanned. Every entry below
+# appears in docker-compose.yml, .env.example, CI, or a test fixture; is bound
+# to localhost or a `.test` host; and is rejected by the provider it names.
 
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Documented local-dev credentials and their quotations in docs."
+description = "Documented local-dev credentials and their test-fixture values."
 
-# Exact literal values. `commerce` / `commerce-dev` are the docker-compose
-# Postgres and MinIO defaults; the whsec_ values are CI-only fakes that exist so
-# the webhook signature path is exercised with a known key (ISS-120/ISS-122).
-# `replace-with-a-long-random-string` is the placeholder in .env.example.
 regexes = [
+  # docker-compose Postgres / MinIO defaults.
   '''commerce-dev''',
+  '''postgres://commerce:commerce@localhost:(5433|5432)/commerce''',
+  # CI-only fakes so the webhook signature path runs with a known key
+  # (ISS-120/ISS-122). Not valid against Stripe or Conekta.
   '''whsec_test_ci_secret''',
   '''whsec_conekta_ci_secret''',
+  # The placeholder shipped in .env.example.
   '''replace-with-a-long-random-string''',
-  '''postgres://commerce:commerce@localhost:(5433|5432)/commerce''',
-]
-
-# Test fixtures compose synthetic credentials at runtime from randomUUID() and
-# never contain a literal secret, but keep the helpers out of scope noise.
-paths = [
-  '''^tests/helpers/''',
+  # Test fixtures — literals in the source tree, never read from the
+  # environment, rejected by the provider they name.
+  #   tests/integration/payments.test.ts
+  #   tests/unit/payments-outbound.test.ts
+  #   tests/unit/push-env.test.ts
+  '''integration_test_secret_key_123456789''',
+  '''sk_test_123''',
+  '''cron-secret-1234567890''',
 ]
