@@ -231,6 +231,9 @@ No production setting is enabled by this implementation. Production acceptance
 of unreviewed **known-demo** orders is an open product/legal decision; existing
 nonblocking demo semantics have not silently changed. See the
 [operator guide](docs/guides/LEGAL-COMPLIANCE.md) for review and bootstrap rules.
+The owner authorized merging PR #72 unchanged and deferred the production guard
+to [ISS-131](docs/planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md);
+this is not production launch approval or a claim that the guard exists.
 
 Details: [compliance domain](docs/domains/compliance.md),
 [foundation evidence](reports/ISS-125-VERIFICATION.md),

@@ -247,6 +247,14 @@ Do not claim that deployment environment alone enforces live readiness. For
 commercial launch, obtain explicit review of both locales and use live mode;
 any stronger production-only prohibition requires an approved policy change.
 
+After technical re-review, the owner authorized merging PR #72 with current demo
+behavior unchanged and asked to discuss the guard in a follow-up session.
+[ISS-131](../planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md)
+records the detailed risk, production-context and restricted owner-bootstrap
+options, proposed acceptance/test plan and non-blocking residuals. Merge
+acceptance is not deployment authorization or approval of draft consent for real
+sales. The guard remains Backlog, not implemented.
+
 ## 7. Verification
 
 See [ISS-126 evidence](../../reports/ISS-126-VERIFICATION.md), including real-session

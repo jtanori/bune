@@ -4,6 +4,27 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## PR #72 merge / deferred-guard planning baseline (`2896416`)
+
+- Documentation-only follow-up authorized by the owner after the posted technical
+  re-review: merge PR #72, log production guard details, discuss in a later session.
+  Runtime/demo behavior is unchanged; [ISS-131](issues/ISS-131-production-legal-mode-guard-and-bootstrap.md)
+  is Backlog, not implemented. This does not enable or deploy production.
+- Fresh setup/doctor/verify were run before editing: setup/doctor exit 1 (Docker
+  unavailable; six existing doctor failures); typecheck/lint/**380 unit pass**,
+  **157 integration pass / the same eight Mailpit/MinIO failures**. The universal
+  command exits 1; the generated tracked release report was captured then restored.
+- Logs: `.cache/iss-126/merge/baseline-{setup,doctor,verify}.log` and
+  `baseline-report.md`; the same failure cases are durably captured in
+  [review evidence](../../reports/ISS-126-REVIEW-LOCAL-EVIDENCE.md).
+- Post-edit universal verification repeats typecheck/lint/**380 unit pass** and
+  **157 integration pass / eight unchanged infrastructure failures** (exit 1).
+  Logs: `.cache/iss-126/merge/verify-final.log` and `verify-final-report.md`.
+  Documentation-only scope, relative Markdown links and `git diff --check` pass.
+- Fresh read-only PR check confirms all seven checks green at `2896416`, run
+  47484959000, OPEN/MERGEABLE. A new documentation commit requires its own green
+  CI/GitGuardian before the authorized merge; no previous-head substitution.
+
 ## PR #72 review revision baseline (`0d220f8`)
 
 - Prior-head CI is green, but the request-changes review found release-bootstrap,

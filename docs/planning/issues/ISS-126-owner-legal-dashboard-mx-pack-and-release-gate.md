@@ -1,7 +1,7 @@
 # ISS-126: Owner legal dashboard, Mexico pack, consent capture, and compliance release gate
 
 - **Issue**: ISS-126
-- **Status**: Verification (PR #72 review fixes verified locally and in fresh CI; owner re-review/merge pending)
+- **Status**: Verification (technical re-review accepted; merge authorized after documentation CI; production guard deferred to ISS-131)
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `compliance`, `admin`, `security`, `release`
 - **Subsystem**: `src/app/[locale]/admin/settings/legal/*`,
@@ -368,8 +368,35 @@ The original green implementation CI is historical, not proof of these fixes.
 - [x] New revision [CI 47484519834](https://github.com/jtanori/com/actions/runs/47484519834)
   passed Gates 1–6/6b, migration checks and GitGuardian for `2467bdb`;
   [API evidence](../../../reports/ISS-126-REVIEW-CI-EVIDENCE.json) attached.
-- [ ] Owner re-review/merge authorization. Production demo-consent policy remains
-  an explicit product/legal decision, not silently changed or approved here.
+- [x] [Owner technical re-review](https://github.com/jtanori/com/pull/72#issuecomment-7433424114)
+  accepted `2896416`; all seven checks green in run 47484959000.
+- [x] Owner explicitly authorized merge with the guard logged in full for a
+  follow-up session. Current known-demo behavior remains unchanged; see the
+  sequencing decision below, not a claim of commercial/legal launch approval.
 
-Production journal/flags are unverified. No production database, release settings,
-secrets, deployment, merge or #54 changes were made.
+At the review-revision handoff, production journal/flags were unverified and no
+production database, release settings, secrets, deployment, merge or #54 changes
+had been made. The subsequent merge authorization is recorded below.
+
+
+## Owner-authorized merge sequencing and deferred production guard
+
+After accepting the technical re-review, the owner instructed:
+
+> Let's merge, log the guard with full details and we will discuss it in a follow up session.
+
+Merge PR #72 after the documentation head's required CI/GitGuardian pass, leaving
+known-demo semantics unchanged. The production guard is explicitly **deferred,
+not implemented**. This accepts the current technical scope for merge, not a
+production release or the legal sufficiency of unreviewed consent for real sales.
+No release switch, secret, database operation or deployment is authorized here.
+
+The detailed follow-up is
+[ISS-131 — Production legal-mode guard and safe first-release bootstrap](ISS-131-production-legal-mode-guard-and-bootstrap.md).
+It records the default-demo seed/checkout/release risk, trusted production-context
+choices, new-order versus replay behavior, the owner/admin-only bootstrap design
+problem, fail-closed missing-journal handling, proposed acceptance criteria,
+real-DB/browser/workflow tests, required evidence and rollout/documentation work.
+It also tracks the stale `LEGAL_ROUTES_ENABLED` contract-workflow / PR #73 manifest
+references for coordinated cleanup. It is Backlog until the follow-up discussion;
+no guard completion or production sign-off is inferred from this merge.

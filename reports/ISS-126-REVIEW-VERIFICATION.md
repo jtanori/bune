@@ -9,19 +9,41 @@ and fresh full-service CI for `2467bdb21a8f1c487e2ed07c460a9137f430ba95`.
 Gates 1–6/6b and migration checks; all seven PR check contexts, including
 GitGuardian, passed. [Captured API evidence](ISS-126-REVIEW-CI-EVIDENCE.json)
 records the exact source SHA and job/step conclusions. Prior-head checks were
-not reused as proof. PR remains unmerged; #53 stays Verification for owner
-re-review, not Done.
+not reused as proof. The owner subsequently accepted the technical re-review at
+`2896416` and authorized merge after the guard is documented and final checks
+pass; see the sequencing record below. #53 remains in Verification rather than
+implying that a production guard or merchant legal review was delivered.
 
 **Failed locally:** universal `npm run verify` exits 1 on the same eight missing
 Mailpit/MinIO tests as baseline. Typecheck/lint and all 380 unit tests pass; 157
-integration tests pass. **Blocked:** those local services and the separate
-owner/product/legal decision on production demo acceptance. Production operation
-and actual merchant legal approval are not established by synthetic fixtures.
+integration tests pass. **Blocked locally:** those services. **Deferred:** the
+separate owner/product/legal decision on production demo acceptance, now tracked
+in ISS-131; it is not a blocker to the explicitly authorized PR #72 merge.
+Production operation and merchant legal approval are not established by fixtures.
 
-No production database, secrets, release settings, release dispatch, issue closure
-or merge was changed. `RELEASE_GATE_ENABLED` remains unverified/unmodified; its
-required setup/approval conditions still apply. `LEGAL_ROUTES_ENABLED` lookup
-returned HTTP 403 (not proof of false); smoke no longer depends on that variable.
+No production database, secrets, release settings or release dispatch were
+changed during the technical review or guard-planning revision. Issue closure
+remains owner-side; subsequent merge authorization is recorded below.
+`RELEASE_GATE_ENABLED` remains unverified/unmodified; its required setup/approval
+conditions still apply. `LEGAL_ROUTES_ENABLED` lookup returned HTTP 403 (not proof
+of false); smoke no longer depends on that variable.
+
+## Owner re-review and merge/guard sequencing
+
+[Posted re-review](https://github.com/jtanori/com/pull/72#issuecomment-7433424114)
+accepted the technical corrections at `2896416`, with all seven required checks
+passing in [run 47484959000](https://github.com/jtanori/com/actions/runs/47484959000).
+The owner's subsequent instruction was to merge, log the guard in full, and
+return to its design in a follow-up session. The documentation head must retain
+green required checks before the explicitly authorized merge.
+
+[ISS-131](../docs/planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md)
+is the detailed **Backlog, not implemented** follow-up. Current known-demo
+checkout/release behavior remains unchanged. This is merge/sequencing acceptance,
+not production rollout or legal certification; the separate real-sales policy
+and safe initial owner-bootstrap design still require discussion. The PR is the
+source of truth for the eventual merge SHA and final-head checks. No extra
+runtime changes are part of the guard-planning commit.
 
 ## 1. Review disposition and concrete proof
 
@@ -182,4 +204,6 @@ or external provider transaction is established by these check conclusions.
 - Production DB state, secrets, environment readiness and release flags are not
   verified or modified here. Keep `RELEASE_GATE_ENABLED` enablement gated on the
   established setup/checklist and owner authorization.
-- No merge or issue closure. **#54 / ISS-127 remains subsequent scope**.
+- Merge is now explicitly authorized after the planning documentation and final
+  checks; no issue closure or production rollout is implied. **#54 / ISS-127
+  remains subsequent scope**.

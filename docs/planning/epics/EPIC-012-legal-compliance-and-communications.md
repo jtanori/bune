@@ -1,6 +1,6 @@
 # EPIC-012 — Legal, Compliance & Communications
 
-- **Status**: In Progress — ISS-123 verification, ISS-124 merged, ISS-125 merged; ISS-126 review corrections verified; ISS-127 ready
+- **Status**: In Progress — ISS-123 verification, ISS-124 merged, ISS-125 merged; ISS-126 technical re-review accepted/merge authorized; ISS-127 ready; ISS-131 guard discussion deferred
 - **Baseline**: `main` @ `db54079`
 - **ADR**: [ADR-032](../../adr/ADR-032-legal-data-model-owner-governance.md) (Proposed)
 - **Goal**: ship a production-safe legal/compliance layer, owner governance, and the
@@ -29,8 +29,9 @@ but never persisted.
 | ISS-123 | Neon/Vercel DB and migration safety | P0 | — | [#50](https://github.com/jtanori/com/issues/50) | Merged #63; real Neon smoke pending |
 | ISS-124 | Owner governance and bootstrap | P0 | ISS-123 | [#51](https://github.com/jtanori/com/issues/51) | Merged #64; follow-ups #66/#67 merged |
 | ISS-125 | Legal model, base pack, public rendering | P0 | ISS-124 | [#52](https://github.com/jtanori/com/issues/52) | Merged [PR #68](https://github.com/jtanori/com/pull/68) as `88715db`; premerge CI green; [evidence](../../../reports/ISS-125-VERIFICATION.md) |
-| ISS-126 | Owner legal editor, Mexico pack, consent and gate | P1 | ISS-125, ISS-118 | [#53](https://github.com/jtanori/com/issues/53) | Verification; [PR #72](https://github.com/jtanori/com/pull/72) review fixes locally and CI verified; [review evidence](../../../reports/ISS-126-REVIEW-VERIFICATION.md); [fresh CI](https://github.com/jtanori/com/actions/runs/47484519834) green; owner re-review/merge pending |
+| ISS-126 | Owner legal editor, Mexico pack, consent and gate | P1 | ISS-125, ISS-118 | [#53](https://github.com/jtanori/com/issues/53) | Verification; [PR #72](https://github.com/jtanori/com/pull/72) technically accepted; [re-review](https://github.com/jtanori/com/pull/72#issuecomment-7433424114), [head CI](https://github.com/jtanori/com/actions/runs/47484959000) green; owner authorized merge with guard deferred to ISS-131 |
 | ISS-127 | Production email, newsletter, contact inbox and consent audit | P1 | ISS-125, ISS-126 | [#54](https://github.com/jtanori/com/issues/54) | Ready; not implemented |
+| ISS-131 | Production legal-mode guard and safe first-release bootstrap | P1 | ISS-126, ISS-118/128; coordinate ISS-129 | Repository spec; no separate GitHub issue yet | Backlog; owner requested detailed follow-up discussion, not implementation; not a blocker to the explicitly authorized PR #72 merge |
 
 Specs are the source of truth:
 
@@ -39,6 +40,7 @@ Specs are the source of truth:
 - `docs/planning/issues/ISS-125-db-backed-legal-model-and-base-pack.md`
 - `docs/planning/issues/ISS-126-owner-legal-dashboard-mx-pack-and-release-gate.md`
 - `docs/planning/issues/ISS-127-resend-email-newsletter-and-contact-inbox.md`
+- `docs/planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md`
 
 ## Execution order
 
@@ -58,6 +60,27 @@ Specs are the source of truth:
 ISS-126 and ISS-127 both touch the schema. Their migrations must be numbered in
 sequence and must follow the expand/contract policy in ISS-123; do not run them in
 parallel against the same branch.
+
+## Owner decision after PR #72 re-review
+
+The owner accepted the technical revision at `2896416` and explicitly instructed:
+
+> Let's merge, log the guard with full details and we will discuss it in a follow up session.
+
+Merge the verified implementation after the documentation head passes required
+checks; preserve current known-demo behavior. Seeded demo still warns in the
+release checker and can create orders with `demo:` consent against unreviewed
+drafts, including under a production runtime. **No production-only guard is
+implemented or approved by this sequencing decision.** It is not authorization to
+deploy, enable releases, change production data/secrets or certify real-sale consent.
+
+[ISS-131](../issues/ISS-131-production-legal-mode-guard-and-bootstrap.md) holds the
+full guard/bootstrap risk, decisions, proposed acceptance criteria, test matrix
+and residual cleanup. A strict live-only normal release must not prevent the
+owner from first accessing an authenticated legal editor; solve restricted
+bootstrap and checkout closure together without bypassing backup-before-expand.
+The commercial production policy remains a separate owner/product/legal decision.
+ISS-127/#54 remains subsequent implementation scope, not added to this merge.
 
 ## Migration and deployment contract
 
@@ -102,8 +125,10 @@ parallel against the same branch.
 
 ## Definition of done
 
-- All five child specs are `Done` with evidence per EVIDENCE-STANDARD, or explicitly
-  re-scoped with the reason recorded.
+- All five original delivery specs are `Done` with evidence per EVIDENCE-STANDARD,
+  or explicitly re-scoped with the reason recorded. The ISS-131 merge-time deferral
+  above is explicit; resolve its production policy before claiming a strict
+  production-only legal gate or commercial launch clearance.
 - CI is green for every merge, including integration and E2E gates.
 - A Neon branch smoke test records the exact runtime and migration commands and
   results.

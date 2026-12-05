@@ -278,6 +278,11 @@ are outside checkbox labels. Legal smoke routes are unconditional in both locale
 demo consent. The specified demo WARN/exit-0 behavior and `demo:` order identifiers
 are unchanged. Whether production may accept unreviewed demo orders still requires
 explicit owner/product/legal approval; a seeded demo row is not that approval.
+Owner-authorized sequencing is to merge PR #72 with current semantics, log the
+full guard/bootstrap follow-up in
+[ISS-131](../planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md),
+and discuss its design later. This deferral does not approve a new architecture,
+production deployment or merchant legal policy.
 
 
 ## References
