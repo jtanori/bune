@@ -56,6 +56,10 @@ export interface ProductDetailScreenProps {
   };
 }
 
+/** Presentation only. Overrides must render unchecked, required terms/privacy
+ * controls (LegalConsent or equivalent) and submit through checkoutAction or
+ * POST /api/v1/checkout. Never supply policy versions/timestamps or bypass the
+ * shared server consent gate by calling order persistence (ISS-126). */
 export interface CheckoutScreenProps {
   locale: string;
   items: Array<{

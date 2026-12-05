@@ -4,7 +4,7 @@
  *
  * Runs before any migration: env contract, direct migration URL, schema drift,
  * phase/destructive plan, pending contract, verification debt, and legal
- * readiness (skipped until ISS-125/126 merge). The applied-migration count is
+ * readiness (actual database checks, ISS-126). The applied-migration count is
  * read here for the plan; the post-migration count is verified separately.
  */
 import { execFileSync } from "node:child_process";
@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
 import { checkEnvContract, type EnvMap } from "../check-env-contract";
+import { checkLegalCompliance } from "../check-legal-compliance";
 import { checkVerificationDebt } from "../check-verification-debt";
 import { readMigrationPlan, type MigrationPlan } from "../migrations/plan";
 import {
@@ -116,20 +117,6 @@ async function appliedCount(url: string): Promise<number> {
   } finally {
     await sql.end();
   }
-}
-
-function checkLegal(): Check {
-  const packageJson = JSON.parse(
-    fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8"),
-  ) as {
-    scripts?: Record<string, string>;
-  };
-  const hasLegalSeed =
-    Boolean(packageJson.scripts?.["db:seed:legal"]) ||
-    fs.existsSync(path.join(process.cwd(), "scripts", "seed-legal.ts"));
-  return hasLegalSeed
-    ? block("legal-readiness", "pass", "legal seed/checker configured")
-    : warn("legal-readiness", "skip", "not applicable — ISS-125/126 not merged");
 }
 
 export async function runPreflight(
@@ -242,7 +229,12 @@ export async function runPreflight(
     checks.push(warn("verification-debt", "skip", "VERIFICATION-DEBT.md not found"));
   }
 
-  checks.push(checkLegal());
+  if (options.dryRun) {
+    checks.push(warn("legal-readiness", "skip", "dry-run: legal DB not read; this is not release clearance"));
+  } else {
+    const legal = await checkLegalCompliance(env);
+    checks.push(...legal.map(({ check, ...entry }) => ({ ...entry, name: check })));
+  }
 
   const journalHash = createHash("sha256")
     .update(fs.readFileSync(path.join(root, "drizzle", "meta", "_journal.json")))

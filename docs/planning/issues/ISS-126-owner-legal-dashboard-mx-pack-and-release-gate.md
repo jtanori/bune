@@ -1,18 +1,18 @@
 # ISS-126: Owner legal dashboard, Mexico pack, consent capture, and compliance release gate
 
 - **Issue**: ISS-126
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification (implemented; local evidence recorded; PR CI/review pending)
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `compliance`, `admin`, `security`, `release`
 - **Subsystem**: `src/app/[locale]/admin/settings/legal/*`,
   `src/app/[locale]/admin/compliance/*`, `src/app/actions/legal.ts`,
-  `src/modules/compliance/packs/mx/*`, checkout/contact/newsletter consent,
+  `src/modules/compliance/packs/mx/*`, checkout consent (contact/newsletter in ISS-127),
   `scripts/check-legal-compliance.ts`, `scripts/release-audit.sh`
 - **GitHub**: #53 — https://github.com/jtanori/com/issues/53
 - **Depends on**: ISS-125, ISS-118
 - **Blocks**: ISS-127 (consent surfaces)
 
-## Problem & audit evidence
+## Problem & audit evidence (pre-implementation baseline)
 
 ISS-125 creates the DB-backed legal model and public rendering. There is still no way
 for the owner to edit it, no Mexico-specific pack, no consent audit, and no release
@@ -25,7 +25,7 @@ guard.
 | No `mx` pack                 | No RFC, PROFECO, ARCO, retracto, or consumer disclosures | A Mexican storefront would launch with generic/incomplete disclosures.           |
 | Checkout/contact/newsletter  | No versioned consent acceptance                          | No evidence of which legal version a customer accepted.                          |
 | `scripts/release-audit.sh`   | Env/security/migration checks only                       | Production can ship with placeholder identity or draft legal documents.          |
-| `legal_settings` has no mode | No distinction between starter demo and live enforcement | The starter must be usable without blocking local/CI, but production must block. |
+| `legal_settings` mode (ISS-125) | DB mode exists but is not enforced by a release checker yet | The starter must remain usable in known demo, while unknown/live-unready state blocks. |
 
 ## Scope
 
@@ -98,7 +98,7 @@ email, website, PROFECO/authority) when `mx` is active.
    - server action validates acceptance; never trusts a client-only boolean,
    - versions come from the active legal documents,
    - values flow through `checkoutAction` → `createCheckoutSession` →
-     `ordersService.createOrder` and persist on the order.
+     `orderService.checkout` and persist on the order.
    - headless API parity: `POST /api/v1/checkout`
      (`src/app/api/v1/checkout/route.ts`) also calls `createCheckoutSession`, so extend
      `ApiCheckoutSchema` with the same required `acceptTerms` / `acceptPrivacy`
@@ -106,8 +106,9 @@ email, website, PROFECO/authority) when `mx` is active.
      the web path, and missing acceptance is a 422. The API has no production consumers
      yet (production launch is this epic's goal), so this pre-launch contract change is
      intentional, not breaking.
-3. Contact and newsletter consent fields are delivered in ISS-127 but use the same
-   `CURRENT_LEGAL_VERSIONS` contract; do not hard-code version strings.
+3. Contact and newsletter consent fields are delivered in ISS-127 but use the
+   dynamic `getCurrentLegalVersions(bundle)` / `getLegalVersions(locale)` contract;
+   do not hard-code version strings.
 4. Add a small reusable consent component with links to the legal documents; server-side
    validation is mandatory.
 5. Booking checkout uses the same consent capture path as product checkout.
@@ -127,7 +128,8 @@ email, website, PROFECO/authority) when `mx` is active.
 3. `/admin/compliance` uses the same pure evaluator; no duplicate rules.
 4. `legal_settings.compliance_mode` is DB-backed, not an environment variable. The
    release audit needs `DATABASE_URL_UNPOOLED`; if unavailable, it fails closed in live
-   mode.
+   mode. Unknown mode/missing settings/unavailable DB also fail closed, never
+   inferred demo.
 5. Cross-reference ISS-118 without changing its acceptance criteria. The legal check is
    an additional BLOCK-severity check, not a replacement.
 
@@ -153,32 +155,36 @@ email, website, PROFECO/authority) when `mx` is active.
 
 ## Acceptance criteria
 
-- [ ] **ADM-LEG-AC-01**: `/admin/settings/legal` and `/admin/compliance` are owner-only;
+Checked criteria below are locally verified at the levels mapped in
+[ISS-126 evidence](../../../reports/ISS-126-VERIFICATION.md). This is not a Done
+claim: canonical CI/GitGuardian and PR review remain required.
+
+- [x] **ADM-LEG-AC-01**: `/admin/settings/legal` and `/admin/compliance` are owner-only;
       admin and customer sessions are rejected server-side, not just hidden in nav.
-- [ ] **ADM-LEG-AC-02**: Identity edits persist, validate per active pack, and write
+- [x] **ADM-LEG-AC-02**: Identity edits persist, validate per active pack, and write
       `admin_audit_log` with before/after.
-- [ ] **ADM-LEG-AC-03**: Document edits save as draft; preview renders without
+- [x] **ADM-LEG-AC-03**: Document edits save as draft; preview renders without
       publishing; publish snapshots a version; version history is read-only.
-- [ ] **ADM-LEG-AC-04**: Optimistic concurrency prevents a stale editor from
+- [x] **ADM-LEG-AC-04**: Optimistic concurrency prevents a stale editor from
       overwriting a newer version.
-- [ ] **ADM-LEG-AC-05**: Enabling `mx` adds the required fields and Spanish-primary
+- [x] **ADM-LEG-AC-05**: Enabling `mx` adds the required fields and Spanish-primary
       documents; disabling it restores `base` behavior without deleting content.
-- [ ] **ADM-LEG-AC-06**: Checkout requires terms/privacy acceptance on both entry points;
+- [x] **ADM-LEG-AC-06**: Checkout requires terms/privacy acceptance on both entry points;
       the server rejects a missing acceptance; the order stores `privacy_version`,
       `terms_version`, and `consent_accepted_at`. This covers `POST /api/v1/checkout`:
       `ApiCheckoutSchema` requires consent acceptance, missing acceptance returns 422,
       and API-created orders persist the same consent columns.
-- [ ] **ADM-LEG-AC-07**: `check-legal-compliance.ts` exits 1 in live mode for missing
+- [x] **ADM-LEG-AC-07**: `check-legal-compliance.ts` exits 1 in live mode for missing
       identity, placeholders, missing `mx` fields, or draft/unpublished active documents;
       exits 0 in demo mode with the same fixture.
-- [ ] **ADM-LEG-AC-08**: `release-audit.sh` includes the legal section and fails on a
+- [x] **ADM-LEG-AC-08**: `release-audit.sh` includes the legal section and fails on a
       BLOCK result; ISS-118 behavior is unchanged otherwise.
-- [ ] **ADM-LEG-AC-09**: The readiness page and CLI use the same `evaluateCompliance()`
+- [x] **ADM-LEG-AC-09**: The readiness page and CLI use the same `evaluateCompliance()`
       result; a unit test proves parity.
-- [ ] **ADM-LEG-AC-10**: No CFDI/SAT code or claims are introduced.
-- [ ] **ADM-LEG-AC-11**: All templates remain marked `DRAFT — REQUIRES LEGAL REVIEW`
+- [x] **ADM-LEG-AC-10**: No CFDI/SAT code or claims are introduced.
+- [x] **ADM-LEG-AC-11**: All templates remain marked `DRAFT — REQUIRES LEGAL REVIEW`
       until the owner reviews them; live mode cannot publish a draft silently.
-- [ ] **ADM-LEG-AC-12**: ADR-030 Doc-Touch Matrix files are updated; PAGES_SPEC,
+- [x] **ADM-LEG-AC-12**: ADR-030 Doc-Touch Matrix files are updated; PAGES_SPEC,
       ADMIN_SPEC, SECURITY, OPERATIONS, and the legal guide document the new surfaces.
 
 ## Security considerations
@@ -213,12 +219,45 @@ email, website, PROFECO/authority) when `mx` is active.
   - checkout without consent is rejected.
 - CI: `bash scripts/verify.sh`; release audit fixture.
 
+## Implementation plan / inspected integration points
+
+1. Add an expand migration for a positive settings revision and nullable legacy
+   order consent columns. Documents use their existing integer version for CAS.
+2. Add bounded Zod inputs, owner-session action guards and transactional domain
+   writes/audits. Every document transition increments the version; publication
+   requires explicit review and creates an immutable snapshot. Draft saves reset
+   review, never publish; settings/pack changes serialize with publication.
+3. Register bilingual Mexico drafts, insert missing pack documents on enable,
+   retain them on disable, and expose server-owned identity/readiness in the UI.
+4. Both checkout transports validate acceptance before side effects and resolve
+   versions from an uncached server read. Actual order persistence is
+   `orderService.checkout` (the earlier `ordersService.createOrder` label is not
+   a method in this repository). Replays retain the original consent snapshot.
+5. CLI and dashboard share the pure evaluator for both supported locales. Missing
+   settings/unavailable DB must not infer demo. Replace preflight's seed-existence
+   placeholder with real readiness and recheck after migrations/seeding before
+   deployment. No release variables, secrets or production state are changed.
+6. Prove RBAC with real sessions, real-PG audit/history/concurrency, both consent
+   paths, CLI demo/live fixtures, release report propagation and browser flows;
+   record the existing local Mailpit/MinIO exception, then obtain green CI gates.
+
+ISS-127 contact/newsletter remains subsequent scope. Source template drafts and
+operator review are not legal advice or a certification.
+
 ## Verification
+
+**Local status:** Verified for the mapped legal criteria; full local verification
+is Failed/Blocked by the eight unchanged Mailpit/MinIO baseline cases. Latest:
+371 unit pass, 150 integration pass/8 fail; separate build pass; full browser
+33 pass/1 expected theme skip plus separate theme 1 pass. Focused legal/consent
+suite: 59 pass. See [verification record](../../../reports/ISS-126-VERIFICATION.md)
+and [captured command output](../../../reports/ISS-126-LOCAL-EVIDENCE.md).
+PR CI and review pending; no issue closure, merge or production operation.
 
 ```bash
 npm run db:migrate
-npx vitest run tests/unit/legal-readiness.test.ts tests/unit/legal-documents.test.ts
-npx vitest run tests/integration/legal-admin.test.ts tests/integration/checkout-consent.test.ts
+npx vitest run tests/unit/compliance-*.test.* tests/unit/legal-compliance.test.tsx
+npx vitest run tests/integration/legal-admin.test.ts tests/integration/checkout-consent.test.ts tests/integration/legal-release.test.ts
 npx tsx scripts/check-legal-compliance.ts --report reports/legal-compliance.md
 bash scripts/verify.sh
 ```
@@ -255,12 +294,12 @@ any dev server if another agent is running.
 
 ## Completion checklist
 
-- [ ] Owner-only admin routes and server actions implemented
-- [ ] Identity/document editor with draft/publish/version history
-- [ ] `mx` pack and statutory footer block added
-- [ ] Checkout consent columns and validation added
-- [ ] Readiness evaluator shared by admin and CLI
-- [ ] `check-legal-compliance.ts` wired into `release-audit.sh`
-- [ ] ADR-030 Doc-Touch Matrix files updated
+- [x] Owner-only admin routes and server actions implemented
+- [x] Identity/document editor with draft/publish/version history
+- [x] `mx` pack and statutory footer block added
+- [x] Checkout consent columns and validation added
+- [x] Readiness evaluator shared by admin and CLI
+- [x] `check-legal-compliance.ts` wired into `release-audit.sh`
+- [x] ADR-030 Doc-Touch Matrix files updated
 - [ ] `bash scripts/verify.sh` green (or CI green with documented exception)
-- [ ] Status moved to Verification, not Done, until evidence is attached
+- [x] Status moved to Verification, not Done, until evidence is attached

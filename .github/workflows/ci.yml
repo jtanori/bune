@@ -68,6 +68,7 @@ jobs:
           npm run db:migrate
           npm run db:seed
           npx tsx scripts/seed.ts
+          npm run db:seed:legal
 
       - name: Gate 1 - TypeScript Strict Mode
         run: npm run typecheck

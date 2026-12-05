@@ -226,3 +226,20 @@ HTML string. Preserve the document/version/date; style the content without
 replacing it with hard-coded policies. Draft/demo/fallback warnings are rendered
 outside the replaceable screen. The simplified privacy notice is data for future
 consent surfaces, not a theme-owned policy. See `docs/domains/compliance.md`.
+
+
+## Legal and checkout invariants (ISS-126)
+
+MX statutory identity is rendered by the server layout **outside** the replaceable
+Footer slot. Do not duplicate or hide it. The existing footer prop remains public
+server-resolved `LegalIdentity`; never import DB/server-only config into a client
+slot. The review banner remains outside Privacy/Terms screen replacement.
+
+A custom CheckoutScreen must use the reusable `LegalConsent` (or equivalent
+unchecked required terms/privacy controls with localized links), submit web
+checkboxes `acceptTerms=on` / `acceptPrivacy=on`, and call `checkoutAction` rather
+than order persistence directly. Headless screens submit literal booleans to the
+API. Server validation and uncached version resolution cannot be replaced by a
+checkbox, hidden version field, localStorage value or a theme's state. Missing
+acceptance is rejected even if a screen omits these controls. Demo acceptance is
+explicitly not reviewed live consent. Update visual tests when replacing checkout.

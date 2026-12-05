@@ -128,6 +128,7 @@ jobs:
           npm run db:migrate
           npm run db:seed
           npx tsx scripts/seed.ts
+          npm run db:seed:legal
 
       - name: Install Playwright Browser
         run: npx playwright install --with-deps chromium
@@ -206,6 +207,13 @@ jobs:
         run: |
           unset DATABASE_URL
           npx tsx scripts/check-migration-safety.ts
+
+      - name: Legal compliance gate (post-migration)
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          unset DATABASE_URL
+          npx tsx scripts/check-legal-compliance.ts --report "reports/releases/${RELEASE_TAG}/legal-compliance.md"
 
       - name: Deploy exact SHA to Vercel
         id: deploy

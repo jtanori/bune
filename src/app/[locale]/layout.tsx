@@ -1,18 +1,19 @@
 import { ThemeProvider } from "@/themes/theme-provider";
 import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
 import { StoreSlot } from "@/themes/slot-registry";
-import { getLegalIdentity } from "@/config/legal";
+import { getLegalBundle, getLegalIdentity } from "@/config/legal";
 import { storeConfig } from "@/config/store.config";
 import type { NavbarSlotProps, FooterSlotProps } from "@/themes/slot-contracts";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
+import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { CartProvider } from "@/providers/cart-provider";
 import { CookieConsentProvider } from "@/providers/cookie-consent-provider";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { StatutoryIdentity } from "@/components/compliance/statutory-identity";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { CookieBanner } from "@/components/consent/cookie-banner";
 import { CookiePreferencesModal } from "@/components/consent/preferences-modal";
@@ -43,6 +44,8 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
   const messages = await getMessages();
   const user = await getCurrentUser();
   const legalIdentity = await getLegalIdentity(locale);
+  const legalBundle = await getLegalBundle(locale);
+  const tLegal = await getTranslations({ locale, namespace: "Legal" });
 
   const HeaderFallback = (_props: NavbarSlotProps) => <Header user={user} />;
   const FooterFallback = (_props: FooterSlotProps) => <Footer legalIdentity={legalIdentity} />;
@@ -74,6 +77,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                   legalIdentity,
                 }}
               />
+              {legalBundle.jurisdictionPacks.includes("mx") && <StatutoryIdentity identity={legalIdentity} label={tLegal("statutoryIdentity")} pending={tLegal("identityPending")} />}
               <CartDrawer />
               <CookieBanner />
               <CookiePreferencesModal />

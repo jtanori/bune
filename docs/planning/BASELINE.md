@@ -4,6 +4,30 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## ISS-126 implementation baseline (main `88715db`)
+
+- Active branch: `arena/e20763fc-com`; no implementation changes at baseline.
+- `npm ci` succeeds (479 packages); existing 17 audit vulnerabilities remain
+  outside this issue (12 moderate, 3 high, 2 critical).
+- `bash scripts/setup.sh` exits 1 (`docker not found`); `npm run doctor`
+  exits 1 with seven missing infrastructure/configuration checks. `.env.local`
+  was not created or overwritten.
+- Disposable real PostgreSQL 16.11 runs on loopback port 5433; eight migrations,
+  core seed and non-clean storefront seed succeed. No production DB is used.
+- `bash scripts/verify.sh`: Gates 1–3 pass (340 unit tests / 49 files).
+  Gate 4: 121 passes / eight unchanged infrastructure failures in seven files:
+  `ai-deliverables`, `deliverables`, `storage`, `worker-route` (MinIO),
+  `booking-email` (two), `booking-reminders`, `email` (Mailpit).
+  Build and browser gates were not reached; CI must prove them with real services.
+- Raw local command logs: `.cache/iss-126/baseline-*.log`; durable capture in
+  [ISS-126 local evidence](../../reports/ISS-126-LOCAL-EVIDENCE.md).
+- Final local verification: typecheck/lint pass, **371 unit pass**, **150
+  integration pass / the same 8 infrastructure failures**. Separate final build
+  passes, full browser **33 pass / 1 expected theme skip**, separate theme **1
+  pass**. Focused legal/consent suite **59 pass**. CI and review remain required.
+  See [ISS-126 verification](../../reports/ISS-126-VERIFICATION.md); no production
+  verification is inferred from these local results.
+
 ## ISS-125 implementation baseline (main `17b3182`)
 
 - Sandbox: Node 22.22.3 / npm 10.9.8; Docker, Mailpit, and MinIO unavailable.

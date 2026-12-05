@@ -99,6 +99,8 @@ export function toProductDetailScreenProps(input: {
   };
 }
 
+/** Checkout presentation projection: intentionally no client-controlled legal
+ * versions/acceptance snapshot. The shared checkout service resolves them. */
 export function toCheckoutScreenProps(input: {
   locale: string;
   items: Array<{ variantId: string; title: string; quantity: number; priceInCents: number }>;

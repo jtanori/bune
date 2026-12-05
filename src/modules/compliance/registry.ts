@@ -1,5 +1,6 @@
 import { legalOverrides } from "@/config/legal-overrides";
 import { basePack } from "./packs/base";
+import { mxPack } from "./packs/mx";
 import {
   LEGAL_DOCUMENT_KEYS,
   LegalContentSchema,
@@ -11,7 +12,7 @@ import {
 } from "./types";
 
 /** Add a pack here; the resolution/rendering engine is jurisdiction-independent. */
-export const LEGAL_PACKS: readonly LegalPack[] = [basePack];
+export const LEGAL_PACKS: readonly LegalPack[] = [basePack, mxPack];
 
 /** Base is mandatory; later explicitly enabled packs take precedence per key. */
 export function enabledLegalPacks(ids: readonly string[], packs = LEGAL_PACKS): LegalPack[] {
@@ -46,6 +47,7 @@ export function getDefaultLegalDocument(
     updatedAt: pack.updatedAt,
     status: "draft",
     source: "fallback",
+    publishedSnapshot: false,
     lastReviewedAt: null,
     reviewedBy: null,
   };

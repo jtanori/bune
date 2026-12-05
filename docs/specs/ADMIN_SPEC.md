@@ -14,6 +14,7 @@ cookie holds only that token. Forged or expired tokens and users with
 | Surface | Capability |
 |---|---|
 | Admin layout / portal | `portal:access` |
+| Legal settings, compliance and every `actions/legal.ts` mutation (ISS-126) | `legal:manage` — owner only; nonowners rejected before legal access, navigation hidden |
 | Inventory page + `adjustInventoryAction` | `inventory:manage` |
 | Products list + product edit page | `catalog:manage` |
 | `createProductAction` | `catalog:manage` |
@@ -98,3 +99,28 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   see ISS-117 out-of-scope list (store settings UI, discounts engine, shipping
   zones, analytics beyond dashboard basics, webhook event log viewer, bulk ops /
   CSV import, activity log).
+
+## Owner legal workflow (ISS-126)
+
+- `/{locale}/admin/settings/legal` has Identity, Jurisdiction, Documents and
+  Readiness tabs. `/{locale}/admin/compliance` is owner-only/read-only with edit
+  links. Neither route relies on the layout guard; nonowners get 404/parent
+  login redirection. Server actions throw Forbidden before input/data access.
+- The actor comes from the live session, never a form role/ID. Identity inputs
+  are bounded/Zod-validated against active-pack requirements; business identity
+  before/after is audited. Settings revision prevents stale writes across tabs.
+- Base is permanent; Mexico is opt-in, Spanish-primary with ten inserted draft
+  overrides. Disable restores base without deleting edits/history. Demo/live
+  mode is stored in DB; changing it does not publish.
+- Documents use plain title/summary/sections, unique section IDs and an unsaved
+  escaped preview. Save always creates a draft and resets review; live reads
+  retain the last publication. Publishing the saved version requires explicit
+  owner attestation and clean identity/copy/tokens, then appends immutable history.
+  Archive withdraws without deletion. Every transition increments version and
+  writes a body-free hash/metadata audit in the same transaction.
+- Reload/reconcile on conflict. History has no mutation controls. Successful
+  writes invalidate `legal` and both owner pages. Readiness uses the same uncached
+  both-locale evaluator as CLI; technical check details match the report.
+
+Guide: `docs/guides/LEGAL-COMPLIANCE.md`. Tests: `legal-admin`,
+`checkout-consent`, `legal-release` integration and `legal-owner` browser spec.

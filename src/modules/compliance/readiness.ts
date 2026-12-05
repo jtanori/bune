@@ -1,7 +1,8 @@
 import { isPlaceholder, missingFields } from "./identity";
 import { interpolateLegalDocument } from "./interpolate";
-import { enabledLegalPacks, LEGAL_PACKS } from "./registry";
+import { LEGAL_PACKS } from "./registry";
 import { LEGAL_DOCUMENT_KEYS, type LegalBundle } from "./types";
+import { invalidIdentityFields } from "./validation";
 
 export interface ComplianceCheck {
   check: string;
@@ -11,13 +12,14 @@ export interface ComplianceCheck {
   detail: string;
 }
 
-/** One pure evaluator for the future owner dashboard and release checker (ISS-126). */
+/** One pure evaluator for owner dashboard, checkout and release checker (ISS-126). */
 export function evaluateCompliance(bundle: LegalBundle) {
   const checks: ComplianceCheck[] = [];
   const add = (check: string, passed: boolean, detail: string) =>
     checks.push({
       check,
-      severity: bundle.mode === "live" ? "block" : "warn",
+      // Only an explicitly known demo mode is non-blocking.
+      severity: bundle.mode === "demo" ? "warn" : "block",
       status: passed ? "pass" : "fail",
       detail,
     });
@@ -29,25 +31,30 @@ export function evaluateCompliance(bundle: LegalBundle) {
   // If settings cannot be read, we cannot establish that demo mode was chosen.
   // Public rendering stays available, but release readiness must fail closed.
   if (!bundle.databaseAvailable) checks[0]!.severity = "block";
+  add(
+    "legal-settings",
+    bundle.settingsAvailable,
+    bundle.settingsAvailable
+      ? "Mode read from settings"
+      : "Mode unknown: initialize legal settings",
+  );
+  if (!bundle.settingsAvailable) checks[checks.length - 1]!.severity = "block";
+  const knownMode = bundle.mode === "demo" || bundle.mode === "live";
+  add("legal-mode", knownMode, knownMode ? "Known compliance mode" : "Unknown compliance mode");
   const unknownPacks = bundle.jurisdictionPacks.filter(
     (id) => !LEGAL_PACKS.some((pack) => pack.id === id),
   );
   add(
     "legal-packs",
     unknownPacks.length === 0,
-    unknownPacks.length
-      ? `Unknown packs: ${unknownPacks.join(", ")}`
-      : "All enabled packs registered",
+    unknownPacks.length ? "Unregistered packs configured" : "All enabled packs registered",
   );
-  const required = enabledLegalPacks(bundle.jurisdictionPacks).flatMap(
-    (pack) => pack.requiredIdentityFields,
-  );
-  const missing = missingFields(bundle.identity, required);
+  const missing = invalidIdentityFields(bundle.identity, bundle.jurisdictionPacks);
   add(
     "legal-identity",
     missing.length === 0,
     missing.length
-      ? `Missing/placeholder fields: ${missing.join(", ")}`
+      ? `Missing/invalid/placeholder fields: ${missing.join(", ")}`
       : "Required identity present",
   );
 
@@ -58,8 +65,9 @@ export function evaluateCompliance(bundle: LegalBundle) {
       document.source === "database" &&
         document.status === "published" &&
         !!document.lastReviewedAt &&
-        !!document.reviewedBy,
-      "Requires a published, reviewed database version",
+        !!document.reviewedBy &&
+        document.publishedSnapshot,
+      "Requires a published, reviewed immutable database version",
     );
     const fields = missingFields(bundle.identity, document.requiredIdentityFields);
     add(

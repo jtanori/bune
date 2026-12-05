@@ -7,8 +7,9 @@ export function legalVersionId(document: LegalDocument): string {
 
 /**
  * Resolve from the active bundle (DB first, visible draft fallback otherwise),
- * never from hard-coded version strings. ISS-126 must require published/legal
- * readiness before accepting consent; a fallback ID is not proof of consent.
+ * never from hard-coded version strings. Checkout validates an uncached bundle
+ * before accepting consent; this projection alone is not acceptance evidence.
+ * Known demo checkout explicitly prefixes these IDs with `demo:`.
  */
 export function getCurrentLegalVersions(bundle: LegalBundle) {
   return {

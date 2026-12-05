@@ -122,7 +122,7 @@ body copy in the registry/database, not message catalogs:
 
 All six support `en` and `es-MX`. The footer links refunds/accessibility and renders
 server-resolved legal identity. The simplified privacy notice is registry data
-for ISS-126/127 collection points, not an additional route.
+for current/future collection points, not an additional route.
 
 Draft/demo/fallback content displays `data-testid="legal-draft-banner"` outside
 replaceable screen content. Live mode uses a published database row or the last
@@ -291,3 +291,26 @@ download-as-`.txt`. Drafts embed merchant-supplied product text verbatim and are
 rendered as plain text (no `dangerouslySetInnerHTML`); no LLM, no network, no new
 tables. Capability: `catalog:manage`, enforced server-side in the page and the
 actions.
+
+## 7. Owner legal routes and required checkout consent (ISS-126)
+
+- `/{locale}/admin/settings/legal`: owner-only Identity/Jurisdiction/Documents/
+  Readiness tabs, structured draft editing, unsaved safe preview, explicit saved-
+  version review/publication, archive, read-only history and conflict errors.
+- `/{locale}/admin/compliance`: owner-only read-only both-locale checks with
+  field/document edit links. Each page checks the current session capability
+  before legal reads; admin/customer/collaborator cannot open either route.
+- MX activation renders the statutory merchant identity outside the Footer slot
+  and uses Spanish-primary bilingual drafts; disabling restores base selection.
+- Checkout uses `components/consent/legal-consent.tsx`: two unchecked required
+  controls linking locale-specific terms/privacy. Native validation is only a
+  convenience: web action/shared service/API enforce both acceptances on server.
+  Web errors return `?consent=consent_required|legal_unavailable` with localized
+  text. API missing/false acceptance is 422; unknown/unready live state is 503.
+- Server derives active document IDs/time; client versions are ignored. Known
+  demo explicitly labels acceptance as demo-only. Product and booking checkout
+  persist the same three order consent columns; idempotent replay retains them.
+- Custom checkout screens must retain these controls and call the shared server
+  path. A theme cannot bypass server validation. Consent does not enable marketing.
+
+Review and deployment procedure: `docs/guides/LEGAL-COMPLIANCE.md`.

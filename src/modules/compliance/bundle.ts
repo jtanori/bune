@@ -47,7 +47,9 @@ export function buildLegalBundle(input: {
   databaseAvailable: boolean;
 }): LegalBundle {
   const locale = legalLocale(input.locale);
-  const mode = input.settings?.complianceMode ?? "demo";
+  // Missing settings renders a fallback (and blocks readiness via settingsAvailable).
+  // Never coerce an invalid mode on a present row into known demo authorization.
+  const mode = input.settings ? input.settings.complianceMode : "demo";
   const jurisdictionPacks = input.settings?.jurisdictionPacks ?? [];
   const documents = getDefaultLegalDocuments(locale, jurisdictionPacks);
 
@@ -76,12 +78,25 @@ export function buildLegalBundle(input: {
       requiredIdentityFields: row.requiredIdentityFields,
     });
     if (!content.success) continue; // Invalid stored JSON is never treated as published content.
+    const publication = input.publishedVersions?.find(
+      (version) =>
+        version.documentId === row.id &&
+        version.version === candidate.version &&
+        version.status === "published" &&
+        !!version.reviewedAt &&
+        !!version.reviewedBy,
+    );
     documents[key] = {
       ...fallback,
       ...content.data,
       version: candidate.version,
       status: candidate.status,
       source: "database",
+      publishedSnapshot:
+        !!publication &&
+        publication.title === candidate.title &&
+        publication.summary === candidate.summary &&
+        JSON.stringify(publication.sections) === JSON.stringify(candidate.sections),
       updatedAt: (snapshot
         ? (snapshot.reviewedAt ?? snapshot.createdAt)
         : row.updatedAt
@@ -98,6 +113,7 @@ export function buildLegalBundle(input: {
     documents,
     identity: resolveLegalIdentity(input.settings ?? null, input.fallbackIdentity, mode),
     databaseAvailable: input.databaseAvailable,
+    settingsAvailable: !!input.settings,
   };
 }
 

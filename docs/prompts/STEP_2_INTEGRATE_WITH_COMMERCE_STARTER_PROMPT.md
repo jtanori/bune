@@ -33,4 +33,12 @@ INSTRUCTIONS:
 - Do not suppress the draft/review warning, which sits outside the override.
 - Use `FooterSlotProps.legalIdentity` (public server-resolved strings) and retain
   the refunds/accessibility links. Never import the DB or server-only legal
-  config from a client component. Mexico's statutory block belongs to ISS-126.
+  config from a client component. Mexico's statutory block is rendered outside
+  the Footer override (ISS-126); never hide it.
+
+- Checkout overrides must retain unchecked required terms/privacy controls with
+  locale links. Reuse `components/consent/legal-consent.tsx` and submit through
+  `checkoutAction` or `/api/v1/checkout`; never call order persistence directly.
+  The API requires `acceptTerms: true` and `acceptPrivacy: true` (422 if missing).
+  Versions/time are resolved on the server; do not send hardcoded IDs. Live
+  unready/unknown legal state fails closed (503), demo records are marked `demo:`.

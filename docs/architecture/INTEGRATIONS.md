@@ -94,3 +94,19 @@ database/URL/https, Stripe/Conekta webhook secrets when enabled, cron secret, S3
 committed credentials, the `OPENAI_*` boundary, migration journal/applied state, destructive-op
 annotations, and an empty `VERIFICATION-DEBT.md`. `.github/workflows/release.yml` is the sole
 `environment: production` path and uploads `reports/release-audit.md`.
+
+
+## Legal readiness and checkout (ISS-126)
+
+Compliance is an internal DB-backed domain, **not** an external legal service or
+certification. Owner dashboard and `check-legal-compliance.ts` use the same pure
+both-locale evaluator. The CLI uses an explicit direct URL, fails unknown mode
+closed, and is required by release audit/preflight plus the post-migration gate.
+No new provider, secret, SDK or legal-mode environment variable is introduced.
+
+Web/API checkout requires terms/privacy acceptance and resolves current versions
+on the server before order/provider work (API missing acceptance 422; live-unready
+or unavailable state 503). Orders store immutable acceptance snapshots; demo IDs
+are explicitly prefixed. This is an intentional pre-launch API contract change;
+OpenAPI and the agent builder pack document it. Contact/newsletter integrations
+and marketing consent remain ISS-127.

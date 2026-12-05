@@ -84,12 +84,14 @@ export const adminAuditLog = pgTable("admin_audit_log", {
 });
 
 // ---------------------------------------------------------------------------
-// Legal content (ISS-125 / ADR-032). Public reads only; owner write UI is ISS-126.
+// Legal content (ISS-125/126 / ADR-032). Owner-only audited writes and public reads.
 // ---------------------------------------------------------------------------
 export const legalSettings = pgTable(
   "legal_settings",
   {
     id: integer("id").primaryKey().default(1),
+    // CAS token for identity and jurisdiction edits; never a client-authored value.
+    revision: integer("revision").notNull().default(1),
     complianceMode: varchar("compliance_mode", { length: 10 }).$type<"demo" | "live">().notNull().default("demo"),
     jurisdictionPacks: jsonb("jurisdiction_packs").$type<string[]>().notNull().default([]),
     legalName: text("legal_name"),
@@ -114,6 +116,7 @@ export const legalSettings = pgTable(
   (table) => [
     // PK alone would allow id=2: this CHECK makes the row a true singleton.
     check("legal_settings_singleton", sql`${table.id} = 1`),
+    check("legal_settings_revision_positive", sql`${table.revision} > 0`),
     check("legal_settings_mode_check", sql`${table.complianceMode} in ('demo', 'live')`),
     check("legal_settings_packs_array", sql`jsonb_typeof(${table.jurisdictionPacks}) = 'array'`),
   ],
@@ -372,6 +375,11 @@ export const orders = pgTable(
     shippingInCents: integer("shipping_in_cents").notNull().default(0),
     totalInCents: integer("total_in_cents").notNull(),
     idempotencyKey: varchar("idempotency_key", { length: 255 }).unique(),
+    // ISS-126: server-resolved acceptance snapshot. Nullable only for legacy/internal
+    // orders; never backfill consent or change it on an idempotent replay.
+    privacyVersion: varchar("privacy_version", { length: 255 }),
+    termsVersion: varchar("terms_version", { length: 255 }),
+    consentAcceptedAt: timestamp("consent_accepted_at", { withTimezone: true }),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
     ...timestamps,
   },

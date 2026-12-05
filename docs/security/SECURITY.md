@@ -180,3 +180,32 @@ the layout guard (ADR-005):
   can set `SPEC_PUBLIC_ENABLED=false` to require an admin Bearer token.
 - **API-only mode:** `HEADLESS_STOREFRONT_ONLY=true` 404s public storefront pages while keeping
   `/{locale}/admin`, `/{locale}/login`, `/api/*`, and `/spec*` available.
+
+
+## Owner legal governance and consent (ISS-126)
+
+`legal:manage` is owner-only on both legal pages and every action. Actions resolve
+live sessions before parsing/legal data access; a submitted actor/role is ignored.
+Business identity is public, but draft/history editing remains owner-only.
+Settings revision and document version checks under row locks prevent lost edits.
+Changes and audit writes commit together. Publication requires explicit review
+and clean copy/identity/tokens; the immutable publication table retains content,
+while document audit/log/error outputs contain only hashes/IDs/lifecycle metadata.
+Identity audits contain before/after business fields, never customer data or secrets.
+All document text and previews are escaped; HTTP(S)-only identity links prevent
+script URLs. No raw HTML editor or history deletion API is exposed.
+
+Public web/API checkout requires both server-validated acceptances, reads legal
+versions uncached, and stores server time/IDs atomically on the order. Client
+version/time fields cannot override them. Replays preserve original acceptance;
+legacy NULLs are never backfilled, and `demo:` IDs cannot be confused with reviewed
+live acceptance. Marketing consent remains separate (ISS-127). Missing API
+acceptance is 422, unknown/unready live legal data is 503 with no order write.
+
+The direct read-only legal checker and dashboard use identical both-locale rules.
+Live failures block release; known demo warns; unavailable DB/missing settings
+always block because mode is unknown. Preflight no longer trusts seed presence;
+the workflow rechecks readiness after migration/seed before deployment. Existing
+ISS-118 checks and migration exemptions are not weakened: migration-only skip
+flags do not suppress the legal check. Actual production legal review remains an
+operator responsibility, not a certification performed by software.

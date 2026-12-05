@@ -78,6 +78,27 @@ describe("Unit: OpenAPI 3.1 contract coverage", () => {
     expect(checkoutRequest.properties.locale?.enum).toEqual(["en", "es-MX"]);
   });
 
+  it("requires explicit consent and documents 422/503 without client version inputs (ISS-126)", () => {
+    const request = document.components.schemas.CheckoutRequest as {
+      required: string[];
+      properties: Record<string, { const?: boolean }>;
+    };
+    expect(request.required).toEqual(expect.arrayContaining(["acceptTerms", "acceptPrivacy"]));
+    expect(request.properties.acceptTerms?.const).toBe(true);
+    expect(request.properties.acceptPrivacy?.const).toBe(true);
+    expect(request.properties.privacyVersion).toBeUndefined();
+    expect(request.properties.consentAcceptedAt).toBeUndefined();
+    const checkout = document.paths["/api/v1/checkout"]!.post as {
+      responses: Record<string, unknown>;
+    };
+    expect(checkout.responses["422"]).toBeDefined();
+    expect(checkout.responses["503"]).toBeDefined();
+    const spec = buildAgentSpec("https://store.test");
+    expect(spec).toContain('"acceptTerms":true,"acceptPrivacy":true');
+    expect(spec).toContain("consent_required");
+    expect(spec).toContain("legal_unavailable");
+  });
+
   it("documents the complete surface with no deferred endpoints", () => {
     expect(document["x-deferred-endpoints"]).toEqual([]);
     expect(document.paths["/api/v1/newsletter"]).toBeDefined();

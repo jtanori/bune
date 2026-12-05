@@ -213,6 +213,46 @@ claimed by this slice; those remain ISS-126.
 See [compliance domain](../domains/compliance.md) and
 [verification record](../../reports/ISS-125-VERIFICATION.md).
 
+## ISS-126 implementation cross-reference
+
+`actions/legal.ts`, `compliance/editor.ts` and the owner settings/compliance
+routes implement session-derived owner authorization, bounded validation,
+transactional auditing and draft/preview/review/publication/archive/history.
+Generated expand migration `0008_legal_owner_consent.sql` adds settings revision
+(default 1, positive constraint) and nullable legacy order acceptance columns.
+Every document transition increments its existing version; settings/document
+locks plus expected revision/version reject stale concurrent writes. Publication
+requires explicit attestation and creates immutable reviewed history. Document
+audit uses content hashes/metadata, not bodies; identity audit stores public
+business before/after fields. No dependency or external legal service was added.
+
+Mexico is opt-in with ten Spanish/English override drafts; disabling retains
+content. Its statutory identity is outside the theme footer override. Booking
+copy explicitly describes current state-machine behavior and the existing lack
+of automatic reschedule cutoff/availability revalidation; it does not promise
+unimplemented automation or legal certification.
+
+Both checkout transports require server-validated terms/privacy acceptance
+(API 422 when absent), then the shared service resolves uncached active versions
+and server time. Order insertion stores the snapshot; replay never rewrites it.
+Known demo versions are prefixed `demo:` to distinguish them from reviewed live
+consent. NULL legacy values are not backfilled. Live/unknown-unavailable state
+fails closed before order/reservation/payment side effects (API 503).
+
+`readComplianceReport` feeds both locales into the same pure evaluator for owner
+readiness and the direct read-only CLI. Matching immutable reviewed history is
+required. Missing settings and unknown/null runtime mode cannot imply demo.
+The release audit adds the gate;
+preflight now reads actual data, and release rechecks after migration/seed before
+deploy. Preflight reads omit the additive revision column to remain compatible
+with schema 0007 during an upgrade. A fresh/uninitialized legal DB still requires
+approved provisioning/seeding before clearance; dry-run is explicitly not clearance.
+No release variable, production secret or database is changed by implementation.
+
+Guide: [LEGAL-COMPLIANCE](../guides/LEGAL-COMPLIANCE.md).
+Evidence: [ISS-126 verification](../../reports/ISS-126-VERIFICATION.md).
+Communications/newsletter/contact remain ISS-127.
+
 ## References
 
 - `docs/adr/ADR-003-database-access-orm.md`
