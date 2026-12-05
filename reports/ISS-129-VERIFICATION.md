@@ -2,13 +2,15 @@
 
 Scope: [#59](https://github.com/jtanori/com/issues/59),
 [local specification](../docs/planning/issues/ISS-129-deployment-setup-tooling-and-env-promotion.md).
-Base: `main` @ `d9432ab`.
+Base: `main` (merged at `8df2149` before the final CI run).
 Working branch: `feat/iss-129-env-tooling`.
 
 **Status: Verified in CI; review/merge pending.** The manifest, promotion script,
 parser, guards, committed template, deployment guide, and ADR-030 updates are
-complete. Targeted unit tests pass locally, and the PR's full CI run passed all
-required jobs. The PR remains open and is not merged.
+complete. Review follow-ups (inline-comment parsing, `--only` selection errors,
+and the pooled/direct URL guard) are included. Targeted unit tests pass locally,
+and the PR's full CI run passed all required jobs. The PR remains open and is not
+merged.
 
 No production value was read, printed, or written. No Vercel or GitHub remote
 state was changed.
@@ -32,18 +34,20 @@ Command: `npx vitest run tests/unit/push-env.test.ts`
 ```text
  RUN  v3.2.7
 
- ✓ tests/unit/push-env.test.ts (28 tests) 355ms
+ ✓ tests/unit/push-env.test.ts (33 tests) 979ms
 
  Test Files  1 passed (1)
-      Tests  28 passed (28)
+      Tests  33 passed (33)
 ```
 
 Coverage: dotenv parsing (comments, blanks, quotes, `export`, malformed,
-duplicates, unterminated quotes, `=` inside values), manifest consistency and
-mappings, `.env.production.example` parity, required-key validation per target,
-`--only`/`--skip`, temporary-key gating, existing-key skip/force, dev-value
-guards (localhost, S3 dev defaults, CI webhook secrets, placeholders), redaction,
-and argument parsing.
+duplicates, unterminated quotes, `=` inside values, unquoted/trailing inline
+comments), manifest consistency and mappings, `.env.production.example` parity,
+required-key validation per target, `--only`/`--skip` (including never-pushed,
+wrong-target and temporary selections), temporary-key gating, existing-key
+skip/force, dev-value guards (localhost, S3 dev defaults, CI webhook secrets,
+placeholders, pooled/direct Neon URLs), empty-plan reporting, redaction, and
+argument parsing.
 
 ## `--check` against the committed template
 
@@ -51,6 +55,7 @@ Command: `npx tsx scripts/deploy/push-env.ts --file .env.production.example --ch
 
 ```text
 env:check .env.production.example → all
+note: this file is tracked; writes are refused (check mode only)
 DATABASE_URL → missing required value
 DATABASE_URL_UNPOOLED → missing required value
 APP_URL → missing required value
@@ -71,8 +76,9 @@ NEON_PROJECT_ID → missing required value
 BACKUP_PASSPHRASE → missing required value
 ```
 
-Exit 1 is expected: the committed template intentionally contains empty values.
-No values appear in the output.
+Exit code: 1 (`npx tsx scripts/deploy/push-env.ts --file .env.production.example --check;
+echo $?`). The committed template intentionally contains empty values. No values
+appear in the output.
 
 ## Dry-run: Vercel target
 
@@ -139,20 +145,23 @@ $ git check-ignore -v .env.production
 ## CI evidence
 
 - PR: [#73](https://github.com/jtanori/com/pull/73)
-- Head: `c591f38bd30f40e6da27ac4fc066143272450cf4`
-- Run: [47485545154](https://github.com/jtanori/com/actions/runs/47485545154)
+- Code head: `b06e3d4e6e84e5afabe5b3c1b2579ccb9357db72`
+- Evidence run: [47492974009](https://github.com/jtanori/com/actions/runs/47492974009)
 
-| Job                                                         | Result       |
+| Check                                                       | Result       |
 | ----------------------------------------------------------- | ------------ |
-| Full System Verification (Static, Unit, Integration, Build) | pass (3m23s) |
-| Schema drift                                                | pass (24s)   |
-| Migration phase                                             | pass (32s)   |
+| Full System Verification (Static, Unit, Integration, Build) | pass (3m43s) |
+| Schema drift                                                | pass (28s)   |
+| Migration phase                                             | pass (28s)   |
 | Migration rehearsal                                         | pass (41s)   |
 | GitGuardian Security Checks                                 | pass         |
 | Vercel Preview deployment                                   | pass         |
+| Vercel Preview Comments                                     | pass         |
 
-The full six-gate run includes the new unit file; no local infra was needed for
-this change.
+The full-gate run includes the updated unit file; no local infra was needed for
+this change. The head also merges `main` at `8df2149` (PR #72) before the run.
+This report commit is docs/evidence-only and is covered by the PR's current
+check suite.
 
 ## Not executed
 

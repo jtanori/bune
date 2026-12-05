@@ -241,12 +241,13 @@ Docs and scripts only. No database or dev server is required. Serialize
 ## Completion checklist
 
 - [x] Manifest and push script implemented
-- [x] Unit tests added and passing (28/28 locally)
+- [x] Unit tests added and passing (33/33 locally)
 - [x] `.env.production.example` + `.gitignore` exception
 - [x] Deployment guide and CLI references complete
 - [x] ADR-030 files updated
+- [x] Review follow-ups: inline comments, `--only` selection errors, pooled/direct guard
 - [x] Status moved to Verification (CI evidence attached)
-- [x] CI run green (six gates) — [run 47485545154](https://github.com/jtanori/com/actions/runs/47485545154); PR review/merge pending
+- [x] CI run green (all required checks) — [run 47492974009](https://github.com/jtanori/com/actions/runs/47492974009) at `b06e3d4`; PR review/merge pending
 
 ## Implementation evidence (local)
 
