@@ -2,10 +2,24 @@
 
 Base: `main` at `17b3182`. Scope: GitHub issue [#52](https://github.com/jtanori/com/issues/52).
 
-**Status: Verification.** Implementation, unit tests, real PostgreSQL checks and
-production builds are verified locally. Full-stack CI/browser execution is a
-required PR gate, not inferred from local success. No production environment,
-release switch or remote database was changed.
+**Status: Verification — full CI green; review/merge pending.** Local evidence
+below is supplemented by [CI run 47465290149](https://github.com/jtanori/com/actions/runs/47465290149) for implementation commit
+`dc3dfc3` in [PR #68](https://github.com/jtanori/com/pull/68). No production
+environment, release switch or remote database was changed.
+
+## Full service-backed CI
+
+The run completed successfully. The job/step API confirms **each** of Gates 1–6
+and Gate 6b succeeded: typecheck, lint, unit/i18n, real integration, production
+build, full Playwright and themed E2E. Full System Verification took **2m45s**.
+Migration rehearsal, migration phase and schema drift also passed. The PR check
+rollup additionally shows GitGuardian, Vercel and Vercel Preview Comments passing.
+The exact source commit is recorded above; later documentation-only commits must
+also retain green PR checks before merge.
+
+This pays off the browser/full-service verification requirement below. The local
+Mailpit/MinIO limitations remain correctly recorded as environment limitations,
+not a substitute for CI or a claim of local universal verification success.
 
 ## Local evidence
 
@@ -93,7 +107,7 @@ an actual TRUNCATE after a valid trigger declaration (with or without a Drizzle
 statement separator), and placing TRUNCATE inside a function body. Both remain
 detected/blocked; the non-destructive trigger declaration alone passes.
 
-## Baseline limitations and mandatory CI
+## Baseline limitations and CI requirement (now verified above)
 
 `bash scripts/verify.sh` was run before and after implementation. After the change:
 Gates 1–3 pass; Gate 4 is **121 passed / 8 failed (36 files)**. The same eight

@@ -68,6 +68,7 @@
 
 - **ISS-125 status:** Verification — migration 0007, DB-backed legal reads/base
   pack/seed, 338 unit tests and eight real-PostgreSQL tests plus builds verified
-  locally; full CI/browser gates remain required for merge. Evidence:
+  locally; [PR #68](https://github.com/jtanori/com/pull/68) CI run 47465290149
+  passes all gates/browser checks; review/merge pending. Evidence:
   [`reports/ISS-125-VERIFICATION.md`](../../reports/ISS-125-VERIFICATION.md).
 - ISS-126/127 remain implementation work; this is not a claim that EPIC-012 is Done.

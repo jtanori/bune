@@ -1,7 +1,7 @@
 # ISS-125: DB-backed legal document model, `base` pack, and public legal rendering
 
 - **Issue**: ISS-125
-- **Status**: Verification — implementation and local unit/PostgreSQL/build evidence recorded; full CI/browser gates required before merge
+- **Status**: Verification — implementation and full CI/browser gates green in PR #68; review/merge pending
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (High) — `compliance`, `content`, `database`, `i18n`
 - **Subsystem**: `src/modules/compliance/*`, `src/config/legal.ts`,
@@ -274,6 +274,12 @@ Implemented on `arena/209b6e00-com`, based on `main` `17b3182`:
   the guard passes. The full local gate run has only the eight recorded
   baseline Mailpit/MinIO infrastructure failures; browser execution is a CI gate.
 
+Full service-backed [CI run 47465290149](https://github.com/jtanori/com/actions/runs/47465290149) on source commit `dc3dfc3` in
+[PR #68](https://github.com/jtanori/com/pull/68) passed Gates 1–6 and 6b,
+migration phase/rehearsal/schema drift. GitGuardian and the Vercel preview checks
+also passed. This supplies the browser evidence; the issue remains Verification
+pending review/merge, not Done.
+
 Full commands, acceptance mapping, baseline limitations and rendered HTML proof:
 [`reports/ISS-125-VERIFICATION.md`](../../../reports/ISS-125-VERIFICATION.md).
 The PR supplies full service-backed CI and browser evidence; do not mark Done
@@ -289,5 +295,5 @@ not claimed. The owner editor, Mexico pack and release checker remain ISS-126.
 - [x] Draft banner and interpolation tested
 - [x] Seed is idempotent and production-safe
 - [x] ADR-030 Doc-Touch Matrix files updated
-- [ ] `bash scripts/verify.sh` green (or CI green with documented exception)
+- [x] CI run 47465290149 green (all gates including real integration/browser); local infrastructure exception documented
 - [x] Status moved to Verification, not Done, until evidence is attached

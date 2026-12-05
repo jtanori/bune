@@ -28,7 +28,7 @@ but never persisted.
 | --- | --- | --- | --- | --- | --- |
 | ISS-123 | Neon/Vercel DB and migration safety | P0 | — | [#50](https://github.com/jtanori/com/issues/50) | Merged #63; real Neon smoke pending |
 | ISS-124 | Owner governance and bootstrap | P0 | ISS-123 | [#51](https://github.com/jtanori/com/issues/51) | Merged #64; follow-ups #66/#67 merged |
-| ISS-125 | Legal model, base pack, public rendering | P0 | ISS-124 | [#52](https://github.com/jtanori/com/issues/52) | Verification; see [evidence](../../../reports/ISS-125-VERIFICATION.md); full CI required before merge |
+| ISS-125 | Legal model, base pack, public rendering | P0 | ISS-124 | [#52](https://github.com/jtanori/com/issues/52) | Verification; [PR #68](https://github.com/jtanori/com/pull/68) CI green; review/merge pending; [evidence](../../../reports/ISS-125-VERIFICATION.md) |
 | ISS-126 | Owner legal editor, Mexico pack, consent and gate | P1 | ISS-125, ISS-118 | [#53](https://github.com/jtanori/com/issues/53) | Ready; not implemented |
 | ISS-127 | Production email, newsletter, contact inbox and consent audit | P1 | ISS-125, ISS-126 | [#54](https://github.com/jtanori/com/issues/54) | Ready; not implemented |
 
