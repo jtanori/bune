@@ -31,4 +31,10 @@ regexes = [
   '''integration_test_secret_key_123456789''',
   '''sk_test_123''',
   '''cron-secret-1234567890''',
+  # A Stripe PaymentIntent fixture that used to live in
+  # tests/unit/payments-outbound.test.ts (commit e4af0b84). History is scanned
+  # too, so a fixture that was since renamed still has to be accounted for —
+  # that is the point of scanning history, and it is also why this entry exists
+  # rather than the file being rewritten.
+  '''pi_123_secret_456''',
 ]
