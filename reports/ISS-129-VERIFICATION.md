@@ -5,11 +5,10 @@ Scope: [#59](https://github.com/jtanori/com/issues/59),
 Base: `main` @ `d9432ab`.
 Working branch: `feat/iss-129-env-tooling`.
 
-**Status: Implemented (unverified in CI).** The manifest, promotion script, parser,
-guards, committed template, deployment guide, and ADR-030 updates are complete.
-Targeted unit tests pass locally. The six-gate `verify.sh` run (typecheck, lint,
-unit, integration, build, Playwright) is CI-only per the project's run policy and
-has not been run yet; this record does not claim it.
+**Status: Verified in CI; review/merge pending.** The manifest, promotion script,
+parser, guards, committed template, deployment guide, and ADR-030 updates are
+complete. Targeted unit tests pass locally, and the PR's full CI run passed all
+required jobs. The PR remains open and is not merged.
 
 No production value was read, printed, or written. No Vercel or GitHub remote
 state was changed.
@@ -137,11 +136,27 @@ $ git check-ignore -v .env.production
 `.env.production.example` is the only committed env template; the real
 `.env.production` is ignored and the script refuses to `--apply` a tracked file.
 
-## Not yet verified
+## CI evidence
 
-- `npm run verify` / the six CI gates (typecheck, lint, unit, integration, build,
-  Playwright) — CI-only per the project run policy.
+- PR: [#73](https://github.com/jtanori/com/pull/73)
+- Head: `c591f38bd30f40e6da27ac4fc066143272450cf4`
+- Run: [47485545154](https://github.com/jtanori/com/actions/runs/47485545154)
+
+| Job                                                         | Result       |
+| ----------------------------------------------------------- | ------------ |
+| Full System Verification (Static, Unit, Integration, Build) | pass (3m23s) |
+| Schema drift                                                | pass (24s)   |
+| Migration phase                                             | pass (32s)   |
+| Migration rehearsal                                         | pass (41s)   |
+| GitGuardian Security Checks                                 | pass         |
+| Vercel Preview deployment                                   | pass         |
+
+The full six-gate run includes the new unit file; no local infra was needed for
+this change.
+
+## Not executed
+
 - Live Vercel REST writes and GitHub secret writes were not executed; they require
   the production-scoped credentials and would change remote state. The code paths
   were reviewed, and the prerequisite/validation logic is unit-covered.
-- CI run URL and PR review are pending.
+- No production value was read, printed, or written.

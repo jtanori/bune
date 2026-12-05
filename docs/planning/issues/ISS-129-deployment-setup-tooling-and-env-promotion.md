@@ -1,7 +1,7 @@
 # ISS-129: Deployment setup tooling and environment promotion (PR A)
 
 - **Issue**: ISS-129
-- **Status**: Verification — implementation, docs and targeted unit tests complete; PR/CI pending
+- **Status**: Verification — implementation, docs, targeted tests and CI green; review/merge pending
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P1 — `deployment`, `operations`, `security`
 - **Subsystem**: new `scripts/deploy/*`, `package.json`, new `.env.production.example`,
@@ -245,16 +245,17 @@ Docs and scripts only. No database or dev server is required. Serialize
 - [x] `.env.production.example` + `.gitignore` exception
 - [x] Deployment guide and CLI references complete
 - [x] ADR-030 files updated
-- [x] Status moved to Verification (CI evidence still pending)
-- [ ] CI run green (six gates) and PR review complete
+- [x] Status moved to Verification (CI evidence attached)
+- [x] CI run green (six gates) — [run 47485545154](https://github.com/jtanori/com/actions/runs/47485545154); PR review/merge pending
 
 ## Implementation evidence (local)
 
 See [`reports/ISS-129-VERIFICATION.md`](../../../reports/ISS-129-VERIFICATION.md) for the
-captured targeted unit-test run, `--check` output, dry-run output for both targets, and
-the tracked/ignored file confirmation. No production values were read, printed, or written.
+captured targeted unit-test run, `--check` output, dry-run output for both targets,
+the tracked/ignored file confirmation, and the green CI run. No production values
+were read, printed, or written.
 
-Status remains **Verification**, not Done, until the PR's CI run is green.
+Status remains **Verification**, not Done, until the PR is reviewed and merged.
 
 ## References
 
