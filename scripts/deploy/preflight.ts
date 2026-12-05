@@ -100,6 +100,12 @@ function checkDrift(): Check {
   }
 }
 
+export function isMissingMigrationsTable(error: unknown): boolean {
+  return Boolean(
+    error && typeof error === "object" && (error as { code?: string }).code === "42P01",
+  );
+}
+
 async function appliedCount(url: string): Promise<number> {
   const sql = postgres(url, { max: 1, connect_timeout: 10, onnotice: () => {} });
   try {
@@ -180,8 +186,14 @@ export async function runPreflight(
   } else if (explicitUrl && !isPooledDatabaseUrl(migrationUrl)) {
     try {
       applied = await appliedCount(migrationUrl);
-    } catch {
-      checks.push(block("applied-count", "fail", "could not read drizzle.__drizzle_migrations"));
+    } catch (error) {
+      if (isMissingMigrationsTable(error)) {
+        // First deployment: the migrations table does not exist yet. That is
+        // zero applied migrations, not an audit failure.
+        applied = 0;
+      } else {
+        checks.push(block("applied-count", "fail", "could not read drizzle.__drizzle_migrations"));
+      }
     }
   }
 
