@@ -1,7 +1,8 @@
 # ISS-130: Starter distribution and downstream upgrade path (PR B)
 
 - **Issue**: ISS-130
-- **Status**: Verification — docs, version anchor, and read-only preflight implemented; PR/CI pending
+- **Status**: Verification — docs, version anchor, and read-only preflight implemented; PR #76/CI
+  pending
 - **Epic**: `EPIC-010` (post-baseline production hardening; distribution track)
 - **Priority**: P2 — `documentation`, `operations`
 - **Subsystem**: new `docs/guides/STARTER-UPGRADES.md`, new `STARTER_VERSION`, optional
@@ -169,7 +170,8 @@ git diff --check
 Recorded in [`reports/ISS-130-VERIFICATION.md`](../../../reports/ISS-130-VERIFICATION.md):
 `STARTER_VERSION` value and tag, clean-tree `--dry-run`, dirty-tree refusal, a local fixture
 showing newer-tag/migration/conflict reporting, Prettier and `git diff --check` results, and the
-CI placeholder for the open PR. This issue stays in **Verification** until the PR's CI run is green.
+CI placeholder for [PR #76](https://github.com/jtanori/com/pull/76). This issue stays in
+**Verification** until the PR's CI run is green.
 
 ## Documentation updates (ADR-030)
 

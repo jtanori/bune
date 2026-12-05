@@ -39,5 +39,6 @@ Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseli
   see
   `docs/planning/issues/ISS-129-deployment-setup-tooling-and-env-promotion.md`.
 - [ ] `ISS-130`: Starter distribution and downstream upgrade path (PR B) — Verification; docs,
-  `STARTER_VERSION`, and read-only `scripts/upgrade-check.sh` implemented; PR pending CI; see
+  `STARTER_VERSION`, and read-only `scripts/upgrade-check.sh` implemented; PR
+  [#76](https://github.com/jtanori/com/pull/76) pending CI; see
   `docs/planning/issues/ISS-130-starter-distribution-and-downstream-upgrades.md`.
