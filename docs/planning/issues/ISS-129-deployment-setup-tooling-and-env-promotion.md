@@ -1,7 +1,7 @@
 # ISS-129: Deployment setup tooling and environment promotion (PR A)
 
 - **Issue**: ISS-129
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification — implementation, docs and targeted unit tests complete; PR/CI pending
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P1 — `deployment`, `operations`, `security`
 - **Subsystem**: new `scripts/deploy/*`, `package.json`, new `.env.production.example`,
@@ -160,27 +160,27 @@ the release path, and bulk writes use the script.
 
 ## Acceptance criteria
 
-- [ ] **ENV2-AC-01**: The manifest is the only place that maps local keys to Vercel and
+- [x] **ENV2-AC-01**: The manifest is the only place that maps local keys to Vercel and
       GitHub names; `DATABASE_URL_UNPOOLED` maps to both `PROD_DATABASE_URL` and
       `PROD_DATABASE_URL_UNPOOLED`; deploy credentials stay unprefixed.
-- [ ] **ENV2-AC-02**: The script is dry-run by default; `--apply` creates and skips,
+- [x] **ENV2-AC-02**: The script is dry-run by default; `--apply` creates and skips,
       `--force` overwrites, and no value is ever printed or written to a report.
-- [ ] **ENV2-AC-03**: Vercel writes are idempotent, scoped to `production`, and use the
+- [x] **ENV2-AC-03**: Vercel writes are idempotent, scoped to `production`, and use the
       project-scoped token; existing keys are detected by name.
-- [ ] **ENV2-AC-04**: GitHub writes target the `production` environment; the script
+- [x] **ENV2-AC-04**: GitHub writes target the `production` environment; the script
       refuses to run when the environment is missing and supports the release-gate
       variable.
-- [ ] **ENV2-AC-05**: Required-key validation and production dev-value guards block
+- [x] **ENV2-AC-05**: Required-key validation and production dev-value guards block
       before any write; tests cover localhost, dev S3 credentials, and CI webhook secrets.
-- [ ] **ENV2-AC-06**: The script refuses a git-tracked env file; `.env.production.example`
+- [x] **ENV2-AC-06**: The script refuses a git-tracked env file; `.env.production.example`
       is committed with empty values and `.env.production` remains ignored.
-- [ ] **ENV2-AC-07**: The parser handles comments, blank lines, quoted values, and
+- [x] **ENV2-AC-07**: The parser handles comments, blank lines, quoted values, and
       `export KEY=value`; tests cover each case.
-- [ ] **ENV2-AC-08**: `docs/operations/DEPLOYMENT.md` covers the full setup, the env
+- [x] **ENV2-AC-08**: `docs/operations/DEPLOYMENT.md` covers the full setup, the env
       matrix, CLI references, first release, owner bootstrap, and troubleshooting.
-- [ ] **ENV2-AC-09**: Unit tests cover the parser, manifest validation, target selection,
+- [x] **ENV2-AC-09**: Unit tests cover the parser, manifest validation, target selection,
       redaction, and guards.
-- [ ] **ENV2-AC-10**: ADR-030 Doc-Touch Matrix files are updated in the same commit.
+- [x] **ENV2-AC-10**: ADR-030 Doc-Touch Matrix files are updated in the same commit.
 
 ## Security considerations
 
@@ -240,12 +240,21 @@ Docs and scripts only. No database or dev server is required. Serialize
 
 ## Completion checklist
 
-- [ ] Manifest and push script implemented
-- [ ] Unit tests added and passing
-- [ ] `.env.production.example` + `.gitignore` exception
-- [ ] Deployment guide and CLI references complete
-- [ ] ADR-030 files updated
-- [ ] Status moved to Verification until CI is green
+- [x] Manifest and push script implemented
+- [x] Unit tests added and passing (28/28 locally)
+- [x] `.env.production.example` + `.gitignore` exception
+- [x] Deployment guide and CLI references complete
+- [x] ADR-030 files updated
+- [x] Status moved to Verification (CI evidence still pending)
+- [ ] CI run green (six gates) and PR review complete
+
+## Implementation evidence (local)
+
+See [`reports/ISS-129-VERIFICATION.md`](../../../reports/ISS-129-VERIFICATION.md) for the
+captured targeted unit-test run, `--check` output, dry-run output for both targets, and
+the tracked/ignored file confirmation. No production values were read, printed, or written.
+
+Status remains **Verification**, not Done, until the PR's CI run is green.
 
 ## References
 

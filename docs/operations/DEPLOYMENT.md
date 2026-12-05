@@ -1,0 +1,299 @@
+# Deployment Setup Guide (Vercel + Neon + GitHub)
+
+This is the operator path for the single production environment. The release
+pipeline is defined in [ADR-021](../adr/ADR-021-cicd-deployment.md) and
+[ISS-128](../planning/issues/ISS-128-production-promotion-and-migration-execution.md); this
+guide covers the setup that happens **before** a release.
+
+> The release workflow is the only deploy path. `vercel deploy --prod` is not a
+> release, and a push to `main` never deploys. Use this guide to configure the
+> target, then publish a `v*` GitHub Release or dispatch a tag/SHA from `main`.
+
+## 1. The two secret stores
+
+Production values are intentionally split:
+
+| Store                                 | Used by                 | Contains                                                                                                                                    |
+| ------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Vercel** (Production scope)         | The running application | Runtime values: pooled database URL, `APP_URL`, storage, email, payments, cron secret, optional LLM/monitoring, temporary owner bootstrap   |
+| **GitHub** (`production` environment) | The release workflow    | `PROD_*` copies used by preflight/audit, the direct migration URL, Vercel/Neon deployment credentials, and the repository release variables |
+
+The duplication exists because the app and the release runner are different
+machines. A value that only exists in Vercel passes runtime but fails the audit;
+a value that only exists in GitHub passes the audit but the app never sees it.
+`scripts/deploy/env-manifest.ts` is the single source of truth for the mapping,
+and `scripts/deploy/push-env.ts` writes both sides.
+
+Rules:
+
+- `DATABASE_URL` is the Neon **pooled** runtime endpoint and goes to **Vercel only**.
+- `DATABASE_URL_UNPOOLED` is the Neon **direct** endpoint. It is written to both
+  GitHub names: `PROD_DATABASE_URL` (preflight/audit) and
+  `PROD_DATABASE_URL_UNPOOLED` (migrations, backup).
+- `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_API_KEY`,
+  `NEON_PROJECT_ID`, and `BACKUP_PASSPHRASE` are **GitHub-only** and keep their
+  unprefixed names.
+- `MAILPIT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ALLOW_DEMO_SEED`, and
+  the legacy `EMAIL_PROVIDER` are **never pushed** by the script. Provision auth
+  values manually in Vercel if your deployment uses them.
+- `RELEASE_GATE_ENABLED` and `LEGAL_ROUTES_ENABLED` are GitHub **repository
+  variables**, not environment secrets.
+
+## 2. Neon
+
+1. Create one project in the region closest to the Vercel function region
+   (for example `aws-us-east-1` / `iad1`). One database, one production branch.
+2. Copy both connection strings:
+   - **Pooled** (hostname contains `-pooler`): this becomes `DATABASE_URL` in Vercel.
+   - **Direct**: this becomes `DATABASE_URL_UNPOOLED` in `.env.production`.
+   - Keep `sslmode=require` in both URLs. Do not put the direct URL in Vercel.
+3. Create a Neon API key and record the project ID. They become
+   `NEON_API_KEY` / `NEON_PROJECT_ID` in GitHub; the release workflow uses them
+   to create a branch backup before every expand migration.
+4. Choose a `BACKUP_PASSPHRASE`. It encrypts the `pg_dump` fallback used when the
+   Neon branch backup is unavailable.
+5. Do not create per-PR preview databases for v1. Preview deployments must never
+   receive the production database URL.
+
+The application caps the runtime pool at one connection and disables prepared
+statements for pooled URLs. Migrations, Drizzle Kit, the legal seed, and admin
+scripts resolve the direct URL; never run migrations from a Vercel build.
+
+## 3. Vercel
+
+1. Create/import the project and keep Git connected (the release workflow deploys
+   an exact SHA through the Vercel API and needs the repository link).
+2. Set the project's Node.js version to **20.x** (matches `engines.node >= 20`).
+3. Choose a function region that matches the Neon region.
+4. **Disable automatic Git deployments** for the production branch. Keep preview
+   deployments disabled or isolated; see §7. The release workflow is the only
+   production deploy path.
+5. Add the Production environment values. Never add production secrets to
+   Preview or Development scope. The full matrix is in §4.
+
+The release workflow needs `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and
+`VERCEL_PROJECT_ID` in GitHub, not Vercel. Use a project-scoped token, not a
+personal all-projects token.
+
+## 4. Production environment matrix
+
+`R` = required, `O` = optional (empty is skipped), `T` = temporary.
+
+| Key                                                                                                                                                      | Vercel | GitHub | Notes                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                                                                                                           | R      | —      | Pooled Neon runtime URL                                                              |
+| `DATABASE_URL_UNPOOLED`                                                                                                                                  | —      | R      | Written to `PROD_DATABASE_URL` and `PROD_DATABASE_URL_UNPOOLED`                      |
+| `APP_URL`                                                                                                                                                | R      | R      | Canonical HTTPS origin; written to `PROD_APP_URL`                                    |
+| `NEXT_PUBLIC_APP_URL`                                                                                                                                    | R      | R      | Public HTTPS origin; written to `PROD_NEXT_PUBLIC_APP_URL`                           |
+| `CRON_SECRET`                                                                                                                                            | R      | R      | Worker fail-closed secret; written to `PROD_CRON_SECRET`                             |
+| `S3_ENDPOINT`                                                                                                                                            | R      | R      | Managed S3-compatible endpoint, not MinIO                                            |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`                                                                                                              | R      | R      | Never `commerce` / `commerce-dev`                                                    |
+| `S3_BUCKET_NAME`                                                                                                                                         | R      | R      | Private deliverables bucket                                                          |
+| `SMTP_HOST` / `SMTP_PORT`                                                                                                                                | R      | R      | Production SMTP, not Mailpit                                                         |
+| `EMAIL_FROM`                                                                                                                                             | R      | —      | Sender identity, for example `Store <no-reply@your-domain.com>`                      |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`                                                                                                            | O      | O      | Empty disables Stripe; if enabled, the webhook secret must be a real endpoint secret |
+| `CONEKTA_PRIVATE_KEY` / `CONEKTA_WEBHOOK_SECRET`                                                                                                         | O      | O      | Empty disables Conekta                                                               |
+| `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL`                                                                                                             | O      | O      | Optional deliverables provider                                                       |
+| `SENTRY_DSN` / `ANALYTICS_ID`                                                                                                                            | O      | O      | Optional monitoring; the audit warns when both are absent                            |
+| `S3_REGION`, `S3_FORCE_PATH_STYLE`, `STRIPE_PUBLISHABLE_KEY`                                                                                             | O      | —      | Vercel runtime only                                                                  |
+| `RESEND_API_KEY`                                                                                                                                         | O      | —      | Optional until the Resend rollout (ISS-127)                                          |
+| `MAINTENANCE_MODE`                                                                                                                                       | O      | —      | `true` opens the storefront 503 window                                               |
+| `MODULE_GENERATED_DELIVERABLES`, `LLM_PROVIDER`, `LLM_TIMEOUT_MS`, `LLM_TEMPERATURE`, `LLM_RESPONSE_FORMAT`, `LLM_AUTH_SCHEME`, `LLM_EXTRA_HEADERS_JSON` | O      | —      | Optional module tuning                                                               |
+| `CORS_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`, `HEADLESS_STOREFRONT_ONLY`, `SPEC_PUBLIC_ENABLED`                                                               | O      | —      | Headless/deployment options                                                          |
+| `OWNER_SETUP_TOKEN`, `OWNER_SETUP_EMAIL`                                                                                                                 | T      | —      | Only until the first owner claims; use `--include-temp`                              |
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`                                                                                                     | —      | R      | Project-scoped deploy credentials                                                    |
+| `NEON_API_KEY`, `NEON_PROJECT_ID`                                                                                                                        | —      | R      | Backup API                                                                           |
+| `BACKUP_PASSPHRASE`                                                                                                                                      | —      | R      | Dump fallback encryption                                                             |
+| `RELEASE_GATE_ENABLED`                                                                                                                                   | —      | O      | Repository variable; keep `false` until setup is complete                            |
+| `LEGAL_ROUTES_ENABLED`                                                                                                                                   | —      | O      | Repository variable; `true` makes smoke exercise `/privacy` and `/terms`             |
+
+The local `scripts/check-env-contract.ts` severity matrix remains authoritative:
+missing database/public URL/cron/storage/SMTP values block; missing optional
+LLM/monitoring values warn.
+
+## 5. GitHub `production` environment
+
+Create the environment and its policy:
+
+```bash
+gh api --method PUT repos/<owner>/<repo>/environments/production
+gh api repos/<owner>/<repo>/environments/production
+```
+
+Configure it in **Settings → Environments → production**:
+
+- Deployment branches and tags: `main` and `v*` only.
+- If your plan supports required reviewers, add them. The v1 contract also works
+  with a published `v*` Release or a manual dispatch of a tag/SHA from `main`
+  plus the `RELEASE_GATE_ENABLED` kill switch. GitHub may reject required
+  reviewers on some plans; that does not remove the tag/manual gate.
+- Add the secrets from §4. `PROD_*` values and deploy credentials are environment
+  secrets; `RELEASE_GATE_ENABLED` and `LEGAL_ROUTES_ENABLED` are repository
+  variables.
+
+Useful inspection commands:
+
+```bash
+gh auth status
+gh secret list --env production
+gh variable list
+gh api repos/<owner>/<repo>/environments/production
+```
+
+Enable the release gate only after everything else is configured:
+
+```bash
+gh variable set RELEASE_GATE_ENABLED --body false   # keep closed during setup
+gh variable set RELEASE_GATE_ENABLED --body true    # open the release path
+```
+
+The release job also requires a successful CI run for the exact SHA with the
+Full System Verification, Schema drift, Migration phase, and Migration rehearsal
+checks.
+
+## 6. Fill and promote `.env.production`
+
+```bash
+cp .env.production.example .env.production
+# edit .env.production; it is ignored by git
+npm run env:check        -- --file .env.production
+npm run env:push:all     -- --file .env.production          # dry-run
+npm run env:push:all     -- --file .env.production --apply  # write
+```
+
+The script:
+
+- is a dry-run unless `--apply` is passed;
+- creates missing keys and **skips existing keys** unless `--force` is passed;
+- validates required keys and blocks localhost, local S3 defaults, CI webhook
+  secrets, placeholders, and non-HTTPS public URLs **before any write**;
+- refuses to push a git-tracked file (the committed example is allowed only for
+  `--check`);
+- never prints a value; output contains key names and actions only;
+- writes Vercel values to `production` scope through the project-scoped API and
+  GitHub secrets to the `production` environment with `gh`; secret values go to
+  `gh` over stdin, never argv;
+- checks that the `production` environment exists before writing.
+
+Useful variants:
+
+```bash
+npm run env:check -- --file .env.production --target vercel
+npm run env:push:github -- --file .env.production --only APP_URL,CRON_SECRET
+npm run env:push:vercel -- --file .env.production --skip RESEND_API_KEY
+npm run env:push:vercel -- --file .env.production --include-temp --only OWNER_SETUP_TOKEN
+npm run env:push:all -- --file .env.production --apply --force
+```
+
+Dry-run cannot know which remote keys already exist; it prints the planned
+writes. `--apply` performs the idempotent create/skip decision against the real
+stores. Re-running is safe.
+
+`OWNER_SETUP_TOKEN` is temporary. After the first owner claims ownership, remove
+it from Vercel (`vercel env rm OWNER_SETUP_TOKEN production --yes`) and redeploy.
+The script never deletes remote keys.
+
+## 7. Preview isolation
+
+- Keep automatic production-project preview deployments disabled, or scope every
+  production secret to **Production only**.
+- Never put `DATABASE_URL`, payment keys, storage credentials, `CRON_SECRET`, or
+  `OWNER_SETUP_TOKEN` in Preview scope.
+- Do not create preview databases for v1. The release pipeline is the only place
+  that migrates production.
+- If a preview is used to validate the Vercel API request (ISS-128), confirm it is
+  not aliased, is not an environment, and receives no production secrets.
+
+## 8. Verify the setup before the first release
+
+```bash
+# Names only; no values are printed.
+npm run env:check -- --file .env.production
+gh variable get RELEASE_GATE_ENABLED
+gh secret list --env production
+vercel env ls production
+
+# Local review: the daily environment should be healthy.
+npm run doctor
+
+# Release-preflight contract (requires PROD_* values in the environment).
+npx tsx scripts/deploy/preflight.ts --tag vX.Y.Z --sha <sha> --dry-run
+```
+
+Checklist:
+
+- [ ] `DATABASE_URL` is pooled and exists only in Vercel.
+- [ ] `DATABASE_URL_UNPOOLED` exists under both GitHub names.
+- [ ] Deploy credentials are GitHub-only and unprefixed.
+- [ ] `production` environment exists and its policy allows only `main`/`v*`.
+- [ ] `RELEASE_GATE_ENABLED` is the repository variable, not a secret.
+- [ ] Preview has no production secrets.
+- [ ] A push to `main` does not create a production deployment.
+- [ ] `npm run env:check` passes for the filled file.
+- [ ] The Vercel token is project-scoped.
+
+## 9. First release, owner claim, legal activation
+
+1. Follow the [first production release checklist](OPERATIONS.md#first-production-release-checklist)
+   in `OPERATIONS.md`.
+2. Before the first release, arrange the legal database provisioning described in
+   [LEGAL-COMPLIANCE.md](../guides/LEGAL-COMPLIANCE.md). Preflight blocks an
+   uninitialized legal database even when migrations are pending.
+3. Set `OWNER_SETUP_TOKEN` (32+ random bytes) and optionally `OWNER_SETUP_EMAIL`,
+   deploy, register/sign in as the intended owner, and claim ownership at
+   `/[locale]/owner-setup`.
+4. Remove the token, redeploy, and confirm the route returns 404.
+5. Open the owner legal dashboard, review identity and both locales, publish the
+   reviewed documents, and switch compliance mode to `live` only when readiness
+   is clean. Templates are `DRAFT — REQUIRES LEGAL REVIEW` until the owner
+   publishes a reviewed version; this is not legal advice.
+
+## 10. Troubleshooting
+
+| Symptom                                     | Cause / fix                                                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `production environment is missing`         | Create it with `gh api --method PUT repos/<owner>/<repo>/environments/production`                    |
+| Vercel `HTTP 403`                           | Token is not project-scoped, or `VERCEL_ORG_ID` does not match the project team                      |
+| Vercel `HTTP 404` on list/write             | Wrong `VERCEL_PROJECT_ID`, or the token cannot see that project                                      |
+| `system-managed Vercel variable`            | The key is injected by a Vercel integration; update it in the integration instead of forcing a write |
+| `gh auth status` fails                      | Run `gh auth login` and confirm the account can administer the repository environment                |
+| `file is tracked by git`                    | `.env.production` must stay ignored; only the `.example` file is committed                           |
+| Dry-run says “would create” but apply skips | Dry-run is a local plan; apply reads the remote stores and skips existing keys                       |
+| `env:check` reports missing keys            | Fill the required values in `.env.production`; temporary keys need `--include-temp`                  |
+| `env:check` reports localhost/dev defaults  | Replace them with production values; the script blocks before writing                                |
+| Preview has production data                 | Move the value to Production scope only and rotate it; recreate the preview                          |
+| Owner setup still works after claim         | `OWNER_SETUP_TOKEN` is still set in Vercel; remove it and redeploy                                   |
+
+## 11. Secret rotation
+
+Rotate `VERCEL_TOKEN`, `NEON_API_KEY`, `CRON_SECRET`, `BACKUP_PASSPHRASE`, and
+provider webhook secrets after the first successful release and on a schedule.
+Update Vercel and the GitHub `PROD_*` copies in the same change; the release
+audit compares the two stores. `.env.production` is the local staging file for
+that rotation, not a backup.
+
+## CLI reference
+
+These commands are setup/inspection only unless stated:
+
+```bash
+vercel login
+vercel link
+vercel project ls
+vercel env ls production
+vercel env add APP_URL production
+vercel env rm APP_URL production --yes
+vercel env pull .env.vercel.production --environment=production
+vercel domains add example.com
+vercel inspect <deployment-url>
+
+gh auth status
+gh api repos/<owner>/<repo>/environments/production
+gh secret set KEY --env production --body "..."
+gh secret list --env production
+gh variable set RELEASE_GATE_ENABLED --body false
+```
+
+`vercel env pull` writes a local file only. `vercel deploy --prod` is **not** the
+release path. Bulk writes belong to `npm run env:push:*`; the release workflow
+performs the actual production deploy.

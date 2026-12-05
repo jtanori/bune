@@ -105,6 +105,26 @@ fi
 echo "== doctor: legal content =="
 skip "legal identity is DB-backed (no public env variables); run db:seed:legal after migrations; live readiness checker is ISS-126"
 
+echo "== doctor: production setup =="
+if [ -f .env.production.example ]; then
+  pass ".env.production.example present (committed template)"
+else
+  fail ".env.production.example missing (restore it from git)"
+fi
+if [ -f .env.production ]; then
+  if git ls-files --error-unmatch .env.production >/dev/null 2>&1; then
+    fail ".env.production is tracked by git - remove it before pushing"
+  else
+    pass ".env.production exists and is ignored (values are never printed)"
+  fi
+  FILLED="$(grep -E '^[A-Z][A-Z0-9_]*=.+' .env.production 2>/dev/null | wc -l | tr -d ' ')"
+  TOTAL="$(grep -E '^[A-Z][A-Z0-9_]*=' .env.production 2>/dev/null | wc -l | tr -d ' ')"
+  pass "$FILLED/$TOTAL production keys have a value (names only)"
+  skip "validate with: npm run env:check -- --file .env.production"
+else
+  skip ".env.production missing - copy .env.production.example and follow docs/operations/DEPLOYMENT.md"
+fi
+
 echo "== doctor: connectivity =="
 if docker compose exec -T db pg_isready -U commerce -d commerce >/dev/null 2>&1; then
   pass "postgres accepting connections (container)"
