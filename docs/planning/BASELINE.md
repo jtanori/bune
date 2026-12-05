@@ -21,8 +21,11 @@ not be silently absorbed by later work.
   lookup leaves `LEGAL_ROUTES_ENABLED` unverified; smoke no longer relies on it.
 - Final review local verify: typecheck/lint/**380 unit pass**; **157 integration
   pass / the same eight failures**. Separate build pass; browser **34 pass / one
-  theme skip**, separate theme **one pass**; focused **102 pass**. These results
-  do not replace new revision CI or production review.
+  theme skip**, separate theme **one pass**; focused **102 pass**. Fresh full-service
+  [CI 47484519834](https://github.com/jtanori/com/actions/runs/47484519834) for
+  `2467bdb` passed Gates 1–6/6b and migration checks; GitGuardian and all seven PR
+  contexts green. Local exceptions are unchanged; production/owner review remains
+  separate.
 - Current review evidence is tracked separately in
   [ISS-126 review verification](../../reports/ISS-126-REVIEW-VERIFICATION.md).
 

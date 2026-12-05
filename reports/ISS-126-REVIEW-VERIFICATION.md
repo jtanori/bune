@@ -3,10 +3,14 @@
 Branch: `arena/e20763fc-com` · [PR #72](https://github.com/jtanori/com/pull/72) ·
 [#53](https://github.com/jtanori/com/issues/53). Review baseline: `0d220f8`.
 
-**Verified locally:** the technical review corrections below, real PostgreSQL
-regressions and browser journeys. **Implemented (unverified in CI):** this revision
-until the new source/head checks are attached. The prior green CI runs do not
-prove these fixes. PR remains unmerged; #53 stays Verification, not Done.
+**Verified:** technical review corrections, local regression/browser evidence
+and fresh full-service CI for `2467bdb21a8f1c487e2ed07c460a9137f430ba95`.
+[Run 47484519834](https://github.com/jtanori/com/actions/runs/47484519834) passed
+Gates 1–6/6b and migration checks; all seven PR check contexts, including
+GitGuardian, passed. [Captured API evidence](ISS-126-REVIEW-CI-EVIDENCE.json)
+records the exact source SHA and job/step conclusions. Prior-head checks were
+not reused as proof. PR remains unmerged; #53 stays Verification for owner
+re-review, not Done.
 
 **Failed locally:** universal `npm run verify` exits 1 on the same eight missing
 Mailpit/MinIO tests as baseline. Typecheck/lint and all 380 unit tests pass; 157
@@ -143,11 +147,33 @@ preflight also rejects an unexpected existing legal schema when its plan says
 
 ## 4. CI and remaining boundaries
 
-New revision CI/GitGuardian: **pending** at initial revision commit. Attach actual
-run/job/step conclusions and the latest PR-head check rollup before calling this
-revision CI-verified. Historical runs 47477328649 / 47477850848 are not reused as
-proof of review fixes. The sandbox's prior raw Actions log download failed at the
-redirected host; API job/step evidence is available, without inventing CI counts.
+Review-fix source commit: `2467bdb21a8f1c487e2ed07c460a9137f430ba95`.
+Fresh workflow [47484519834](https://github.com/jtanori/com/actions/runs/47484519834)
+completed **SUCCESS**. Full-system job
+[145562957703](https://github.com/jtanori/com/actions/runs/47484519834/job/145562957703)
+took **3m38s**. API evidence confirms each gate, not just the workflow badge:
+
+| Check | Actual result |
+|---|---|
+| Gate 1 — strict TypeScript | SUCCESS |
+| Gate 2 — lint | SUCCESS |
+| Gate 3 — unit/i18n | SUCCESS |
+| Gate 4 — live PostgreSQL/MinIO/Mailpit integration | SUCCESS |
+| Gate 5 — production build | SUCCESS |
+| Gate 6 — canonical Playwright | SUCCESS |
+| Gate 6b — themed E2E | SUCCESS |
+| Schema drift, migration phase, migration rehearsal | All SUCCESS |
+| GitGuardian | SUCCESS |
+| Preview deployment and preview-comment checks | SUCCESS (not production) |
+
+The PR was OPEN/MERGEABLE with all seven check contexts green. Durable API
+run/jobs/steps/rollup data and query commands are in
+[review CI evidence](ISS-126-REVIEW-CI-EVIDENCE.json). This evidence-only follow-up
+commit must also retain green checks; its latest-head links are recorded on the
+PR. Historical runs 47477328649 / 47477850848 are not used as review-fix proof.
+Raw Actions logs were not downloaded (prior redirected-host fetch failed);
+counts in this report are local, not invented CI counts. No production release
+or external provider transaction is established by these check conclusions.
 
 - Owner/product/legal must decide whether a production deployment may accept
   unreviewed demo orders. Initial seeded demo state and a WARN gate do not grant

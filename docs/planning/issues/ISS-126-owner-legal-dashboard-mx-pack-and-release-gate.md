@@ -1,7 +1,7 @@
 # ISS-126: Owner legal dashboard, Mexico pack, consent capture, and compliance release gate
 
 - **Issue**: ISS-126
-- **Status**: Verification (PR #72 review fixes locally verified; new revision CI and owner re-review pending)
+- **Status**: Verification (PR #72 review fixes verified locally and in fresh CI; owner re-review/merge pending)
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `compliance`, `admin`, `security`, `release`
 - **Subsystem**: `src/app/[locale]/admin/settings/legal/*`,
@@ -365,7 +365,9 @@ The original green implementation CI is historical, not proof of these fixes.
   **157 integration pass / eight unchanged Mailpit/MinIO failures**. Separate
   build pass; full browser **34 pass / one theme skip**, separate theme **one
   pass**; repeated owner/consent **10 pass**. No migration drift.
-- [ ] New revision Gates 1–6/6b, migration checks and GitGuardian attached.
+- [x] New revision [CI 47484519834](https://github.com/jtanori/com/actions/runs/47484519834)
+  passed Gates 1–6/6b, migration checks and GitGuardian for `2467bdb`;
+  [API evidence](../../../reports/ISS-126-REVIEW-CI-EVIDENCE.json) attached.
 - [ ] Owner re-review/merge authorization. Production demo-consent policy remains
   an explicit product/legal decision, not silently changed or approved here.
 
