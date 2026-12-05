@@ -192,8 +192,8 @@ Ordered by "unblocks the most, costs the least":
 | 2 | Close #52, #53, #57 by hand with evidence links | operator | All three are `Verification`; deliberately never auto-closed. #53/#52 shipped in PR #72, #57 shipped `v0.1.1` |
 | 3 | `gh issue create` for the 12 new specs (`ISS-156`…`167`) + paste numbers into each `GitHub:` line, then `npm run issues:sync:apply` | operator | Their bodies are already written; until numbered they are local-only |
 | 4 | ~~Run `00-run-all.sh --apply` as its own PR~~ **done** — PR #89 `97cc761` | agent | Shipped 2026-12-05T21:15Z, 9/9 checks green |
-| 5 | ISS-160 (dependency majors) — **3 of 4 steps done**, see §5.1.2 | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
-| 6 | ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE) | agent | Replaces the deleted enforcement guard; unblocks first-run onboarding |
+| 5 | ISS-160 (dependency majors) — **3 of 4 steps done**, see §5.1.2. Steps 1–2 + the wizard sit together in PR #97, blocked on billing | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
+| 6 | ~~ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE)~~ **done** — in PR #97 | agent | Implemented 2026-12-05; merges with item 5 once billing is restored |
 | 7 | Audit Sprint 0 (`ISS-170`…): inventory adjust, product-create bypass, checkout identity, order-page auth, inactive variants, free shipping | agent | Live correctness/security bugs, cheap fixes |
 | 8 | ISS-167 contact inbox | agent | Pre-audit issue + closes F-S01/F-S02 |
 | 9 | Drills: rollback + N-1 (ISS-159), then close ISS-128/#57 | operator + agent | Needs a preview target; script the drill, operator triggers |
