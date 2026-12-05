@@ -28,6 +28,7 @@ concurrency:
 permissions:
   contents: write
   actions: read
+  checks: read
   deployments: write
 
 jobs:
