@@ -36,3 +36,4 @@ All foundational technical choices are recorded here. Status values: `Proposed`,
 | [ADR-030](./ADR-030-continuous-documentation-sync.md)     | Continuous documentation synchronization standard               | Accepted                                                                 |
 | [ADR-031](./ADR-031-headless-api-and-spec-contract.md)    | Headless HTTP API and self-describing spec contract             | Accepted                                                                 |
 | [ADR-032](./ADR-032-legal-data-model-owner-governance.md) | Legal data model, owner governance, and compliance release gate | Proposed                                                                 |
+| [ADR-033](./ADR-033-tracker-lifecycle-and-audit-provenance.md) | Issue lifecycle, tracker scope, audit provenance | Accepted |

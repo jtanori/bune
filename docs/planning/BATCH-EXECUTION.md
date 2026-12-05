@@ -1,0 +1,192 @@
+# Batch execution — pre-audit issues vs. audit fixes
+
+**Purpose:** decide what runs before the audit fixes, and package it so each
+batch is one reviewable PR with one command. Written 2026-12-05 against
+`befd513` (main after PR #72 + #73).
+
+**Short answer to "can we batch the pre-audit issues?":** *partly, and only
+where an issue is still open.* Of the five pre-audit issues that are still
+open, **four are already implemented or waiting on a human check** — scripting
+them would either duplicate finished work or re-break verified code. The one
+genuinely scriptable cluster is **ISS-127 (email/newsletter/contact)**, and its
+component #1 is the P2 "correlated submission" the storefront audit filed as
+**F-S01** — so it should be sequenced *with* the audits, not before them.
+
+---
+
+## 0. Run order (recommended)
+
+| Order | Batch | Why here |
+|---|---|---|
+| 0 | `00-mechanical` (audit fixes 01–08) | Unblocks everything: indexes speed up later work, error boundaries make later bugs debuggable, CI gates protect later PRs. Verified green on `befd513`. |
+| 1 | `10-truth-and-preflight` | The audits handed issuers three contradictions (drift gate, `LEGAL_ROUTES_ENABLED`, `RELEASE_GATE_ENABLED`) plus a pre-existing audit finding. Fixing the *inputs* before filing 25 specs stops the specs being wrong on arrival. Small, mechanical, no user-visible risk. |
+| 2 | `20-iss127-inbox` | Closes F-S01/F-S02 (contact always-success, `From` spoofing) and unblocks ISS-127 Phases B–D. Includes a DB migration → the first batch that needs review by a second pair of eyes. |
+| 3 | Audit Sprint 0 (`ISS-165+`) | Correctness/security: inactive variants, free shipping, checkout identity, order-page auth, inventory adjust, product-create bypass. |
+| 4 | Audit Sprint 1/2 | Pagination, admin surfaces, SEO, features. |
+| 5 | Verification batch (+ demo → live) | ISS-128 drills, ISS-118 enablement, `env:push` verification, and the legal-mode guard (ISS-131). |
+
+**Note on ISS-118/ISS-128 — verified 2026-12-05 against GitHub, not just docs.**
+`RELEASE_GATE_ENABLED` is **set and working**: the `v0.1.1` release run
+(2026-12-05T02:42Z, `completed/success`) executed all 28 steps including
+*Backup before migration*, *Apply expand migrations*, *Deploy exact SHA to
+Vercel*, *Post-deploy smoke* and *Write/Upload release evidence*. So the
+release path is live, and the old "pending production-environment enablement"
+line in ISS-118 is stale.
+
+What actually remains, and what each needs:
+
+| Remaining item | Needs | Automatable? |
+|---|---|---|
+| Rollback drill | `gh workflow run rollback.yml` against a preview target + `smoke.ts` | **Partly** — script the drill + evidence capture; the operator still triggers it |
+| N-1 compatibility | previous tag's suite against the current schema | **Partly** — same shape as the existing migration-rehearsal job |
+| Confirm applied migrations + backup evidence for `v0.1.1` | read the run's artifacts | **Yes** — `gh run view` + artifact download |
+| Environment secrets audit | `gh api .../environments/production/secrets` | **No** — the sandbox token has read-only issue scope (403) |
+| Legal `live` decision | the wizard (ISS-131) | No |
+
+So: **yes, we have everything needed** — except one thing the sandbox cannot
+see (which secrets exist in the `production` environment). Run
+`npm run env:check -- --file .env.production` (PR #73) or
+`gh secret list --env production` locally to close that gap; everything else is
+a drill + evidence task.
+
+**Note on ISS-130 — yes, hand it to another agent.** It has no runtime surface,
+no migration, no shared state: it is a version anchor, an upgrade guide and an
+optional upgrade preflight (§A–§D of the spec). Two rules so parallel work does
+not collide: (1) it must not touch `package.json` scripts that the fix session
+also edits — coordinate on `issues:*` and `env:*` names before merging; (2) it
+should branch from `main`, not from the audit branch, because its files
+(`README.md`, `docs/operations/`, `scripts/doctor.sh`) overlap the fix session's
+write set. Its acceptance criteria are already written; no spec work needed.
+
+---
+
+## 1. `00-mechanical` — audit fixes 01–08
+
+```bash
+bash scripts/fixes/00-run-all.sh --dry-run   # 35 planned lines (dry-run)
+bash scripts/fixes/00-run-all.sh --apply
+npm i -D @vitest/coverage-v8
+npx drizzle-kit generate                     # 0009 (0008 is PR #72's consent migration)
+sed -i '1i -- migration-phase: expand' drizzle/0009_*.sql
+npm run build && npm run verify
+```
+
+Verified on `befd513`: 35 planned / 38 written entries, `tsc` clean, lint 0 warnings, 52 unit
+files / 413 tests pass, `drizzle-kit generate` emits exactly the 17 indexes,
+`check-evidence-hygiene.ts` passes.
+
+---
+
+## 2. `10-truth-and-preflight` — fix the contradictions the audits found
+
+These are **pre-audit documentation/contract bugs** discovered *by* the audits.
+They must land before the 25 audit specs are written, otherwise the specs cite
+stale behaviour.
+
+| # | Item | Evidence | Why it is first |
+|---|---|---|---|
+| 1 | **Drift gate message misdiagnoses the cause** | `checkDrift()` runs `npm run db:generate` then fails on any changed `drizzle/` file — correct behaviour, but it reports "schema drift detected; regenerate and commit" for **every** failure, including the normal case where the pending migration simply has not been generated yet. Verified: it is *not* reading `.next` (an earlier audit note said so and has been corrected). | It guards every later migration, including fix 04's 0009; a misleading message cost real time during verification. |
+| 2 | **`LEGAL_ROUTES_ENABLED` still referenced** | `contract-migration.yml:123`, `env-manifest.ts:37` (`GITHUB_VARIABLE_NAMES`), while release/smoke no longer read it. Already logged in ISS-131. | `env:push` will keep pushing a dead variable. |
+| 3 | **`RELEASE_GATE_ENABLED` unverified** | ISS-118/128 blocked on it; GitHub API returns 403 from this sandbox. | Cheap to verify, unblocks two issues. |
+| 4 | **Two overlapping release-report files** | `verify.sh` writes `reports/FINAL_RELEASE_REPORT.md`; `reports/FINAL-RELEASE-GATES.md` also exists and is tracked. Both real, but it is unclear which is authoritative. | Evidence trail integrity — a reader cannot tell which file a release cites. |
+| 5 | **Duplicate EPIC-011 documents** | `epics/EPIC-011-merchant-growth-features.md` (issue #16) and `epics/EPIC-011-storefront-polish-and-release.md` (the one with the child table). | Tracker ambiguity. |
+| 6 | **Open issues whose specs say Done** | #52 (ISS-125 → Verification), #53 (ISS-126 → merged), #54 (ISS-127 → Ready), #57 (ISS-128 → Verification). | See §5 — this is a sync problem, not a code problem. |
+
+Proposed script: `scripts/fixes/10-truth.sh` (dry-run default) that (1) makes
+`checkDrift()` fail loudly with "run `npm run build` first" instead of
+returning a stale verdict, (2) drops `LEGAL_ROUTES_ENABLED` from the manifest
+and contract workflow, (3) fixes the `verify.sh` path, (4) archives the
+duplicate epic with a pointer. Items 3 and 6 are `gh` commands, listed
+separately because they mutate GitHub, not the repo.
+
+---
+
+## 3. `20-iss127-inbox` — the one scriptable pre-audit cluster
+
+ISS-127 has four phases. **Only Phase C (contact inbox) plus the `From` fix
+overlaps the audits**, and it is the highest-value open work: today the
+contact form reports success for mail that never left the box (F-S01) and
+spoofs the `From` header (F-S02).
+
+| Phase | Status | Scriptable? |
+|---|---|---|
+| A — Resend adapter | Provider swap, needs an API key + DNS work | **No** — credentials + deliverability testing |
+| B — Newsletter lifecycle | Unsubscribe tokens, double opt-in, list export | Partly — pure token/crypto + migration, testable offline |
+| C — Contact inbox | Persist-first, real errors, honeypot, rate limit | **Yes** — pure DB + server action, fully testable |
+| D — Consent audit completion | Depends on ISS-131 decisions | No — blocked on policy |
+
+Proposed script: `scripts/fixes/20-iss127-inbox.sh` that scaffolds (not
+auto-merges) the Phase C slice:
+
+1. migration `0010` — `contact_messages` table (`id`, `email`, `name`,
+   `subject`, `message`, `status`, `ip_hash`, `user_agent_hash`, `created_at`,
+   `handled_at`, `handled_by`) + indexes on `status/created_at`.
+2. `src/modules/contact/service.ts` — `submit()` persists **first**, then
+   queues mail; returns a real result; never swallows transport errors.
+3. `actions/contact.ts` — honeypot + fixed-window rate limit (reuse the
+   owner-claim limiter pattern), `Reply-To: customer`, `From: store address`.
+4. `/admin/contact` — list + status transitions, capability-gated.
+5. Tests — integration (persist-first, transport failure surface) + unit
+   (rate limit, honeypot) + e2e (real error rendered).
+
+Because it adds a migration and a new admin surface, this batch is the first
+that should go through a **spec + PR review**, not a blind script run.
+
+---
+
+## 4. What must *not* be scripted
+
+| Issue | Why not |
+|---|---|
+| ISS-118 / ISS-128 | Remaining work is a production drill with real credentials; scripting it risks flipping a release variable. Automate only the *check*, never the *flip*. |
+| ISS-129 (Done, #59) | Already merged in PR #73. Re-scripting would duplicate `push-env.ts`. |
+| ISS-131 (legal guard) | Five policy decisions pending (demo sales allowed? trusted production context? bootstrap path?). Writing code first would lock a decision the owner has not made. |
+| ISS-130 | Docs/distribution; no runtime surface. |
+| Any spec already at "Done"/"Verification" | Scripting it re-implements verified behaviour and destroys the evidence trail. |
+
+---
+
+### 4.1 Sandbox write scope (verified 2026-12-05)
+
+The agent's GitHub token reads issues/PRs/runs but **cannot write**: `gh issue
+create`, `gh issue close` and `gh variable list` all return
+`Resource not accessible by integration` (403), while `git push` works. So
+issue creation, state changes and variable reads must be run by the operator or
+in a session with a write-scoped token. `scripts/sync-issue-state.ts` is built
+for exactly that: it dry-runs everywhere and only writes when `--apply` is run
+by someone who can.
+
+## 5. Tracker truth (found while reviewing)
+
+`sync-issue-plans.ts` is **body-only by design** ("Never touches issue state
+(open/close/labels/comments)"). Consequence on `befd513`:
+
+| GitHub | Spec status | Reality |
+|---|---|---|
+| #53 ISS-126 | Verification — merged in PR #72 | Open |
+| #52 ISS-125 | Verification | Open |
+| #57 ISS-128 | Verification — `v0.1.1` released | Open |
+| #54 ISS-127 | Ready, not started | Open (correct) |
+
+The bodies also contain the plaintext merge instruction quoted by ISS-126.
+Recommendation: a small `scripts/sync-issue-state.ts` that reads
+`- **Status**:` from each spec and, with `--apply`, (a) comments the current
+status line, (b) closes issues whose spec is `Done`, (c) **never** closes
+`Verification` automatically. That keeps the drift guard's philosophy (dry-run
+default, explicit apply) while ending the "open issue that shipped" problem.
+
+---
+
+## 6. Batch summary
+
+| Batch | Items | Risk | Gate |
+|---|---|---|---|
+| `00-mechanical` | audits 01–08 (35 planned writes) | Low | `npm run verify` green |
+| `10-truth-and-preflight` | 6 repo/doc fixes + 2 `gh` checks | Low | preflight dry-run; `gh` reads |
+| `20-iss127-inbox` | migration 0010 + contact service/admin/tests | Medium (migration + new surface) | integration + e2e |
+| Verification | ISS-118/128 drills, `env:check`, legal-mode decision | High (touches production config) | owner sign-off + evidence bundle |
+
+Total new script-shaped work before the audit Sprint 0: **two scripts**
+(`10-truth.sh`, `20-iss127-inbox.sh`) — both dry-run first, both gated. The
+other four open pre-audit issues are drills, decisions, or docs and should stay
+manual.

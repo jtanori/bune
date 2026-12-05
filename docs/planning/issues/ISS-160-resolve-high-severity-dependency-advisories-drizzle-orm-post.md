@@ -1,0 +1,61 @@
+# ISS-160: Resolve high-severity dependency advisories (drizzle-orm, postcss, zod, next-intl)
+
+- **Issue**: ISS-160
+- **Status**: Ready (planning complete; implementation not started)
+- **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
+- **Priority**: P0 — `security`
+- **Subsystem**: `package.json`, `package-lock.json`, `src/infrastructure/db/**` (drizzle API surface), `src/modules/**` (zod), `next.config.ts`, `.github/workflows/ci.yml`
+- **GitHub**: — (not yet created; run `gh issue create` then add the number here)
+- **Depends on**: None; conflicts with in-flight drizzle/zod worktrees
+- **Blocks**: ISS-156 urgency (SQLi + no RLS)
+- **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)
+
+## Problem
+
+GLOBAL-AUDIT **G-SEC01**: `npm audit --omit=dev` on 2026-12-05 reports 3 high and 2 moderate production advisories:
+
+| Package | Severity | Advisory | Fix |
+| --- | --- | --- | --- |
+| `drizzle-orm` | high | SQL injection via improper escaping | 0.45.4 (semver-major) |
+| `postcss` | high | XSS via unescaped `</style>` | via `next` 16.5.0 (semver-major) |
+| `zod` | high | memory exhaustion on oversized input | 4.6.7 (semver-major) |
+| `next-intl` | moderate | open redirect | 4.16.3 |
+| `next` | moderate | via postcss | 16.5.0 |
+
+`BASELINE.md` records the pre-existing 17 advisories (incl. dev) as out of scope for ISS-125; the drizzle-orm SQLi is the material change — combined with the absence of RLS (G-A01), an injection reaches every table.
+
+## Scope
+
+### Sequencing (one major per PR, each gated)
+1. **zod 4** — highest call-site count. Codemod + `tsc`; watch `.default()` semantics, error shape (`.issues`), and `z.input/z.output`.
+2. **drizzle-orm 0.45.4** (with `drizzle-kit`) — regenerate migrations, confirm zero schema drift, re-run integration suites.
+3. **next 16 + next-intl 16-compatible** — `next lint` is removed in 16 (migrate to the ESLint CLI first), `params`/`searchParams` already awaited, check `next-intl` API changes.
+4. **postcss** — resolved by the Next upgrade; verify no custom PostCSS config regressions.
+
+### Guardrails
+- CI gains `npm audit --omit=dev --audit-level=high` (fix 01) so a regression blocks the PR.
+- Dependabot (fix 01) keeps patch/minor current; majors stay manual.
+- Each PR: `npm run verify` + E2E, no mixed concerns.
+
+### If a major blocks
+- Pin with a documented exception in `BASELINE.md` including the advisory id, exploitability assessment, and a review date; do not silently ignore.
+
+## Acceptance criteria
+
+- [ ] `npm audit --omit=dev` reports zero high/critical.
+- [ ] `npm run verify` green (all 6 gates) on the final combined lockfile.
+- [ ] `npx drizzle-kit generate` reports no schema drift after the drizzle upgrade.
+- [ ] CI `dependency-audit` job blocks on high.
+- [ ] Any deferred advisory has a BASELINE.md entry with assessment + review date.
+
+## Verification level
+
+CI (all gates) + Security Gate
+
+## Tracker
+
+1. Create the GitHub issue, paste the number into the `GitHub` field above.
+2. `npx tsx scripts/sync-issue-plans.ts ISS-160 --dry-run` → review the diff.
+3. `npx tsx scripts/sync-issue-plans.ts ISS-160 --apply` → the spec becomes the issue body.
+
+<!-- synced-by: sync-issue-plans -->
