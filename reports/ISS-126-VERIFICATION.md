@@ -5,17 +5,52 @@ Scope: [#53](https://github.com/jtanori/com/issues/53),
 Base: `88715db681a7bdf0469c1115915109240e2b4600` (ISS-125 / PR #68).
 Working branch: `arena/e20763fc-com`.
 
-**Overall status: Implemented (unverified pending full-service CI and review).**
-The local criteria below are **Verified** at the stated levels. The full local
-`npm run verify` command is **Failed** because Mailpit/MinIO are unavailable;
-those eight tests are the same **Blocked** infrastructure cases as baseline.
-No issue closure or merge is claimed. All six CI gates, Gate 6b, migration checks
-and GitGuardian must be green before merge. PR/CI evidence will be added here.
+**Status: Verified — implementation and required CI; owner review/merge pending.**
+[PR #72](https://github.com/jtanori/com/pull/72) remains open, and the issue remains
+**Verification**, not Done. The full local `npm run verify` command is **Failed**
+because Mailpit/MinIO are unavailable; its eight tests are the same **Blocked**
+infrastructure cases as baseline. Real service-backed CI passed separately, as
+recorded below. No issue closure or merge is claimed.
 
 No production database, release variable, secret or release dispatch was changed.
 The value of `RELEASE_GATE_ENABLED` was not verified; this record does not assert
 that it is unset or grant permission to enable it. No external payment, email or
 storage-provider operation is established by these local legal fixtures.
+
+## Full-service CI and security checks
+
+[CI run 47477328649](https://github.com/jtanori/com/actions/runs/47477328649)
+completed **successfully** for implementation commit
+`ba29eda925c44923ad6e3136128d4afbf54c08e4`. The jobs/steps API confirms every gate,
+not just an overall workflow badge:
+
+| Check | Observed result |
+|---|---|
+| Gate 1 — TypeScript strict | SUCCESS |
+| Gate 2 — ESLint | SUCCESS |
+| Gate 3 — unit tests / i18n | SUCCESS |
+| Gate 4 — real PostgreSQL/MinIO/Mailpit integration | SUCCESS |
+| Gate 5 — production build | SUCCESS |
+| Gate 6 — canonical Playwright suite | SUCCESS |
+| Gate 6b — themed browser | SUCCESS |
+| Schema drift | SUCCESS |
+| Migration phase | SUCCESS |
+| Fresh-database migration rehearsal | SUCCESS |
+| GitGuardian Security Checks | SUCCESS |
+| Preview deployment and preview-comment check | SUCCESS (not production) |
+
+The Full System Verification job
+[145539790195](https://github.com/jtanori/com/actions/runs/47477328649/job/145539790195)
+completed in **4m23s**. All seven PR check contexts were green and the PR was
+mergeable. [Captured API evidence](ISS-126-CI-EVIDENCE.json) contains the source
+SHA, run, jobs/steps and check rollup with reproducible query commands.
+
+The sandbox cannot download raw Actions logs from their redirected host; the
+actual job/step conclusions above were read from GitHub's API. Exact test counts
+in the following section are **local counts**, not inferred CI counts. Later
+documentation-only commits must also retain green PR checks before merge; their
+latest check links are recorded on the PR. This evidence does not verify a
+production migration, release, provider transaction or merchant legal review.
 
 ## 1. Environment, commands and observed results
 
@@ -257,8 +292,9 @@ Negative/regression controls actually executed:
 
 ## 5. Remaining boundaries
 
-- Full-service/canonical-browser CI and GitGuardian are required before merge;
-  local environment failures do not exempt them. This issue stays **Verification**.
+- Full-service/canonical-browser CI and GitGuardian passed for the implementation
+  commit above and must stay green for the PR head. Local environment failures
+  remain recorded, not hidden. This issue stays **Verification** pending review.
 - No merge, release switch, production migration, deployment, legal approval or
   issue closure is authorized by this record.
 - Merchant identity, Spanish/English policy review and the current law/practices

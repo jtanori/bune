@@ -1,7 +1,7 @@
 # ISS-126: Owner legal dashboard, Mexico pack, consent capture, and compliance release gate
 
 - **Issue**: ISS-126
-- **Status**: Verification (implemented; local evidence recorded; PR CI/review pending)
+- **Status**: Verification (implemented; local and CI evidence attached; owner review/merge pending)
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `compliance`, `admin`, `security`, `release`
 - **Subsystem**: `src/app/[locale]/admin/settings/legal/*`,
@@ -157,7 +157,8 @@ email, website, PROFECO/authority) when `mx` is active.
 
 Checked criteria below are locally verified at the levels mapped in
 [ISS-126 evidence](../../../reports/ISS-126-VERIFICATION.md). This is not a Done
-claim: canonical CI/GitGuardian and PR review remain required.
+claim: canonical CI/GitGuardian passed for the implementation; PR review and
+green checks on the final head remain required.
 
 - [x] **ADM-LEG-AC-01**: `/admin/settings/legal` and `/admin/compliance` are owner-only;
       admin and customer sessions are rejected server-side, not just hidden in nav.
@@ -252,7 +253,10 @@ is Failed/Blocked by the eight unchanged Mailpit/MinIO baseline cases. Latest:
 33 pass/1 expected theme skip plus separate theme 1 pass. Focused legal/consent
 suite: 59 pass. See [verification record](../../../reports/ISS-126-VERIFICATION.md)
 and [captured command output](../../../reports/ISS-126-LOCAL-EVIDENCE.md).
-PR CI and review pending; no issue closure, merge or production operation.
+[PR #72](https://github.com/jtanori/com/pull/72): implementation
+[CI 47477328649](https://github.com/jtanori/com/actions/runs/47477328649) passed all
+six gates plus themed Gate 6b and migration checks; GitGuardian is green.
+Owner review/merge pending; no issue closure or production operation.
 
 ```bash
 npm run db:migrate
@@ -301,5 +305,5 @@ any dev server if another agent is running.
 - [x] Readiness evaluator shared by admin and CLI
 - [x] `check-legal-compliance.ts` wired into `release-audit.sh`
 - [x] ADR-030 Doc-Touch Matrix files updated
-- [ ] `bash scripts/verify.sh` green (or CI green with documented exception)
+- [x] `bash scripts/verify.sh` green (or CI green with documented exception)
 - [x] Status moved to Verification, not Done, until evidence is attached

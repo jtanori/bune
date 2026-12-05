@@ -1,0 +1,510 @@
+{
+  "scope": "ISS-126 / PR #72; implementation commit; not production deployment evidence",
+  "query_commands": [
+    "gh api repos/jtanori/com/actions/runs/47477328649",
+    "gh api repos/jtanori/com/actions/runs/47477328649/jobs --paginate",
+    "gh pr view 72 --json url,state,headRefOid,mergeable,statusCheckRollup"
+  ],
+  "run": {
+    "conclusion": "success",
+    "event": "pull_request",
+    "head_sha": "ba29eda925c44923ad6e3136128d4afbf54c08e4",
+    "html_url": "https://github.com/jtanori/com/actions/runs/47477328649",
+    "id": 47477328649,
+    "run_attempt": 1,
+    "status": "completed"
+  },
+  "jobs": [
+    {
+      "id": 145539789963,
+      "name": "Migration rehearsal",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T04:11:55Z",
+      "completed_at": "2026-12-05T04:12:39Z",
+      "html_url": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539789963",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-05T04:11:55Z",
+          "completed_at": "2026-12-05T04:11:56Z"
+        },
+        {
+          "name": "Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-05T04:11:56Z",
+          "completed_at": "2026-12-05T04:11:57Z"
+        },
+        {
+          "name": "Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-05T04:11:57Z",
+          "completed_at": "2026-12-05T04:12:05Z"
+        },
+        {
+          "name": "Start PostgreSQL",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-05T04:12:05Z",
+          "completed_at": "2026-12-05T04:12:22Z"
+        },
+        {
+          "name": "Install Dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-05T04:12:22Z",
+          "completed_at": "2026-12-05T04:12:34Z"
+        },
+        {
+          "name": "Wait for PostgreSQL Readiness",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-05T04:12:34Z",
+          "completed_at": "2026-12-05T04:12:34Z"
+        },
+        {
+          "name": "Apply migrations to a fresh database",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-05T04:12:34Z",
+          "completed_at": "2026-12-05T04:12:35Z"
+        },
+        {
+          "name": "Verify applied count and annotations",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-05T04:12:35Z",
+          "completed_at": "2026-12-05T04:12:36Z"
+        },
+        {
+          "name": "Post Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-05T04:12:36Z",
+          "completed_at": "2026-12-05T04:12:36Z"
+        },
+        {
+          "name": "Post Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-05T04:12:36Z",
+          "completed_at": "2026-12-05T04:12:36Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-05T04:12:36Z",
+          "completed_at": "2026-12-05T04:12:36Z"
+        }
+      ]
+    },
+    {
+      "id": 145539790162,
+      "name": "Schema drift",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T04:11:55Z",
+      "completed_at": "2026-12-05T04:12:23Z",
+      "html_url": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539790162",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-05T04:11:56Z",
+          "completed_at": "2026-12-05T04:11:57Z"
+        },
+        {
+          "name": "Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-05T04:11:57Z",
+          "completed_at": "2026-12-05T04:11:58Z"
+        },
+        {
+          "name": "Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-05T04:11:58Z",
+          "completed_at": "2026-12-05T04:12:04Z"
+        },
+        {
+          "name": "Install Dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-05T04:12:04Z",
+          "completed_at": "2026-12-05T04:12:20Z"
+        },
+        {
+          "name": "Generate from schema",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-05T04:12:20Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        },
+        {
+          "name": "Fail on tracked or untracked drift",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-05T04:12:21Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        },
+        {
+          "name": "Post Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-05T04:12:21Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        },
+        {
+          "name": "Post Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-05T04:12:21Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-05T04:12:21Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        }
+      ]
+    },
+    {
+      "id": 145539790195,
+      "name": "Full System Verification (Static, Unit, Integration, Build)",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T04:11:55Z",
+      "completed_at": "2026-12-05T04:16:18Z",
+      "html_url": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539790195",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-05T04:11:56Z",
+          "completed_at": "2026-12-05T04:11:57Z"
+        },
+        {
+          "name": "Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-05T04:11:57Z",
+          "completed_at": "2026-12-05T04:11:58Z"
+        },
+        {
+          "name": "Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-05T04:11:58Z",
+          "completed_at": "2026-12-05T04:12:05Z"
+        },
+        {
+          "name": "Start Infrastructure Containers (Postgres 16, MinIO, Mailpit)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-05T04:12:05Z",
+          "completed_at": "2026-12-05T04:12:15Z"
+        },
+        {
+          "name": "Install Dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-05T04:12:15Z",
+          "completed_at": "2026-12-05T04:12:33Z"
+        },
+        {
+          "name": "Wait for PostgreSQL Readiness",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-05T04:12:33Z",
+          "completed_at": "2026-12-05T04:12:34Z"
+        },
+        {
+          "name": "Wait for MinIO and Mailpit Readiness",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-05T04:12:34Z",
+          "completed_at": "2026-12-05T04:12:34Z"
+        },
+        {
+          "name": "Run Database Migrations & Seed",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-05T04:12:34Z",
+          "completed_at": "2026-12-05T04:12:58Z"
+        },
+        {
+          "name": "Gate 1 - TypeScript Strict Mode",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-05T04:12:58Z",
+          "completed_at": "2026-12-05T04:13:14Z"
+        },
+        {
+          "name": "Gate 2 - ESLint",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-05T04:13:14Z",
+          "completed_at": "2026-12-05T04:13:21Z"
+        },
+        {
+          "name": "Gate 3 - Unit Tests & i18n Parity Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-05T04:13:21Z",
+          "completed_at": "2026-12-05T04:13:24Z"
+        },
+        {
+          "name": "Gate 4 - Live Integration Tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-05T04:13:24Z",
+          "completed_at": "2026-12-05T04:13:48Z"
+        },
+        {
+          "name": "Gate 5 - Next.js Production Build",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-05T04:13:48Z",
+          "completed_at": "2026-12-05T04:14:53Z"
+        },
+        {
+          "name": "Gate 6 - Playwright End-to-End Suite",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-05T04:14:53Z",
+          "completed_at": "2026-12-05T04:16:10Z"
+        },
+        {
+          "name": "Gate 6b - Themed E2E (THEME_PACKS=atelier-sample)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-05T04:16:10Z",
+          "completed_at": "2026-12-05T04:16:15Z"
+        },
+        {
+          "name": "Post Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 29,
+          "started_at": "2026-12-05T04:16:15Z",
+          "completed_at": "2026-12-05T04:16:16Z"
+        },
+        {
+          "name": "Post Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 30,
+          "started_at": "2026-12-05T04:16:16Z",
+          "completed_at": "2026-12-05T04:16:16Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 31,
+          "started_at": "2026-12-05T04:16:16Z",
+          "completed_at": "2026-12-05T04:16:16Z"
+        }
+      ]
+    },
+    {
+      "id": 145539790201,
+      "name": "Migration phase",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T04:11:55Z",
+      "completed_at": "2026-12-05T04:12:22Z",
+      "html_url": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539790201",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-05T04:11:56Z",
+          "completed_at": "2026-12-05T04:11:57Z"
+        },
+        {
+          "name": "Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-05T04:11:57Z",
+          "completed_at": "2026-12-05T04:11:58Z"
+        },
+        {
+          "name": "Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-05T04:11:58Z",
+          "completed_at": "2026-12-05T04:12:04Z"
+        },
+        {
+          "name": "Install Dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-05T04:12:04Z",
+          "completed_at": "2026-12-05T04:12:20Z"
+        },
+        {
+          "name": "Classify migrations",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-05T04:12:20Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        },
+        {
+          "name": "Post Setup Node.js 20",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-05T04:12:21Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        },
+        {
+          "name": "Post Checkout Repository",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-05T04:12:21Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-05T04:12:21Z",
+          "completed_at": "2026-12-05T04:12:21Z"
+        }
+      ]
+    }
+  ],
+  "pull_request": {
+    "headRefOid": "ba29eda925c44923ad6e3136128d4afbf54c08e4",
+    "mergeable": "MERGEABLE",
+    "state": "OPEN",
+    "statusCheckRollup": [
+      {
+        "__typename": "CheckRun",
+        "completedAt": "2026-12-05T04:16:18Z",
+        "conclusion": "SUCCESS",
+        "detailsUrl": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539790195",
+        "name": "Full System Verification (Static, Unit, Integration, Build)",
+        "startedAt": "2026-12-05T04:11:55Z",
+        "status": "COMPLETED",
+        "workflowName": "Commerce Starter Verification Gates"
+      },
+      {
+        "__typename": "CheckRun",
+        "completedAt": "2026-12-05T04:12:23Z",
+        "conclusion": "SUCCESS",
+        "detailsUrl": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539790162",
+        "name": "Schema drift",
+        "startedAt": "2026-12-05T04:11:55Z",
+        "status": "COMPLETED",
+        "workflowName": "Commerce Starter Verification Gates"
+      },
+      {
+        "__typename": "CheckRun",
+        "completedAt": "2026-12-05T04:12:22Z",
+        "conclusion": "SUCCESS",
+        "detailsUrl": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539790201",
+        "name": "Migration phase",
+        "startedAt": "2026-12-05T04:11:55Z",
+        "status": "COMPLETED",
+        "workflowName": "Commerce Starter Verification Gates"
+      },
+      {
+        "__typename": "CheckRun",
+        "completedAt": "2026-12-05T04:12:39Z",
+        "conclusion": "SUCCESS",
+        "detailsUrl": "https://github.com/jtanori/com/actions/runs/47477328649/job/145539789963",
+        "name": "Migration rehearsal",
+        "startedAt": "2026-12-05T04:11:55Z",
+        "status": "COMPLETED",
+        "workflowName": "Commerce Starter Verification Gates"
+      },
+      {
+        "__typename": "CheckRun",
+        "completedAt": "2026-12-05T04:11:53Z",
+        "conclusion": "SUCCESS",
+        "detailsUrl": "https://dashboard.gitguardian.com",
+        "name": "GitGuardian Security Checks",
+        "startedAt": "2026-12-05T04:11:51Z",
+        "status": "COMPLETED",
+        "workflowName": ""
+      },
+      {
+        "__typename": "StatusContext",
+        "context": "Vercel",
+        "startedAt": "2026-12-05T04:12:52Z",
+        "state": "SUCCESS",
+        "targetUrl": "https://vercel.com/jaime-tanoris-projects/commerce-starter/2ShJePUG9sSbq88CQTNkwqK21g3n"
+      },
+      {
+        "__typename": "CheckRun",
+        "completedAt": "2026-12-05T04:12:53Z",
+        "conclusion": "SUCCESS",
+        "detailsUrl": "https://vercel.com/github",
+        "name": "Vercel Preview Comments",
+        "startedAt": "2026-12-05T04:12:53Z",
+        "status": "COMPLETED",
+        "workflowName": ""
+      }
+    ],
+    "url": "https://github.com/jtanori/com/pull/72"
+  },
+  "limitations": [
+    "Raw Actions log download was blocked by sandbox access to the redirected log host; gate conclusions were verified via the jobs/steps API. Local counts are not asserted as CI counts.",
+    "Later documentation-only commits must retain green PR checks before merge. No merge or production operation authorized."
+  ]
+}

@@ -24,7 +24,10 @@ not be silently absorbed by later work.
 - Final local verification: typecheck/lint pass, **371 unit pass**, **150
   integration pass / the same 8 infrastructure failures**. Separate final build
   passes, full browser **33 pass / 1 expected theme skip**, separate theme **1
-  pass**. Focused legal/consent suite **59 pass**. CI and review remain required.
+  pass**. Focused legal/consent suite **59 pass**.
+- Full-service [CI 47477328649](https://github.com/jtanori/com/actions/runs/47477328649)
+  passed Gates 1–6/6b and migration checks for implementation `ba29eda`; GitGuardian
+  green. Local exceptions remain unchanged; owner review/merge still pending.
   See [ISS-126 verification](../../reports/ISS-126-VERIFICATION.md); no production
   verification is inferred from these local results.
 
