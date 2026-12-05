@@ -191,7 +191,7 @@ Ordered by "unblocks the most, costs the least":
 | 1 | `npm run issues:state:apply` — closes #15, #18, #29, #50 | operator (write token) | The merged PR already unblocked it; the sandbox token is read-only for issues |
 | 2 | Close #52, #53, #57 by hand with evidence links | operator | All three are `Verification`; deliberately never auto-closed. #53/#52 shipped in PR #72, #57 shipped `v0.1.1` |
 | 3 | `gh issue create` for the 12 new specs (`ISS-156`…`167`) + paste numbers into each `GitHub:` line, then `npm run issues:sync:apply` | operator | Their bodies are already written; until numbered they are local-only |
-| 4 | Run `00-run-all.sh --apply` as its own PR | agent | Unblocks the rest: indexes speed later work, error boundaries make later bugs debuggable, CI gates protect later PRs |
+| 4 | ~~Run `00-run-all.sh --apply` as its own PR~~ **done** — PR #89 `97cc761` | agent | Shipped 2026-12-05T21:15Z, 9/9 checks green |
 | 5 | ISS-160 (dependency majors) in an isolated worktree | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
 | 6 | ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE) | agent | Replaces the deleted enforcement guard; unblocks first-run onboarding |
 | 7 | Audit Sprint 0 (`ISS-170`…): inventory adjust, product-create bypass, checkout identity, order-page auth, inactive variants, free shipping | agent | Live correctness/security bugs, cheap fixes |
@@ -200,6 +200,37 @@ Ordered by "unblocks the most, costs the least":
 | 10 | ISS-158 observability, ISS-157 LLM cost | agent | Before enabling the AI module or taking real traffic |
 | 11 | ISS-163 ARCO rights, ISS-164 incident readiness | agent | Compliance/launch, after the above |
 | 12 | ISS-130 distribution | other agent | No runtime surface; branch from `main`, avoid `package.json` scripts |
+
+### 5.1.1 What PR #89 actually cost (2026-12-05)
+
+The mechanical fixes were mechanical. The gates around them were not, and the
+first CI run failed three of them. Worth reading before scheduling item 5,
+because ISS-160 touches the same CI gates:
+
+- **Fix 07 was wrong.** Hoisting `resolveCheckoutConsent` above the cart read
+  looked like a pure reordering. It is not: the function *throws* when the
+  bundle is not release-ready, so a settled order could no longer replay after
+  a policy edit. Integration test caught it. Correct shape is to hoist the
+  **read** (`readLegalBundle` never throws) and keep the **resolution** lazy.
+  *Rule:* a "just move it earlier" fix on a function whose contract is to
+  throw is a behaviour change. Check what it throws on before hoisting.
+- **`gitleaks/gitleaks-action` is not usable here.** It needs a
+  `GITLEAKS_LICENSE` for organization-owned repos and resolves owner type over
+  the API; it failed in 15s on a clean tree. The CLI, pinned by version and
+  sha256, replaced it.
+- **History is scanned, so history matters.** Two of the four real findings
+  were in commits, not in `HEAD`. A fixture deleted from the tree is still in
+  the repository.
+- **`npm audit --audit-level=high` is a false gate while advisories are open.**
+  It fails on ISS-160's four advisories on every PR, which teaches everyone to
+  ignore the job. `scripts/check-dependency-audit.ts` +
+  `.github/audit-allowlist.json` block new advisories and expire old
+  allowances by date.
+
+**Consequence for item 5:** fixing ISS-160 will need to *remove* entries from
+`.github/audit-allowlist.json` as each advisory clears, and the migrations/
+checkout gates above are the ones most likely to react. Sequence the dependency
+bumps one package at a time.
 
 **Do not batch**: ISS-118/ISS-128 drills (production), ISS-131's policy step
 (now a wizard, so no policy decision remains — but the disclaimer wording is

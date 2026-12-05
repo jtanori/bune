@@ -5,7 +5,7 @@ export const CreateDeliverableSchema = z.object({
   userId: z.string().uuid().optional(),
   title: z.string().min(1).max(255),
   contentType: z.string().min(1).default("application/pdf"),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
 });
 
 export type CreateDeliverableInput = z.infer<typeof CreateDeliverableSchema>;
