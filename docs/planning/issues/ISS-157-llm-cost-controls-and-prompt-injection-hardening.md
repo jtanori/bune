@@ -1,7 +1,7 @@
 # ISS-157: LLM cost controls and prompt-injection hardening
 
 - **Issue**: ISS-157
-- **Status**: Verification — implemented on `arena/8f62b134-com` (rebased onto `main` at `59b9420`); unit + integration + live-HTTP evidence in `reports/ISS-157-VERIFICATION.md`. Playwright Gate 6 still to run in CI (browser download blocked locally)
+- **Status**: Verification — implemented on `arena/8f62b134-com` (rebased onto `main` at `79aa8eb`); unit + integration + live-HTTP + full Playwright evidence in `reports/ISS-157-VERIFICATION.md`. Final confirmation pending the PR's CI run
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES`
 - **Subsystem**: `src/modules/ai-deliverables/{llm-config,service,prompts}.ts`, `adapters/openai.ts`, `actions/deliverables.ts`, new admin cost view
@@ -57,7 +57,7 @@ Two further gaps:
 - [x] Unit tests for budget math, injection wrapping, and fallback labelling: 30 new tests across `ai-deliverables-cost-controls` (23), `ai-deliverables-adapter-costs` (3), `ai-deliverables-handler` (4), plus 1 release-audit check.
 - [x] Integration verification against PostgreSQL 16.16 + an S3-compatible store: `tests/integration/ai-deliverables-cost-controls.test.ts` (6 tests, new) and the whole Gate 4 suite (41 files / 171 tests) passed.
 - [x] `/[locale]/admin/llm-costs` rendered over real HTTP against the production build for admin (EN + es-MX), anonymous (307 → login) and customer (307 → login); fallback badge and skipped-row filtering verified in rendered markup.
-- [ ] Playwright Gate 6 (`tests/e2e/admin-ops.spec.ts`, updated with the ISS-157 page and anonymous redirect) — chromium cannot be downloaded in this sandbox; run in CI before Done.
+- [x] Playwright Gate 6: full suite run locally against a real Chromium — 38 passed, 1 skipped (themed pack), 0 failed. This surfaced a real defect the new spec caught (the budget meter's fill was `0%` wide inside a borderless track, so the track read as hidden); the meter is now a labelled, bordered `role="progressbar"` that is visible for capped and uncapped budgets.
 
 ## Verification level
 

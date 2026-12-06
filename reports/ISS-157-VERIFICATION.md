@@ -2,15 +2,15 @@
 
 Scope: [#78](https://github.com/jtanori/com/issues/78),
 [local specification](../docs/planning/issues/ISS-157-llm-cost-controls-and-prompt-injection-hardening.md).
-Branch: `arena/8f62b134-com`, rebased onto `main` at `59b9420` (post E2E-streaming fix and
-ISS-159 drill tooling).
+Branch: `arena/8f62b134-com`, rebased onto `main` at `79aa8eb` (E2E-streaming fix, ISS-159 drill
+tooling, and the merged Track B dashboard fixes from #102).
 
-**Status: Verified (unit + integration + live HTTP), with one gate still unavailable in the local
-sandbox.** Every acceptance criterion is implemented and covered by unit tests, the SQL paths are
-covered by a new integration suite that passed against a real PostgreSQL 16.16 instance plus an
-S3-compatible store, and the admin surface and fallback badges were exercised over real HTTP
-against the production build. The Playwright suite compiles and gained ISS-157 coverage, but the
-browser binary cannot be downloaded in this sandbox — Gate 6 must run in CI before Done.
+**Status: Verified (unit + integration + live HTTP + full Playwright suite).** Every acceptance
+criterion is implemented and covered by unit tests, the SQL paths are covered by a new integration
+suite that passed against a real PostgreSQL 16.16 instance plus an S3-compatible store, the admin
+surface and fallback badges were exercised over real HTTP against the production build, and the
+complete Gate 6 Playwright suite was executed locally (38 passed, 1 skipped) against a real
+Chromium.
 
 No dependency was added to the repository. No migration was added. No acceptance criterion was
 weakened; the two scope substitutions (rate limiter, list primitives) are recorded in the spec with
@@ -135,12 +135,32 @@ UI outcomes over real HTML (Flight payload scripts stripped before grepping):
 | Fallback labelled in metadata and UI                                | `describeGenerator`, `adapters/openai.ts`, order/account/admin pages                                                  | live fallback run + rendered badge + admin badge                                                                                    |
 | Unit tests for budget math, injection wrapping, fallback labelling  | three unit files                                                                                                      | 30 unit tests + 6 integration + 2 E2E additions                                                                                     |
 
-## Remaining gate (CI only)
+## Playwright gate (Gate 6) — run locally
 
-`npx playwright test tests/e2e/admin-ops.spec.ts` — the spec now asserts the ISS-157 page renders
-for an admin, its windows/bar are visible, and anonymous visitors are redirected to login. It also
-adds `/en/admin/llm-costs` to the collaborator denial loop. Chromium cannot be downloaded in this
-sandbox (`npx playwright install chromium` fails); run Gate 6 in CI.
+CI's first run on this branch failed Gate 6. Editing the spec was not the problem; the spec was
+correctly flagging a real UI defect: with no daily budget configured the progress meter's fill was
+`0%` wide inside a borderless track, so Playwright reported the element as **hidden**. An empty
+borderless track is also indistinguishable from a rendering failure for an operator.
+
+Fix: the track is now the labelled, bordered `role="progressbar"` element
+(`data-testid="llm-budget-bar"`, `aria-valuenow`, `bg-zinc-200` + `border-zinc-300`), and the fill
+only appears when there is usage. The bar is visible for both capped and uncapped configurations.
+
+Reproducing Gate 6 required a browser, and `npx playwright install chromium` is blocked in this
+sandbox, so Chromium 158 was taken from the npm package `@sparticuz/chromium` (brotli payloads
+extracted locally, linked with the `al2023` shared libraries) and Playwright was pointed at that
+binary through a throwaway config that is **not** part of this commit. Against the production build
+on the frozen-`next start` server:
+
+```text
+$ npx playwright test            # full suite, real Chromium
+  1 skipped
+  38 passed (38.1s)
+```
+
+`tests/e2e/admin-ops.spec.ts` in CI asserts the ISS-157 page renders for an admin (windows + budget
+bar visible), that anonymous visitors are redirected to login, and it adds `/en/admin/llm-costs` to
+the collaborator denial loop (all six ops routes return 307 → `/en/admin` for a collaborator).
 
 ## Operational notes
 

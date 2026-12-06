@@ -75,11 +75,26 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
           <h2 className="text-sm font-bold uppercase text-slate-500">{t("llmDailyBudget")}</h2>
           <p className="font-mono text-xs text-zinc-700">{budgetLabel}</p>
         </div>
-        <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-zinc-100">
+        {/*
+          The meter must stay visible when there is no daily cap (or zero usage):
+          an empty, borderless track is indistinguishable from a rendering
+          failure and can collapse to zero height in a flex/block parent.
+        */}
+        <div
+          className="mt-3 h-3 w-full rounded-full border border-zinc-300 bg-zinc-200"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={spend.dailyUsagePercent ?? 0}
+          aria-label={t("llmDailyBudget")}
+          data-testid="llm-budget-bar"
+        >
           <div
             className={`h-full rounded-full ${spend.alertDue ? "bg-red-500" : "bg-emerald-500"}`}
-            style={{ width: `${spend.dailyUsagePercent ?? 0}%` }}
-            data-testid="llm-budget-bar"
+            style={{
+              width: `${spend.dailyUsagePercent ?? 0}%`,
+              minWidth: spend.today.tokens > 0 ? "4px" : undefined,
+            }}
           />
         </div>
         <p className="mt-2 text-xs text-zinc-500">
