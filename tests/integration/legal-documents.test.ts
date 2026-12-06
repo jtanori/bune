@@ -5,6 +5,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { postgresError } from "../helpers/postgres-error";
 import { db, type DrizzleTx } from "@/infrastructure/db/client";
 import * as schema from "@/infrastructure/db/schema";
 import {
@@ -94,14 +95,14 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
       const document = await seedAndReadPrivacy(tx);
       await expect(
         tx.transaction((nested) => nested.insert(legalSettings).values({ id: 2 })),
-      ).rejects.toMatchObject({ code: "23514" });
+      ).rejects.toSatisfy((error) => postgresError(error).code === "23514");
       await expect(
         tx.transaction((nested) => nested.insert(legalSettings).values({ id: 1 })),
-      ).rejects.toMatchObject({ code: "23505" });
+      ).rejects.toSatisfy((error) => postgresError(error).code === "23505");
       const { id: _id, ...duplicate } = document;
       await expect(
         tx.transaction((nested) => nested.insert(legalDocuments).values(duplicate)),
-      ).rejects.toMatchObject({ code: "23505" });
+      ).rejects.toSatisfy((error) => postgresError(error).code === "23505");
     }));
 
   it("rejects invalid state, version and JSON shapes at the database boundary", async () =>
@@ -114,9 +115,9 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
         sql`update legal_documents set status = 'invalid' where document_key = 'privacy'`,
         sql`update legal_documents set sections = '{}'::jsonb where document_key = 'privacy'`,
       ]) {
-        await expect(tx.transaction((nested) => nested.execute(statement))).rejects.toMatchObject({
-          code: "23514",
-        });
+        await expect(tx.transaction((nested) => nested.execute(statement))).rejects.toSatisfy(
+          (error) => postgresError(error).code === "23514",
+        );
       }
     }));
 
@@ -140,23 +141,23 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
             .set({ title: "tampered" })
             .where(eq(legalDocumentVersions.id, version!.id)),
         ),
-      ).rejects.toThrow("append-only");
+      ).rejects.toSatisfy((error) => /append-only/.test(postgresError(error).message ?? ""));
       await expect(
         tx.transaction((nested) =>
           nested.delete(legalDocumentVersions).where(eq(legalDocumentVersions.id, version!.id)),
         ),
-      ).rejects.toThrow("append-only");
+      ).rejects.toSatisfy((error) => /append-only/.test(postgresError(error).message ?? ""));
       await expect(
         tx.transaction((nested) => nested.execute(sql`truncate table legal_document_versions`)),
-      ).rejects.toThrow("append-only");
+      ).rejects.toSatisfy((error) => /append-only/.test(postgresError(error).message ?? ""));
       await expect(
         tx.transaction((nested) => nested.insert(legalDocumentVersions).values(value)),
-      ).rejects.toMatchObject({ code: "23505" });
+      ).rejects.toSatisfy((error) => postgresError(error).code === "23505");
       await expect(
         tx.transaction((nested) =>
           nested.delete(legalDocuments).where(eq(legalDocuments.id, document.id)),
         ),
-      ).rejects.toMatchObject({ code: "23503" });
+      ).rejects.toSatisfy((error) => postgresError(error).code === "23503");
       const [unchanged] = await tx
         .select()
         .from(legalDocumentVersions)

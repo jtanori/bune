@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { postgresError } from "../helpers/postgres-error";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { db, type DrizzleTx } from "@/infrastructure/db/client";
 import {
@@ -254,7 +255,7 @@ describe("ISS-126 real PostgreSQL editing / audit / history", () => {
         tx.transaction((nested) =>
           nested.delete(legalDocumentVersions).where(eq(legalDocumentVersions.id, history[0]!.id)),
         ),
-      ).rejects.toThrow("append-only");
+      ).rejects.toSatisfy((error) => /append-only/.test(postgresError(error).message ?? ""));
     }));
 
   it("requires review, publishes an immutable snapshot, retains it during edits and archives without erasing history", async () =>
@@ -325,7 +326,7 @@ describe("ISS-126 real PostgreSQL editing / audit / history", () => {
             .set({ title: "tamper" })
             .where(eq(legalDocumentVersions.documentId, draft.id)),
         ),
-      ).rejects.toThrow("append-only");
+      ).rejects.toSatisfy((error) => /append-only/.test(postgresError(error).message ?? ""));
       const edited = await saveLegalDraft(
         owner(),
         {
