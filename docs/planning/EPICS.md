@@ -92,7 +92,7 @@
   admin, account, auth, legal, error) a contracted default implementation.
 - **Scope:** tokens + generated CSS (`ISS-200`), atoms (`ISS-201`), auth/admin form migration
   (`ISS-202`), admin surfaces (`ISS-203`), storefront templates/screens/slots (`ISS-204`), token
-  expansion (`ISS-205`), prompts/docs (`ISS-206`), governance gates (`ISS-207`), config split
+  token adoption/migration (`ISS-205`), prompts/docs (`ISS-206`), governance gates (`ISS-207`), config split
   (`ISS-208`), component catalog + contributor guide + anti-duplication (`ISS-210`).
 - **Affected Domains:** Design System, Storefront, Administration, Account, Compliance UI.
 - **Prerequisite:** none for Sprint 0; `ISS-203`+ runs with the surface work it touches. Read

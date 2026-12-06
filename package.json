@@ -52,7 +52,9 @@
     "catalog:build": "tsx scripts/generate-component-catalog.ts",
     "catalog:check": "tsx scripts/generate-component-catalog.ts --check",
     "evidence:capture": "tsx scripts/capture-evidence.ts",
-    "evidence:check": "tsx scripts/check-evidence-hygiene.ts"
+    "evidence:check": "tsx scripts/check-evidence-hygiene.ts",
+    "theme:css": "tsx scripts/generate-theme-css.ts",
+    "theme:check": "tsx scripts/generate-theme-css.ts --check"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

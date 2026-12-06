@@ -22,7 +22,7 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
   - State machine enforcing a 24-hour customer cancellation cutoff and 10-minute specialist no-show grace period. Rescheduling cutoff/availability limitations require operational review (see the legal guide).
   - Open-source **Jitsi Meet** integration with unguessable room names and one-click voice-only fallback URLs.
 - **3-Layer Theming, Slot & Full-Screen Override Engine** (contract: `docs/specs/DESIGN-SYSTEM_SPEC.md`):
-  - **Layer 1 (Tokens)**: semantic token presets and packs (`minimal-mono`, `warm-editorial`, `cyber-modern`) emitted as build-time CSS; `<html data-theme data-mode data-density>` is resolved on the server (no inline style, no flash). Components consume tokens only.
+  - **Layer 1 (Tokens)**: three core presets plus the bundled `atelier-sample` pack emit the complete §3.3 color, type, spacing, shape, elevation, motion, layout, geometry, and density contract as checked-in CSS. Every color has raw and `-rgb` channels; Tailwind alpha utilities work. The server renders allowlisted `<html data-theme data-mode data-density>` cookie values (no inline theme style/script); reduced-motion and compact-density tokens are included.
   - **Layer 2 (Slots)**: micro-level component overrides (`<StoreSlot />`, `registerThemePack`); every declared slot has a typed contract and a real default.
   - **Layer 3 (Full Screens)**: macro-level full surface overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) for all ten storefront screens plus portal surfaces (admin/account/auth/legal/error) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
@@ -333,7 +333,7 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 │   │   ├── seo/                  # Site URL, JSON-LD builders, page metadata (sitemap/robots helpers)
 │   │   └── marketing/            # Newsletter email normalization (lead capture)
 │   ├── providers/                # Client providers (CartProvider, CookieConsentProvider)
-│   ├── themes/                   # 3-Layer Theming Engine (presets, slot-registry, screen-registry, packs)
+│   ├── themes/                   # Token presets, CSS generator/artifact, slot/screen registries and packs
 │   └── i18n/                     # next-intl configuration & request handler
 ├── messages/                     # Translation catalogs (en.json, es-MX.json)
 ├── docs/                         # Architecture, ADRs, specs, integration guides & AI agent prompts
@@ -370,7 +370,9 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 | `npm run db:seed:clean`                         | Truncate and re-seed database cleanly (`scripts/seed.ts --clean`)        |
 | `npm run db:studio`                             | Open Drizzle Studio                                                      |
 | `npm run admin:create -- <email> [pass] [role]` | Create or promote an `admin` or `collaborator` user via CLI              |
-| `npm run theme:import -- <path>`                | Validate a custom `ThemePack` (tokens + slot overrides)                  |
+| `npm run theme:import -- <path>`                | Validate a `ThemePack` (tokens + slot overrides); does not add CSS by itself |
+| `npm run theme:css`                             | Regenerate the checked-in allowlisted theme CSS                          |
+| `npm run theme:check`                           | Check that generated theme CSS matches presets and size budget            |
 | `npm run screens:import -- <path>`              | Validate a custom `CommerceScreensPack` (full-screen overrides)          |
 
 ---

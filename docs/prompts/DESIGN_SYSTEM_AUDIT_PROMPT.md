@@ -33,7 +33,7 @@ MEASURE (paste command + summary + file:line)
 5. Surfaces/slots: declared screen contracts vs implementations vs page-local fallbacks; declared
    slot names vs <StoreSlot> usages; orphan props; regions without contracts.
 6. Token gaps: shadows, radii, type sizes, arbitrary values, inline styles, container widths;
-   dead config (ThemeLayoutConfig, allowRuntimeThemePreview).
+   confirm the legacy `ThemePreset.layout` field stays absent, `layoutTokens` is visual-only, and inspect `allowRuntimeThemePreview` only if it is reintroduced.
 7. Governance: tests for tokens/contrast/palette; lint rules; manifest; verify wiring.
 
 SEVERITY (AUDIT-PROCEDURE §1.5, unchanged)

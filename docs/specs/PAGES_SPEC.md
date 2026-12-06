@@ -19,7 +19,7 @@ Every public and customer-facing route is wrapped in the localized root shell:
 | Slot / Provider | Component | Responsibility |
 | :--- | :--- | :--- |
 | `NextIntlClientProvider` | `next-intl` | Supplies bilingual translations (`en`, `es-MX`) |
-| `ThemeProvider` | `src/themes/theme-provider.tsx` | Injects `:root` and `.dark` CSS variables for the active theme |
+| Generated theme CSS + `ThemeProvider` | `src/app/layout.tsx`, `src/themes/theme-provider.tsx` | Root layout loads the checked-in preset CSS; the locale layout server-renders allowlisted `data-theme`, `data-mode`, and `data-density`. The client provider is switcher context only and does not inject CSS. |
 | `CookieConsentProvider` | `src/components/consent/*` | Manages GDPR/Privacy consent state (`commerce_cookie_consent`) |
 | `CartProvider` | `src/components/cart/cart-provider.tsx` | Manages client cart items, quantities, and slide-over drawer state |
 | `PromoBar` (Slot) | `Header` top bar | Announces store-wide promotions (e.g. free shipping threshold) |
@@ -43,8 +43,8 @@ Every public and customer-facing route is wrapped in the localized root shell:
   5. `BrandStory`: Editorial narrative section with link to `/about`.
   6. `FaqPreview`: Top common questions with link to `/faq`.
   7. `NewsletterSection`: Email capture block.
-- **Config Toggles (`ThemePreset.layout`):**
-  - `showPromoBar`, `showTrustStrip`, `showBrandStory`, `showFaqPreview`, `showNewsletter`
+- **Composition:** The legacy root `ThemePreset.layout` field and its page-visibility/style values were removed by ISS-200. Presets provide visual tokens only; they do not hide or reorder page regions. Use a `CommerceScreensPack` or typed slot override to customize a region while preserving route and business behavior.
+- **Layout tokens:** The §3.3 container, gutter, header-height, and z-index values live separately in `ThemePreset.layoutTokens`. They style a surface; they do not configure which sections render.
 
 ### 3.2 Filterable Catalog Page (`/[locale]/catalog`)
 - **File:** `src/app/[locale]/catalog/page.tsx`
@@ -183,25 +183,40 @@ identity resolution, seeding and the owner editor/consent scope.
 
 ---
 
-## 5. Slot-Level Override Recipes
+## 5. Layout Customization: Screen and Slot Overrides
 
-To replace a default page section in a custom theme or integration without modifying the route file:
+Theme presets provide visual token values only. They cannot hide, reorder, or select page regions.
+The legacy `ThemePreset.layout` composition field is removed; layout tokens live separately in
+`ThemePreset.layoutTokens`. To change a storefront layout, choose the narrowest applicable override
+while keeping route behavior and business rules intact:
+
+- Use a typed `StorefrontSlotName` override to customize one region while the contracted screen keeps
+  its order and states.
+- Use a `CommerceScreensPack` when replacing a complete page surface. The screen receives its typed
+  props and must preserve the route's data, navigation, SEO, consent, legal, checkout, inventory, and
+  booking contracts.
+
+To replace one region without editing the route file:
 
 ~~~tsx
 import { registerSlotOverride } from "@/themes";
 
 function CustomEditorialHero({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <section className="py-24 text-center" style={{ backgroundColor: "var(--surface-elevated)" }}>
-      <h1 className="text-5xl font-serif">{title}</h1>
-      <p className="mt-4 text-lg opacity-80">{subtitle}</p>
+    <section className="bg-surface-elevated px-page-x py-section text-center text-fg-default">
+      <h1 className="font-display text-5xl font-semibold tracking-tight">{title}</h1>
+      <p className="mt-4 text-lg text-fg-muted">{subtitle}</p>
     </section>
   );
 }
 
-// Register during app initialization:
+// Register from a statically bundled ThemePack during app initialization:
 registerSlotOverride("HeroSection", CustomEditorialHero);
 ~~~
+
+A full-page implementation belongs in a typed `CommerceScreensPack` (`src/themes/screen-registry.tsx`),
+registered through the static screen-pack activation path. Do not add page-composition booleans or
+visibility flags to a token preset.
 
 ## 6. SEO, Structured Data & Discovery (`ISS-114`)
 

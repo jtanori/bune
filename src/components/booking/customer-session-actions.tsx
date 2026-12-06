@@ -30,7 +30,7 @@ export function CustomerSessionActions({ bookingNumber, status, scheduledStartAt
   };
 
   if (done || status === "cancelled") {
-    return <span className="text-xs text-destructive font-mono">Cancelled</span>;
+    return <span className="text-xs text-status-error font-mono">Cancelled</span>;
   }
 
   return (
@@ -40,7 +40,7 @@ export function CustomerSessionActions({ bookingNumber, status, scheduledStartAt
           href={meetingUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center px-3 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-medium hover:opacity-90"
+          className="inline-flex items-center px-3 py-1.5 rounded-full bg-brand-primary text-brand-primary-fg text-xs font-medium hover:opacity-90"
         >
           Join Meeting
         </a>
@@ -50,7 +50,7 @@ export function CustomerSessionActions({ bookingNumber, status, scheduledStartAt
           type="button"
           disabled={cancelling}
           onClick={handleCancel}
-          className="text-xs text-muted hover:text-destructive underline disabled:opacity-50"
+          className="text-xs text-fg-muted hover:text-status-error underline disabled:opacity-50"
         >
           {cancelling ? "Cancelling..." : "Cancel"}
         </button>
