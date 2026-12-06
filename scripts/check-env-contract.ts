@@ -317,9 +317,12 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
     checks.push(check("llm-config", "warn", "pass", "LLM provider is fully configured"));
   }
 
-  // --- ISS-157 LLM cost controls -----------------------------------------
-  // The module being enabled without a daily budget removes the only cap on
-  // spend that this template ships, so the release audit must say so.
+  // --- ISS-157 LLM cost controls (semantics revised by ISS-182) ----------
+  // Since ADR-035 these variables are *defaults* for the admin configuration,
+  // not the runtime source of truth. The check still earns its place: a value
+  // seeded here is what an operator will see and accept in the setup wizard, so
+  // a nonsensical default is a real problem even though an admin can override
+  // it later. The messages say "default" to keep that distinction honest.
   const moduleEnabled = value(env, "MODULE_GENERATED_DELIVERABLES").toLowerCase() === "true";
   if (moduleEnabled) {
     if (!present(env, "LLM_DAILY_TOKEN_BUDGET")) {
@@ -328,7 +331,7 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
           "llm-budget",
           "warn",
           "warn",
-          "MODULE_GENERATED_DELIVERABLES=true but LLM_DAILY_TOKEN_BUDGET is unset; generations are uncapped per day"
+          "MODULE_GENERATED_DELIVERABLES defaults to on but LLM_DAILY_TOKEN_BUDGET is unset; the seeded admin configuration would be uncapped per day"
         )
       );
     } else {
@@ -340,7 +343,7 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
               "llm-budget",
               "warn",
               "warn",
-              "LLM_DAILY_TOKEN_BUDGET must be a positive integer"
+              "LLM_DAILY_TOKEN_BUDGET default must be a positive integer"
             )
       );
     }
@@ -355,7 +358,7 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
               "llm-order-cap",
               "warn",
               "warn",
-              "LLM_MAX_TOKENS_PER_ORDER must be a positive integer"
+              "LLM_MAX_TOKENS_PER_ORDER default must be a positive integer"
             )
       );
     } else {

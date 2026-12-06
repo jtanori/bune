@@ -368,7 +368,13 @@
     "generatorColumn": "Generador",
     "tokensColumn": "Tokens",
     "costColumn": "Costo",
-    "skippedBudget": "Omitido (presupuesto)"
+    "skippedBudget": "Omitido (presupuesto)",
+    "configuration": "Configuración",
+    "llmModuleOff_disabled": "Los entregables de IA están desactivados",
+    "llmModuleOff_missing_provider_key": "Los entregables de IA están activos pero falta la clave del proveedor",
+    "llmModuleOff": "Los entregables de IA están desactivados",
+    "llmModuleOffMissingKey": "Los entregables de IA están activos pero falta la clave del proveedor",
+    "llmModuleOn": "Los entregables de IA están a la venta"
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",
@@ -646,6 +652,35 @@
     "goLiveAnyway": "Puedes publicar ahora y corregir esto después. Los avisos de borrador seguirán visibles en tu tienda hasta que reemplaces el texto de borrador.",
     "noWarnings": "No queda nada pendiente. Al publicar se registrarán tus documentos publicados actuales.",
     "goLive": "Publicar tienda",
-    "liveNow": "Tu tienda está en línea."
+    "liveNow": "Tu tienda está en línea.",
+    "configurationSeeding": "Estos valores se tomaron de las variables de configuración de este despliegue. Son valores por defecto, no política: cambia cualquiera aquí y desde ese momento manda el valor de la base de datos, sin volver a desplegar.",
+    "configurationDeliverablesOn": "Los entregables generados por IA están ACTIVOS. Los clientes pueden comprarlos y las llamadas al proveedor se facturarán.",
+    "configurationDeliverablesOff": "Los entregables generados por IA están INACTIVOS. No se factura nada y los clientes no ven la opción. Puedes activarlo aquí o más tarde en Configuración.",
+    "openConfiguration": "Abrir configuración",
+    "markConfigurationReviewed": "Revisé estos ajustes"
+  },
+  "Configuration": {
+    "title": "Configuración",
+    "intro": "Ajustes de negocio y operación, editables en tiempo de ejecución. Cada valor indica si proviene de esta pantalla, de una variable de configuración de Vercel (usada como valor por defecto) o del valor integrado.",
+    "tierNav": "Grupos de ajustes",
+    "developerWarning": "Las opciones de desarrollo cambian cómo la tienda se comunica con sistemas externos. Un valor incorrecto puede romper una función sin corromper datos: cambia uno a la vez.",
+    "save": "Guardar cambios",
+    "saved": "Guardado. Los nuevos valores se aplican en la siguiente petición, sin volver a desplegar.",
+    "pending": "Guardando…",
+    "invalid": "Este valor no es válido y no se guardó.",
+    "inherited": "Heredado del entorno",
+    "explainPrefix": "Apagado por defecto. Al activarlo se ofrece una función de pago a los clientes.",
+    "whereSettingsLive": "Dónde viven los ajustes",
+    "whereSettingsLiveDetail": "Tres destinos, elegidos según lo que es el valor, no por comodidad.",
+    "secretTitle": "Secretos",
+    "secretDetail": "Credenciales y claves de firma. Solo en el entorno; nunca se guardan en la base de datos ni se muestran aquí.",
+    "configVarTitle": "Variables de configuración",
+    "configVarDetail": "Identidad de infraestructura y decisiones del edge. Solo en el entorno; cambiarlas requiere desplegar.",
+    "adminSettingTitle": "Ajustes de administración",
+    "adminSettingDetail": "Política de negocio. Se guardan en la base de datos, se editan aquí y el entorno aporta el valor inicial.",
+    "auditNote": "{count} ajustes son editables por administración. Cada cambio se registra en la auditoría con su valor anterior y nuevo.",
+    "tierBusiness": "Negocio",
+    "tierOperations": "Operación",
+    "tierDeveloper": "Opciones de desarrollo"
   }
 }

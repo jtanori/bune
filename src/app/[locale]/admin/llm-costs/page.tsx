@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { aiDeliverablesService } from "@/modules/ai-deliverables/service";
+import { resolveModulePolicy } from "@/modules/settings/policy";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,9 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
   const t = await getTranslations({ locale, namespace: "Admin" });
   const spend = await aiDeliverablesService.getLlmSpendSummary();
   const { budget } = spend;
+  // ISS-182: the module switch is an admin setting now, so this page must say
+  // whether the product is actually on sale rather than implying it always is.
+  const policy = await resolveModulePolicy();
 
   const budgetLabel =
     budget.dailyTokenBudget === null
@@ -45,6 +49,19 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">{t("llmCosts")}</h1>
         <p className="mt-1 text-xs text-slate-500">{t("llmCostsSubtitle")}</p>
+        <p
+          className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+            policy.enabled ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-700"
+          }`}
+          data-testid="llm-module-status"
+          data-enabled={policy.enabled}
+        >
+          {policy.enabled
+            ? t("llmModuleOn")
+            : policy.reason === "missing_provider_key"
+              ? t("llmModuleOffMissingKey")
+              : t("llmModuleOff")}
+        </p>
       </div>
 
       {/* Spend windows */}

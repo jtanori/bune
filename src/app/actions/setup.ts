@@ -9,6 +9,8 @@ import { can } from "@/modules/auth/permissions";
 import {
   acceptDisclaimer,
   goLive,
+  readSetupState,
+  recordConfigurationReviewed,
   recordEditorsReviewed,
 } from "@/modules/setup/wizard";
 
@@ -56,6 +58,24 @@ export async function reviewEditorsAction(formData: FormData): Promise<void> {
   const actor = requireOwner(await getCurrentUser());
 
   await recordEditorsReviewed({ actorUserId: actor.id });
+  revalidatePath(`/${locale}/admin/setup`);
+  redirect(`/${locale}/admin/setup?step=configuration`);
+}
+
+/**
+ * ISS-182: the operator confirms they reviewed the config-var-seeded defaults.
+ * The counts are persisted so the audit trail shows what was actually on screen.
+ */
+export async function reviewConfigurationAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") ?? "en");
+  const actor = requireOwner(await getCurrentUser());
+
+  const state = await readSetupState();
+  await recordConfigurationReviewed({
+    actorUserId: actor.id,
+    fromEnvironment: state.configuration.fromEnvironment,
+    fromAdmin: state.configuration.fromAdmin,
+  });
   revalidatePath(`/${locale}/admin/setup`);
   redirect(`/${locale}/admin/setup?step=live`);
 }

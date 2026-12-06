@@ -368,7 +368,13 @@
     "generatorColumn": "Generator",
     "tokensColumn": "Tokens",
     "costColumn": "Cost",
-    "skippedBudget": "Skipped (budget)"
+    "skippedBudget": "Skipped (budget)",
+    "configuration": "Configuration",
+    "llmModuleOff_disabled": "AI deliverables are switched off",
+    "llmModuleOff_missing_provider_key": "AI deliverables are on but the provider key is missing",
+    "llmModuleOff": "AI deliverables are switched off",
+    "llmModuleOffMissingKey": "AI deliverables are on but the provider key is missing",
+    "llmModuleOn": "AI deliverables are on sale"
   },
   "Auth": {
     "signInTitle": "Sign in to your account",
@@ -646,6 +652,35 @@
     "goLiveAnyway": "You can go live now and fix these later. Draft notices will stay visible on your storefront until you replace the draft copy.",
     "noWarnings": "Nothing is outstanding. Going live will record your current published documents.",
     "goLive": "Go live",
-    "liveNow": "Your store is live."
+    "liveNow": "Your store is live.",
+    "configurationSeeding": "These values were seeded from this deployment's config vars. They are defaults, not policy: change any of them here and the database value wins from then on — no redeploy.",
+    "configurationDeliverablesOn": "AI-generated deliverables are ON. Customers can buy them and provider calls will be billed.",
+    "configurationDeliverablesOff": "AI-generated deliverables are OFF. Nothing is billed and customers do not see the option. You can turn this on here or later in Configuration.",
+    "openConfiguration": "Open configuration",
+    "markConfigurationReviewed": "I reviewed these settings"
+  },
+  "Configuration": {
+    "title": "Configuration",
+    "intro": "Business and operational settings, editable at runtime. Each value shows whether it comes from this screen, a Vercel config var (used as a default), or the built-in default.",
+    "tierNav": "Setting groups",
+    "developerWarning": "Developer options change how the store talks to external systems. A wrong value can break a feature without corrupting data — change one at a time.",
+    "save": "Save changes",
+    "saved": "Saved. New values apply on the next request — no redeploy needed.",
+    "pending": "Saving…",
+    "invalid": "This value is not valid and was not saved.",
+    "inherited": "Inherited from the environment",
+    "explainPrefix": "Off by default. Turning this on makes a paid feature available to customers.",
+    "whereSettingsLive": "Where settings live",
+    "whereSettingsLiveDetail": "Three homes, chosen by what the value is — not by convenience.",
+    "secretTitle": "Secrets",
+    "secretDetail": "Credentials and signing keys. Environment only; never stored in the database or shown here.",
+    "configVarTitle": "Config vars",
+    "configVarDetail": "Infrastructure identity and edge-runtime decisions. Environment only; a change needs a redeploy.",
+    "adminSettingTitle": "Admin settings",
+    "adminSettingDetail": "Business policy. Stored in the database, editable here, with the environment supplying the initial default.",
+    "auditNote": "{count} settings are admin-editable. Every change is written to the admin audit trail with its before and after value.",
+    "tierBusiness": "Business",
+    "tierOperations": "Operations",
+    "tierDeveloper": "Developer options"
   }
 }

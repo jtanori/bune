@@ -1,4 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// ISS-182: settings reads go through `unstable_cache`, which needs a Next
+// request store. Passthrough it so the real database path is exercised.
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    <T extends (...args: never[]) => unknown>(fn: T) =>
+    (...args: Parameters<T>) =>
+      fn(...args),
+  revalidateTag: () => {},
+  revalidatePath: () => {},
+}));
 import { randomUUID } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
@@ -14,6 +25,8 @@ import { AiDeliverablesService, SKIPPED_BUDGET_ERROR } from "@/modules/ai-delive
 import { AiDeliverableJobPayload } from "@/modules/ai-deliverables/types";
 import { aiDeliverableHandler } from "@/modules/ai-deliverables/handler";
 import { isTerminalJobError } from "@/modules/jobs/types";
+import { enableGeneratedDeliverables, resetSettings } from "../helpers/settings-fixture";
+import { DeterministicAiGeneratorAdapter } from "@/modules/ai-deliverables/adapters/deterministic";
 
 /**
  * ISS-157 integration coverage: the cost-control paths execute real SQL
@@ -68,6 +81,12 @@ function payloadFor(
 }
 
 beforeAll(async () => {
+  // ISS-182: the module is now an admin setting, so this suite enables it the
+  // way an operator would rather than relying on the old implicit key gate.
+  // A provider key must exist for the module to report itself enabled; the
+  // deterministic adapter means no request ever leaves the process.
+  vi.stubEnv("LLM_API_KEY", "sk-test-iss182");
+  await enableGeneratedDeliverables({ "llm.maxTokensPerOrder": 8000 });
   customerEmail = `iss157-customer-${unique}@example.com`;
   const [customer] = await db
     .insert(users)
@@ -104,12 +123,15 @@ afterAll(async () => {
   }
   await db.delete(adminAuditLog).where(eq(adminAuditLog.actorUserId, customerId));
   if (customerId) await db.delete(users).where(eq(users.id, customerId));
+  // Restore safe-default-off for any suite that runs after this one.
+  await resetSettings();
+  vi.unstubAllEnvs();
 });
 
 describe("Integration: ISS-157 cost controls against PostgreSQL + storage", () => {
   it("records token usage, cost and generator metadata for a successful generation", async () => {
     const order = await createOrder(`OK-${unique}`);
-    const service = new AiDeliverablesService();
+    const service = new AiDeliverablesService({ aiAdapter: new DeterministicAiGeneratorAdapter() });
 
     const result = await service.processGenerationJob(payloadFor(order));
     expect(result.skipped).toBe(false);
@@ -129,7 +151,7 @@ describe("Integration: ISS-157 cost controls against PostgreSQL + storage", () =
 
   it("drops an injection-shaped note, audits it, and still produces a labelled deliverable", async () => {
     const order = await createOrder(`INJECT-${unique}`);
-    const service = new AiDeliverablesService();
+    const service = new AiDeliverablesService({ aiAdapter: new DeterministicAiGeneratorAdapter() });
 
     await service.processGenerationJob(
       payloadFor(
@@ -217,7 +239,7 @@ describe("Integration: ISS-157 cost controls against PostgreSQL + storage", () =
   });
 
   it("aggregates the admin spend summary from stored metadata", async () => {
-    const service = new AiDeliverablesService();
+    const service = new AiDeliverablesService({ aiAdapter: new DeterministicAiGeneratorAdapter() });
     const summary = await service.getLlmSpendSummary();
 
     expect(summary.today.tokens).toBeGreaterThanOrEqual(0);
@@ -239,7 +261,7 @@ describe("Integration: ISS-157 cost controls against PostgreSQL + storage", () =
       .limit(1);
     const [order] = await db.select().from(orders).where(eq(orders.id, existing!.orderId)).limit(1);
 
-    const service = new AiDeliverablesService();
+    const service = new AiDeliverablesService({ aiAdapter: new DeterministicAiGeneratorAdapter() });
     const result = await service.enqueueGenerationJob({
       orderId: order!.id,
       orderNumber: order!.orderNumber,

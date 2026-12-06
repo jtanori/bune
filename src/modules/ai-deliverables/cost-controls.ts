@@ -7,7 +7,7 @@
  */
 import type { DeliverableInput } from "./types";
 
-type EnvMap = Record<string, string | undefined>;
+export type EnvMap = Record<string, string | undefined>;
 
 /**
  * Per-model price table, USD per 1M tokens. Provider pricing changes; the table

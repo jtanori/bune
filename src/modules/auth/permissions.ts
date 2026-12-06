@@ -14,6 +14,7 @@ export type Capability =
   | "users:manage"
   | "jobs:manage"
   | "legal:manage"
+  | "settings:manage"
   | "owners:manage";
 
 export const ASSIGNABLE_ROLES: readonly UserRole[] = ["customer", "collaborator", "admin", "owner"];
@@ -31,6 +32,7 @@ const ADMIN_CAPABILITIES: readonly Capability[] = [
   "inventory:manage",
   "users:manage",
   "jobs:manage",
+  "settings:manage",
 ];
 
 const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {

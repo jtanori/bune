@@ -7,6 +7,8 @@ import { AiGeneratorAdapter } from "./adapters/interface";
 import { DeterministicAiGeneratorAdapter } from "./adapters/deterministic";
 import { OpenAiStructuredGeneratorAdapter } from "./adapters/openai";
 import { getLlmConfig } from "./llm-config";
+import { getEffectiveLlmConfig, getEffectiveLlmBudgetConfig } from "@/modules/settings/runtime";
+import { resolveModulePolicy } from "@/modules/settings/policy";
 import { composeDeliverablePrompts } from "./prompts";
 import { renderDeliverableToPdfBuffer } from "./renderer";
 import {
@@ -88,21 +90,35 @@ export class AiDeliverablesService {
   private readonly db: Database;
   private readonly storage: StorageService;
   private readonly jobs: JobService;
-  private readonly adapter: AiGeneratorAdapter;
-  private readonly budget: LlmBudgetConfig;
+  /** Explicit overrides for tests. `null`/absent means "resolve per call". */
+  private readonly adapterOverride?: AiGeneratorAdapter;
+  private readonly budgetOverride?: LlmBudgetConfig;
 
   constructor(config: AiDeliverablesServiceConfig = {}) {
     this.db = config.db || db;
     this.storage = config.storageService || storageService;
     this.jobs = config.jobService || jobService;
-    this.budget = config.budgetConfig || getLlmBudgetConfig();
-    this.adapter =
-      config.aiAdapter ||
-      (getLlmConfig().isConfigured
-        ? new OpenAiStructuredGeneratorAdapter({
-            maxCompletionTokens: this.budget.maxCompletionTokens,
-          })
+    this.budgetOverride = config.budgetConfig;
+    this.adapterOverride = config.aiAdapter;
+  }
+
+  /**
+   * ISS-182: configuration is resolved per call, not at construction.
+   *
+   * The singleton is created once per warm serverless instance, so resolving in
+   * the constructor would freeze a budget that an administrator just changed —
+   * the exact redeploy-to-change-a-policy trap this work removes. Resolution
+   * goes through the settings layer, which is request-cached and reads the
+   * database; tests keep their explicit `budgetConfig`/`aiAdapter` overrides.
+   */
+  private async resolveRuntime(): Promise<{ budget: LlmBudgetConfig; adapter: AiGeneratorAdapter }> {
+    const budget = this.budgetOverride ?? (await getEffectiveLlmBudgetConfig());
+    const adapter =
+      this.adapterOverride ??
+      ((await getEffectiveLlmConfig()).isConfigured
+        ? new OpenAiStructuredGeneratorAdapter({ maxCompletionTokens: budget.maxCompletionTokens })
         : new DeterministicAiGeneratorAdapter());
+    return { budget, adapter };
   }
 
   /**
@@ -117,6 +133,16 @@ export class AiDeliverablesService {
     options: { skipCustomerRateLimit?: boolean } = {}
   ): Promise<string> {
     const validated = AiDeliverableJobPayloadSchema.parse(payload);
+    const { budget } = await this.resolveRuntime();
+
+    // 0. Module gate (ISS-182): the switch is an admin setting, so turning the
+    //    product on or off takes effect on the next request with no redeploy.
+    const policy = await resolveModulePolicy();
+    if (!policy.enabled) {
+      throw new Error(
+        `module_disabled: generated deliverables are ${policy.reason === "missing_provider_key" ? "enabled but the provider key is missing" : "disabled in admin settings"}`
+      );
+    }
 
     // 1. Idempotency: an order that already has (or is generating) a deliverable
     //    never gets a second one.
@@ -131,10 +157,10 @@ export class AiDeliverablesService {
 
     // 2. Per-order token cap: the order's attributed generation already consumed
     //    its allowance.
-    const orderTokens = await this.getOrderTokensUsed(validated.orderId);
-    if (orderTokens.pendingOrDone >= this.budget.maxTokensPerOrder) {
+    const orderTokens = await this.getOrderTokensUsed(validated.orderId, undefined, budget);
+    if (orderTokens.pendingOrDone >= budget.maxTokensPerOrder) {
       throw new Error(
-        `order_budget_exceeded: order ${validated.orderNumber} already used ${orderTokens.pendingOrDone} of ${this.budget.maxTokensPerOrder} tokens`
+        `order_budget_exceeded: order ${validated.orderNumber} already used ${orderTokens.pendingOrDone} of ${budget.maxTokensPerOrder} tokens`
       );
     }
 
@@ -165,6 +191,15 @@ export class AiDeliverablesService {
     options: { jobId?: string } = {}
   ): Promise<GenerationJobResult> {
     const payload = AiDeliverableJobPayloadSchema.parse(rawPayload);
+    const { budget, adapter } = await this.resolveRuntime();
+
+    // 0. Module gate (ISS-182): a job enqueued while the module was on must not
+    //    generate after an operator switched it off.
+    const policy = await resolveModulePolicy();
+    if (!policy.enabled) {
+      await this.recordSkippedBudget(payload, "module_disabled", { reason: policy.reason });
+      throw new Error(`${SKIPPED_BUDGET_ERROR}: module_disabled (${policy.reason})`);
+    }
 
     // 1. Customer notes: length-cap + injection inspection. A suspected note is
     //    dropped, audited and never reaches the prompt.
@@ -198,12 +233,12 @@ export class AiDeliverablesService {
     // 2. Budget pre-flight: refuse before the provider is contacted.
     const [orderUsage, dailyUsage] = await Promise.all([
       // The job being processed reserves the per-order cap itself; exclude it.
-      this.getOrderTokensUsed(payload.orderId, options.jobId),
+      this.getOrderTokensUsed(payload.orderId, options.jobId, budget),
       this.getDailyTokensUsed(),
     ]);
-    const requestTokens = estimateRequestTokens(systemPrompt, userPrompt, this.budget);
+    const requestTokens = estimateRequestTokens(systemPrompt, userPrompt, budget);
     const decision = evaluateBudget({
-      config: this.budget,
+      config: budget,
       orderTokensUsed: orderUsage.pendingOrDone,
       dailyTokensUsed: dailyUsage,
       requestTokens,
@@ -222,7 +257,7 @@ export class AiDeliverablesService {
     }
 
     // 3. Generate structured deliverable content
-    const response = await this.adapter.generateStructured({
+    const response = await adapter.generateStructured({
       input,
       systemPrompt,
       userPrompt,
@@ -274,8 +309,8 @@ export class AiDeliverablesService {
 
     // 8. Spending alert: one audit row per UTC day when the threshold is crossed.
     const usedAfter = dailyUsage + response.tokensUsed.totalTokens;
-    if (isCostAlertDue(usedAfter, this.budget)) {
-      await this.recordDailyCostAlertOnce(usedAfter);
+    if (isCostAlertDue(usedAfter, budget)) {
+      await this.recordDailyCostAlertOnce(usedAfter, budget);
     }
 
     return {
@@ -358,7 +393,7 @@ export class AiDeliverablesService {
   }
 
   /** Emits at most one `llm_cost_alert` audit row per UTC day. */
-  private async recordDailyCostAlertOnce(dailyTokensUsed: number): Promise<void> {
+  private async recordDailyCostAlertOnce(dailyTokensUsed: number, budget: LlmBudgetConfig): Promise<void> {
     try {
       const [existing] = await this.db
         .select({ id: adminAuditLog.id })
@@ -380,19 +415,19 @@ export class AiDeliverablesService {
         actorUserId: null,
         after: {
           dailyTokensUsed,
-          dailyTokenBudget: this.budget.dailyTokenBudget,
-          alertPct: this.budget.costAlertPct,
-          usagePercent: budgetUsagePercent(dailyTokensUsed, this.budget),
+          dailyTokenBudget: budget.dailyTokenBudget,
+          alertPct: budget.costAlertPct,
+          usagePercent: budgetUsagePercent(dailyTokensUsed, budget),
         },
       });
 
       // Field names deliberately avoid secret-ish words so the log-hygiene
       // audit (scripts/check-security-smoke.ts) stays meaningful.
       const usageToday = dailyTokensUsed;
-      const capToday = this.budget.dailyTokenBudget;
+      const capToday = budget.dailyTokenBudget;
       console.warn(
         "[ai-deliverables] LLM daily cost alert",
-        JSON.stringify({ usageToday, capToday, alertPct: this.budget.costAlertPct })
+        JSON.stringify({ usageToday, capToday, alertPct: budget.costAlertPct })
       );
     } catch (error) {
       console.warn(
@@ -407,7 +442,8 @@ export class AiDeliverablesService {
   /** Tokens attributed to an order: stored deliverables + in-flight jobs. */
   private async getOrderTokensUsed(
     orderId: string,
-    excludeJobId?: string
+    excludeJobId?: string,
+    budget?: LlmBudgetConfig
   ): Promise<{ stored: number; pendingOrDone: number }> {
     const [storedRow] = await this.db
       .select({
@@ -431,7 +467,8 @@ export class AiDeliverablesService {
 
     // A pending job has no measured usage yet: reserve the per-order cap so a
     // duplicate enqueue cannot double-spend before the first run finishes.
-    const reserved = pendingJobs.length > 0 ? this.budget.maxTokensPerOrder : 0;
+    const cap = (budget ?? this.budgetOverride ?? (await getEffectiveLlmBudgetConfig())).maxTokensPerOrder;
+    const reserved = pendingJobs.length > 0 ? cap : 0;
     const stored = storedRow?.tokens ?? 0;
     return { stored, pendingOrDone: stored + reserved };
   }
@@ -465,6 +502,7 @@ export class AiDeliverablesService {
    * top spenders. Aggregation happens in SQL over `deliverables.metadata`.
    */
   async getLlmSpendSummary(): Promise<LlmSpendSummary> {
+    const { budget } = await this.resolveRuntime();
     const tokensExpr = sql<number>`coalesce(sum(coalesce((${deliverables.metadata}->'tokens'->>'totalTokens')::int, 0)), 0)::int`;
     const costExpr = sql<number>`coalesce(sum(coalesce((${deliverables.metadata}->>'costUsd')::numeric, 0)), 0)::float8`;
     const countExpr = sql<number>`count(*)::int`;
@@ -512,9 +550,9 @@ export class AiDeliverablesService {
         tokens: row.tokens,
         costUsd: Math.round(row.costUsd * 1_000_000) / 1_000_000,
       })),
-      budget: this.budget,
-      dailyUsagePercent: budgetUsagePercent(dailyTokens, this.budget),
-      alertDue: isCostAlertDue(dailyTokens, this.budget),
+      budget,
+      dailyUsagePercent: budgetUsagePercent(dailyTokens, budget),
+      alertDue: isCostAlertDue(dailyTokens, budget),
     };
   }
 

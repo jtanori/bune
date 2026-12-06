@@ -1,7 +1,18 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { db } from "@/infrastructure/db/client";
+import { enableGeneratedDeliverables, resetSettings } from "../helpers/settings-fixture";
 import { users, orders, orderItems, jobs, deliverables } from "@/infrastructure/db/schema";
 import { aiDeliverablesService } from "@/modules/ai-deliverables/service";
+// ISS-182: settings are read through `unstable_cache`, which needs a Next
+// request store; passthrough so the real database path runs under Vitest.
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    <T extends (...args: never[]) => unknown>(fn: T) =>
+    (...args: Parameters<T>) =>
+      fn(...args),
+  revalidateTag: () => {},
+  revalidatePath: () => {},
+}));
 import { jobService } from "@/modules/jobs/service";
 import { storageService } from "@/modules/storage/service";
 import { eq } from "drizzle-orm";
@@ -13,7 +24,11 @@ describe("AI Deliverables Integration & Async Workflow", () => {
   let testOrderId: string;
 
   beforeAll(async () => {
-    // 1. Purge stale jobs in deliverables queue to prevent test cross-talk
+    // 1. Purge stale jobs in the deliverables queue to prevent test cross-talk
+    // ISS-182: enable the module the way an operator would, now that the flag
+    // is an admin setting rather than an implicit key check.
+    vi.stubEnv("LLM_API_KEY", "sk-test-iss182");
+    await enableGeneratedDeliverables();
     await db.delete(jobs).where(eq(jobs.queue, "deliverables"));
 
     // 2. Create isolated user
@@ -123,4 +138,10 @@ describe("AI Deliverables Integration & Async Workflow", () => {
     expect(savedDeliverable!.storagePath).toBe(storagePath);
     expect(savedDeliverable!.contentType).toBe("application/pdf");
   });
+  afterAll(async () => {
+    // Restore safe-default-off for any suite that runs after this one.
+    await resetSettings();
+    vi.unstubAllEnvs();
+  });
+
 });

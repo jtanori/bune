@@ -107,6 +107,11 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   { source: "LLM_MAX_TOKENS_PER_ORDER", targets: "both" },
   { source: "LLM_MAX_COMPLETION_TOKENS", targets: "both" },
   { source: "LLM_COST_ALERT_PCT", targets: "both" },
+  {
+    source: "LLM_ALERT_EMAIL",
+    targets: "vercel",
+    note: "Default only since ISS-182; the admin configuration overrides it at runtime.",
+  },
   { source: "CORS_ALLOWED_ORIGINS", targets: "vercel" },
   { source: "COOKIE_DOMAIN", targets: "vercel" },
   { source: "HEADLESS_STOREFRONT_ONLY", targets: "vercel" },
