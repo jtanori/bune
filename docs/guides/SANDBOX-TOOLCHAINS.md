@@ -281,17 +281,90 @@ env -u BETTER_AUTH_SECRET ORDER_PROOF_SECRET=<ci-value> \
   DATABASE_URL=… npx next start -p 3000
 ```
 
-## 5. What still cannot be done from here
+## 5. Local Mailpit HTTP and S3-compatible test stubs
+
+Docker is unavailable here, but the focused integration and E2E paths can use
+small local substitutes. These are **test stubs**, not full Mailpit or MinIO
+instances and not production-service validation.
+
+### Start the stubs
+
+Run each in its own terminal and leave both running while tests execute:
+
+```bash
+# Terminal 1: in-memory HTTP API for the Mailpit endpoints used by the app
+node scripts/sandbox/mailpit-stub.cjs
+
+# Terminal 2: installs s3rver@3.7.1 under /tmp on first run, then starts it
+scripts/sandbox/start-s3rver-stub.sh
+```
+
+Defaults bind only to loopback: Mailpit HTTP at `127.0.0.1:8026` and the
+S3-compatible API at `127.0.0.1:9002`. Override ports/paths with
+`MAILPIT_STUB_PORT`, `S3_STUB_PORT`, `S3_STUB_ROOT`, or `S3_STUB_DATA_DIR` if
+needed. Mail is held in memory and disappears when the process stops. S3
+objects live under `/tmp/commerce-s3-stub/data` by default and are kept between
+runs. Both processes stop with Ctrl-C.
+
+The Mailpit stub implements only `POST /api/v1/send`, `GET /api/v1/messages`,
+`GET /api/v1/message/:id`, and a basic health response. It does **not** provide
+SMTP. The app's non-production email service uses the Mailpit HTTP API; setting
+`SMTP_HOST`/`SMTP_PORT` is not needed for these tests.
+
+The S3 stub is `s3rver`, not MinIO. Its default test credentials are `S3RVER` /
+`S3RVER`; the storage integration test verified bucket creation, object
+write/read, metadata inspection, presigned read URL, and delete behavior.
+Deliverable workflows also exercised listing objects.
+
+### Point tests at the stubs
+
+Keep the database variables from section 2, and export the service settings:
+
+```bash
+export MAILPIT_URL=http://127.0.0.1:8026
+export S3_ENDPOINT=http://127.0.0.1:9002
+export S3_REGION=us-east-1
+export S3_ACCESS_KEY_ID=S3RVER
+export S3_SECRET_ACCESS_KEY=S3RVER
+export S3_BUCKET_NAME=commerce-deliverables
+
+npx vitest run tests/integration/email.test.ts tests/integration/storage.test.ts
+```
+
+Then run the broader gates with these service variables plus the application
+and test variables required by the suite (including the database settings above):
+
+```bash
+npm run test:integration
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
+  --config=playwright.local.config.ts --retries=0
+```
+
+### Verified coverage and limits
+
+With these stubs, the full local production-build E2E run passed **47 tests**
+and skipped **1** (`theme-override`, which requires `THEME_PACKS`; that test
+passes separately with `THEME_PACKS=atelier-sample`). The contact notification
+flow that previously failed without Mailpit now passes. Integration coverage
+reached **206/207 tests across 44/45 files**; storage, email, booking-email,
+booking-reminder, deliverable, and worker-storage tests passed. The remaining
+failure was the legal-documents parent-delete SQLSTATE assertion. This sandbox
+uses PostgreSQL 19.0 beta, not CI's PostgreSQL 16, so this is not a claim of
+full CI parity. `npm run verify` remains a separate required gate.
+
+These results show the stubs unblock the exercised local test paths; they do
+not emulate all Mailpit/MinIO behavior, SMTP, or cloud-provider semantics.
+Use real CI services for release evidence and compare failures against CI before
+attributing them to a code change.
+
+## 6. What still cannot be done from here
 
 - **CI logs and artifacts.** `gh run view --log` and artifact downloads resolve
   to `*.blob.core.windows.net`, which TLS-closes. Only
   `gh api repos/…/check-runs/<id>/annotations` works. Ask the user to read the
   run page, or run the failing gate locally with the recipe above.
-- **MinIO and Mailpit.** Without them, integration tests that touch storage or
-  email fail locally for environmental reasons. Compare against `origin/main`
-  before attributing such a failure to a change.
 
-## 6. Cheat sheet
+## 7. Cheat sheet
 
 ```bash
 # Chromium
@@ -311,7 +384,7 @@ $B/pg_ctl -D /tmp/pgdata -o "-p 5433 -k /tmp" -l /tmp/pg.log start
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
 ```
 
-## 7. When this guide is wrong
+## 8. When this guide is wrong
 
 Package layouts change. Verify rather than assume, and fix this file in the
 same commit that proves it wrong:

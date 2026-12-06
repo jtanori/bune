@@ -500,14 +500,15 @@ This addendum records the current ISS-200 work without rewriting the original au
 - With a temporary sandbox Playwright config, `npx playwright test --config=playwright.local.config.ts
   tests/e2e/theme-token-contract.spec.ts --retries=0` passes (2/2). The fixture now measures the
   emitted `--control-height-md` variable directly; unit coverage separately compiles the Tailwind
-  `h-control-md` mapping. Full local E2E: 46 passed, 1 failed, 1 skipped. The remaining failure is
-  the storefront contact test expecting notification success while Mailpit is not running; the
-  persisted-contact fallback is correctly not reported as notification success. Separately,
-  `THEME_PACKS=atelier-sample npx playwright test --config=playwright.local.config.ts
-  tests/e2e/theme-override.spec.ts --retries=0` passes (1/1).
-- `npm run test:integration` is not green: 36/45 files and 196/207 tests pass. Failures include
-  Mailpit (`localhost:1026/8026`) and MinIO (`localhost:9002/9003`) connection failures; this local
-  PostgreSQL is also 19.0 beta, not the CI Postgres 16 service. `npm run verify` was not completed.
+  `h-control-md` mapping. The first full E2E run lacked Mailpit and had a contact-notification
+  failure. After adding the local service stubs documented in `docs/guides/SANDBOX-TOOLCHAINS.md`,
+  full local production-build E2E passes 47 tests with 1 skipped (the theme-override test, which
+  passes separately with `THEME_PACKS=atelier-sample`). The contact notification flow now passes.
+- The documented Mailpit HTTP and s3rver stubs unblock the exercised local email/storage paths;
+  they are limited test substitutes, not full Mailpit/MinIO or production-service validation.
+  With them, `npm run test:integration` reaches 44/45 files and 206/207 tests. The remaining failure
+  is the legal-documents parent-delete SQLSTATE assertion. This sandbox uses PostgreSQL 19.0 beta,
+  not CI PostgreSQL 16. `npm run verify` has not been completed.
 - This is implementation evidence, not a completion declaration for ISS-200. The token-contract
   browser smoke now passes, but full integration/runtime verification remains outstanding; do not
   mark the issue Done until the required full gates are green with captured evidence.
