@@ -96,6 +96,13 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
                   {tAdmin("users")}
                 </Link>
                 <Link
+                  href={`/${locale}/admin/contact`}
+                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
+                  data-testid="nav-contact"
+                >
+                  {tAdmin("contact")}
+                </Link>
+                <Link
                   href={`/${locale}/admin/jobs`}
                   className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
                 >

@@ -108,8 +108,17 @@ Every public and customer-facing route is wrapped in the localized root shell:
 
 ### 3.5 Institutional & Legal Pages
 
+**Admin inbox:** `/admin/contact` lists persisted enquiries (capability
+`contact:manage`), defaults to the `open` status, excludes spam, and exposes
+audited transitions `open → read → replied` plus `spam ↔ open` (ISS-167).
+
 There are nine institutional/legal routes. `/about`, `/contact`, and `/faq`
-retain their existing `Pages` UI and `CommerceScreen` hooks. The six legal routes
+retain their existing `Pages` UI and `CommerceScreen` hooks. `/contact` posts to
+`submitContactFormAction`, which persists to `contact_messages` **before**
+notifying the store and renders one of four honest outcomes
+(`contact-success`, `contact-stored`, `contact-rate-limited`, `contact-error`)
+instead of an unconditional success banner (ISS-167). Its honeypot field is
+hidden from both sighted users and assistive technology. The six legal routes
 use DB-backed `LegalDocumentPage` (ISS-125), with `Legal` UI labels and document
 body copy in the registry/database, not message catalogs:
 

@@ -1,7 +1,7 @@
 # ISS-130: Starter distribution and downstream upgrade path (PR B)
 
 - **Issue**: ISS-130
-- **Status**: Verification — docs, version anchor, and read-only preflight implemented; PR #76/CI
+- **Status**: Verification — docs, version anchor, and read-only preflight implemented and merged (PR #76, `451198a`); the remaining criterion is a human evidence confirmation, not code
   pending
 - **Epic**: `EPIC-010` (post-baseline production hardening; distribution track)
 - **Priority**: P2 — `documentation`, `operations`
@@ -204,3 +204,17 @@ Docs and a read-only shell script. No database or dev server required.
 - `docs/adr/ADR-029-database-migration-workflow.md`
 - `docs/adr/ADR-030-continuous-documentation-sync.md`
 - `docs/planning/issues/ISS-123-neon-vercel-database-and-migration-safety.md`
+
+## Verification pass — 2026-12-06 (ISS-166 reconciliation)
+
+The `Verification` status was re-checked against the tree rather than repeated.
+What exists and works:
+
+- `STARTER_VERSION` (`0.1.1`) and the `README.md`/`docs/guides/STARTER-UPGRADES.md`
+  consumer path, including the `upstream` remote + `v*` tag merge procedure.
+- `scripts/upgrade-check.sh` (read-only preflight: version compare + divergence).
+
+What this pass did **not** do: run the upgrade flow against a real downstream
+copy. That needs a second repository and is the human step `ADR-033` keeps out of
+a script's hands. No code change was required for this status; the spec body now
+matches the merged state.

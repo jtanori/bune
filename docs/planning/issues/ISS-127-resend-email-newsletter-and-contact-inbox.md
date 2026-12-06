@@ -1,7 +1,7 @@
 # ISS-127: Resend production email, newsletter lifecycle, contact inbox, and consent audit
 
 - **Issue**: ISS-127
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Partially implemented — Phase C shipped as **ISS-167** (migration `0010`); Phase A and Phase B remain genuinely unstarted. See the 2026-12-06 re-baseline addendum at the end of this spec.
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `email`, `communications`, `compliance`, `admin`
 - **Subsystem**: `src/modules/email/*`, `src/modules/marketing/*`,
@@ -359,3 +359,19 @@ The header's dependency on ISS-126 is relaxed for scheduling only:
   ISS-126 merged; it is the final phase and may land as a follow-up commit on this issue's
   branch.
 - Every acceptance criterion, in-phase ordering, and evidence requirement is unchanged.
+
+## Addendum — re-baseline against `main@4f1e543` (2026-12-06)
+
+Filed because the `Status: Ready (implementation not started)` line no longer
+described the code. Each phase was re-checked against the tree, not the plan.
+
+| Phase | Claim in this spec | Actual state at `4f1e543` | Verdict |
+|---|---|---|---|
+| A — Resend provider selection | "`EMAIL_PROVIDER=resend\|mailpit`, default `resend` in production, `resend` fails closed without a key, `replyTo` on `SendEmailOptions`, release-audit blocks Mailpit in production" | **Partial.** `SendEmailOptions.replyTo` now exists and is honoured by both transports (added by ISS-167). But there is **no** `EMAIL_PROVIDER` switch: `EmailService.send` chooses Resend only when `NODE_ENV=production && RESEND_API_KEY`, and silently falls back to Mailpit otherwise — the opposite of "fails closed". No `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION`, no `CONTACT_EMAIL` release-audit row. | **Not done** |
+| B — Newsletter lifecycle | `status`, `consent_version`, `subscribed_at`, `unsubscribed_at`, unsubscribe tokens, double opt-in | **Not started.** `newsletter_subscribers` at `0005` has only `id/email/source/created_at/updated_at`, and `schema.ts` matches. Any `status` column seen in PR notes belongs to a later, unmerged plan. | **Not done** |
+| C — Contact inbox | persist-first, real errors, honeypot, rate limit, `From`/`Reply-To`, `/admin/contact` | **Shipped** as ISS-167 → migration `0010_contact_inbox`, `modules/contact/*`, `/admin/contact`, `contact:manage` capability. Evidence: `reports/ISS-167-LOCAL-EVIDENCE.md`. | **Done (Verification)** |
+| D — Consent audit completion | depends on ISS-131 decisions | Not started; still blocked on policy. | **Blocked** |
+
+Consequence for the tracker: #54 must stay open, but its body should carry this
+table so the next agent does not re-implement Phase C. The remaining work in
+this issue is Phases A, B and D.
