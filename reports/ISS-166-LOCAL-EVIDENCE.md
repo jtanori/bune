@@ -271,6 +271,7 @@ Evidence hygiene: passed
 
 ## CI
 
-- **run**: 47711412125 (PR #128, head `84ca367`)
-- **result**: all checks pass — Full System Verification (static, unit, integration, production build, Playwright, themed E2E) 3m49s, schema drift, migration phase, migration rehearsal, dependency audit, secret scan, GitGuardian, Vercel.
+- **run**: 47711831536 (PR #128, head `b04fe12`) — the run for the PR's final head.
+- **earlier run**: 47711412125 (`84ca367`) — same 9/9 result before this note was added.
+- **result**: all checks pass — Full System Verification (static, unit, integration, production build, Playwright, themed E2E) 3m43s, schema drift, migration phase, migration rehearsal, dependency audit, secret scan, GitGuardian, Vercel.
 - **note**: the integration suite ran on CI with the compose stack. It cannot run in the authoring sandbox, which has no Postgres (`ECONNREFUSED` on 5433); that is why it is listed here rather than above.
