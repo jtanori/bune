@@ -512,3 +512,71 @@ This addendum records the current ISS-200 work without rewriting the original au
 - This is implementation evidence, not a completion declaration for ISS-200. The token-contract
   browser smoke now passes, but full integration/runtime verification remains outstanding; do not
   mark the issue Done until the required full gates are green with captured evidence.
+
+---
+
+## 13. Implementation addendum — 2026-12-06 (ISS-201 atoms)
+
+This addendum records the ISS-201 implementation against the same rules as §12: it does not
+rewrite the original snapshot, and it does not claim verification the gates have not produced.
+
+### DS-M01 — no shared component layer: atoms built
+
+`src/components/ui/` now holds the atom library and its manifest entries:
+
+| Group                 | Files                                                                                | Notes                                                                                                                                                                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions               | `button.tsx`, `icon-button.tsx`                                                      | `type="button"` default; `loading` sets `aria-busy`/`aria-disabled` and blocks activation **without** the native `disabled` attribute, so focus is never dropped; `IconButton` requires `aria-label`/`aria-labelledby` in its prop type.                                     |
+| Form controls         | `input.tsx`, `textarea.tsx`, `select.tsx`, `checkbox.tsx`, `radio.tsx`, `switch.tsx` | Native element first. `select` stays native (the custom listbox is still deferred to the headless-primitive decision). `switch` is a native checkbox with `role="switch"`. `radio` intentionally omits `aria-invalid` (invalid on `role="radio"`; the group owns the error). |
+| Fields                | `label.tsx`, `field.tsx`                                                             | `Field` generates or accepts one `id`, wires `htmlFor` + `aria-describedby` (hint before error) + `aria-invalid`, and renders the error in a `role="alert"` region.                                                                                                          |
+| Surfaces and status   | `card.tsx`, `badge.tsx`, `alert.tsx`                                                 | `Card` composes explicit header/content/footer parts and never fakes a control; `Alert` maps `live` to `role="status"`/`role="alert"`/none; the dismiss control cannot be rendered without an accessible name.                                                               |
+| Loading and utilities | `spinner.tsx`, `skeleton.tsx`, `separator.tsx`, `visually-hidden.tsx`                | `Spinner` announces a labelled `role="status"`; `Skeleton` is `aria-hidden` and reserves the box; `Separator` is decorative unless `decorative={false}`; `VisuallyHidden` uses `sr-only`, not `display:none`.                                                                |
+| Data                  | `money.tsx`, `table.tsx`                                                             | `Money` renders from integer minor units through the single formatter; the table primitives default `scope` (`col`/`row`), expose `aria-sort`, and report `data-labelled` when neither a caption nor `aria-label` names the table.                                           |
+| Region states         | `empty-state.tsx`, `error-state.tsx`, `page-header.tsx`                              | The three molecules the issue lists under `ui/`. `ErrorState` is `role="alert"`; `EmptyState` is not; both take the action as a node so they cannot become a second Button.                                                                                                  |
+
+Supporting files: `src/lib/cn.ts` (clsx + a tailwind-merge instance extended with the §3.4 token
+families, so `shadow-xs shadow-overlay`, `max-w-page max-w-prose`, and `h-control-md h-full` resolve
+instead of both surviving), `src/components/ui/control-styles.ts` (shared focus/disabled/geometry
+fragments), and `src/components/ui/clone-slot.ts` (`asChild` prop and handler merging).
+
+**One formatter, two consumers.** `Money` is an atom and may not import `@/modules/*`, while §4.8
+requires a single formatter. The formatter moved to `src/lib/money.ts`; `@/modules/pricing/calculator`
+re-exports it, so existing call sites keep one implementation and no `toFixed` path remains.
+
+**Dependency note.** `clsx`, `tailwind-merge`, and `class-variance-authority` were already decided in
+ADR-034 §Consequences; this issue adds them at the pin the ADR describes. No new overlay/menu library
+was added, so the "no overlay primitives" scope holds.
+
+### What the atoms do **not** change
+
+- `DS-H02` (1,240 palette classes) is untouched: no page was migrated (ISS-202/203/204 own that), and
+  the domain organisms still carry `migration pending` in the catalog.
+- `DS-H03` (inert modes) is untouched: atoms consume the tokens ISS-200 emits, but nothing in this
+  issue changes the document shell or the theme switcher.
+- The storefront/admin visual result is unchanged by design — nothing imports the atoms yet.
+
+### Gates added with the atoms
+
+`tests/unit/components/atom-contract.test.ts` enforces, on executable source only (comments are
+stripped so prose may name a forbidden thing without failing the gate):
+
+1. import boundary — no `@/modules`, `@/app`, `@/infrastructure`, `server-only`, env, or DB import in
+   `ui/*`;
+2. no `"use client"`, no `window`/`document`/`localStorage` access;
+3. no `dangerouslySetInnerHTML`;
+4. no palette class, hex colour, `dark:` variant, or `style={{…}}`;
+5. no `outline-none` without a `focus-visible` replacement;
+6. every `ui/*.tsx` file has a manifest entry, every manifest `ui/` path exists, and the metadata is
+   non-empty (with `VisuallyHidden` the one declared token-free exception).
+
+`npm run catalog:check` covers the generated catalog: the script now distinguishes
+`migration pending` (pre-atom, no tokens) from `none (utility only)` (post-token, deliberately token
+free) instead of collapsing both into one label.
+
+### Status of this addendum
+
+`Implemented (unverified)` at the full-gate level: `npm run typecheck`, `npm run lint`,
+`npm run catalog:check`, and `npm run test:unit` (including the 165 component assertions) pass
+locally. Integration, build, and browser gates are CI's to produce; `ISS-200`'s tracker state also
+needs reconciling (its spec file carries no `Status` line, so `scripts/sync-issue-state.ts` treats it
+as open work).

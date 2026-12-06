@@ -130,17 +130,22 @@ channels to retain opacity support. Do not use palette classes, raw hex values, 
 inline `style={{}}` for themeable values.
 
 ~~~tsx
+import { Button } from "@/components/ui/button";
+
 <section className="mx-auto max-w-page rounded-card border border-border-subtle bg-surface-card p-card text-fg-default">
   <h2 className="font-display text-2xl font-semibold tracking-tight text-fg-default">A themed heading</h2>
-  <button className="h-control-md rounded-control bg-brand-primary px-control text-brand-primary-fg transition duration-fast ease-standard hover:bg-brand-primary-hover focus-visible:ring-2 focus-visible:ring-focus">
-    Primary Action
-  </button>
+  <Button>Primary Action</Button>
 </section>
 ~~~
 
 Use type, space, elevation, motion, layout, and component-geometry utilities from §3.4 as appropriate
 (for example `text-3xs`, `p-card-padding`, `shadow-xs`, `max-w-dialog-md`, and `h-control-sm`). Density
 is selected by the server-rendered `data-density` attribute, not by markup branches.
+
+Interactive elements and form controls come from the atom library in `src/components/ui/`
+(`ISS-201`) rather than hand-written class strings: a raw `<button>` or `<input>` repeats the design
+decision and drifts from the focus/disabled/loading contract. The utilities above are what those atoms
+consume, and are what a new atom should use.
 
 For the full inventory, mapping, accessibility rules, component conventions, and surface contracts, see
 `docs/specs/DESIGN-SYSTEM_SPEC.md`. Where documents disagree, that design-system spec wins.

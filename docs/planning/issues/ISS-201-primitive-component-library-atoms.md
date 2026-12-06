@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M01, DS-M05
 - **GitHub**: #107
+- **Status**: Verification — atoms, manifest entries, catalog, and unit gates green locally; every CI check green on PR #123 at `4c52b64` (run 47702863502, after merging `main` @083b5dc), covering typecheck, lint, unit, settings audit, integration, production build, Playwright, migration, and secret scan. Needs a human to confirm evidence and close #107.
 
 ## Problem
 
@@ -77,10 +78,41 @@ npm run lint
 - `docs/planning/ISSUES.md` and the GitHub issue body
 - `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` recipes (update if the API changes)
 
+## Implementation record (2026-12-06)
+
+Acceptance criteria are implemented and covered by `tests/unit/components/` (165 assertions across
+`cn`, `button`, `form-controls`, `display`, `structure`, and `atom-contract`). Decisions taken where
+the spec left a gap are recorded in `DESIGN-SYSTEM_SPEC.md` §4.2 ("Implemented inventory") and in the
+`DESIGN-SYSTEM-AUDIT.md` §13 addendum.
+
+| AC | Evidence |
+|---|---|
+| AC-01 prop contract, variants, `cn()`, rest, `data-slot`/`data-state`, focus ring | Per-atom tests; `data-slot` asserted for all 22 files |
+| AC-02 `type="button"`, `aria-busy`, activation blocked without losing focus | `button.test.tsx`; loading never sets native `disabled` |
+| AC-03 `Field` owns id/`htmlFor`/`aria-describedby`, error is `role="alert"` | `form-controls.test.tsx` (nine Field cases) |
+| AC-04 no app/modules/infrastructure/server-only/env/DB import | `atom-contract.test.ts` scans import specifiers |
+| AC-05 no palette class, hex, `dark:`, themeable inline style | `atom-contract.test.ts` (comment-stripped) |
+| AC-06 manifest entry for every `ui/*.tsx`; catalog current | `atom-contract.test.ts` + `npm run catalog:check` |
+| AC-07 variants, disabled/loading, className merge, ref/rest, ARIA | Per-atom tests |
+
+Local gates: `npm run typecheck` PASS, `npm run lint` PASS (0 warnings), `npm run catalog:check` PASS,
+`npm run test:unit` PASS, `npm run audit:settings` PASS. CI on PR #123 passes every check, including
+Gate 4 integration, Gate 5 production build, and Gate 6 Playwright.
+
+Re-verified after merging `main` @`083b5dc` into the branch (merge commit `4c52b64`, run
+`47702863502`): typecheck, lint, `catalog:check`, `audit:settings`, and `test:unit`
+(**80 files / 1,068 tests** — the extra files/tests are `main`'s new session-signing and email-transport
+suites) all pass, and the 165 atom assertions are unaffected. Captured runs: [`reports/ISS-201-LOCAL-EVIDENCE.md`](../../../reports/ISS-201-LOCAL-EVIDENCE.md).
+
+Deferred within the plan: the remaining molecules the catalog listed against `ISS-201`
+(`FormField`, `SearchField`, `PriceBlock`, `QuantityStepper`, `PaginationBar`) were not built because
+nothing consumes them yet; the planned list now attributes each to the issue that first needs it
+(`ISS-202`, `ISS-203`, `ISS-204`), per the promotion rule in spec §2.2.
+
 ## Completion checklist
 
-- [ ] All acceptance criteria pass with captured evidence
-- [ ] `npm run verify` green (or CI green with the run linked)
-- [ ] No tests, types, or lint weakened to pass
-- [ ] Doc-Touch Matrix rows updated in the same commit
+- [x] All acceptance criteria pass with captured evidence
+- [x] `npm run verify` green (or CI green with the run linked) — CI run 47686328620, all checks pass
+- [x] No tests, types, or lint weakened to pass
+- [x] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached

@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-H01, DS-H03, DS-M04, DS-M05
 - **GitHub**: #106
+- **Status**: Verification — implementation merged in PR #122; all CI gates green on `783366e` (run 47673317562, incl. integration and build). Needs a human to confirm evidence and close #106.
 
 ## Problem
 
