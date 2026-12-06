@@ -5,7 +5,8 @@ Scope: [#78](https://github.com/jtanori/com/issues/78),
 Branch: `arena/8f62b134-com`, rebased onto `main` at `79aa8eb` (E2E-streaming fix, ISS-159 drill
 tooling, and the merged Track B dashboard fixes from #102).
 
-**Status: Verified (unit + integration + live HTTP + full Playwright suite).** Every acceptance
+**Status: Verified — CI green on PR [#104](https://github.com/jtanori/com/pull/104) (Gates 1–7,
+6b, schema drift, migration rehearsal, secret scan, dependency audit all passed).** Every acceptance
 criterion is implemented and covered by unit tests, the SQL paths are covered by a new integration
 suite that passed against a real PostgreSQL 16.16 instance plus an S3-compatible store, the admin
 surface and fallback badges were exercised over real HTTP against the production build, and the
@@ -176,3 +177,22 @@ Handler registration lives in `modules/jobs/register-handlers.ts`, so `worker.ts
 optional feature module; it only reads the generic `TerminalJobError` marker from
 `modules/jobs/types.ts`. Runtime entrypoints (`/api/jobs/process`, the admin drain action) import
 `register-handlers` for its side effect.
+
+## CI confirmation
+
+Run [47605030803](https://github.com/jtanori/com/actions/runs/47605030803) on `7513d12`:
+
+```text
+Gate 1 - TypeScript Strict Mode: success
+Gate 2 - ESLint: success
+Gate 3 - Unit Tests & i18n Parity Guard: success
+Gate 4 - Live Integration Tests: success
+Gate 5 - Next.js Production Build: success
+Gate 6 - Playwright End-to-End Suite: success
+Gate 7 - Evidence hygiene: success
+Gate 6b - Themed E2E (THEME_PACKS=atelier-sample): success
+Schema drift / Migration rehearsal / Secret scan / Dependency audit: success
+```
+
+The earlier failure on this branch (`47604351398`) was the real, now-fixed budget-meter defect
+described above — not a flaky test.

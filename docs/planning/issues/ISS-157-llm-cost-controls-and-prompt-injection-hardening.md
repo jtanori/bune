@@ -1,7 +1,7 @@
 # ISS-157: LLM cost controls and prompt-injection hardening
 
 - **Issue**: ISS-157
-- **Status**: Verification — implemented on `arena/8f62b134-com` (rebased onto `main` at `79aa8eb`); unit + integration + live-HTTP + full Playwright evidence in `reports/ISS-157-VERIFICATION.md`. Final confirmation pending the PR's CI run
+- **Status**: Done — implemented on `arena/8f62b134-com` (rebased onto `main` at `79aa8eb`), CI green on PR [#104](https://github.com/jtanori/com/pull/104) run [47605030803](https://github.com/jtanori/com/actions/runs/47605030803) (Gates 1–7 + 6b). Evidence: `reports/ISS-157-VERIFICATION.md`
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES`
 - **Subsystem**: `src/modules/ai-deliverables/{llm-config,service,prompts}.ts`, `adapters/openai.ts`, `actions/deliverables.ts`, new admin cost view
