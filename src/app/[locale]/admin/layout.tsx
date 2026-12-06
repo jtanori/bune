@@ -102,6 +102,13 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
                   {tAdmin("jobs")}
                 </Link>
                 <Link
+                  href={`/${locale}/admin/llm-costs`}
+                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
+                  data-testid="nav-llm-costs"
+                >
+                  {tAdmin("llmCosts")}
+                </Link>
+                <Link
                   href={`/${locale}/admin/products`}
                   className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
                   data-testid="nav-products"
@@ -135,6 +142,7 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
                 {tAdmin("setup")}
                 {setupIncomplete && <span aria-hidden> •</span>}
               </Link>
+              <Link href={`/${locale}/admin/settings/configuration`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-configuration">{tAdmin("configuration")}</Link>
               <Link href={`/${locale}/admin/settings/legal`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-legal">{tAdmin("legalSettings")}</Link>
               <Link href={`/${locale}/admin/compliance`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-compliance">{tAdmin("compliance")}</Link>
             </>}

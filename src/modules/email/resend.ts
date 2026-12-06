@@ -4,7 +4,8 @@ export async function sendResendEmail(
   options: SendEmailOptions,
   apiKey: string
 ): Promise<EmailSendResult> {
-  const fromEmail = options.from || process.env.EMAIL_FROM || "Commerce Starter <orders@commerce.local>";
+  // Resolved by the caller from the admin setting (ADR-034), never read here.
+  const fromEmail = options.from || "Commerce Starter <orders@commerce.local>";
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

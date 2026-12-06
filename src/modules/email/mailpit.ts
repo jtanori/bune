@@ -2,7 +2,10 @@ import { EmailSendResult, SendEmailOptions } from "./types";
 
 export async function sendMailpitEmail(options: SendEmailOptions): Promise<EmailSendResult> {
   const mailpitUrl = process.env.MAILPIT_URL || "http://localhost:8026";
-  const fromEmail = options.from || process.env.EMAIL_FROM || "orders@commerce.local";
+  // The sender address is an admin setting (ADR-034); the service resolves it
+  // and passes it in. Reading EMAIL_FROM here would bypass the database
+  // override and make the admin field silently inert.
+  const fromEmail = options.from || "orders@commerce.local";
 
   const payload = {
     From: { Email: fromEmail, Name: "Commerce Starter" },

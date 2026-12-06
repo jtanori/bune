@@ -68,11 +68,16 @@ describe("Unit: setup wizard disclaimer acceptance (ISS-131 / SETUP-AC-03)", () 
 });
 
 describe("Unit: setup wizard audit actions are distinct (ISS-131)", () => {
-  it("uses three separate action names so a step cannot be inferred from another", () => {
+  it("uses a distinct action name per step so a step cannot be inferred from another", () => {
     const actions = Object.values(SETUP_AUDIT);
-    expect(new Set(actions).size).toBe(3);
+    // ISS-182 added the configuration-review step, so there are now four. The
+    // invariant being protected is one-to-one: one action per wizard step, and
+    // no action reused for two steps.
+    expect(new Set(actions).size).toBe(actions.length);
+    expect(new Set(actions).size).toBe(4);
     expect(actions).toContain("setup.disclaimer_accepted");
     expect(actions).toContain("setup.legal_editors_reviewed");
+    expect(actions).toContain("setup.configuration_reviewed");
     expect(actions).toContain("setup.went_live");
   });
 
