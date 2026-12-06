@@ -77,7 +77,7 @@ how the integration works.
 
 ---
 
-## 2. Config vars (15) — environment only, redeploy to change
+## 2. Config vars (16) — environment only, redeploy to change
 
 ### Edge-runtime and build-time constraints (cannot be DB reads)
 
@@ -88,6 +88,12 @@ how the integration works.
 | `CORS_ALLOWED_ORIGINS` | Read in `src/middleware.ts` to answer preflight before routing. |
 | `SPEC_PUBLIC_ENABLED` | Read in `src/middleware.ts`. |
 | `NEXT_PUBLIC_APP_URL` | `NEXT_PUBLIC_*` is inlined into the client bundle at build time. |
+
+### Order proofs (ISS-181)
+
+| Variable | Default | What it decides |
+| --- | --- | --- |
+| `ORDER_PROOF_TTL_SECONDS` | `15552000` (180 days) | How long a guest order link stays valid. Shortening it is the safer direction; links already sent stop working. A config var, not an admin setting, because `issueOrderProof`/`verifyOrderProof` are synchronous and run on every guest order page — see §6.12. |
 
 ### Infrastructure identity
 
@@ -102,7 +108,7 @@ how the integration works.
 
 ---
 
-## 3. Secrets (13) — environment only, never stored or displayed
+## 3. Secrets (14) — environment only, never stored or displayed
 
 | Variable | Protects |
 | --- | --- |
@@ -162,6 +168,7 @@ audit is complete.
 | Variable | Consumed by | Notes |
 | --- | --- | --- |
 | `DATABASE_URL_UNPOOLED`, `PROD_DATABASE_URL*` | migrations, backup, restore | Direct (non-pooled) endpoint. |
+| `DIRECT_DATABASE_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL` | `infrastructure/db/urls.ts` | Provider-injected aliases for the direct endpoint, resolved by keyed lookup so the migration helper works with whatever name the integration injects. Leave empty unless the provider supplies one; `POSTGRES_URL` is accepted but never pushed. |
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_API_KEY`, `NEON_PROJECT_ID` | deploy scripts | Deployment credentials, GitHub-only. |
 | `BACKUP_PASSPHRASE` | `scripts/deploy/backup.ts` | Encrypts backups. |
 | `RELEASE_GATE_ENABLED` | GitHub repository variable | Release kill switch. |
@@ -174,6 +181,22 @@ audit is complete.
 | `PLAYWRIGHT_TEST_BASE_URL`, `THEME_PACKS` | E2E tests | Test-only. |
 
 ---
+
+### 6.12 `ORDER_PROOF_*` arrived unclassified — **Classified here**
+
+The order-proof work (ISS-181) added two reads that no document mentioned. The
+audit gate reported both the moment this branch was rebased onto `main`:
+
+- `ORDER_PROOF_SECRET` — **secret**. It signs guest order links and must never
+  render; it now also appears in both templates, so the "declared somewhere"
+  check is satisfied rather than waived.
+- `ORDER_PROOF_TTL_SECONDS` — **config var**, deliberately *not* an admin
+  setting. `issueOrderProof`/`verifyOrderProof` are synchronous pure functions
+  called on every guest order page; making them async to read `app_settings`
+  would add a database round-trip to a hot path for a value that changes
+  approximately never. Promoting it is a real change with a real cost, so the
+  matrix records the reason instead of shipping a rendered field that would not
+  take effect — which is exactly the failure mode ADR-035 exists to prevent.
 
 ## 6. Findings — declared but never read, or read but never declared
 
@@ -307,3 +330,4 @@ Then read §6 and confirm every recorded finding is still accurate. A finding
 that has been fixed gets marked addressed with its commit — per the audit
 procedure, findings are never deleted, because the history is the evidence
 that the audit worked.
+| `ORDER_PROOF_SECRET` | Signs guest order links (ISS-181); falls back to `BETTER_AUTH_SECRET`. |

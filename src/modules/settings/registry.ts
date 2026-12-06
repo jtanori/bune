@@ -302,6 +302,20 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
 
 export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
   {
+    key: "orders.proofTtlSeconds",
+    envVar: "ORDER_PROOF_TTL_SECONDS",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Read synchronously by issueOrderProof/verifyOrderProof, which are pure " +
+      "functions used on every guest order page and must not gain a database " +
+      "round-trip. Promoting it to an admin setting means making that pair async " +
+      "and resolving the value at the call sites; until then it stays a config " +
+      "var rather than a rendered field that would not take effect.",
+  },
+  {
     key: "app.url",
     envVar: "APP_URL",
     home: "config-var",
@@ -512,6 +526,17 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
   {
     key: "email.resendApiKey",
     envVar: "RESEND_API_KEY",
+    home: "secret",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    sensitive: true,
+  },
+  {
+    // ISS-181: signs guest order-confirmation links. Unavoidably secret, and it
+    // falls back to BETTER_AUTH_SECRET when unset.
+    key: "orders.proofSecret",
+    envVar: "ORDER_PROOF_SECRET",
     home: "secret",
     tier: "operations",
     labelKey: null,

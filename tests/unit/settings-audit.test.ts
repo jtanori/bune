@@ -82,4 +82,46 @@ describe("settings audit gate (category 13)", () => {
     const check = scanSettingsAudit(REPO_ROOT).find((c) => c.check === "settings-classification");
     expect(check?.detail).toMatch(/\d+ secret \/ \d+ config var \/ \d+ admin setting/);
   });
+
+  it("treats a commented-out variable as documented, not as missing", () => {
+    // The production template deliberately comments out secrets it must never
+    // push; "commented out" is not "undocumented".
+    const root = makeTree({
+      ".env.example": `# EMAIL_FROM   provision manually in Vercel\n`,
+      "src/config/index.ts": `export const resolve = (env: any) => env.EMAIL_FROM;\n`,
+    });
+
+    const check = scanSettingsAudit(root).find((c) => c.check === "settings-documented");
+    expect(check?.detail).not.toContain("EMAIL_FROM");
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("does not mistake a prose comment for a declaration", () => {
+    // "# ISS-129 production setup template." and "# PROD_X because ..." are
+    // sentences; the gate must not invent variables from them.
+    const root = makeTree({
+      ".env.example": [
+        "# ISS-129 production setup template.",
+        "# PROD_DATABASE_URL_UNPOOLED because preflight reads it",
+        "EMAIL_FROM=orders@commerce.local",
+        "",
+      ].join("\n"),
+      "src/config/index.ts": `export const resolve = (env: any) => env.EMAIL_FROM;\n`,
+    });
+
+    const check = scanSettingsAudit(root).find((c) => c.check === "settings-no-dead-vars");
+    expect(check?.status).toBe("pass");
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("counts a keyed lookup such as envValue(env, \"NAME\") as a real read", () => {
+    const root = makeTree({
+      ".env.example": `DIRECT_DATABASE_URL=\n`,
+      "src/db/urls.ts": `const envValue = (e: any, k: string) => e[k];\nexport const url = envValue(process.env, "DIRECT_DATABASE_URL");\n`,
+    });
+
+    const check = scanSettingsAudit(root).find((c) => c.check === "settings-no-dead-vars");
+    expect(check?.status).toBe("pass");
+    fs.rmSync(root, { recursive: true, force: true });
+  });
 });

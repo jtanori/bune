@@ -31,6 +31,14 @@ const CATALOGS = ["messages/en.json", "messages/es-MX.json"];
 
 /** `process.env.X` / `env.X` / `env["X"]` reads, minus process metadata. */
 const READ_PATTERN = /(?:process\.env|env)\s*(?:\.([A-Z][A-Z0-9_]*)|\[\s*"([A-Z][A-Z0-9_]*)"\s*\])/g;
+/**
+ * Keyed lookups: `envValue(env, "NAME")`, `readEnv("NAME")`, `getenv("NAME")`.
+ * The codebase resolves a handful of variables this way (notably the database
+ * URL aliases in `infrastructure/db/urls.ts`), so a parser that only knows
+ * `env.NAME` would report genuinely-used variables as dead.
+ */
+const KEYED_READ_PATTERN = /(?:envValue|readEnv|getEnv|getEnvVar)\([^)]*?"([A-Z][A-Z0-9_]*)"\s*\)/g;
+
 /** Read from the ambient environment, not from an injected `EnvMap` argument. */
 const AMBIENT_READ_PATTERN = /process\.env\.([A-Z][A-Z0-9_]*)/g;
 
@@ -59,8 +67,25 @@ function declaredInTemplates(root: string): Set<string> {
     const full = path.join(root, template);
     if (!fs.existsSync(full)) continue;
     for (const line of fs.readFileSync(full, "utf8").split("\n")) {
-      const match = line.match(/^([A-Z][A-Z0-9_]*)=/);
-      if (match?.[1]) declared.add(match[1]);
+      // `NAME=` — a value this deployment sets (an empty value still counts).
+      const assigned = line.match(/^([A-Z][A-Z0-9_]*)=/);
+      if (assigned?.[1]) {
+        declared.add(assigned[1]);
+        continue;
+      }
+      // `# NAME` — documented as provisioned outside the template. The
+      // production template deliberately comments out secrets it must never
+      // push (push-env's contract: empty values, exactly the manifest's keys),
+      // but "commented out" is not "undocumented": the operator is told what it
+      // is and why it is manual, which is what this check is for.
+      // Accepted forms: `# NAME`, `# NAME=`, `# NAME:`, `# NAME  description`,
+      // and the alignment used for the manual table (`# NAME   provision …`).
+      // A prose sentence ("# ISS-129 production setup template.",
+      // "# PROD_DATABASE_URL_UNPOOLED because …") is a compound word or a
+      // clause, so it fails the uppercase-only name test.
+      const guidance = line.match(/^#\s+([A-Z][A-Z0-9_]{2,})(?:=|:|\s+\S|,|$)/);
+      const looksLikeName = /^[A-Z][A-Z0-9_]{2,}$/.test(guidance?.[1] ?? "");
+      if (guidance?.[1] && looksLikeName) declared.add(guidance[1]);
     }
   }
   return declared;
@@ -94,6 +119,15 @@ function envVarsInSource(root: string): Map<string, string[]> {
     const re = new RegExp(READ_PATTERN.source, "g");
     while ((match = re.exec(source)) !== null) {
       const name = match[1] ?? match[2];
+      if (!name || IGNORED.has(name)) continue;
+      const hits = found.get(name) ?? [];
+      hits.push(relative);
+      found.set(name, hits);
+    }
+
+    const keyed = new RegExp(KEYED_READ_PATTERN.source, "g");
+    while ((match = keyed.exec(source)) !== null) {
+      const name = match[1];
       if (!name || IGNORED.has(name)) continue;
       const hits = found.get(name) ?? [];
       hits.push(relative);
