@@ -145,6 +145,17 @@ have broken.
 production and **fails closed** there rather than defaulting to a constant: a
 forgeable proof is the same as no proof.
 
+Because it fails closed, it is an *environment contract*, and Gate 6 is where
+that contract gets paid: the E2E suite starts the production build, so the
+checkout action needs the secret the first time it issues a guest proof. When
+CI did not provide it, the action threw, the confirmation page rendered its
+error boundary, and Playwright reported
+`page.waitForURL: Timeout 20000ms exceeded` — a message about navigation that
+said nothing about a missing secret, which cost four CI runs to attribute.
+`ci.yml` now declares a CI-fixture value, both `.env` examples document it, and
+`tests/unit/order-proof-env-guard.test.ts` asserts all three, so the next
+missing provision fails in Gate 3 in milliseconds instead.
+
 ### The rule lives in one module, called by two transports
 
 `src/modules/orders/authorization.ts` — `canAccessOrder(order, caller, guestProof)`.
