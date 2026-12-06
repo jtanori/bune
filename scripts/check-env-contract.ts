@@ -317,6 +317,59 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
     checks.push(check("llm-config", "warn", "pass", "LLM provider is fully configured"));
   }
 
+  // --- ISS-157 LLM cost controls -----------------------------------------
+  // The module being enabled without a daily budget removes the only cap on
+  // spend that this template ships, so the release audit must say so.
+  const moduleEnabled = value(env, "MODULE_GENERATED_DELIVERABLES").toLowerCase() === "true";
+  if (moduleEnabled) {
+    if (!present(env, "LLM_DAILY_TOKEN_BUDGET")) {
+      checks.push(
+        check(
+          "llm-budget",
+          "warn",
+          "warn",
+          "MODULE_GENERATED_DELIVERABLES=true but LLM_DAILY_TOKEN_BUDGET is unset; generations are uncapped per day"
+        )
+      );
+    } else {
+      const parsed = Number.parseInt(value(env, "LLM_DAILY_TOKEN_BUDGET"), 10);
+      checks.push(
+        Number.isFinite(parsed) && parsed > 0
+          ? check("llm-budget", "warn", "pass", "LLM daily token budget is set")
+          : check(
+              "llm-budget",
+              "warn",
+              "warn",
+              "LLM_DAILY_TOKEN_BUDGET must be a positive integer"
+            )
+      );
+    }
+
+    const orderCap = value(env, "LLM_MAX_TOKENS_PER_ORDER");
+    if (present(env, "LLM_MAX_TOKENS_PER_ORDER")) {
+      const parsed = Number.parseInt(orderCap, 10);
+      checks.push(
+        Number.isFinite(parsed) && parsed > 0
+          ? check("llm-order-cap", "warn", "pass", "LLM per-order token cap is set")
+          : check(
+              "llm-order-cap",
+              "warn",
+              "warn",
+              "LLM_MAX_TOKENS_PER_ORDER must be a positive integer"
+            )
+      );
+    } else {
+      checks.push(
+        check(
+          "llm-order-cap",
+          "warn",
+          "warn",
+          "LLM_MAX_TOKENS_PER_ORDER is unset; the 8000-token default applies"
+        )
+      );
+    }
+  }
+
   if (!present(env, "SENTRY_DSN") && !present(env, "ANALYTICS_ID")) {
     checks.push(
       check(

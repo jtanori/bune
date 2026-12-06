@@ -7,6 +7,21 @@
    `bookings.reminder_24h_sent_at` / `reminder_1h_sent_at`.
 3. Drains registered worker queues (`deliverables`).
 
+## Handler registration
+
+`src/modules/jobs/worker.ts` is deliberately feature-agnostic (ADR-025): it holds the queue
+mechanics and imports no optional module. Feature handlers register in
+`src/modules/jobs/register-handlers.ts`, which the runtime entrypoints (`/api/jobs/process` and the
+admin drain action) import for that side effect. Add a new queue by registering its handler there.
+
+## Terminal failures
+
+A handler marks an error as non-retryable by throwing `TerminalJobError`
+(`src/modules/jobs/types.ts`) or any error carrying `terminal = true`. `failJob` then moves the job
+straight to `failed` with the message in `last_error` instead of scheduling another attempt. The
+`deliverables` handler uses this for the ISS-157 `skipped_budget` refusal, so a restricted
+generation is never retried into a spend it was denied.
+
 ## Security
 
 The endpoint requires `Authorization: Bearer $CRON_SECRET` when `CRON_SECRET` is set, and

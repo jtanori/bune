@@ -90,28 +90,32 @@ describe("AI Deliverables Integration & Async Workflow", () => {
     expect(acquiredJob?.queue).toBe("deliverables");
 
     // C. Process job via AI deliverables service
-    const { deliverableId, storagePath } = await aiDeliverablesService.processGenerationJob(acquiredJob!.payload);
-    expect(deliverableId).toBeDefined();
+    const { deliverableId, storagePath, skipped } = await aiDeliverablesService.processGenerationJob(
+      acquiredJob!.payload,
+      { jobId: acquiredJob!.id }
+    );
+    expect(skipped).toBe(false);
+    expect(deliverableId).toBeTruthy();
     expect(storagePath).toContain(testOrderNumber);
 
     // D. Mark job as complete
     await jobService.completeJob(acquiredJob!.id);
 
     // E. Verify file preservation in MinIO object storage
-    const objectInfo = await storageService.getObjectInfo(storagePath);
+    const objectInfo = await storageService.getObjectInfo(storagePath!);
     expect(objectInfo).not.toBeNull();
     expect(objectInfo?.contentType).toBe("application/pdf");
     expect(objectInfo?.contentLength).toBeGreaterThan(0);
 
     // F. Verify signed download URL generation
-    const downloadUrl = await storageService.getSignedDownloadUrl(storagePath, 300);
-    expect(downloadUrl).toContain(storagePath);
+    const downloadUrl = await storageService.getSignedDownloadUrl(storagePath!, 300);
+    expect(downloadUrl).toContain(storagePath!);
 
     // G. Verify persistence in deliverables database table
     const [savedDeliverable] = await db
       .select()
       .from(deliverables)
-      .where(eq(deliverables.id, deliverableId))
+      .where(eq(deliverables.id, deliverableId!))
       .limit(1);
 
     expect(savedDeliverable).toBeDefined();

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Hard cap for customer-supplied prompt notes (ISS-157). */
+export const CUSTOMER_NOTES_MAX_LENGTH = 500;
+
 /**
  * Zod schema for structured deliverable input parameters.
  */
@@ -9,7 +12,7 @@ export const DeliverableInputSchema = z.object({
   productTitle: z.string().min(1, "Product title is required"),
   productSku: z.string().min(1, "Product SKU is required"),
   targetLanguage: z.enum(["en", "es-MX"]).default("en"),
-  customPromptNotes: z.string().max(1000).optional(),
+  customPromptNotes: z.string().max(CUSTOMER_NOTES_MAX_LENGTH).optional(),
 });
 
 export type DeliverableInput = z.infer<typeof DeliverableInputSchema>;
@@ -54,7 +57,7 @@ export const AiDeliverableJobPayloadSchema = z.object({
   productTitle: z.string(),
   productSku: z.string(),
   targetLanguage: z.enum(["en", "es-MX"]).default("en"),
-  customPromptNotes: z.string().optional(),
+  customPromptNotes: z.string().max(CUSTOMER_NOTES_MAX_LENGTH).optional(),
   userId: z.string().uuid().optional(),
 });
 
@@ -76,4 +79,10 @@ export interface AiGenerationResponse {
     totalTokens: number;
   };
   durationMs: number;
+  /**
+   * ISS-157: set when the deterministic adapter produced this response because
+   * the provider was unavailable. The deliverable row records it in
+   * `metadata.generator` and the customer UI labels the file.
+   */
+  fallbackReason?: string;
 }

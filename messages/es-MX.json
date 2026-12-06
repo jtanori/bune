@@ -340,7 +340,35 @@
     "voiceOnlyLink": "Solo voz",
     "legalSettings": "Configuración legal",
     "compliance": "Preparación legal",
-    "setup": "Configuración"
+    "setup": "Configuración",
+    "llmCosts": "Costos de LLM",
+    "llmCostsSubtitle": "Gasto de tokens, presupuesto diario, umbral de alerta y principales consumidores de entregables de IA (ISS-157).",
+    "llmToday": "Hoy (UTC)",
+    "llmLast7Days": "Últimos 7 días",
+    "llmLast30Days": "Últimos 30 días",
+    "llmTokens": "tokens",
+    "llmGenerations": "generaciones",
+    "llmDailyBudget": "Presupuesto diario de tokens",
+    "llmBudgetUncapped": "Sin límite (LLM_DAILY_TOKEN_BUDGET no definido)",
+    "llmBudgetUncappedHint": "No hay tope diario configurado; las generaciones se limitan solo por el tope por pedido y el límite de frecuencia.",
+    "llmAlertHint": "Se registra una alerta por día UTC cuando el uso alcanza {pct}% del presupuesto diario.",
+    "llmAlertActive": "Se alcanzó el umbral del presupuesto diario: revisa el gasto antes de habilitar más generaciones.",
+    "llmMaxPerOrder": "Máx. / pedido",
+    "llmMaxCompletion": "Máx. de salida",
+    "llmAlertPct": "Umbral de alerta",
+    "llmFallbackLabel": "Respaldo",
+    "llmFallbackHint": "etiquetado",
+    "llmTopSpenders": "Principales consumidores (30 días)",
+    "llmNoSpendYet": "Aún no hay gasto de LLM registrado",
+    "llmAccount": "Cuenta",
+    "llmCost": "Costo",
+    "llmGuest": "Pedido de invitado",
+    "llmSkippedBudget": "Omitido (presupuesto)",
+    "llmFallbackBadge": "Generado desde plantilla (proveedor de IA no disponible)",
+    "generatorColumn": "Generador",
+    "tokensColumn": "Tokens",
+    "costColumn": "Costo",
+    "skippedBudget": "Omitido (presupuesto)"
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",
@@ -379,7 +407,8 @@
     "mfaEnabled": "Activado",
     "mfaDisabled": "Desactivado",
     "enableMfa": "Activar Doble Factor",
-    "disableMfa": "Desactivar Doble Factor"
+    "disableMfa": "Desactivar Doble Factor",
+    "fallbackBadge": "Generado desde plantilla (proveedor de IA no disponible)"
   },
   "pdp": {
     "description": "Descripción y Detalles",
@@ -409,7 +438,8 @@
     "orderNumber": "Número de Pedido",
     "status": "Estado",
     "items": "Artículos del Pedido",
-    "download": "Entregables Digitales"
+    "download": "Entregables Digitales",
+    "fallbackBadge": "Generado desde plantilla (proveedor de IA no disponible)"
   },
   "errors": {
     "notFoundTitle": "Página no encontrada",

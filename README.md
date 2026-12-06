@@ -406,6 +406,7 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/guides/STARTER-UPGRADES.md` | Downstream upgrade workflow: upstream remote, tagged merges, migration caveat, rollback |
 | `docs/guides/HEADLESS-API.md` | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode |
 | `docs/guides/DATABASE-MIGRATIONS.md` | Pooled/direct URLs, expand/contract, phase annotations, maintenance mode |
+| `docs/guides/LLM-PROVIDERS.md` | OpenAI-compatible provider presets, fallback chain, ISS-157 cost caps and prompt-injection guards |
 | `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md` | Agent Prompt #1: Extract style & generate compatible screens inside an existing project |
 | `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter |
 | `docs/prompts/THEME_EXTRACTION_PROMPT.md` | Agent Prompt: Extract a token + slot `ThemePack` from any codebase |

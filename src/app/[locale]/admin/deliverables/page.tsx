@@ -7,6 +7,10 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { retryJobAction } from "@/app/actions/portal";
 import { PresignedLinkButton } from "./presigned-link-button";
+import {
+  isFallbackDeliverable,
+  isSkippedDeliverable,
+} from "@/modules/ai-deliverables/cost-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -70,15 +74,41 @@ export default async function AdminDeliverablesPage({ params }: AdminDeliverable
               <tr>
                 <th className="px-5 py-2">{t("deliverableTitle")}</th>
                 <th className="px-5 py-2">{t("orderNumber")}</th>
+                <th className="px-5 py-2">{t("generatorColumn")}</th>
+                <th className="px-5 py-2">{t("tokensColumn")}</th>
+                <th className="px-5 py-2">{t("costColumn")}</th>
                 <th className="px-5 py-2">{t("fileSize")}</th>
                 <th className="px-5 py-2">{t("placedOn")}</th>
                 <th className="px-5 py-2 text-right">{t("actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.map(({ deliverable, orderNumber }) => (
+              {rows.map(({ deliverable, orderNumber }) => {
+                const metadata = (deliverable.metadata ?? {}) as Record<string, unknown>;
+                const tokens = Math.round(
+                  Number((metadata.tokens as { totalTokens?: number } | undefined)?.totalTokens ?? 0)
+                );
+                const costUsd = Number(metadata.costUsd ?? 0);
+                const skipped = isSkippedDeliverable(metadata);
+                const fallback = isFallbackDeliverable(metadata);
+                return (
                 <tr key={deliverable.id}>
-                  <td className="px-5 py-2 font-medium text-slate-900">{deliverable.title}</td>
+                  <td className="px-5 py-2 font-medium text-slate-900">
+                    {deliverable.title}
+                    {skipped && (
+                      <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                        {t("skippedBudget")}
+                      </span>
+                    )}
+                    {fallback && (
+                      <span
+                        className="ml-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700"
+                        title={String(metadata.fallbackReason ?? "")}
+                      >
+                        {t("llmFallbackLabel")}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-5 py-2 font-mono text-xs">
                     {orderNumber ? (
                       <a
@@ -91,6 +121,18 @@ export default async function AdminDeliverablesPage({ params }: AdminDeliverable
                       "—"
                     )}
                   </td>
+                  <td className="px-5 py-2 font-mono text-xs text-slate-700">
+                    {String(metadata.generator ?? "—")}
+                    <span className="ml-1 text-[10px] text-slate-400">
+                      {String(metadata.model ?? "")}
+                    </span>
+                  </td>
+                  <td className="px-5 py-2 font-mono text-xs text-slate-700">
+                    {tokens.toLocaleString("en-US")}
+                  </td>
+                  <td className="px-5 py-2 font-mono text-xs text-slate-700">
+                    ${costUsd.toFixed(costUsd < 1 ? 4 : 2)}
+                  </td>
                   <td className="px-5 py-2 text-xs text-slate-600">
                     {Math.max(1, Math.round(deliverable.fileSize / 1024))} KB ·{" "}
                     {deliverable.contentType}
@@ -99,15 +141,20 @@ export default async function AdminDeliverablesPage({ params }: AdminDeliverable
                     {deliverable.createdAt.toLocaleDateString(locale)}
                   </td>
                   <td className="px-5 py-2 text-right">
-                    <PresignedLinkButton
-                      deliverableId={deliverable.id}
-                      label={t("getDownloadLink")}
-                      openLabel={t("openDownload")}
-                      loadingLabel={t("preparingLink")}
-                    />
+                    {skipped ? (
+                      <span className="text-xs text-slate-400">—</span>
+                    ) : (
+                      <PresignedLinkButton
+                        deliverableId={deliverable.id}
+                        label={t("getDownloadLink")}
+                        openLabel={t("openDownload")}
+                        loadingLabel={t("preparingLink")}
+                      />
+                    )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
