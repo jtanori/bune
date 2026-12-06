@@ -240,6 +240,10 @@ describe("Booking ownership (ISS-181 U-C03)", () => {
       .values({
         bookingNumber: `BK-STAFF-${unique}`,
         collaboratorId,
+        // Notifies a real address, so the lifecycle email path does not have to
+        // resolve a recipient through a missing order.
+        userId: customerId,
+        customerEmail: guestEmail,
         status: "confirmed",
         scheduledStartAt: start,
         scheduledEndAt: new Date(start.getTime() + 30 * 60 * 1000),
@@ -251,10 +255,14 @@ describe("Booking ownership (ISS-181 U-C03)", () => {
       bookingNumber: `BK-STAFF-${unique}`,
       newStartAt: new Date(start.getTime() + 60 * 60 * 1000),
       newEndAt: new Date(start.getTime() + 90 * 60 * 1000),
+      // A different person entirely: the exemption under test is the *role*,
+      // not ownership.
       userId: "00000000-0000-0000-0000-0000000000fa",
       role: "admin",
     });
-    expect(rescheduled).toBeDefined();
+    expect(rescheduled?.scheduledStartAt.getTime()).toBe(
+      new Date(start.getTime() + 60 * 60 * 1000).getTime(),
+    );
   });
 
   it("uses the same message for missing and not-yours, so numbers cannot be probed", async () => {
