@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import { ThemeProvider } from "@/themes/theme-provider";
 import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
+import { resolveThemeSettings, THEME_COOKIE_NAMES } from "@/lib/theme-cookie";
 import { StoreSlot } from "@/themes/slot-registry";
 import { getLegalBundle, getLegalIdentity } from "@/config/legal";
 import { storeConfig } from "@/config/store.config";
@@ -19,7 +21,6 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { CookieBanner } from "@/components/consent/cookie-banner";
 import { CookiePreferencesModal } from "@/components/consent/preferences-modal";
 import { getCurrentUser } from "@/modules/auth/service";
-import "../globals.css";
 
 export const metadata: Metadata = {
   title: "Commerce Starter",
@@ -42,6 +43,22 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
 
   activateThemePacks();
   const activeTheme = getActiveThemePreset();
+  const cookieStore = await cookies();
+  const themeSettings = resolveThemeSettings(
+    {
+      theme: cookieStore.get(THEME_COOKIE_NAMES.theme)?.value,
+      mode: cookieStore.get(THEME_COOKIE_NAMES.mode)?.value,
+      density: cookieStore.get(THEME_COOKIE_NAMES.density)?.value,
+    },
+    activeTheme?.id ?? "minimal-mono",
+  );
+  const invalidThemeSettings = Object.entries(themeSettings.invalid)
+    .filter(([, invalid]) => invalid)
+    .map(([setting]) => setting);
+  if (invalidThemeSettings.length > 0) {
+    console.warn(`[theme] Invalid ${invalidThemeSettings.join(", ")} cookie/config value; using safe defaults.`);
+  }
+
   const messages = await getMessages();
   const user = await getCurrentUser();
   const legalIdentity = await getLegalIdentity(locale);
@@ -53,44 +70,56 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
   const FooterFallback = (_props: FooterSlotProps) => <Footer legalIdentity={legalIdentity} />;
 
   return (
-    <html lang={locale} className="h-full bg-white text-zinc-900 antialiased">
-      <body className="flex min-h-full flex-col font-sans">
+    <html
+      lang={locale}
+      data-theme={themeSettings.themeId}
+      data-mode={themeSettings.mode}
+      data-density={themeSettings.density}
+      className="h-full antialiased"
+    >
+      <body className="flex min-h-full flex-col bg-surface-page text-fg-default font-sans">
         <NextIntlClientProvider messages={messages}>
-          <ThemeProvider defaultThemeId={activeTheme?.id ?? "minimal-mono"} preset={activeTheme}>
-          <CookieConsentProvider>
-            <CartProvider>
-              <StoreSlot
-                name="Header"
-                fallback={HeaderFallback}
-                slotProps={{
-                  brandName: storeConfig.brand.name,
-                  cartCount: 0,
-                  currentLocale: locale,
-                }}
-              />
-              <main className="flex-1">{children}</main>
-              <StoreSlot
-                name="Footer"
-                fallback={FooterFallback}
-                slotProps={{
-                  brandName: storeConfig.brand.name,
-                  currentYear: new Date().getFullYear(),
-                  policyLinks: storeConfig.navigation.footerLegalLinks,
-                  legalIdentity,
-                }}
-              />
-              {statutory.visible && <StatutoryIdentity
-                identity={statutory.unavailable ? statutory.identity : legalIdentity}
-                label={statutory.unavailable ? tLegal("identityUnavailableTitle") : tLegal("statutoryIdentity")}
-                pending={tLegal("identityPending")}
-                unavailableNotice={statutory.unavailable ? tLegal("identityUnavailable") : undefined}
-              />}
-              <CartDrawer />
-              <CookieBanner />
-              <CookiePreferencesModal />
-            </CartProvider>
-          </CookieConsentProvider>
-        </ThemeProvider>
+          <ThemeProvider
+            defaultThemeId={themeSettings.themeId}
+            defaultMode={themeSettings.mode}
+            defaultDensity={themeSettings.density}
+          >
+            <CookieConsentProvider>
+              <CartProvider>
+                <StoreSlot
+                  name="Header"
+                  fallback={HeaderFallback}
+                  slotProps={{
+                    brandName: storeConfig.brand.name,
+                    cartCount: 0,
+                    currentLocale: locale,
+                  }}
+                />
+                <main className="flex-1">{children}</main>
+                <StoreSlot
+                  name="Footer"
+                  fallback={FooterFallback}
+                  slotProps={{
+                    brandName: storeConfig.brand.name,
+                    currentYear: new Date().getFullYear(),
+                    policyLinks: storeConfig.navigation.footerLegalLinks,
+                    legalIdentity,
+                  }}
+                />
+                {statutory.visible && (
+                  <StatutoryIdentity
+                    identity={statutory.unavailable ? statutory.identity : legalIdentity}
+                    label={statutory.unavailable ? tLegal("identityUnavailableTitle") : tLegal("statutoryIdentity")}
+                    pending={tLegal("identityPending")}
+                    unavailableNotice={statutory.unavailable ? tLegal("identityUnavailable") : undefined}
+                  />
+                )}
+                <CartDrawer />
+                <CookieBanner />
+                <CookiePreferencesModal />
+              </CartProvider>
+            </CookieConsentProvider>
+          </ThemeProvider>
         </NextIntlClientProvider>
       </body>
     </html>

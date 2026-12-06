@@ -8,95 +8,81 @@
 
 ## 1. Architectural Overview
 
-Commerce Starter separates **visual styling and layout geometry** from **business operations** (cart, checkout, slot locking, Jitsi rooms, RBAC) using a 3-layer theming architecture:
+Visual token values and replaceable UI regions are separate parts of the theming system. Token presets
+change presentation through generated CSS; slot and screen packs replace implementations while keeping
+routes, data ownership, and business behavior intact.
 
 ~~~
-┌────────────────────────────────────────────────────────────────┐
-│ Layer 3: Slot-Level Component Overrides (src/themes/slot-*)    │
-│          Swap entire UI sections (Hero, Cards, Header, Footer) │
-├────────────────────────────────────────────────────────────────┤
-│ Layer 2: Theme Presets & Layout Config (src/themes/presets.ts) │
-│          Curated palettes, typography pairings, shape & layout │
-├────────────────────────────────────────────────────────────────┤
-│ Layer 1: Semantic CSS Custom Properties (:root & .dark tokens) │
-│          Zero-rebuild runtime CSS variables for surfaces & fg  │
-└────────────────────────────────────────────────────────────────┘
+Layer 3: Commerce screen packs       Full-screen surface overrides
+Layer 2: Storefront slot packs       Typed region overrides
+Layer 1: Theme presets               Complete tokens -> generated themes.css
+Runtime: server-rendered cookies     data-theme / data-mode / data-density
 ~~~
 
-Downstream projects can customize the storefront at two levels:
-1. **Pure Token & Config Theming (Zero component changes):** Switch between built-in presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) or define custom color/font/radius tokens in `src/themes/presets.ts`.
-2. **Slot-Level Component Overrides:** Register custom React components for specific storefront slots (`HeroSection`, `ProductCard`, `Header`, etc.) via `registerSlotOverride()`.
+`ThemeProvider` is a small client context for the theme switcher. It does not generate CSS or inject a
+`<style>` element. The root layout imports the checked-in `src/themes/generated/themes.css`; the locale
+layout resolves the allowlisted theme, mode, and density cookies before rendering the first HTML.
+There is no `.dark` class contract, inline theme style, or theme bootstrap script.
 
----
+A preset is visual configuration only. It may not hide/reorder page regions or change routes, policy,
+consent, checkout, inventory, booking, authorization, or legal behavior. Use the typed slot and screen
+registries for region/surface replacements.
 
 ## 2. Semantic Design Token Contract
 
-Every `ThemePreset` defines token values for both `light` and `dark` modes, plus shared `typography`, `shape`, and `layout` settings.
+`docs/specs/DESIGN-SYSTEM_SPEC.md` §3.3 is the single, exhaustive token inventory. Do not define a
+second vocabulary in this document. A current `ThemePreset` has this shape:
 
-### 2.1 Surface Tokens (`--surface-*`)
+~~~ts
+interface ThemePreset {
+  id: ThemeId;
+  name: string;
+  description: string;
+  tokens: {
+    semantic: { colors: { light: ThemeColorTokens; dark: ThemeColorTokens } };
+    primitive?: ThemePrimitiveTokens;
+    component?: ThemeComponentTokens; // aliases to required semantic colors only
+  };
+  typography: ThemeTypographyTokens; // family, size/leading, weight, tracking, prose width
+  spacing: ThemeSpacingTokens;       // primitive and semantic scales
+  shape: ThemeShapeTokens;            // radii, widths, ring
+  elevation: ThemeElevationTokens;
+  motion: ThemeMotionTokens;
+  layoutTokens: ThemeLayoutTokens;    // containers, gutter, header height, z-index
+  density: {
+    comfortable: ThemeComponentGeometryTokens;
+    compact: ThemeComponentGeometryTokens;
+  };
+}
+~~~
 
-| CSS Variable | TypeScript Property | Purpose |
-| :--- | :--- | :--- |
-| `--surface-page` | `surfacePage` | Primary background of the document body and pages |
-| `--surface-card` | `surfaceCard` | Background of product cards, account panels, and table containers |
-| `--surface-elevated` | `surfaceElevated` | Slide-over drawers, popovers, modals, and hover states |
-| `--surface-muted` | `surfaceMuted` | Secondary sections, filter bars, and subtle callout blocks |
+Every semantic color is emitted as a raw CSS custom property plus a space-separated `-rgb` companion,
+so utilities such as `bg-surface-card/80` compile with alpha. Typography, spacing, shape, elevation,
+motion, layout, and geometry values are shared across color modes; the semantic colors are emitted for
+both light and dark, while `system` resolves through `prefers-color-scheme`. `data-density="compact"`
+selects the compact geometry values; `comfortable` is the default.
 
-### 2.2 Foreground Tokens (`--fg-*`)
+The legacy root `ThemePreset.layout` field and its page-composition values were removed by ISS-200.
+The §3.3 container/gutter/header-height/z-index family lives in the separate `ThemePreset.layoutTokens`
+object. Presets cannot control page composition; use a `CommerceScreensPack` or typed slot override.
 
-| CSS Variable | TypeScript Property | Purpose |
-| :--- | :--- | :--- |
-| `--fg-default` | `fgDefault` | Primary headings and body text (WCAG AA/AAA contrast against `--surface-page`) |
-| `--fg-muted` | `fgMuted` | Secondary descriptions, subtitles, and metadata |
-| `--fg-subtle` | `fgSubtle` | Placeholders, breadcrumbs, and disabled labels |
-| `--fg-inverse` | `fgInverse` | Text rendered on inverse/contrasting surfaces |
+The generator validates every preset and writes the deterministic, static artifact
+`src/themes/generated/themes.css`:
 
-### 2.3 Brand & Accent Tokens (`--brand-*`)
+~~~bash
+npm run theme:css     # regenerate after changing a preset
+npm run theme:check   # deterministic freshness and generated-size budget check
+~~~
 
-| CSS Variable | TypeScript Property | Purpose |
-| :--- | :--- | :--- |
-| `--brand-primary` | `brandPrimary` | Primary CTA buttons, selected variant/slot pills, active indicators |
-| `--brand-primary-hover` | `brandPrimaryHover` | Hover/active state for primary interactive elements |
-| `--brand-primary-fg` | `brandPrimaryFg` | Foreground label color inside `--brand-primary` elements |
-| `--brand-accent` | `brandAccent` | Secondary highlights, promotional badges, and focus rings |
-
-### 2.4 Border & Divider Tokens (`--border-*`)
-
-| CSS Variable | TypeScript Property | Purpose |
-| :--- | :--- | :--- |
-| `--border-subtle` | `borderSubtle` | Hairline row dividers and subtle section separators |
-| `--border-default` | `borderDefault` | Standard card, input, and button borders |
-| `--border-strong` | `borderStrong` | Emphasized or hovered input/card borders |
-
-### 2.5 Status & Feedback Tokens (`--status-*`)
-
-| CSS Variable | TypeScript Property | Purpose |
-| :--- | :--- | :--- |
-| `--status-success` | `statusSuccess` | Live availability indicators, paid badges, confirmation banners |
-| `--status-warning` | `statusWarning` | Low-stock warnings, grace-period notices, pending states |
-| `--status-error` | `statusError` | Validation errors, out-of-stock states, cancellation actions |
-| `--status-info` | `statusInfo` | Informational callouts and neutral system badges |
-
-### 2.6 Typography & Shape Tokens (`--font-*`, `--radius-*`)
-
-| CSS Variable | TypeScript Property | Purpose |
-| :--- | :--- | :--- |
-| `--font-sans` | `fontSans` | Default UI and body font stack |
-| `--font-display` | `fontDisplay` | Hero titles and major section headings |
-| `--font-mono` | `fontMono` | SKUs, order numbers, booking references, prices |
-| `--heading-tracking` | `headingTracking` | Letter-spacing for display headings |
-| `--heading-weight` | `headingWeight` | Font-weight for display headings |
-| `--radius-sm` | `radiusSm` | Badges, small pills, checkboxes |
-| `--radius-md` | `radiusMd` | Inputs, standard buttons, slot pills |
-| `--radius-lg` | `radiusLg` | Cards, dropdowns, accordions |
-| `--radius-xl` | `radiusXl` | Hero containers, modals, media galleries |
-| `--radius-full` | `radiusFull` | Circular avatars and pill tags |
+`BUNDLED_THEME_PRESETS` and the closed cookie allowlist must contain the same IDs. Unknown cookie values
+fall back to the configured bundled default and are reported by the server; request data is never
+interpolated into CSS.
 
 ---
 
 ## 3. Built-in Theme Presets
 
-Commerce Starter ships with three production-ready presets in `src/themes/presets.ts`:
+Commerce Starter ships with three core presets in `src/themes/presets.ts` and a fourth generated token preset (`atelier-sample`) bundled with the sample pack. All four IDs are present in the generator/cookie allowlists.
 
 ### 3.1 `minimal-mono` (Minimal Monochrome — Default)
 - **Aesthetic:** Architectural monochrome inspired by modern design studios.
@@ -118,71 +104,58 @@ Commerce Starter ships with three production-ready presets in `src/themes/preset
 
 ---
 
-## 4. Creating & Registering a Custom Theme
+## 4. Adding a Bundled Theme Preset
 
-To add a new theme preset:
+A theme becomes selectable only when its preset CSS is generated and its ID is in the closed build-time
+allowlist. Adding a preset therefore requires all of the following in one change:
 
-1. Open `src/themes/types.ts` and add your theme key to `ThemeId`:
-~~~ts
-export type ThemeId = "minimal-mono" | "warm-editorial" | "cyber-modern" | "nordic-forest";
-~~~
+1. Define a complete `ThemePreset` in `src/themes/presets.ts` or a bundled pack. Include every required
+   color in both modes and every shared §3.3 token family. Do not copy the old flat `light` / `dark`
+   shape or the removed layout flags.
+2. Register its ID and display name in `BUNDLED_THEME_OPTIONS` (`src/themes/types.ts`) and add its
+   preset to `BUNDLED_THEME_PRESETS` (`src/themes/preset-catalog.ts`). The generator fails when these
+   lists drift.
+3. Run `npm run theme:css`, then `npm run theme:check`; both preset validation and the gzip budget
+   must pass.
+4. Add/activate a static pack only through the server pack registry. `theme:import` validates a pack;
+   it does not dynamically emit CSS or widen the cookie allowlist.
 
-2. Define your preset object in `src/themes/presets.ts` implementing `ThemePreset` and add it to `THEME_PRESETS`:
-~~~ts
-export const nordicForestTheme: ThemePreset = {
-  id: "nordic-forest",
-  name: "Nordic Forest",
-  description: "Deep pine greens and birch neutrals.",
-  light: {
-    surfacePage: "#f6f7f5",
-    surfaceCard: "#ffffff",
-    // ...all required ThemeColorTokens
-  },
-  dark: {
-    surfacePage: "#0c1410",
-    surfaceCard: "#132019",
-    // ...all required ThemeColorTokens
-  },
-  typography: { ... },
-  shape: { ... },
-  layout: { ... },
-};
-~~~
-
-3. Set `activeTheme: "nordic-forest"` in `src/config/store.config.ts` or pass `defaultThemeId="nordic-forest"` to `<ThemeProvider>`.
-
----
+Do not set `activeThemeConfig.activeTheme` to an ID that has not been generated and allowlisted.
 
 ## 5. Using Semantic Tokens in Components
 
-Components consume tokens through the Tailwind utilities generated from
-`tailwind.config.ts`. Do not use inline `style={{}}` for themeable values, and do not
-use palette classes (`bg-zinc-900`), hex values, or `dark:` variants.
+Components consume tokens through the Tailwind utilities generated from `tailwind.config.ts`. The
+mapping is Tailwind 3 compatible and uses CSS custom properties; color utilities resolve through RGB
+channels to retain opacity support. Do not use palette classes, raw hex values, `dark:` variants, or
+inline `style={{}}` for themeable values.
 
 ~~~tsx
-<section className="rounded-card border border-border-subtle bg-surface-card p-card text-fg-default">
-  <h2 className="font-display tracking-tight text-fg-default">Themed Heading</h2>
-  <button className="rounded-control bg-brand-primary px-control py-2 text-brand-primary-fg hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+<section className="mx-auto max-w-page rounded-card border border-border-subtle bg-surface-card p-card text-fg-default">
+  <h2 className="font-display text-2xl font-semibold tracking-tight text-fg-default">A themed heading</h2>
+  <button className="h-control-md rounded-control bg-brand-primary px-control text-brand-primary-fg transition duration-fast ease-standard hover:bg-brand-primary-hover focus-visible:ring-2 focus-visible:ring-focus">
     Primary Action
   </button>
 </section>
 ~~~
 
-For the full token inventory, Tailwind mapping, component conventions, and surface/region contracts,
-and the governance gates, see `docs/specs/DESIGN-SYSTEM_SPEC.md`. Where the two documents
-disagree, the design-system spec wins.
+Use type, space, elevation, motion, layout, and component-geometry utilities from §3.4 as appropriate
+(for example `text-3xs`, `p-card-padding`, `shadow-xs`, `max-w-dialog-md`, and `h-control-sm`). Density
+is selected by the server-rendered `data-density` attribute, not by markup branches.
+
+For the full inventory, mapping, accessibility rules, component conventions, and surface contracts, see
+`docs/specs/DESIGN-SYSTEM_SPEC.md`. Where documents disagree, that design-system spec wins.
 
 ## Runtime activation (ISS-104)
 
-Bundled packs are activated server-side by `src/themes/activate.ts`, imported from
-`src/app/[locale]/layout.tsx`. Selection:
+`src/app/layout.tsx` imports `globals.css` and the generated theme CSS once. The locale layout resolves
+`commerce_theme`, `commerce_theme_mode`, and `commerce_theme_density` from cookies against closed
+allowlists and renders `data-theme`, `data-mode`, and `data-density` on `<html>`. Invalid values fall
+back safely and produce a server warning. The client `ThemeProvider` updates the same attributes and
+persists only validated values. No token values are fetched or injected at runtime.
 
-- `store.config.ts` -> `activeThemeConfig.themePacks` (default `[]`)
-- Env override `THEME_PACKS=atelier-sample[,editorial-reference]` (used by tests and CI)
-
-Activation registers the pack preset (CSS variables via `ThemeProvider`), slot overrides, and screen packs.
-Everything is cleared before registering, and registration happens once per server process. Pack slot keys must be
-valid `StorefrontSlotName` values (`HeroSection`, `ProductCard`, ...); the pack validator rejects anything else.
+`activateThemePacks()` registers only statically bundled packs from `activeThemeConfig.themePacks` or
+`THEME_PACKS`; the selected token preset must already have generated CSS and an allowlisted ID. Screen
+packs do not implicitly add a token preset.
 
 Current wiring: `HeroSection`, `FeaturedGrid`, `FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, and
 `NewsletterSection` on the landing page; `ProductCard` in the catalog grid; plus `Header` and `Footer` in the locale

@@ -2,28 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Legacy aliases — superseded by src/themes/generated/themes.css (ADR-034 / ISS-200).
-   Kept only during migration; do not add new variables here. */
+/*
+ * Temporary migration aliases for downstream code that still uses the retired
+ * token vocabulary. New source must use the semantic token names in
+ * DESIGN-SYSTEM_SPEC.md §3.3. Remove this block when the migration is complete.
+ */
 :root {
-  --bg-primary: #f8fafc;
-  --bg-surface: #ffffff;
-  --text-primary: #0f172a; /* Slate 900: 15.3:1 contrast ratio */
-  --text-muted: #475569;   /* Slate 600: 5.6:1 contrast ratio (AA requires 4.5:1) */
-  --border-color: #cbd5e1; /* Slate 300 */
-  --focus-ring: #0284c7;   /* Sky 600 */
+  --background: var(--surface-page);
+  --foreground: var(--fg-default);
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--brand-primary-fg);
+  --muted: var(--surface-muted);
+  --muted-foreground: var(--fg-muted);
+  --border: var(--border-default);
+  --bg-primary: var(--surface-page);
+  --bg-surface: var(--surface-card);
+  --text-primary: var(--fg-default);
+  --text-muted: var(--fg-muted);
+  --border-color: var(--border-default);
 }
 
 body {
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--surface-page);
+  color: var(--fg-default);
+  font-family: var(--font-sans);
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Accessible focus visible utility */
+/* Accessible focus visible utility; color is supplied by the active theme. */
 *:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--ring-width) solid var(--focus-ring);
+  outline-offset: var(--ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--duration-instant) !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: var(--duration-instant) !important;
+  }
 }

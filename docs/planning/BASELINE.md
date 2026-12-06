@@ -4,6 +4,27 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## ISS-200 pre-change baseline (`4f1e543`)
+
+- Active branch: `arena/a8fbf90f-com`; clean at the start of the issue, based on
+  `4f1e543`. Node 22.22.3 / npm 10.9.8. `npm ci` succeeds (473 packages; npm
+  reports 15 existing audit findings: 12 moderate, 1 high, 2 critical).
+- `bash scripts/setup.sh` exits 1 immediately (`docker not found`), before
+  touching `.env.local`; local infrastructure and the env file are absent.
+  `npm run doctor` exits 1 with seven expected Docker/database/Mailpit/MinIO/env
+  connectivity failures. No production or remote database is configured.
+- `npm run verify` before dependency installation exits at Gate 1 (`tsc: not
+  found`). After `npm ci`, Gates 1–3 pass: typecheck, lint, **493 unit tests / 62
+  files**. Gate 4 is blocked by PostgreSQL refusing connections on localhost:5433
+  (`ECONNREFUSED`): **50 failed, 17 passed, 112 skipped / 40 failed and 2 passed
+  integration files**. The verifier stops at Gate 4; build and browser gates were
+  not reached. This is the pre-existing local infrastructure limitation, not a
+  result attributed to ISS-200.
+- The baseline run overwrote the tracked `reports/FINAL_RELEASE_REPORT.md` with
+  its partial report; that generated change is restored to the committed version
+  before implementation. CI with real services remains required for full-gate
+  evidence.
+
 ## PR #72 merge / deferred-guard planning baseline (`2896416`)
 
 - Documentation-only follow-up authorized by the owner after the posted technical

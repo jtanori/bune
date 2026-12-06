@@ -39,7 +39,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
             name="productTitle"
             type="text"
             required
-            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
           />
         </div>
 
@@ -53,7 +53,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
             type="text"
             required
             pattern="[a-z0-9-]+"
-            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
           />
         </div>
 
@@ -65,7 +65,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
             id="productDescription"
             name="productDescription"
             rows={3}
-            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
           />
         </div>
 
@@ -79,7 +79,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
               name="productVariantName"
               type="text"
               defaultValue="Default"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
           <div>
@@ -91,7 +91,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
               name="productSku"
               type="text"
               required
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
         </div>
@@ -108,7 +108,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
               min="1"
               required
               defaultValue="2999"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
           <div>
@@ -118,7 +118,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
             <select
               id="productCurrency"
               name="productCurrency"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             >
               <option value="USD">USD</option>
               <option value="MXN">MXN</option>
@@ -134,14 +134,14 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
               type="number"
               min="0"
               defaultValue="10"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
         </div>
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+          className="w-full rounded-xl bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {t("createProductButton")}
         </button>

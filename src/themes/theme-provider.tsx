@@ -1,66 +1,83 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
-import type { ThemeId, ThemePreset } from "./types";
-import { THEME_PRESETS, getThemePreset, generateThemeCssVariables } from "./presets";
+import React, { createContext, useCallback, useContext, useState } from "react";
+import {
+  isBundledThemeId,
+  isThemeDensity,
+  isThemeMode,
+  persistThemeSetting,
+} from "@/lib/theme-cookie";
+import {
+  BUNDLED_THEME_OPTIONS,
+  DEFAULT_THEME_ID,
+  type ThemeDensity,
+  type ThemeId,
+  type ThemeMode,
+  type ThemeOption,
+} from "./types";
 
-interface ThemeContextValue {
+export interface ThemeContextValue {
   themeId: ThemeId;
-  theme: ThemePreset;
+  mode: ThemeMode;
+  density: ThemeDensity;
   setThemeId: (id: ThemeId) => void;
-  availableThemes: ThemePreset[];
+  setMode: (mode: ThemeMode) => void;
+  setDensity: (density: ThemeDensity) => void;
+  availableThemes: readonly ThemeOption[];
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-const THEME_STORAGE_KEY = "commerce_active_theme";
-
 export function ThemeProvider({
-  defaultThemeId = "minimal-mono",
-  preset,
+  defaultThemeId = DEFAULT_THEME_ID,
+  defaultMode = "system",
+  defaultDensity = "comfortable",
+  availableThemes = BUNDLED_THEME_OPTIONS,
   children,
 }: {
   defaultThemeId?: ThemeId;
-  preset?: ThemePreset;
+  defaultMode?: ThemeMode;
+  defaultDensity?: ThemeDensity;
+  availableThemes?: readonly ThemeOption[];
   children: React.ReactNode;
 }) {
   const [themeId, setThemeIdState] = useState<ThemeId>(defaultThemeId);
+  const [mode, setModeState] = useState<ThemeMode>(defaultMode);
+  const [density, setDensityState] = useState<ThemeDensity>(defaultDensity);
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved && saved in THEME_PRESETS) {
-        setThemeIdState(saved as ThemeId);
-      }
-    } catch {
-      // Ignore storage access errors
-    }
+  const setThemeId = useCallback((id: ThemeId) => {
+    if (!isBundledThemeId(id) || !availableThemes.some((theme) => theme.id === id)) return;
+    document.documentElement.setAttribute("data-theme", id);
+    persistThemeSetting("theme", id);
+    setThemeIdState(id);
+  }, [availableThemes]);
+
+  const setMode = useCallback((nextMode: ThemeMode) => {
+    if (!isThemeMode(nextMode)) return;
+    document.documentElement.setAttribute("data-mode", nextMode);
+    persistThemeSetting("mode", nextMode);
+    setModeState(nextMode);
   }, []);
 
-  const setThemeId = (id: ThemeId) => {
-    setThemeIdState(id);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, id);
-    } catch {
-      // Ignore storage access errors
-    }
-  };
-
-  const theme = preset && preset.id === themeId ? preset : getThemePreset(themeId);
-  const cssVariables = generateThemeCssVariables(theme);
+  const setDensity = useCallback((nextDensity: ThemeDensity) => {
+    if (!isThemeDensity(nextDensity)) return;
+    document.documentElement.setAttribute("data-density", nextDensity);
+    persistThemeSetting("density", nextDensity);
+    setDensityState(nextDensity);
+  }, []);
 
   return (
     <ThemeContext.Provider
       value={{
         themeId,
-        theme,
+        mode,
+        density,
         setThemeId,
-        availableThemes: preset && !(preset.id in THEME_PRESETS)
-          ? [...Object.values(THEME_PRESETS), preset]
-          : Object.values(THEME_PRESETS),
+        setMode,
+        setDensity,
+        availableThemes,
       }}
     >
-      <style id="commerce-theme-vars" dangerouslySetInnerHTML={{ __html: cssVariables }} />
       {children}
     </ThemeContext.Provider>
   );
@@ -68,14 +85,15 @@ export function ThemeProvider({
 
 export function useStoreTheme(): ThemeContextValue {
   const context = useContext(ThemeContext);
-  if (!context) {
-    const fallback = getThemePreset("minimal-mono");
-    return {
-      themeId: "minimal-mono",
-      theme: fallback,
-      setThemeId: () => undefined,
-      availableThemes: Object.values(THEME_PRESETS),
-    };
-  }
-  return context;
+  if (context) return context;
+
+  return {
+    themeId: DEFAULT_THEME_ID,
+    mode: "system",
+    density: "comfortable",
+    setThemeId: () => undefined,
+    setMode: () => undefined,
+    setDensity: () => undefined,
+    availableThemes: BUNDLED_THEME_OPTIONS,
+  };
 }

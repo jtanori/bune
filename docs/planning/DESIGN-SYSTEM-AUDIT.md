@@ -345,7 +345,7 @@ The order is chosen so each sprint leaves the repository in a coherent state and
 1. `StorefrontTemplate`, `CheckoutTemplate`, `AuthTemplate`, `LegalTemplate`, `ErrorTemplate`.
 2. Default screen implementations for all 10 contracts, extracted from the page-local fallbacks.
 3. Register `PromoBar`, `CartDrawer`, `CheckoutSummary`, `PdpBuyBox`, `AdminSidebar`, `AdminPageHeader` as real slots (or remove from the contract).
-4. Expand tokens: type scale, spacing, elevation, motion, containers, component geometry.
+4. Apply the ISS-200 type, spacing, elevation, motion, layout, and component-geometry tokens in consuming surfaces; ISS-205 owns adoption and density migration, not a second token foundation.
 5. Replace the page-local `ProductDetailClient` with PDP organisms.
 
 **Exit:** a theme pack can replace any screen or declared region without touching a page; every surface has empty/loading/error/unauthorized states.
@@ -365,12 +365,12 @@ The order is chosen so each sprint leaves the repository in a coherent state and
 
 | ID | Title | Scope | Acceptance (summary) |
 |---|---|---|---|
-| `ISS-200` | Token contract unification + CSS generation | `tailwind.config.ts`, `globals.css`, `presets.ts`, `theme-provider.tsx`, `scripts/generate-theme-css.ts`, tests | one vocabulary; `-rgb` companions; generated CSS; no invalid utilities; token completeness + contrast tests |
+| `ISS-200` | Full §3.3 token foundation + generated CSS | token types/values/validation, generator, Tailwind mappings, server activation, tests | all color and non-color token families; both color modes and densities; CSS freshness/size, contrast, removal of legacy `layout` field |
 | `ISS-201` | Primitive component library (atoms) | `src/components/ui/*`, `cn`/CVA deps, manifest | Button/Input/Textarea/Select/Field/Label/Card/Badge/Alert/Spinner/Skeleton/EmptyState/ErrorState; variants, states, a11y tests |
 | `ISS-202` | Migrate auth, owner setup, and admin forms to atoms | login/register/setup/admin product forms | zero palette classes; labels/errors/focus correct; unit + e2e |
 | `ISS-203` | Admin surface contracts | `AdminTemplate`, `AdminShell`, `AdminPageHeader`, `DataTable`, `FilterBar`, `EmptyState`; 28 pages | one shell; all 28 pages use it; density switch; contract tests |
 | `ISS-204` | Storefront templates, default screens, and slot gaps | screens/slots, templates, PDP organisms | 10 default screens; every declared slot has a usage; PromoBar/CartDrawer resolved |
-| `ISS-205` | Token expansion II: type, space, elevation, motion, layout, component, density | presets/types/CSS/config | every family in §3.3 exists; migration of shadows/radii/containers/arbitrary text |
+| `ISS-205` | Token adoption + density migration: type, space, elevation, motion, layout, component | component consumers / surface CSS | use ISS-200 §3.3 tokens to migrate arbitrary values and apply compact geometry; no duplicate token foundation |
 | `ISS-206` | Theming prompts and docs rewrite | `docs/prompts/*`, `THEMING_SPEC.md`, `README.md`, ADR-030 matrix | prompts match the standard; docs match the code; component catalog |
 | `ISS-207` | Design-system governance gates | `scripts/audit/design-system.ts`, tests, CI | palette lint, raw-element lint, manifest coverage, surface contract tests in `npm run verify` |
 | `ISS-208` | Config boundary split | `store.config.ts`, policy read model | brand/policy/features/navigation separated; free-shipping single source (with F-C03) |
@@ -475,3 +475,40 @@ grep -rn "headerStyle\|heroVariant\|cardStyle\|showPromoBar\|showTrustStrip\|sho
 - The count of “palette-class occurrences” is a lexical count of Tailwind color utilities in TSX; it excludes runtime CSS, inline styles, and SVG fills defined in assets.
 - Contrast was **not** measured in this audit; it is a required automated test in `ISS-200`/`ISS-207`, not a claim made here.
 - Any claim that depends on a rendered pixel (e.g., “the button is invisible”) is stated as “the class generates no/invalid CSS”, which is verifiable statically.
+
+---
+
+## 12. Implementation addendum — 2026-12-06
+
+This addendum records the current ISS-200 work without rewriting the original audit snapshot above.
+
+- ISS-200 now owns the complete §3.3 foundation: typed/validated color, typography, spacing, shape,
+  elevation, motion, layout, geometry, and density values; generated Tailwind-compatible CSS; and
+  `data-theme` / `data-mode` / `data-density` server activation. The obsolete page-composition
+  `ThemePreset.layout` field and values are removed; the §3.3 layout token family is exposed separately
+  as `ThemePreset.layoutTokens`. Presets are visual-only; screen/slot packs own composition overrides.
+- ISS-205 is narrowed to token adoption/migration and compact-density use. It must not redefine types,
+  preset foundations, CSS generation, or Tailwind mappings.
+- Post-merge verification on `cd267d9` (including `origin/main` at `b6cd9cb`): `npm run typecheck`,
+  `npm run lint`, `npm run test:unit` (72 files / 868 tests), `npm run theme:check` (75,439 bytes;
+  8,106 bytes gzip), and `npm run build` (22/22 static pages) pass. The settings audit and evidence
+  hygiene checks also pass with their existing warnings.
+- Using `docs/guides/SANDBOX-TOOLCHAINS.md`, this sandbox now has Chromium 158.0.8127.0 from
+  `@sparticuz/chromium@158.0.0` and an isolated PostgreSQL 19.0 instance from
+  `@embedded-postgres/linux-x64@19.0.0-beta.20` on port 5433. Migrations plus the three documented
+  seed steps pass. These files/data live under `/tmp`; no production or remote database was used.
+- With a temporary sandbox Playwright config, `npx playwright test --config=playwright.local.config.ts
+  tests/e2e/theme-token-contract.spec.ts --retries=0` passes (2/2). The fixture now measures the
+  emitted `--control-height-md` variable directly; unit coverage separately compiles the Tailwind
+  `h-control-md` mapping. The first full E2E run lacked Mailpit and had a contact-notification
+  failure. After adding the local service stubs documented in `docs/guides/SANDBOX-TOOLCHAINS.md`,
+  full local production-build E2E passes 47 tests with 1 skipped (the theme-override test, which
+  passes separately with `THEME_PACKS=atelier-sample`). The contact notification flow now passes.
+- The documented Mailpit HTTP and s3rver stubs unblock the exercised local email/storage paths;
+  they are limited test substitutes, not full Mailpit/MinIO or production-service validation.
+  With them, `npm run test:integration` reaches 44/45 files and 206/207 tests. The remaining failure
+  is the legal-documents parent-delete SQLSTATE assertion. This sandbox uses PostgreSQL 19.0 beta,
+  not CI PostgreSQL 16. `npm run verify` has not been completed.
+- This is implementation evidence, not a completion declaration for ISS-200. The token-contract
+  browser smoke now passes, but full integration/runtime verification remains outstanding; do not
+  mark the issue Done until the required full gates are green with captured evidence.

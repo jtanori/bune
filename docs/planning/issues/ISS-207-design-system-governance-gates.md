@@ -6,7 +6,7 @@
 
 ## Problem
 
-Nothing prevents the audit findings from returning: there are no token-completeness, contrast, palette-class, manifest, slot-usage, or generated-CSS tests. `ThemeLayoutConfig` and `allowRuntimeThemePreview` are dead, and theming e2e covers only fallback/override.
+Nothing prevents the audit findings from returning: token-completeness/contrast checks now cover the full §3.3 foundation, but palette-class, manifest, slot-usage, comprehensive static gates, and generated-CSS verification in `verify` still need governance. The legacy page-composition `ThemePreset.layout` contract and `allowRuntimeThemePreview` were removed under ISS-200; the governance gate must prevent them from returning. The theme runtime e2e matrix is also still pending.
 
 ## References
 

@@ -29,7 +29,7 @@ export default async function LoginPage({ params }: LoginPageProps) {
               type="email"
               required
               autoComplete="email"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
 
@@ -43,7 +43,7 @@ export default async function LoginPage({ params }: LoginPageProps) {
               type="password"
               required
               autoComplete="current-password"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
 
@@ -58,13 +58,13 @@ export default async function LoginPage({ params }: LoginPageProps) {
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            className="w-full rounded-xl bg-brand-primary px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             {t("signInButton")}
           </button>
@@ -72,7 +72,7 @@ export default async function LoginPage({ params }: LoginPageProps) {
 
         <p className="mt-6 text-center text-sm text-neutral-600">
           {t("noAccount")}{" "}
-          <Link href={`/${locale}/register`} className="font-semibold text-primary-600 hover:text-primary-700">
+          <Link href={`/${locale}/register`} className="font-semibold text-brand-primary hover:text-brand-primary-hover">
             {t("createAccountLink")}
           </Link>
         </p>
