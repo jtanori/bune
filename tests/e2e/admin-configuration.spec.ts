@@ -62,25 +62,50 @@ test.describe("Admin configuration E2E (ISS-182)", () => {
     await page.goto("/en/admin/llm-costs", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-testid="admin-llm-costs"]')).toBeVisible();
     await expect(page.getByText("31,337")).toBeVisible();
+
+    // Restore the seeded default so later specs and suites see a clean store.
+    await page.goto("/en/admin/settings/configuration", { waitUntil: "domcontentloaded" });
+    await page
+      .locator('[data-testid="setting-row-llm.dailyTokenBudget"] input[name="llm.dailyTokenBudget"]')
+      .fill("50000");
+    await page.click('[data-testid="settings-save"]');
+    await expect(page.locator('[data-testid="settings-saved"]')).toBeVisible({ timeout: 15000 });
   });
 
-  test("turning the module on changes the headline status without a redeploy", async ({ page }) => {
+  test("the module switch follows the stored value, not the environment", async ({ page }) => {
+    // What the runtime reports before any stored value exists: the module is
+    // off, either because nothing enabled it or because it was enabled without
+    // a provider key. CI deliberately ships no LLM key, so the second reason is
+    // expected there — the assertion is about *provenance*, not about whether
+    // this particular deployment can reach a provider.
     await page.goto("/en/admin/llm-costs", { waitUntil: "domcontentloaded" });
-    const before = await page.locator('[data-testid="llm-module-status"]').getAttribute("data-enabled");
+    const status = page.locator('[data-testid="llm-module-status"]');
+    await expect(status).toHaveAttribute("data-enabled", "false");
+    await expect(status).toHaveAttribute("data-reason", /disabled|missing_provider_key/);
 
+    // Store an explicit "on" from the admin screen.
     await page.goto("/en/admin/settings/configuration", { waitUntil: "domcontentloaded" });
-    const toggle = page.locator(
-      '[data-testid="setting-toggle-module.generatedDeliverables"]',
-    );
-    await toggle.selectOption(before === "true" ? "false" : "true");
+    await page
+      .locator('[data-testid="setting-toggle-module.generatedDeliverables"]')
+      .selectOption("true");
+    await page.click('[data-testid="settings-save"]');
+    await expect(page.locator('[data-testid="settings-saved"]')).toBeVisible({ timeout: 15000 });
+
+    // The environment still says nothing (or says false); the stored value wins.
+    await page.goto("/en/admin/llm-costs", { waitUntil: "domcontentloaded" });
+    await expect(status).toHaveAttribute("data-reason", /enabled|missing_provider_key/);
+    await expect(status).not.toHaveAttribute("data-reason", "disabled");
+
+    // Put it back so the suite leaves the store as it found it.
+    await page.goto("/en/admin/settings/configuration", { waitUntil: "domcontentloaded" });
+    await page
+      .locator('[data-testid="setting-toggle-module.generatedDeliverables"]')
+      .selectOption("false");
     await page.click('[data-testid="settings-save"]');
     await expect(page.locator('[data-testid="settings-saved"]')).toBeVisible({ timeout: 15000 });
 
     await page.goto("/en/admin/llm-costs", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('[data-testid="llm-module-status"]')).toHaveAttribute(
-      "data-enabled",
-      before === "true" ? "false" : "true",
-    );
+    await expect(status).toHaveAttribute("data-reason", "disabled");
   });
 
   test("rejects an out-of-range value and does not persist it", async ({ page }) => {

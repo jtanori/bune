@@ -55,6 +55,7 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
           }`}
           data-testid="llm-module-status"
           data-enabled={policy.enabled}
+          data-reason={policy.reason}
         >
           {policy.enabled
             ? t("llmModuleOn")
