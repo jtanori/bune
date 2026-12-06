@@ -138,10 +138,10 @@ describe("Unit: per-model cost attribution", () => {
   it("computes USD from prompt and completion tokens", () => {
     // 1M input @ $0.15 + 1M output @ $0.60
     expect(
-      computeCostUsd("gpt-4o-mini", { promptTokens: 1_000_000, completionTokens: 1_000_000 })
+      computeCostUsd("gpt-4o-mini", { promptTokens: 1_000_000, completionTokens: 1_000_000 }),
     ).toBe(0.75);
     expect(computeCostUsd("gpt-4o-mini", { promptTokens: 1000, completionTokens: 500 })).toBe(
-      0.00045
+      0.00045,
     );
   });
 
@@ -150,7 +150,7 @@ describe("Unit: per-model cost attribution", () => {
       computeCostUsd("rule-based-deterministic-v1", {
         promptTokens: 120,
         completionTokens: 380,
-      })
+      }),
     ).toBe(0);
     const unknown = computeCostUsd("brand-new-model", {
       promptTokens: 1_000_000,
@@ -271,7 +271,7 @@ describe("Unit: deterministic fallback labelling", () => {
 
   it("redacts secrets from provider errors before they are stored or logged", () => {
     const sanitized = sanitizeProviderError(
-      "LLM endpoint returned HTTP 401: Authorization: Bearer sk-live-abc123 api_key=supersecret"
+      "LLM endpoint returned HTTP 401: Authorization: Bearer sk-live-abc123 api_key=supersecret",
     );
     expect(sanitized).not.toContain("sk-live-abc123");
     expect(sanitized).not.toContain("supersecret");

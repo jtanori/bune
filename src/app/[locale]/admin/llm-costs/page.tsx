@@ -58,10 +58,12 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
         ).map((entry) => (
           <div key={entry.key} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
             <p className="text-[10px] font-bold uppercase text-zinc-500">{entry.label}</p>
-            <p className="mt-1 text-2xl font-extrabold text-zinc-900">{formatUsd(entry.window.costUsd)}</p>
+            <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+              {formatUsd(entry.window.costUsd)}
+            </p>
             <p className="mt-1 text-xs text-zinc-600">
-              {formatTokens(entry.window.tokens)} {t("llmTokens")} ·{" "}
-              {entry.window.generations} {t("llmGenerations")}
+              {formatTokens(entry.window.tokens)} {t("llmTokens")} · {entry.window.generations}{" "}
+              {t("llmGenerations")}
             </p>
           </div>
         ))}
@@ -75,9 +77,7 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
         </div>
         <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-zinc-100">
           <div
-            className={`h-full rounded-full ${
-              spend.alertDue ? "bg-red-500" : "bg-emerald-500"
-            }`}
+            className={`h-full rounded-full ${spend.alertDue ? "bg-red-500" : "bg-emerald-500"}`}
             style={{ width: `${spend.dailyUsagePercent ?? 0}%` }}
             data-testid="llm-budget-bar"
           />

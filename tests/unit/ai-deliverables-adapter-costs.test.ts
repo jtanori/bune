@@ -51,7 +51,7 @@ describe("Unit: LLM adapter cost controls (ISS-157)", () => {
       jsonResponse({
         choices: [{ message: { content: JSON.stringify(VALID_CONTENT) } }],
         usage: { prompt_tokens: 100, completion_tokens: 200, total_tokens: 300 },
-      })
+      }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -74,9 +74,7 @@ describe("Unit: LLM adapter cost controls (ISS-157)", () => {
   it("returns deterministic output flagged with a redacted fallback reason on provider failure", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        jsonResponse({ error: "Bearer sk-secret-token rejected" }, 500)
-      )
+      vi.fn().mockResolvedValue(jsonResponse({ error: "Bearer sk-secret-token rejected" }, 500)),
     );
     vi.spyOn(console, "warn").mockImplementation(() => {});
 

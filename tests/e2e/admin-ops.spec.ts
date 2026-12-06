@@ -6,6 +6,8 @@ const OPS_ROUTES = [
   "/en/admin/jobs",
   "/en/admin/deliverables",
   "/en/admin/newsletter",
+  // ISS-157 spending view; capability-gated on jobs:manage like the queue.
+  "/en/admin/llm-costs",
 ] as const;
 
 /**
@@ -46,6 +48,13 @@ test.describe("Admin ops screens E2E (ISS-117 P2/P3)", () => {
     await page.goto("/en/admin/deliverables", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-testid="admin-deliverables"]')).toBeVisible();
 
+    // LLM spend (ISS-157): windows, budget bar and caps must render.
+    await page.goto("/en/admin/llm-costs", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-testid="admin-llm-costs"]')).toBeVisible();
+    await expect(page.locator('[data-testid="llm-spend-windows"]')).toBeVisible();
+    await expect(page.locator('[data-testid="llm-budget-bar"]')).toBeVisible();
+    await expect(page.getByRole("heading", { name: "LLM Costs" })).toBeVisible();
+
     // Newsletter (DASH-P3-AC-03)
     await page.goto("/en/admin/newsletter", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-testid="admin-newsletter"]')).toBeVisible();
@@ -53,6 +62,11 @@ test.describe("Admin ops screens E2E (ISS-117 P2/P3)", () => {
       .locator('[data-testid="newsletter-export-link"]')
       .getAttribute("href");
     expect(exportHref).toContain("/en/admin/newsletter/export");
+  });
+
+  test("the LLM costs page redirects anonymous visitors to login", async ({ page }) => {
+    await page.goto("/en/admin/llm-costs", { waitUntil: "domcontentloaded" });
+    await page.waitForURL(/\/en\/login/, { timeout: 10000 });
   });
 
   test("collaborators are denied every ops screen", async ({ page }) => {

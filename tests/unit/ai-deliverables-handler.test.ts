@@ -4,9 +4,7 @@ import { isTerminalJobError } from "../../src/modules/jobs/types";
 
 const JOB = { id: "job-1", attempts: 1, maxAttempts: 3 };
 
-function mockService(
-  processGenerationJob: (...args: unknown[]) => Promise<unknown>
-) {
+function mockService(processGenerationJob: (...args: unknown[]) => Promise<unknown>) {
   return vi.doMock("../../src/modules/ai-deliverables/service", () => ({
     aiDeliverablesService: { processGenerationJob },
   }));
@@ -27,9 +25,8 @@ describe("Unit: deliverables worker handler (ISS-157)", () => {
     });
     mockService(processGenerationJob);
 
-    const { aiDeliverableHandler: handler } = await import(
-      "../../src/modules/ai-deliverables/handler"
-    );
+    const { aiDeliverableHandler: handler } =
+      await import("../../src/modules/ai-deliverables/handler");
     const result = await handler({ orderId: "o-1" }, JOB);
 
     expect(processGenerationJob).toHaveBeenCalledWith({ orderId: "o-1" }, { jobId: "job-1" });
@@ -43,12 +40,15 @@ describe("Unit: deliverables worker handler (ISS-157)", () => {
   it("turns a skipped_budget refusal into a terminal error the worker will not retry", async () => {
     vi.resetModules();
     mockService(
-      vi.fn().mockRejectedValue(new Error("skipped_budget: daily_budget (used 1 + requested 2 > limit 2)"))
+      vi
+        .fn()
+        .mockRejectedValue(
+          new Error("skipped_budget: daily_budget (used 1 + requested 2 > limit 2)"),
+        ),
     );
 
-    const { aiDeliverableHandler: handler, BudgetSkipError: SkipError } = await import(
-      "../../src/modules/ai-deliverables/handler"
-    );
+    const { aiDeliverableHandler: handler, BudgetSkipError: SkipError } =
+      await import("../../src/modules/ai-deliverables/handler");
 
     const error = await handler({ orderId: "o-1" }, JOB).catch((err: unknown) => err);
     expect(error).toBeInstanceOf(SkipError);
@@ -61,9 +61,8 @@ describe("Unit: deliverables worker handler (ISS-157)", () => {
     vi.resetModules();
     mockService(vi.fn().mockRejectedValue(new Error("S3 upload timed out")));
 
-    const { aiDeliverableHandler: handler, BudgetSkipError: SkipError } = await import(
-      "../../src/modules/ai-deliverables/handler"
-    );
+    const { aiDeliverableHandler: handler, BudgetSkipError: SkipError } =
+      await import("../../src/modules/ai-deliverables/handler");
 
     const error = await handler({ orderId: "o-1" }, JOB).catch((err: unknown) => err);
     expect(error).not.toBeInstanceOf(SkipError);

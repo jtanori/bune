@@ -1,7 +1,7 @@
 # ISS-157: LLM cost controls and prompt-injection hardening
 
 - **Issue**: ISS-157
-- **Status**: In progress — implemented on `arena/8f62b134-com`, verification pending (no PostgreSQL/MinIO in this sandbox); acceptance checklist below is annotated, not claimed
+- **Status**: Verification — implemented on `arena/8f62b134-com` (rebased onto `main` at `59b9420`); unit + integration + live-HTTP evidence in `reports/ISS-157-VERIFICATION.md`. Playwright Gate 6 still to run in CI (browser download blocked locally)
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES`
 - **Subsystem**: `src/modules/ai-deliverables/{llm-config,service,prompts}.ts`, `adapters/openai.ts`, `actions/deliverables.ts`, new admin cost view
@@ -55,7 +55,9 @@ Two further gaps:
 - [x] Customer notes are delimited, length-capped (500 chars, both Zod schemas), and injection attempts are dropped + audited (`prompt_injection_suspected`). Evidence: `cost-controls.ts#assessCustomerNotes`, `prompts.ts`, `ai-deliverables-cost-controls.test.ts`.
 - [x] Deterministic fallback is labelled in metadata (`metadata.generator="deterministic-fallback"`, `fallback`, `fallbackReason`) and in the UI (order page + account page badges, admin deliverables badge). Evidence: `describeGenerator`, `adapters/openai.ts`, order/account pages.
 - [x] Unit tests for budget math, injection wrapping, and fallback labelling: 30 new tests across `ai-deliverables-cost-controls` (23), `ai-deliverables-adapter-costs` (3), `ai-deliverables-handler` (4), plus 1 release-audit check.
-- [ ] Integration verification on a real PostgreSQL + MinIO stack (`npm run test:integration`) and an end-to-end admin render of `/admin/llm-costs`. Not run here: no Docker/PostgreSQL in the sandbox.
+- [x] Integration verification against PostgreSQL 16.16 + an S3-compatible store: `tests/integration/ai-deliverables-cost-controls.test.ts` (6 tests, new) and the whole Gate 4 suite (41 files / 171 tests) passed.
+- [x] `/[locale]/admin/llm-costs` rendered over real HTTP against the production build for admin (EN + es-MX), anonymous (307 → login) and customer (307 → login); fallback badge and skipped-row filtering verified in rendered markup.
+- [ ] Playwright Gate 6 (`tests/e2e/admin-ops.spec.ts`, updated with the ISS-157 page and anonymous redirect) — chromium cannot be downloaded in this sandbox; run in CI before Done.
 
 ## Verification level
 

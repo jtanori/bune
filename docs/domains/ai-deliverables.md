@@ -98,6 +98,7 @@ badge on the order and account pages, and the admin deliverables table shows a f
 
 `tests/unit/ai-deliverables.test.ts` (3), `tests/unit/llm-config.test.ts` (7),
 `tests/unit/ai-deliverables-cost-controls.test.ts` (23), `tests/unit/ai-deliverables-adapter-costs.test.ts` (3),
-`tests/unit/ai-deliverables-handler.test.ts` (4), `tests/integration/deliverables.test.ts` (1),
-`tests/integration/ai-deliverables.test.ts` (1), `tests/integration/storage.test.ts` (1),
-`tests/integration/worker-route.test.ts` (1).
+`tests/unit/ai-deliverables-handler.test.ts` (4), `tests/integration/ai-deliverables-cost-controls.test.ts` (6),
+`tests/integration/deliverables.test.ts` (1), `tests/integration/ai-deliverables.test.ts` (1),
+`tests/integration/storage.test.ts` (1), `tests/integration/worker-route.test.ts` (1),
+`tests/e2e/admin-ops.spec.ts` (ISS-157 spending view + anonymous redirect).
