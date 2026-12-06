@@ -1,12 +1,10 @@
+import { formatMoney as formatMoneyValue } from "@/lib/money";
 import { CurrencyCode, DiscountRule, PriceBreakdown } from "./types";
 
 /**
  * Calculates line item total in integer minor units.
  */
-export function calculateLineItemTotal(
-  unitPriceInCents: number,
-  quantity: number
-): number {
+export function calculateLineItemTotal(unitPriceInCents: number, quantity: number): number {
   if (unitPriceInCents < 0 || quantity < 0) {
     throw new Error("Unit price and quantity must be non-negative integers.");
   }
@@ -16,10 +14,7 @@ export function calculateLineItemTotal(
 /**
  * Applies a discount rule to a subtotal in integer minor units.
  */
-export function applyDiscount(
-  subtotalInCents: number,
-  rule?: DiscountRule
-): number {
+export function applyDiscount(subtotalInCents: number, rule?: DiscountRule): number {
   if (!rule || subtotalInCents <= 0) return 0;
 
   if (rule.type === "fixed") {
@@ -52,7 +47,7 @@ export function calculateOrderTotals(params: {
 
   const subtotalInCents = params.items.reduce(
     (sum, item) => sum + calculateLineItemTotal(item.unitPriceInCents, item.quantity),
-    0
+    0,
   );
 
   const discountInCents = applyDiscount(subtotalInCents, params.discountRule);
@@ -76,23 +71,17 @@ export function calculateOrderTotals(params: {
 
 /**
  * Formats integer minor units to human-readable currency string.
+ *
+ * The implementation is shared with the `Money` atom through
+ * `@/lib/money` (atoms may not import `@/modules/*`), so there is exactly one
+ * formatter in the repository. Contract: DESIGN-SYSTEM_SPEC.md §4.8.
  */
 export function formatMoney(
   amountInCents: number,
   currency: CurrencyCode = "USD",
-  locale = "en-US"
+  locale = "en-US",
 ): string {
-  const amount = amountInCents / 100;
-  const safeLocale = typeof locale === "string" && locale.trim() ? locale.trim() : "en-US";
-  const safeCurrency = /^[A-Za-z]{3}$/.test(currency ?? "") ? currency.toUpperCase() : "USD";
-  try {
-    return new Intl.NumberFormat(safeLocale, {
-      style: "currency",
-      currency: safeCurrency,
-    }).format(amount);
-  } catch {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
-  }
+  return formatMoneyValue(amountInCents, currency, locale);
 }
 
 /**
@@ -100,10 +89,7 @@ export function formatMoney(
  * ("was") price exists. Display-only — checkout and providers always charge
  * `priceInCents`; a compare-at equal to or below the current price is not a sale.
  */
-export function isOnSale(
-  priceInCents: number,
-  compareAtPriceInCents?: number | null
-): boolean {
+export function isOnSale(priceInCents: number, compareAtPriceInCents?: number | null): boolean {
   return (
     typeof compareAtPriceInCents === "number" &&
     Number.isFinite(compareAtPriceInCents) &&

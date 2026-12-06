@@ -32,6 +32,17 @@ function cell(value: string): string {
   return value.replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
 
+/**
+ * An empty token list is honest but ambiguous, so the catalog says which kind it
+ * is: a pre-atom component still using palette classes is "migration pending",
+ * while a component built after the token foundation that consumes no visual
+ * token is "none (utility only)". Conflating the two would hide migration debt.
+ */
+function tokensCell(entry: { tokens: string[]; since: string }): string {
+  if (entry.tokens.length > 0) return entry.tokens.join(", ");
+  return entry.since.startsWith("pre-") ? "migration pending" : "none (utility only)";
+}
+
 function render(): string {
   const lines: string[] = [
     "<!-- GENERATED FILE — do not edit. Run `npm run catalog:build`. Source: src/components/ui/manifest.ts -->",
@@ -60,11 +71,10 @@ function render(): string {
     );
     lines.push("|---|---|---|---|---|---|---|---|---|");
     for (const e of entries) {
-      const status = e.status === "deprecated" && e.replacedBy
-        ? `deprecated → ${e.replacedBy}`
-        : e.status;
+      const status =
+        e.status === "deprecated" && e.replacedBy ? `deprecated → ${e.replacedBy}` : e.status;
       lines.push(
-        `| **${cell(e.name)}** | ${cell(status)} | ${cell(e.purpose)} | ${cell(e.whenToUse)} | ${cell(e.whenNotToUse)} | ${cell(e.ownerSurface.join(", "))} | ${cell(e.tokens.length ? e.tokens.join(", ") : "migration pending")} | ${cell(e.a11y.join("; "))} | \`${cell(e.file)}\` |`,
+        `| **${cell(e.name)}** | ${cell(status)} | ${cell(e.purpose)} | ${cell(e.whenToUse)} | ${cell(e.whenNotToUse)} | ${cell(e.ownerSurface.join(", "))} | ${cell(tokensCell(e))} | ${cell(e.a11y.join("; "))} | \`${cell(e.file)}\` |`,
       );
     }
     lines.push("");

@@ -224,3 +224,17 @@ not be silently absorbed by later work.
   curl http://localhost:3000/api/ready must report database ok.
 - Docker volume cleanup (837 MB in 22 unused volumes belonging to other
   projects) is user-directed and deliberately not automated (destructive).
+
+## ISS-201 pre-change baseline (`783366e`)
+
+- Active branch `arena/0f483215-com`, clean at `783366e` (merge of PR #122 / ISS-200). Node
+  22.22.3 / npm 10.9.8; `npm ci` installs 473 packages. Docker is unavailable in this sandbox, so
+  `bash scripts/setup.sh` / `npm run doctor` are not run; no database, Mailpit, or MinIO is present.
+- Before any edit: `npm run typecheck` PASS, `npm run lint` PASS (0 warnings), `npm run test:unit`
+  PASS — **72 files / 868 tests** in 3.96 s.
+- `npm run catalog:check` PASS against the pre-atom manifest.
+- `npm run format:check` fails repo-wide (405 files) **before** this change; unrelated pre-existing
+  drift, not introduced here. `lint` is the enforced style gate, and the repository only formats
+  changed files.
+- Gate 4 (integration), Gate 5 (build), and Gate 6 (Playwright) are not runnable locally without
+  the Docker services; they remain CI's evidence. This is the same limitation recorded for ISS-200.

@@ -70,9 +70,13 @@ Status meanings:
 - `deprecated` — do not add new uses; see `replacedBy`.
 - `planned` — not built; build the issue, not a duplicate.
 
-Current state (2026-12-06): the repository has domain organisms and two surfaces but **no shared atom
-library**. `ISS-201` creates it. Until then, a page-local control is allowed for a first use; it must
-be promoted (or deleted) on the second use.
+Current state (2026-12-06): the atom library exists (`ISS-201`). `src/components/ui/` holds Button,
+IconButton, Input, Textarea, Select, Checkbox, Radio, Switch, Label, Field, Card, Badge, Alert,
+Spinner, Skeleton, Separator, VisuallyHidden, Money, the table primitives, EmptyState, ErrorState,
+and PageHeader, each with a manifest entry and unit tests under `tests/unit/components/`. The domain
+organisms and pages are **not** migrated yet (`ISS-202/203/204`), so they still show
+`migration pending` in the catalog. A page-local control is allowed only for a first use and must be
+promoted (or deleted) on the second use.
 
 ---
 
@@ -97,11 +101,11 @@ Answer these before writing code. Paste the answers into the issue/PR.
 
 > Task: "Add a compact status pill to the admin orders list."
 
-- Search catalog → `Badge` is planned (`ISS-201`); `AdminStatusBadge` is planned (`ISS-203`).
-- Do **not** add a third pill. Either build `Badge` under `ISS-201`, or add the admin variant under
+- Search catalog → `Badge` exists (`ISS-201`); `AdminStatusBadge` is planned (`ISS-203`).
+- Do **not** add a second pill. Reuse `Badge` with a `tone`, or add the admin variant under
   `ISS-203`; the admin surface owns the status vocabulary.
-- If forced to ship before `ISS-201`, add a page-local `StatusPill` and record it as a promotion
-  candidate in the issue — do not put it in `ui/` without a manifest entry.
+- If a surface needs a shape `Badge` cannot express, record it as a promotion candidate in the issue
+  — do not put it in `ui/` without a manifest entry.
 
 ---
 
@@ -121,7 +125,8 @@ Answer these before writing code. Paste the answers into the issue/PR.
 1. Classify with spec §2.1. If it fetches/authorizes/mutates, it is a route, not a component.
 2. Place it in `ui/` (atom), `patterns/` (molecule), `blocks/` (organism).
 3. API: `variant`/`size`/`tone`, boolean state props mapped to ARIA/data attrs, `asChild` for a single
-   child, `cn()` merge, forwarded rest.
+   child, `cn()` merge, forwarded rest. Copy an existing atom: `src/components/ui/button.tsx` for CVA
+   variants, `field.tsx` for id/ARIA ownership, `card.tsx` for explicit subcomponents.
 4. Tokens only. Native element first. Visible focus. Labels/errors/keyboard/AA.
 5. Server by default; `"use client"` only for state/effects/handlers/browser APIs.
 6. Add a test and a manifest entry; run `npm run catalog:build`.
