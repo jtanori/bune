@@ -51,6 +51,7 @@
 | **ISS-207** | EPC-014 | Design-system governance gates | Palette/raw-element/inline-style/manifest/slot/contrast/freshness gates in `verify`; warn→error rollout evidence | CI |
 | **ISS-208** | EPC-014 | Config boundary split | `brand`/`policy`/`features`/`navigation` separated; free-shipping single source with F-C03; no behavioural change | Unit + Integration |
 | **ISS-210** | EPC-014 | Component catalog + contributor guide + anti-duplication | `COMPONENT-CATALOG.md` generated from `manifest.ts`; `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`; AGENTS/WORKFLOW/issue/PR templates point at the standard; duplicate preflight in review + manifest gate | Doc + Static + CI |
+| **ISS-213** | EPC-12 | No per-user session revocation; rejected cookies leave no trace | `revokeUserSessions`/`revokeAllSessions` gated on `users:manage` with audit rows; validation distinguishes missing/unknown/revoked-or-rotated; throttled `security.session_rejected` signal | Unit + Integration |
 | **ISS-211** | EPC-12 | Production email gate names a delivering transport (G-S04) | One pure `resolveEmailTransport` shared by runtime + release gate; `EMAIL_PROVIDER` required in prod; Mailpit cannot be selected in prod; `SMTP_*` demoted from required | Unit + Integration |
 | **ISS-212** | EPC-12 | `BETTER_AUTH_SECRET` signs sessions (G-S05) | HMAC-signed `v1.<sid>.<mac>` tokens; MAC verified before any query; rotation revokes all sessions; fails closed in prod; legacy tokens gated by `SESSION_TOKEN_LEGACY_ACCEPT` | Unit + Integration |
 | **ISS-131** | EPC-12 | Production Legal-Mode Guard & Bootstrap | Production-mode requirement reusing `isProductionClassified` + audited demo acknowledgement + first-owner bootstrap path; new orders only | Integration + E2E + Workflow |
@@ -67,7 +68,7 @@
 > | Account remediation | **`ISS-180`…`ISS-189`** | `ACCOUNT-AUDIT.md` §10 |
 > | Storefront remediation | **`ISS-190`…`ISS-199`** | `STOREFRONT-AUDIT.md` §7 |
 > | Design system | **`ISS-200`…`ISS-210`** | `DESIGN-SYSTEM-AUDIT.md` §6 |
-> | Unallocated | `ISS-211+` | new findings |
+> | Unallocated | `ISS-214+` | new findings |
 >
 > **G-S findings filed 2026-12-06:** `ISS-211` [#118](https://github.com/jtanori/com/issues/118)
 > (G-S04, production email gate) and `ISS-212` [#119](https://github.com/jtanori/com/issues/119)
