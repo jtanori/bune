@@ -1,6 +1,12 @@
 "use client";
 
 import React, { useRef, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { updateProductAction } from "@/app/actions/admin";
 
 interface VariantRow {
@@ -185,58 +191,65 @@ export function ProductDetailsForm({
     });
   }
 
-  const inputClass =
-    "mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus";
-  const labelClass = "block text-sm font-medium text-neutral-700";
-
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="space-y-8" data-testid="product-details-form">
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      className="space-y-8"
+      data-testid="product-details-form"
+    >
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="locale" value={locale} />
 
       {/* --- Details --- */}
       <section className="space-y-4">
-        <h2 className="text-sm font-bold uppercase text-slate-500">{labels.detailsSection}</h2>
+        <h2 className="text-sm font-bold uppercase text-fg-muted">{labels.detailsSection}</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="title" className={labelClass}>{labels.title}</label>
-            <input id="title" name="title" type="text" required defaultValue={initial.title} className={inputClass} />
-          </div>
-          <div>
-            <label htmlFor="slug" className={labelClass}>{labels.slug}</label>
-            <input id="slug" name="slug" type="text" required pattern="[a-z0-9-]+" defaultValue={initial.slug} className={inputClass} />
-          </div>
+          <Field htmlFor="title" label={labels.title} required>
+            <Input id="title" name="title" type="text" required defaultValue={initial.title} />
+          </Field>
+          <Field htmlFor="slug" label={labels.slug} required>
+            <Input
+              id="slug"
+              name="slug"
+              type="text"
+              required
+              pattern="[a-z0-9-]+"
+              defaultValue={initial.slug}
+            />
+          </Field>
         </div>
-        <div>
-          <label htmlFor="description" className={labelClass}>{labels.description}</label>
-          <textarea id="description" name="description" rows={3} defaultValue={initial.description} className={inputClass} />
-        </div>
+        <Field htmlFor="description" label={labels.description}>
+          <Textarea
+            id="description"
+            name="description"
+            rows={3}
+            defaultValue={initial.description}
+          />
+        </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="productType" className={labelClass}>{labels.productType}</label>
-            <select id="productType" name="productType" defaultValue={initial.productType} className={inputClass}>
+          <Field htmlFor="productType" label={labels.productType}>
+            <Select id="productType" name="productType" defaultValue={initial.productType}>
               {["physical", "digital", "booking", "service"].map((pt) => (
-                <option key={pt} value={pt}>{pt}</option>
+                <option key={pt} value={pt}>
+                  {pt}
+                </option>
               ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="categoryId" className={labelClass}>{labels.category}</label>
-            <select id="categoryId" name="categoryId" defaultValue={initial.categoryId ?? ""} className={inputClass}>
+            </Select>
+          </Field>
+          <Field htmlFor="categoryId" label={labels.category}>
+            <Select id="categoryId" name="categoryId" defaultValue={initial.categoryId ?? ""}>
               <option value="">{labels.noCategory}</option>
               {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </Field>
         </div>
-        <label className="inline-flex items-center gap-2 text-sm font-medium text-neutral-700">
-          <input
-            type="checkbox"
-            name="isArchived"
-            defaultChecked={initial.isArchived}
-            className="h-4 w-4 rounded border-neutral-300"
-          />
+        <label className="inline-flex items-center gap-2 text-sm font-medium text-fg-default">
+          <Checkbox name="isArchived" defaultChecked={initial.isArchived} />
           {initial.isArchived ? labels.inactive : labels.active}
         </label>
       </section>
@@ -244,133 +257,269 @@ export function ProductDetailsForm({
       {/* --- Attributes (ISS-113) --- */}
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-bold uppercase text-slate-500">{labels.attributesSection}</h2>
-          <p className="text-[11px] text-slate-500">{labels.attributesHint}</p>
+          <h2 className="text-sm font-bold uppercase text-fg-muted">{labels.attributesSection}</h2>
+          <p className="text-[11px] text-fg-muted">{labels.attributesHint}</p>
         </div>
         {attributes.map((row, index) => (
           <div key={index} className="flex items-center gap-2" data-testid="attribute-row">
-            <input
+            <Input
               type="text"
               value={row.key}
               placeholder={labels.attrKey}
+              aria-label={labels.attrKey}
               onChange={(e) =>
-                setAttributes((prev) => prev.map((r, i) => (i === index ? { ...r, key: e.target.value } : r)))
+                setAttributes((prev) =>
+                  prev.map((r, i) => (i === index ? { ...r, key: e.target.value } : r)),
+                )
               }
-              className={inputClass}
             />
-            <input
+            <Input
               type="text"
               value={row.value}
               placeholder={labels.attrValue}
+              aria-label={labels.attrValue}
               onChange={(e) =>
-                setAttributes((prev) => prev.map((r, i) => (i === index ? { ...r, value: e.target.value } : r)))
+                setAttributes((prev) =>
+                  prev.map((r, i) => (i === index ? { ...r, value: e.target.value } : r)),
+                )
               }
-              className={inputClass}
             />
-            <button
+            <Button
               type="button"
               onClick={() => setAttributes((prev) => prev.filter((_, i) => i !== index))}
-              className="shrink-0 rounded-md border border-red-300 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
             >
               {labels.remove}
-            </button>
+            </Button>
           </div>
         ))}
-        <button
+        <Button
           type="button"
           onClick={() => setAttributes((prev) => [...prev, { key: "", value: "" }])}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          variant="outline"
+          size="sm"
         >
           + {labels.addAttribute}
-        </button>
+        </Button>
       </section>
 
       {/* --- Variants (ISS-113 sale/logistics) --- */}
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-bold uppercase text-slate-500">{labels.variantsSection}</h2>
-          <p className="text-[11px] text-slate-500">{labels.variantsHint}</p>
+          <h2 className="text-sm font-bold uppercase text-fg-muted">{labels.variantsSection}</h2>
+          <p className="text-[11px] text-fg-muted">{labels.variantsHint}</p>
         </div>
         {variants.map((variant, index) => (
-          <div key={variant.id ?? `new-${index}`} className="space-y-2 rounded-lg border border-slate-200 p-3" data-testid="variant-row">
+          <div
+            key={variant.id ?? `new-${index}`}
+            className="space-y-2 rounded-lg border border-border-subtle p-3"
+            data-testid="variant-row"
+          >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <input type="text" value={variant.name} placeholder={labels.variantName}
-                onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)))}
-                className={inputClass} />
-              <input type="text" value={variant.sku} placeholder={labels.sku}
-                onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, sku: e.target.value } : r)))}
-                className={inputClass} />
-              <input type="number" min="0" value={variant.priceInCents} placeholder={labels.price}
-                onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, priceInCents: e.target.value } : r)))}
-                className={inputClass} />
-              <select value={variant.currency}
-                onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, currency: e.target.value } : r)))}
-                className={inputClass}>
-                {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              <Input
+                type="text"
+                value={variant.name}
+                placeholder={labels.variantName}
+                aria-label={labels.variantName}
+                onChange={(e) =>
+                  setVariants((prev) =>
+                    prev.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)),
+                  )
+                }
+              />
+              <Input
+                type="text"
+                value={variant.sku}
+                placeholder={labels.sku}
+                aria-label={labels.sku}
+                onChange={(e) =>
+                  setVariants((prev) =>
+                    prev.map((r, i) => (i === index ? { ...r, sku: e.target.value } : r)),
+                  )
+                }
+              />
+              <Input
+                type="number"
+                min="0"
+                value={variant.priceInCents}
+                placeholder={labels.price}
+                aria-label={labels.price}
+                onChange={(e) =>
+                  setVariants((prev) =>
+                    prev.map((r, i) => (i === index ? { ...r, priceInCents: e.target.value } : r)),
+                  )
+                }
+              />
+              <Select
+                aria-label={labels.currency}
+                value={variant.currency}
+                onChange={(e) =>
+                  setVariants((prev) =>
+                    prev.map((r, i) => (i === index ? { ...r, currency: e.target.value } : r)),
+                  )
+                }
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <input type="number" min="0" value={variant.compareAtPriceInCents} placeholder={labels.compareAt}
-                onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, compareAtPriceInCents: e.target.value } : r)))}
-                className={inputClass} />
-              <input type="number" min="0" value={variant.weightGrams} placeholder={labels.weightGrams}
-                onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, weightGrams: e.target.value } : r)))}
-                className={inputClass} />
-              <input type="text" value={variant.dimensionsJson} placeholder={labels.dimensions}
-                onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, dimensionsJson: e.target.value } : r)))}
-                className={inputClass} />
+              <Input
+                type="number"
+                min="0"
+                value={variant.compareAtPriceInCents}
+                placeholder={labels.compareAt}
+                aria-label={labels.compareAt}
+                onChange={(e) =>
+                  setVariants((prev) =>
+                    prev.map((r, i) =>
+                      i === index ? { ...r, compareAtPriceInCents: e.target.value } : r,
+                    ),
+                  )
+                }
+              />
+              <Input
+                type="number"
+                min="0"
+                value={variant.weightGrams}
+                placeholder={labels.weightGrams}
+                aria-label={labels.weightGrams}
+                onChange={(e) =>
+                  setVariants((prev) =>
+                    prev.map((r, i) => (i === index ? { ...r, weightGrams: e.target.value } : r)),
+                  )
+                }
+              />
+              <Input
+                type="text"
+                value={variant.dimensionsJson}
+                placeholder={labels.dimensions}
+                aria-label={labels.dimensions}
+                onChange={(e) =>
+                  setVariants((prev) =>
+                    prev.map((r, i) =>
+                      i === index ? { ...r, dimensionsJson: e.target.value } : r,
+                    ),
+                  )
+                }
+              />
               {!variant.id ? (
-                <input type="number" min="0" value={variant.initialStock} placeholder={labels.initialStock}
-                  onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, initialStock: e.target.value } : r)))}
-                  className={inputClass} />
+                <Input
+                  type="number"
+                  min="0"
+                  value={variant.initialStock}
+                  placeholder={labels.initialStock}
+                  aria-label={labels.initialStock}
+                  onChange={(e) =>
+                    setVariants((prev) =>
+                      prev.map((r, i) =>
+                        i === index ? { ...r, initialStock: e.target.value } : r,
+                      ),
+                    )
+                  }
+                />
               ) : (
                 <label className="flex items-center gap-2 text-xs">
-                  <input type="checkbox" checked={variant.isActive}
-                    onChange={(e) => setVariants((prev) => prev.map((r, i) => (i === index ? { ...r, isActive: e.target.checked } : r)))}
-                    className="h-4 w-4 rounded border-neutral-300" />
+                  <Checkbox
+                    checked={variant.isActive}
+                    onChange={(e) =>
+                      setVariants((prev) =>
+                        prev.map((r, i) =>
+                          i === index ? { ...r, isActive: e.target.checked } : r,
+                        ),
+                      )
+                    }
+                  />
                   {variant.isActive ? labels.active : labels.inactive}
                 </label>
               )}
             </div>
           </div>
         ))}
-        <button
+        <Button
           type="button"
           onClick={() =>
             setVariants((prev) => [
               ...prev,
-              { name: "", sku: "", priceInCents: "", currency: "USD", compareAtPriceInCents: "", weightGrams: "", dimensionsJson: "", isActive: true, initialStock: "0" },
+              {
+                name: "",
+                sku: "",
+                priceInCents: "",
+                currency: "USD",
+                compareAtPriceInCents: "",
+                weightGrams: "",
+                dimensionsJson: "",
+                isActive: true,
+                initialStock: "0",
+              },
             ])
           }
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          variant="outline"
+          size="sm"
         >
           + {labels.addVariant}
-        </button>
+        </Button>
       </section>
 
       {/* --- Customization options (ISS-115) --- */}
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-bold uppercase text-slate-500">{labels.optionsSection}</h2>
-          <p className="text-[11px] text-slate-500">{labels.optionsHint}</p>
+          <h2 className="text-sm font-bold uppercase text-fg-muted">{labels.optionsSection}</h2>
+          <p className="text-[11px] text-fg-muted">{labels.optionsHint}</p>
         </div>
         {options.map((option, index) => (
-          <div key={option.id ?? `new-opt-${index}`} className="space-y-2 rounded-lg border border-slate-200 p-3" data-testid="option-row">
+          <div
+            key={option.id ?? `new-opt-${index}`}
+            className="space-y-2 rounded-lg border border-border-subtle p-3"
+            data-testid="option-row"
+          >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <input type="text" value={option.name} placeholder={labels.optionName}
-                onChange={(e) => setOptions((prev) => prev.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)))}
-                className={inputClass} />
-              <select value={option.type}
-                onChange={(e) => setOptions((prev) => prev.map((r, i) => (i === index ? { ...r, type: e.target.value as OptionRow["type"], values: e.target.value === "text" ? [] : r.values } : r)))}
-                className={inputClass}>
+              <Input
+                type="text"
+                value={option.name}
+                placeholder={labels.optionName}
+                aria-label={labels.optionName}
+                onChange={(e) =>
+                  setOptions((prev) =>
+                    prev.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)),
+                  )
+                }
+              />
+              <Select
+                aria-label={labels.optionType}
+                value={option.type}
+                onChange={(e) =>
+                  setOptions((prev) =>
+                    prev.map((r, i) =>
+                      i === index
+                        ? {
+                            ...r,
+                            type: e.target.value as OptionRow["type"],
+                            values: e.target.value === "text" ? [] : r.values,
+                          }
+                        : r,
+                    ),
+                  )
+                }
+              >
                 <option value="select">{labels.typeSelect}</option>
                 <option value="text">{labels.typeText}</option>
                 <option value="checkbox">{labels.typeCheckbox}</option>
-              </select>
+              </Select>
               <label className="flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={option.required}
-                  onChange={(e) => setOptions((prev) => prev.map((r, i) => (i === index ? { ...r, required: e.target.checked } : r)))}
-                  className="h-4 w-4 rounded border-neutral-300" />
+                <Checkbox
+                  checked={option.required}
+                  onChange={(e) =>
+                    setOptions((prev) =>
+                      prev.map((r, i) => (i === index ? { ...r, required: e.target.checked } : r)),
+                    )
+                  }
+                />
                 {labels.required}
               </label>
             </div>
@@ -378,45 +527,110 @@ export function ProductDetailsForm({
               <div className="space-y-1 pl-3">
                 {option.values.map((val, vIndex) => (
                   <div key={val.id ?? `new-val-${vIndex}`} className="flex items-center gap-2">
-                    <input type="text" value={val.value} placeholder={labels.valueLabel}
-                      onChange={(e) => setOptions((prev) => prev.map((r, i) => (i === index ? { ...r, values: r.values.map((vv, vi) => (vi === vIndex ? { ...vv, value: e.target.value } : vv)) } : r)))}
-                      className={inputClass} />
-                    <input type="number" value={val.priceDeltaInCents} placeholder={labels.valueDelta}
-                      onChange={(e) => setOptions((prev) => prev.map((r, i) => (i === index ? { ...r, values: r.values.map((vv, vi) => (vi === vIndex ? { ...vv, priceDeltaInCents: e.target.value } : vv)) } : r)))}
-                      className={inputClass} />
-                    <button type="button"
-                      onClick={() => setOptions((prev) => prev.map((r, i) => (i === index ? { ...r, values: r.values.filter((_, vi) => vi !== vIndex) } : r)))}
-                      className="shrink-0 rounded-md border border-red-300 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">
+                    <Input
+                      type="text"
+                      value={val.value}
+                      placeholder={labels.valueLabel}
+                      aria-label={labels.valueLabel}
+                      onChange={(e) =>
+                        setOptions((prev) =>
+                          prev.map((r, i) =>
+                            i === index
+                              ? {
+                                  ...r,
+                                  values: r.values.map((vv, vi) =>
+                                    vi === vIndex ? { ...vv, value: e.target.value } : vv,
+                                  ),
+                                }
+                              : r,
+                          ),
+                        )
+                      }
+                    />
+                    <Input
+                      type="number"
+                      value={val.priceDeltaInCents}
+                      placeholder={labels.valueDelta}
+                      aria-label={labels.valueDelta}
+                      onChange={(e) =>
+                        setOptions((prev) =>
+                          prev.map((r, i) =>
+                            i === index
+                              ? {
+                                  ...r,
+                                  values: r.values.map((vv, vi) =>
+                                    vi === vIndex
+                                      ? { ...vv, priceDeltaInCents: e.target.value }
+                                      : vv,
+                                  ),
+                                }
+                              : r,
+                          ),
+                        )
+                      }
+                    />
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        setOptions((prev) =>
+                          prev.map((r, i) =>
+                            i === index
+                              ? { ...r, values: r.values.filter((_, vi) => vi !== vIndex) }
+                              : r,
+                          ),
+                        )
+                      }
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                    >
                       {labels.remove}
-                    </button>
+                    </Button>
                   </div>
                 ))}
-                <button type="button"
-                  onClick={() => setOptions((prev) => prev.map((r, i) => (i === index ? { ...r, values: [...r.values, { value: "", priceDeltaInCents: "0" }] } : r)))}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+                <Button
+                  type="button"
+                  onClick={() =>
+                    setOptions((prev) =>
+                      prev.map((r, i) =>
+                        i === index
+                          ? { ...r, values: [...r.values, { value: "", priceDeltaInCents: "0" }] }
+                          : r,
+                      ),
+                    )
+                  }
+                  variant="outline"
+                  size="sm"
+                >
                   + {labels.addValue}
-                </button>
+                </Button>
               </div>
             )}
           </div>
         ))}
-        <button
+        <Button
           type="button"
-          onClick={() => setOptions((prev) => [...prev, { name: "", type: "select", required: false, values: [{ value: "", priceDeltaInCents: "0" }] }])}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          onClick={() =>
+            setOptions((prev) => [
+              ...prev,
+              {
+                name: "",
+                type: "select",
+                required: false,
+                values: [{ value: "", priceDeltaInCents: "0" }],
+              },
+            ])
+          }
+          variant="outline"
+          size="sm"
         >
           + {labels.addOption}
-        </button>
+        </Button>
       </section>
 
-      <button
-        type="submit"
-        disabled={pending}
-        data-testid="save-product"
-        className="w-full rounded-xl bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary-hover disabled:opacity-60"
-      >
+      <Button type="submit" disabled={pending} data-testid="save-product" className="w-full">
         {pending ? labels.saving : labels.save}
-      </button>
+      </Button>
     </form>
   );
 }
