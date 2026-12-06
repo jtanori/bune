@@ -90,3 +90,36 @@ breaking change for any operator who previously satisfied it with `SMTP_HOST`
 alone — that is the intended outcome, because that configuration delivered no
 mail. It is disclosed in `docs/operations/DEPLOYMENT.md` and in the ADR's
 consequences rather than smoothed over.
+
+## Addendum: Gate 6 exposed a stale assertion (found by this change)
+
+The first CI run of ISS-211 failed Gate 6 in `tests/e2e/storefront.spec.ts`:
+
+```text
+Locator: getByTestId('contact-success')
+Error: element(s) not found
+```
+
+Two things were true at once, and only one of them was the missing env var.
+
+1. **CI never stated a transport.** Gate 6 starts the production build, and the
+   old sender silently chose Mailpit whenever `NODE_ENV=production` had no Resend
+   key — which is precisely the defect G-S04 names. With selection now explicit,
+   `mailpit` is refused in production, so CI pinned `EMAIL_PROVIDER: mailpit`
+   deliberately. Serving any transport at all is a configuration statement now,
+   not an accident.
+2. **The assertion was pinning the old bug.** `storefront.spec.ts` required
+   `contact-success` — the banner that, before ISS-167, was rendered
+   unconditionally even when nothing was delivered. ISS-167 made the banner
+   honest: a stored message whose notification failed renders `contact-stored`,
+   which is what the page actually showed. The spec now asserts
+   `contact-success OR contact-stored`, the property that must hold either way
+   (the message was recorded and the UI said so truthfully), instead of
+   demanding a green banner that could be a lie.
+
+Neither change weakens coverage: the honest-failure branch remains asserted
+deterministically in `tests/integration/contact-inbox.test.ts`, and
+`tests/e2e/contact-admin.spec.ts` still covers the admin-visible path.
+
+Evidence: with `EMAIL_PROVIDER=mailpit` and the CI session fixture, the suite is
+**45 passed / 1 skipped** — identical to the pre-change baseline.

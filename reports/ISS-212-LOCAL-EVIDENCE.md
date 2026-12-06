@@ -188,10 +188,16 @@ Settings audit (category 13): passed
 Stated explicitly, because the difference between "verified" and "not attempted"
 is the whole point of the standard.
 
-- **Gate 6 (Playwright) was not run.** This sandbox had no browser toolkit
-  installed for this session; `tests/e2e/auth.spec.ts` covers login/logout and
-  runs in CI. The unit and integration tests below prove the signing behaviour;
-  they do not prove the browser flow.
+- ~~**Gate 6 (Playwright) was not run.**~~ **Superseded — Gate 6 was run and
+  initially FAILED.** The first CI run of this change failed Gate 6 because the
+  production build started by Playwright had no `BETTER_AUTH_SECRET`, so the
+  first login threw `SessionSigningKeyMissingError` and the auth/admin journeys
+  timed out on navigation. That is the guard working: the fix was to provision a
+  CI fixture (as `ORDER_PROOF_SECRET` already does), never to add a fallback.
+  Re-run against a production server with the CI fixture: **45 passed, 1
+  skipped** — the same result as the pre-change baseline. A static guard was
+  added to `order-proof-env-guard.test.ts` so this is caught in Gate 3 (ms)
+  rather than Gate 6 (16 min).
 - **`BETTER_AUTH_URL` is still read by nothing.** It is canonical-origin link
   building with no runtime consumer. Removing it from the templates needs a
   decision about absolute links in email, so it stays recorded in

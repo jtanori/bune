@@ -17,6 +17,14 @@ env:
   SMTP_HOST: localhost
   SMTP_PORT: "1026"
   MAILPIT_URL: http://localhost:8026
+  # ISS-211: transport selection is explicit and read by the runtime AND the
+  # release gate. Gate 6 starts the production build, and the old code silently
+  # chose Mailpit whenever NODE_ENV=production lacked a Resend key. Selection is
+  # now deliberate: mailpit is a hard error in production, so CI names the
+  # capture transport explicitly. Without this the contact form cannot deliver
+  # and the storefront E2E assertion sees `contact-stored` instead of
+  # `contact-success`.
+  EMAIL_PROVIDER: mailpit
   # Provider secret keys are intentionally unset in CI: checkout must exercise
   # the deterministic no-provider flow, never a real outbound call with a fake key.
   STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret
