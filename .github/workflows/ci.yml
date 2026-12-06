@@ -90,6 +90,20 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test
 
+      # Diagnostic: when an E2E test fails, the failure text is otherwise only
+      # in the job log, which is hard to retrieve from some environments.
+      # Uploading the report makes the assertions readable from the run page.
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Gate 7 - Evidence hygiene
         run: npx tsx scripts/check-evidence-hygiene.ts
 
