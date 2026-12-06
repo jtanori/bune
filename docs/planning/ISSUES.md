@@ -55,6 +55,8 @@
 | **ISS-211** | EPC-12 | Production email gate names a delivering transport (G-S04) | One pure `resolveEmailTransport` shared by runtime + release gate; `EMAIL_PROVIDER` required in prod; Mailpit cannot be selected in prod; `SMTP_*` demoted from required | Unit + Integration |
 | **ISS-212** | EPC-12 | `BETTER_AUTH_SECRET` signs sessions (G-S05) | HMAC-signed `v1.<sid>.<mac>` tokens; MAC verified before any query; rotation revokes all sessions; fails closed in prod; legacy tokens gated by `SESSION_TOKEN_LEGACY_ACCEPT` | Unit + Integration |
 | **ISS-131** | EPC-12 | Production Legal-Mode Guard & Bootstrap | Production-mode requirement reusing `isProductionClassified` + audited demo acknowledgement + first-owner bootstrap path; new orders only | Integration + E2E + Workflow |
+| **ISS-214** | EPC-13 | `format:check` is red on 386 files and never runs in CI | `.prettierignore` for the four generate/append-only blockers; ~343 files reformatted; prettier pinned; gate wired into `verify.sh` + CI in the PR that makes it green; generated paths byte-identical; no test weakened | Static + CI |
+| **ISS-215** | EPC-13 | Body sync reports permanent drift on closed issues | Closed issues excluded from `sync-issue-plans`; drift guard unchanged for open issues; `gh`-unavailable path proven not to assume "closed"; one genuine drift line (#125) remains | Unit + Manual |
 
 > **Audit-derived issue numbering (final, re-planned 2026-12-05).**
 > `ISS-131` is taken by the legal-mode guard (PR #72), `ISS-156`…`ISS-167` are
@@ -68,7 +70,13 @@
 > | Account remediation | **`ISS-180`…`ISS-189`** | `ACCOUNT-AUDIT.md` §10 |
 > | Storefront remediation | **`ISS-190`…`ISS-199`** | `STOREFRONT-AUDIT.md` §7 |
 > | Design system | **`ISS-200`…`ISS-210`** | `DESIGN-SYSTEM-AUDIT.md` §6 |
-> | Unallocated | `ISS-214+` | new findings |
+> | Unallocated | `ISS-216+` | new findings (`ISS-214`/`ISS-215` taken 2026-12-06) |
+>
+> **Tooling findings filed 2026-12-06 (while landing ISS-166 / PR #128):**
+> `ISS-214` (format gate that never ran) and `ISS-215` (body sync blocking on
+> closed issues). Both were found by fixing the tracker rather than by an audit:
+> one gate and one script were describing work nobody could act on. Neither
+> blocks ISS-202.
 >
 > **G-S findings filed 2026-12-06:** `ISS-211` [#118](https://github.com/jtanori/com/issues/118)
 > (G-S04, production email gate) and `ISS-212` [#119](https://github.com/jtanori/com/issues/119)

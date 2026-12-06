@@ -667,3 +667,8 @@ of them run in `ci.yml` or `scripts/verify.sh`** — Gate 7 covers evidence hygi
 only. Until `ISS-207` lands, catalog freshness is a local habit, not a gate, and a
 hand-edited `COMPONENT-CATALOG.md` would merge. Do not cite CI green as proof the
 catalog is current.
+
+The same is true of `format:check`, which is red on 386 files and has never run
+anywhere — filed as **`ISS-214`**. It matters here because the four paths a blind
+reformat breaks include `COMPONENT-CATALOG.md` and `src/themes/generated/themes.css`;
+a fix must exclude them, not regenerate around them.

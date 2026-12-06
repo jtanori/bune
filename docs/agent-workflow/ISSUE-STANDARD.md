@@ -53,6 +53,21 @@ Tolerance is a safety net, not a style. New documents use the documented forms;
 the variants exist so a hand-written line cannot silently detach a document from
 its issue.
 
+### Body sync (GitHub issue bodies)
+
+`scripts/sync-issue-plans.ts` pushes a spec into its issue body, and **refuses** to
+overwrite a body it did not write (no `<!-- synced-by: sync-issue-plans -->`
+marker). That guard is deliberate and `--force` is not the routine fix:
+
+- For a **closed** issue, the remote body is the historical finding and the spec is
+  the fix narrative. Replacing one with the other destroys the evidence. Closed
+  issues are skipped (`ISS-215`).
+- For an **open** hand-written issue, the body may be better than the spec. Post the
+  resolution as a **comment** — append-only — rather than replacing the body.
+
+A hand-written body is not drift. Drift is a body that claims something the spec
+contradicts.
+
 **A `Status` line must not contain the word "verification"** unless the spec is
 genuinely held for human confirmation. The classifier is a substring test, so a
 `Done` line that merely cites an evidence file named `…-VERIFICATION.md` reads as
