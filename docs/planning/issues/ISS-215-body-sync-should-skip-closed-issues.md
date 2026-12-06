@@ -6,7 +6,7 @@
 - **Priority**: P3 — `tooling`, `tracker`
 - **Subsystem**: `scripts/sync-issue-plans.ts`
 - **Source**: found 2026-12-06 while landing ISS-166 (PR #128); the same class as the `FAILED #n` defect fixed there
-- **GitHub**: to be created
+- **GitHub**: #130
 
 ## Problem
 

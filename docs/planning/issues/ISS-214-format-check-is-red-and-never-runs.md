@@ -6,7 +6,7 @@
 - **Priority**: P3 — `docs`, `tooling`
 - **Subsystem**: `.prettierrc.json`, `.prettierignore` (absent), `package.json`, `scripts/verify.sh`, `.github/workflows/ci.yml`
 - **Source**: found 2026-12-06 while landing ISS-166 (PR #128) — `npx prettier --check` on the changed files, then on the tree
-- **GitHub**: to be created
+- **GitHub**: #129
 
 ## Problem
 
