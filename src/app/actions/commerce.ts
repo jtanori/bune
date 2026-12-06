@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { cartService } from "@/modules/cart/service";
 import {
@@ -152,18 +153,39 @@ export async function checkoutAction(formData: FormData): Promise<CheckoutAction
 }
 
 export async function adjustInventoryAction(formData: FormData) {
-  const variantId = formData.get("variantId") as string;
-  const adjustment = parseInt(formData.get("adjustment") as string, 10);
-
+  // A bare `throw` in a server action surfaces to the user as a 500 with a
+  // stack trace — not a permission error. The pages that render this form
+  // already guard themselves, so reaching here unauthenticated means a stale
+  // tab or a crafted POST; either way the honest answer is a redirect, not a
+  // crash.
+  const locale = String(formData.get("locale") || "en");
   const user = await getCurrentUser();
   if (!user || !can(user.role, "inventory:manage")) {
-    throw new Error("Forbidden: inventory:manage required");
+    redirect(`/${locale}/login`);
   }
 
-  if (!variantId || Number.isNaN(adjustment)) {
-    throw new Error("Invalid variant or adjustment value");
+  const variantId = String(formData.get("variantId") || "");
+  // Read the field the forms actually submit. The dashboard used to send
+  // "delta" while this read "adjustment", so every adjust from the first
+  // screen an operator sees threw "Invalid variant or adjustment value"
+  // (DASHBOARD-AUDIT C-01). A comment here so the two names cannot drift
+  // silently again.
+  const rawAdjustment = formData.get("adjustment");
+  const adjustment = Number.parseInt(String(rawAdjustment ?? ""), 10);
+
+  if (!variantId || !Number.isFinite(adjustment)) {
+    redirect(`/${locale}/admin/inventory?error=invalid_adjustment`);
   }
 
-  await inventoryService.adjustStock(variantId, adjustment);
+  const updated = await inventoryService.adjustStock(variantId, adjustment);
+  if (!updated) {
+    // adjustStock returns null when the variant has no inventory row; that is
+    // a real miss, not a silent no-op.
+    redirect(`/${locale}/admin/inventory?error=unknown_variant`);
+  }
+
   revalidatePath("/[locale]/admin/inventory", "page");
+  // The dashboard shows the same figures, so both must be revalidated or the
+  // operator sees the old number and assumes the adjust failed.
+  revalidatePath("/[locale]/admin", "page");
 }

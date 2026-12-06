@@ -142,6 +142,20 @@ leaves an orphan product with no variant/inventory; (d) `currency` is unvalidate
 **Fix (M):** rewrite the action on top of `catalogService.createProduct` + Zod
 (`CreateProductSchema`), redirect to the new product's edit page.
 
+> **C-02a (2026-12-05, found while writing ISS-170 — canonical here).** The
+> action's third insert omits `availableStock`, which the column defaults to
+> **0** while `totalStock` is written. Availability is read from
+> `availableStock` (`inventory/service.ts:52`) and `adjustStock` moves both
+> columns together (`:149`), so this is not self-healing: **every product
+> created through the dashboard is created with zero sellable stock** and fails
+> at checkout with `InsufficientStockError` while the admin screen displays a
+> positive figure. `catalogService.createProduct` sets it correctly
+> (`service.ts:204-209`), so the C-02 rewrite *is* the fix — this raises C-02
+> from P1 "divergence" to P0 "the primary product-creation path produces an
+> unsellable product". It also narrows the "(c) orphan product" framing above:
+> the damage is on the *successful* path, not only on partial failure. Tracked
+> in **ISS-170** DSH-AC-04.
+
 **C-03 · Order status vocabulary is incoherent across three layers.**
 `OrderStatus` (`modules/orders/types.ts:33`) = `pending_payment | paid |
 processing | shipped | delivered | cancelled | refunded`.

@@ -11,10 +11,13 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminInventoryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   const { locale } = await params;
+  const { error } = await searchParams;
   const user = await getCurrentUser();
   if (!user || !can(user.role, "inventory:manage")) {
     redirect(`/${locale}/login`);
@@ -39,6 +42,19 @@ export default async function AdminInventoryPage({
           <h1 className="text-2xl font-extrabold text-slate-900 mt-1">{t("inventory")}</h1>
         </div>
       </div>
+
+      {error && (
+        <p
+          data-testid="inventory-error"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {error === "invalid_adjustment"
+            ? "That adjustment was not a number. Stock was not changed."
+            : error === "unknown_variant"
+              ? "That variant has no inventory record, so nothing was adjusted."
+              : "The adjustment could not be applied."}
+        </p>
+      )}
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
         <table className="min-w-full divide-y divide-slate-200 text-sm">
@@ -71,6 +87,7 @@ export default async function AdminInventoryPage({
                 <td className="px-6 py-4 text-center">
                   <form action={adjustInventoryAction} className="inline-flex space-x-1">
                     <input type="hidden" name="variantId" value={variant.id} />
+                    <input type="hidden" name="locale" value={locale} />
                     <button
                       type="submit"
                       name="adjustment"

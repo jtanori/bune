@@ -134,6 +134,12 @@ or a guest proof (order number + email match, or a signed token from the
 confirmation email); switch to `crypto.randomBytes` suffix (≥ 8 chars) for
 new orders; keep 404-not-403 to avoid probing.
 
+> **Spec:** **ISS-181**. **Ordering constraint (2026-12-05):** U-C01
+> (**ISS-180**) must land first. Until the web checkout action persists
+> `user_id`, every web order is written with `user_id = NULL`, so an ownership
+> check would classify the buyer as a guest and lock them out of their own
+> order. Landing U-C02 before U-C01 is a user-visible outage, not a hardening.
+
 **U-C03 · Booking cancel/reschedule actions skip ownership (C).**
 `customerCancelBookingAction` / `customerRescheduleBookingAction`
 (`actions/booking.ts:60-93`) pass `userId` to `cancelBooking` /

@@ -194,7 +194,7 @@ Ordered by "unblocks the most, costs the least":
 | 4 | ~~Run `00-run-all.sh --apply` as its own PR~~ **done** — PR #89 `97cc761` | agent | Shipped 2026-12-05T21:15Z, 9/9 checks green |
 | 5 | ISS-160 (dependency majors) — **3 of 4 steps done**, see §5.1.2. Steps 1–2 + the wizard sit together in PR #97, blocked on billing | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
 | 6 | ~~ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE)~~ **done** — in PR #97 | agent | Implemented 2026-12-05; merges with item 5 once billing is restored |
-| 7 | Audit Sprint 0 (`ISS-170`…): inventory adjust, product-create bypass, checkout identity, order-page auth, inactive variants, free shipping | agent | Live correctness/security bugs, cheap fixes |
+| 7 | Audit Sprint 0 (`ISS-170`…) — **C-01 + C-02 + C-02a done, PR #102**. Remaining: ISS-180 checkout identity, ISS-181 order/booking auth, then F-C02/F-C03 | agent | PR #102 Gate 4 is red on a pre-existing `legal-documents` assertion that PR #100 fixes; rebase after #100. **ISS-180 must precede ISS-181** |
 | 8 | ISS-167 contact inbox | agent | Pre-audit issue + closes F-S01/F-S02 |
 | 9 | Drills: rollback + N-1 (ISS-159), then close ISS-128/#57 | operator + agent | Needs a preview target; script the drill, operator triggers |
 | 10 | ISS-158 observability, ISS-157 LLM cost | agent | Before enabling the AI module or taking real traffic |
@@ -298,3 +298,41 @@ Total new script-shaped work before the audit Sprint 0: **two scripts**
 (`10-truth.sh`, `20-iss127-inbox.sh`) — both dry-run first, both gated. The
 other four open pre-audit issues are drills, decisions, or docs and should stay
 manual.
+
+## §5.2 Sprint 0 findings that changed on re-verification (2026-12-05)
+
+Every Dashboard/Account/Storefront critical was re-run against `main@85af9c9`
+before writing specs, because the audits were written against an older tree.
+
+| Finding | Status on `main@85af9c9` |
+|---|---|
+| C-01 dashboard adjust | **still broken** — field `delta` vs read `adjustment` |
+| C-02 product-create bypass | **still broken** — 3 non-transactional inserts |
+| **C-02a** (new) | **unsellable stock**: the action omits `availableStock`, so every dashboard-created product has 0 sellable units. Not in the audit; recorded as C-02a under C-02 |
+| F-C02 inactive variants | still broken — PDP has no `isActive` filter |
+| F-C03 free shipping | still broken — $500 flat vs "$100 free" copy |
+| U-C01 / G-C06 checkout identity | still broken — `actions/commerce.ts` has zero `userId` |
+| U-C02 order-page auth | still broken — page has zero `getCurrentUser` calls |
+
+Two corrections to the audit text that do **not** replace the canonicals:
+
+1. C-02's "(c) partial failure leaves an orphan product" understates it. The
+   damage is on the *successful* path (C-02a), which is why the bug survived:
+   the product is created, looks stocked, and cannot be sold.
+2. The existing fixture in `tests/integration/admin-product.test.ts`
+   reproduced the bug (partial insert, `totalStock`-only assertion) and passed.
+   Fixed in the same PR as the code, because a fixture that mirrors the bug is
+   worse than no fixture.
+
+### Ordering constraints discovered
+
+- **ISS-180 → ISS-181.** Until the web checkout action persists `user_id`,
+  every web order has `user_id = NULL`. An ownership check landed first would
+  classify the buyer as a guest and lock them out of their own order — a
+  user-visible outage, not a hardening.
+- **ISS-158 → ISS-161**, and both specs say "new `middleware.ts`" when
+  `src/middleware.ts` already exists and carries the maintenance 503s, the CORS
+  allowlist and the headless-storefront 404s. Whoever writes 158 or 161 must
+  *extend* it, not replace it.
+- **ISS-160 next16 → #94 vitest, #93 eslint-config-next.** #93 is superseded by
+  `dc6517a`, and #94 touches `vitest.config.ts`, which `dc6517a` rewrites.

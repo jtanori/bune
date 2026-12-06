@@ -177,9 +177,14 @@ export default async function AdminDashboardPage({
                     <td className="py-3 pl-4">
                       <form action={adjustInventoryAction} className="flex items-center gap-2">
                         <input type="hidden" name="variantId" value={row.variantId} />
+                        <input type="hidden" name="locale" value={locale} />
                         <input
                           type="number"
-                          name="delta"
+                          // Must match the field the action reads. The inventory
+                          // page already used "adjustment"; this form said
+                          // "delta", so every dashboard adjust threw instead of
+                          // adjusting (C-01).
+                          name="adjustment"
                           defaultValue={5}
                           className="w-20 rounded border border-zinc-300 px-2 py-1 text-xs"
                         />
