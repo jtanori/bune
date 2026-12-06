@@ -102,7 +102,7 @@ how the integration works.
 | `APP_URL` | Absolute origin for payment redirects; a deployment property. |
 | `COOKIE_DOMAIN` | A cookie domain that disagrees with the host logs everyone out. |
 | `S3_BUCKET_NAME`, `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` | Provisioning identity, paired with credentials that are secrets. |
-| `SMTP_HOST`, `SMTP_PORT` | Deploy-time gate: the release audit blocks a localhost SMTP host. *See finding §6.1 — the mailer does not read them.* |
+| `SMTP_HOST`, `SMTP_PORT` | Read by `modules/email/transport.ts` to decide whether a selected provider can deliver. No longer required by the gate; selected transport must be `resend` in production (ISS-211, §6.1). |
 | `JITSI_BASE_URL` | Third-party service identity. *Read by code, absent from every template — see §6.3.* |
 | `OWNER_SETUP_EMAIL` | Bootstrap allowlist that must be enforced before an owner exists. |
 
@@ -113,7 +113,7 @@ how the integration works.
 | Variable | Protects |
 | --- | --- |
 | `DATABASE_URL` | Database access (pooled runtime endpoint). |
-| `BETTER_AUTH_SECRET` | Session signing. *Promoted but never read — see §6.6.* |
+| `BETTER_AUTH_SECRET` | Session signing (ISS-212). Signs `v1.<sid>.<mac>`; rotating it revokes every session. Read by `modules/auth/session-token.ts`. |
 | `SETUP_AUDIT_SALT` | Salting the IP hash stored with disclaimer acceptance. |
 | `CRON_SECRET` | Bearer token for `/api/jobs/process`. |
 | `OWNER_SETUP_TOKEN` | One-time ownership claim. |
@@ -203,26 +203,31 @@ audit gate reported both the moment this branch was rebased onto `main`:
 Each finding states the evidence and a recommendation. None is a security
 defect on its own; several are correctness or maintenance hazards.
 
-### 6.1 `SMTP_HOST` / `SMTP_PORT` gate a deploy but not email delivery — **High**
+### 6.1 `SMTP_HOST` / `SMTP_PORT` gate a deploy but not email delivery — **Fixed (ISS-211)**
 
-`scripts/check-env-contract.ts:287` fails a production deploy when `SMTP_HOST`
-is missing or points at localhost, and `scripts/deploy/preflight.ts:48` requires
-both. **No runtime code reads either.** Transport is chosen by `RESEND_API_KEY`
-presence and mail is delivered over HTTP.
+`scripts/check-env-contract.ts` used to fail a production deploy when
+`SMTP_HOST` was missing or pointed at localhost, while **no runtime code read
+either variable**: transport was chosen by `RESEND_API_KEY` presence and mail
+went out over HTTP. The gate enforced a value with no bearing on whether mail
+sends, and an operator could pass it with mail silently going to Mailpit.
 
-*Effect:* the release gate enforces a value with no bearing on whether mail
-sends, and an operator can pass the gate with mail silently going to Mailpit.
+Both halves are gone (ADR-036). `modules/email/transport.ts` is now the single
+decision, called by the runtime *and* by the gate, so they cannot disagree:
 
-**Recommendation:** implement a real SMTP transport (nodemailer) driven by these
-values, *or* move the gate to `RESEND_API_KEY`/`MAILPIT_URL` and retire the SMTP
-pair. Do not leave the gate pointing at an unused knob. Tracked separately; the
-registry documents the current truth rather than pretending.
+- Mailpit can never be selected in production.
+- `EMAIL_PROVIDER` selects the transport and is required in production.
+- A production env with no working transport is a **blocking** failure.
+- `SMTP_HOST`/`SMTP_PORT` are read by the resolver (so they are no longer
+  exempt in `KNOWN_UNREAD`) but are no longer required by the manifest, because
+  **no SMTP transport is implemented**. Selecting `smtp` in production fails
+  with a message naming Resend as the working option.
 
-### 6.2 `EMAIL_PROVIDER` was dead — **Fixed here**
+### 6.2 `EMAIL_PROVIDER` was dead — **Fixed (ISS-211)**
 
-Declared "legacy/unused until ISS-127"; read by nothing. Now an admin setting
-that is the intended switch for §4's provider swap. Until an adapter consumes
-it, the matrix says so plainly.
+Declared "legacy/unused until ISS-127" and filed under `targets: "never"` in the
+deploy manifest; read by nothing. It is now the transport selector, read at
+runtime and by the release gate, and required in production. The historical
+value `smtp` is still accepted and keeps its local meaning (Mailpit).
 
 ### 6.3 `JITSI_BASE_URL` is read but never declared — **Medium**
 
@@ -245,15 +250,23 @@ scope for ISS-182; recorded so the misleading audit text can be fixed.
 No Stripe Elements integration exists. Harmless, but it implies a payment UI
 that has not been built.
 
-### 6.6 `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` are promoted but unread — **High**
+### 6.6 `BETTER_AUTH_SECRET` — **Fixed (ISS-212)**; `BETTER_AUTH_URL` remains unread — **Low**
 
-`.env.example` presents `BETTER_AUTH_SECRET` as the session signing secret, and
-the manifest pushes it to production, but **no application code reads it.**
-Session handling lives in `src/modules/auth/service.ts` without it.
+`.env.example` presented `BETTER_AUTH_SECRET` as the session signing secret and
+the manifest pushes it to production, but **no application code read it**:
+sessions were opaque random rows, so rotating the secret revoke nothing. An
+operator reasonably believed a control existed.
 
-*Effect:* an operator reasonably believes rotating that value protects sessions.
-It does not. This needs a decision — wire it into session signing, or remove the
-claim from the template — and is the most consequential finding of this audit.
+It now signs session tokens (ADR-036 is unrelated; the rule is in
+`modules/auth/session-token.ts`): the browser holds `v1.<sid>.<mac>`, the row
+holds only the `sid`, the MAC is verified with `timingSafeEqual` **before** any
+query, and rotating the secret invalidates every issued session immediately.
+Production fails closed when it is unset. Its `KNOWN_UNREAD` exemption is gone.
+
+`BETTER_AUTH_URL` is still read by no runtime code. It is canonical-origin link
+building for deployment tooling; removing it from the templates needs a decision
+about absolute links in email, so it stays listed with that reason rather than
+being deleted to make the report look clean.
 
 ### 6.7 `LEGAL_ROUTES_ENABLED` was workflow-only — **Narrowed here**
 

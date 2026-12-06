@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { classifyStatus, formatPlan, planFromSpecs } from "../../scripts/sync-issue-state";
+import {
+  classifyStatus,
+  formatPlan,
+  linkedIssueNumbers,
+  planFromSpecs,
+  untrackedIssues,
+} from "../../scripts/sync-issue-state";
 
 /**
  * ISS-166 AC3: prove the parser handles the *real* status-line formats in
@@ -108,5 +114,46 @@ describe("ISS-166: plan generation against the real spec directory", () => {
     const [spec] = planFromSpecs(temp);
     expect(spec?.status).toBe("(missing)");
     expect(spec?.action).toBe("skip");
+  });
+});
+
+/**
+ * ISS-211/ISS-212 regression: an issue opened without a spec was invisible to
+ * both tracker scripts. `#118`/`#119` sat outside the plan entirely while the
+ * summary still read like a complete inventory.
+ */
+describe("ISS-166 follow-up: untracked open issues are reported, not skipped", () => {
+  const root = path.resolve(__dirname, "../..");
+  const plan = planFromSpecs(root, ["ISS-166", "ISS-167"]);
+
+  it("collects the issue numbers the plan already claims", () => {
+    const linked = linkedIssueNumbers(plan);
+    expect(linked.has(87)).toBe(true);
+    expect(linked.has(88)).toBe(true);
+  });
+
+  it("lists open issues that no spec claims", () => {
+    const open = new Map([
+      [87, "ISS-166: issue-state reconciliation"],
+      [118, "ISS-211 — Production email gate points at an unused SMTP path"],
+      [119, "ISS-212 — BETTER_AUTH_* is a security control that does nothing"],
+    ]);
+    expect(untrackedIssues(plan, open).map((issue) => issue.number)).toEqual([118, 119]);
+  });
+
+  it("returns nothing when every open issue has a spec", () => {
+    expect(untrackedIssues(plan, new Map([[87, "a"], [88, "b"]]))).toEqual([]);
+  });
+
+  it("prints each untracked issue and explains why it is invisible", () => {
+    const open = new Map([[119, "ISS-212 — BETTER_AUTH_*"]])
+    const lines = formatPlan(plan, { apply: false, openIssues: open });
+    expect(lines.some((line) => line.includes("UNTRACKED #119"))).toBe(true);
+    expect(lines.some((line) => line.includes("have NO spec"))).toBe(true);
+  });
+
+  it("stays quiet when nothing is untracked", () => {
+    const lines = formatPlan(plan, { apply: false, openIssues: new Map([[87, "a"], [88, "b"]]) });
+    expect(lines.some((line) => line.includes("UNTRACKED"))).toBe(false);
   });
 });

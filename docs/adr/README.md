@@ -39,3 +39,4 @@ All foundational technical choices are recorded here. Status values: `Proposed`,
 | [ADR-033](./ADR-033-tracker-lifecycle-and-audit-provenance.md) | Issue lifecycle, tracker scope, audit provenance | Accepted |
 | [ADR-034](./ADR-034-component-surface-token-architecture.md) | Component, surface, and token architecture (amends ADR-016) | Proposed |
 | [ADR-035](./ADR-035-settings-classification-and-runtime-configuration.md) | Settings classification, runtime configuration, and secret boundaries | Accepted |
+| [ADR-036](./ADR-036-email-transport-selection.md) | Email transport selection is one pure function | Accepted |

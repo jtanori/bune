@@ -5,7 +5,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { postgresError } from "../helpers/postgres-error";
+import { isReferencedRowViolation, postgresError } from "../helpers/postgres-error";
 import { db, type DrizzleTx } from "@/infrastructure/db/client";
 import * as schema from "@/infrastructure/db/schema";
 import {
@@ -157,7 +157,7 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
         tx.transaction((nested) =>
           nested.delete(legalDocuments).where(eq(legalDocuments.id, document.id)),
         ),
-      ).rejects.toSatisfy((error) => postgresError(error).code === "23503");
+      ).rejects.toSatisfy(isReferencedRowViolation);
       const [unchanged] = await tx
         .select()
         .from(legalDocumentVersions)

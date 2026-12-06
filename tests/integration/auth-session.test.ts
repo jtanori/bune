@@ -46,7 +46,10 @@ describe("Session token validation (real database)", () => {
     expect(await getUserForSessionToken(token)).toBeNull();
     await db.update(users).set({ isActive: true }).where(eq(users.id, user.id));
 
-    await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.token, token));
+    // ISS-212: the cookie carries `v1.<sid>.<mac>`; the row stores the bare sid.
+    // Expiring the row must be keyed on the sid, not on the signed token.
+    const sid = token.split(".")[1]!;
+    await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.token, sid));
     expect(await getUserForSessionToken(token)).toBeNull();
   });
 });

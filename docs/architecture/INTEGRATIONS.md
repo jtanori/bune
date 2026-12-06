@@ -15,7 +15,7 @@ Every external integration must report one of three explicit states:
 | Provider               | Purpose             | Local Adapter               | Production Target      | Environment Variables                                                                   |
 | ---------------------- | ------------------- | --------------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
 | **PostgreSQL**         | Primary Database    | Docker (`localhost:5433`)   | Neon PostgreSQL        | `DATABASE_URL` (pooled runtime), `DATABASE_URL_UNPOOLED` (direct migrations/admin)      |
-| **Mailpit / SMTP**     | Transactional Email | Docker (`localhost:1026`)   | Resend / SendGrid      | `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`                                              |
+| **Mailpit / Resend**   | Transactional Email | Docker Mailpit (HTTP)       | Resend (HTTPS)         | `EMAIL_PROVIDER` selects; `RESEND_API_KEY` for Resend. `SMTP_*` are inert (ISS-211, ADR-036) |
 | **MinIO / S3**         | Object Storage      | Docker (`localhost:9002`)   | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`            |
 | **Stripe**             | Payment Processor   | Mock / Sandbox              | Stripe Production      | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                            |
 | **Conekta**            | Payment Processor   | Mock / Sandbox              | Conekta Production     | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` (legacy fallback: `CONEKTA_SECRET_KEY`) |
@@ -90,7 +90,8 @@ product prompt drafts use the ISS-116 deterministic builder. See `docs/guides/HE
 
 `scripts/release-audit.sh` validates the production env contract for every integration above:
 database/URL/https, Stripe/Conekta webhook secrets when enabled, cron secret, S3 credentials
-(no dev defaults), SMTP host, and optional LLM/analytics warnings. It also checks log hygiene,
+(no dev defaults), an email transport that can actually deliver (ISS-211), and optional
+LLM/analytics warnings. It also checks log hygiene,
 committed credentials, the `OPENAI_*` boundary, migration journal/applied state, destructive-op
 annotations, and an empty `VERIFICATION-DEBT.md`. `.github/workflows/release.yml` is the sole
 `environment: production` path and uploads `reports/release-audit.md`.

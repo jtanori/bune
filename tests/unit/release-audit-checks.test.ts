@@ -25,7 +25,10 @@ const validEnv: Record<string, string | undefined> = {
   S3_ACCESS_KEY_ID: "AKIAPRODUCTION",
   S3_SECRET_ACCESS_KEY: "production-secret",
   S3_ENDPOINT: "https://s3.amazonaws.com",
-  SMTP_HOST: "smtp.example.com",
+  // ISS-211 / G-S04: production email must name a transport that actually
+  // delivers. `SMTP_HOST` used to be required here and read by nothing.
+  EMAIL_PROVIDER: "resend",
+  RESEND_API_KEY: "re_production_key",
   LLM_API_KEY: "llm-key",
   LLM_MODEL: "gpt-4o",
   LLM_BASE_URL: "https://api.openai.com/v1",
@@ -101,17 +104,41 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
     ).toBe("fail");
   });
 
-  it("blocks dev-default S3 credentials, localhost SMTP, and missing cron secret", () => {
+  it("blocks dev-default S3 credentials and a missing cron secret", () => {
     expect(
       blocking(checkEnvContract({ ...validEnv, S3_ACCESS_KEY_ID: "commerce" }), "s3-credentials")
         ?.status
     ).toBe("fail");
-    expect(
-      blocking(checkEnvContract({ ...validEnv, SMTP_HOST: "localhost" }), "smtp-host")?.status
-    ).toBe("fail");
     expect(blocking(checkEnvContract({ ...validEnv, CRON_SECRET: "" }), "cron-secret")?.status).toBe(
       "fail"
     );
+  });
+
+  /**
+   * G-S04. The old gate blocked a localhost `SMTP_HOST` — a variable no
+   * transport read — and passed a deploy whose mail could not be delivered.
+   * These assert the inverted, honest rule.
+   */
+  it("blocks production email selections that cannot deliver (G-S04)", () => {
+    const cases: Array<[Record<string, string | undefined>, string]> = [
+      [{ EMAIL_PROVIDER: "mailpit" }, "captures mail locally"],
+      [{ EMAIL_PROVIDER: "smtp" }, "no SMTP transport is implemented"],
+      [{ EMAIL_PROVIDER: "resend", RESEND_API_KEY: undefined }, "requires RESEND_API_KEY"],
+      [{ EMAIL_PROVIDER: undefined, RESEND_API_KEY: undefined }, "no way to deliver email"],
+    ];
+    for (const [overrides, expected] of cases) {
+      const entry = blocking(checkEnvContract({ ...validEnv, ...overrides }), "email-transport");
+      expect(entry?.status).toBe("fail");
+      expect(entry?.detail ?? expected).toContain(expected);
+    }
+  });
+
+  it("passes when production names Resend with a key, even with a stale SMTP_HOST", () => {
+    const checks = checkEnvContract({ ...validEnv, SMTP_HOST: "localhost" });
+    expect(blocking(checks, "email-transport")?.status).toBe("pass");
+    // The variable is still surfaced, but as a warning: with EMAIL_PROVIDER=resend
+    // it is genuinely inert, and pretending otherwise was the original defect.
+    expect(checks.find((entry) => entry.check === "smtp-host")?.status).toBe("warn");
   });
 
   it("warns when the deliverables module is enabled without a daily LLM budget (ISS-157)", () => {

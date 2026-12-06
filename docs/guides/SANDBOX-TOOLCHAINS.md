@@ -346,11 +346,15 @@ With these stubs, the full local production-build E2E run passed **47 tests**
 and skipped **1** (`theme-override`, which requires `THEME_PACKS`; that test
 passes separately with `THEME_PACKS=atelier-sample`). The contact notification
 flow that previously failed without Mailpit now passes. Integration coverage
-reached **206/207 tests across 44/45 files**; storage, email, booking-email,
-booking-reminder, deliverable, and worker-storage tests passed. The remaining
-failure was the legal-documents parent-delete SQLSTATE assertion. This sandbox
-uses PostgreSQL 19.0 beta, not CI's PostgreSQL 16, so this is not a claim of
-full CI parity. `npm run verify` remains a separate required gate.
+reaches **213/213 tests across 46/46 files**; storage, email, booking-email,
+booking-reminder, deliverable, and worker-storage tests pass. The legal-documents
+parent-delete assertion that used to fail here was a real portability bug, now
+fixed: PostgreSQL 18 changed the SQLSTATE for a violated `ON DELETE RESTRICT`
+foreign key from 23503 (`foreign_key_violation`) to 23001
+(`restrict_violation`), so the test pinned one major's spelling. It now asserts
+the condition via `isReferencedRowViolation` in `tests/helpers/postgres-error.ts`.
+This sandbox uses PostgreSQL 19.0 beta, not CI's PostgreSQL 16, so this is still
+not a claim of full CI parity. `npm run verify` remains a separate required gate.
 
 These results show the stubs unblock the exercised local test paths; they do
 not emulate all Mailpit/MinIO behavior, SMTP, or cloud-provider semantics.

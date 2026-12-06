@@ -33,6 +33,21 @@ export interface SpecState {
   reason: string;
 }
 
+/**
+ * An open GitHub issue that no spec claims.
+ *
+ * The gap this closes: `planFromSpecs` only ever walks the filesystem, so an
+ * issue opened without a spec (`#118`/`#119` were created that way) appeared in
+ * neither the plan nor the summary. The tracker said "57 specs" and looked
+ * complete while two high-severity findings were untracked. Silence is the
+ * wrong default, so an unclaimed open issue is now surfaced explicitly and the
+ * run reports it as work to do, not as a skip.
+ */
+export interface UntrackedIssue {
+  number: number;
+  title: string;
+}
+
 const ISSUES_DIR = "docs/planning/issues";
 const STATUS_LINE = /^-\s+\*\*Status\*\*:\s*(.+)$/m;
 const GITHUB_LINE = /^-\s+\*\*GitHub\*\*:\s*#(\d+)/m;
@@ -118,6 +133,25 @@ function fetchOpenIssues(): Map<number, string> {
   }
 }
 
+/** Issue numbers that some spec already links to. */
+export function linkedIssueNumbers(plan: SpecState[]): Set<number> {
+  return new Set(
+    plan.map((spec) => spec.githubIssue).filter((value): value is number => value !== null),
+  );
+}
+
+/** Open issues that no spec claims, in issue order. */
+export function untrackedIssues(
+  plan: SpecState[],
+  openIssues: Map<number, string>,
+): UntrackedIssue[] {
+  const linked = linkedIssueNumbers(plan);
+  return [...openIssues.entries()]
+    .filter(([number]) => !linked.has(number))
+    .map(([number, title]) => ({ number, title }))
+    .sort((a, b) => a.number - b.number);
+}
+
 export function formatPlan(
   plan: SpecState[],
   options: { apply: boolean; openIssues?: Map<number, string> },
@@ -145,6 +179,18 @@ export function formatPlan(
     );
   }
 
+  const untracked = options.openIssues ? untrackedIssues(plan, options.openIssues) : [];
+  for (const issue of untracked) {
+    lines.push(`[sync-state]   UNTRACKED #${issue.number} ${issue.title}`);
+  }
+  if (untracked.length > 0) {
+    lines.push(
+      `[sync-state] ${untracked.length} open issue(s) have NO spec under ${ISSUES_DIR}/, so ` +
+        `this script and sync-issue-plans cannot see them. Write the spec ` +
+        `(docs/agent-workflow/ISSUE-STANDARD.md) and link it with "\`- **GitHub**: #<n>\`".`,
+    );
+  }
+
   if (reports.length > 0) {
     lines.push(
       `[sync-state] ${reports.length} Verification spec(s) are NOT auto-closed. ` +
@@ -165,12 +211,24 @@ function main(): void {
   const root = process.cwd();
 
   const plan = planFromSpecs(root, ids.length ? ids : undefined);
-  const openIssues = plan.some((spec) => spec.githubIssue !== null) ? fetchOpenIssues() : new Map();
+  const strict = args.includes("--strict");
+  // Fetch whenever gh is available: an unclaimed open issue is exactly the case
+  // that used to be invisible, and it can only be seen from the remote side.
+  const openIssues = fetchOpenIssues();
+  const untracked = untrackedIssues(plan, openIssues);
 
   if (json) {
-    console.log(JSON.stringify({ apply, plan }, null, 2));
+    console.log(JSON.stringify({ apply, strict, plan, untracked }, null, 2));
   } else {
     for (const line of formatPlan(plan, { apply, openIssues })) console.log(line);
+  }
+
+  if (strict && untracked.length > 0) {
+    console.error(
+      `[sync-state] --strict: ${untracked.length} open issue(s) without a spec: ` +
+        untracked.map((issue) => `#${issue.number}`).join(", "),
+    );
+    process.exit(1);
   }
 
   if (!apply) return;

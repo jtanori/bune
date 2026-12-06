@@ -316,7 +316,7 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 │   ├── infrastructure/           # DB Client, Drizzle ORM Schema (source of truth), Migrations
 │   ├── modules/                  # Isolated Domain Modules
 │   │   ├── identity/             # Scrypt hashing, sessions, TOTP MFA
-│   │   ├── auth/                 # Cookie sessions & owner-aware RBAC permissions
+│   │   ├── auth/                 # Signed cookie sessions (HMAC, ISS-212) & owner-aware RBAC permissions
 │   │   ├── compliance/           # Owner legal review, MX drafts, consent, readiness, safe seed
 │   │   ├── catalog/              # Products (physical, digital, service, booking), variants, categories
 │   │   ├── pricing/              # Integer minor-unit calculations & currency formatting
@@ -327,7 +327,7 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 │   │   ├── booking/              # Weekly slot engine, slot locking, state machine, Jitsi, reminders
 │   │   ├── payments/             # Stripe, Conekta & Test adapters, webhooks
 │   │   ├── storage/              # S3/MinIO presigned object storage
-│   │   ├── email/                # Nodemailer + Mailpit transactional SMTP
+│   │   ├── email/                # Transport resolver (ISS-211) + Resend / Mailpit HTTP senders
 │   │   ├── jobs/                 # SKIP LOCKED durable PostgreSQL queue & worker
 │   │   ├── ai-deliverables/      # Zod structured generation, rendering, PDFs
 │   │   ├── seo/                  # Site URL, JSON-LD builders, page metadata (sitemap/robots helpers)
