@@ -20,12 +20,22 @@ export interface ReleaseState {
   deployment?: { id: string; url: string; previousId?: string | null };
   smoke?: { passed: boolean; checks: SmokeCheckResult[] };
   rollback?: { attempted: boolean; status: string; target?: string; reason?: string };
+  n1?: {
+    previous: string;
+    current: string;
+    compatible: boolean;
+    checkedAt: string;
+    nonExpand: string[];
+  };
   startedAt: string;
   updatedAt: string;
 }
 
 export function releaseDir(tag: string): string {
-  return path.join(process.cwd(), "reports", "releases", tag);
+  const root = process.env.RELEASE_STATE_DIR
+    ? path.resolve(process.env.RELEASE_STATE_DIR)
+    : path.join(process.cwd(), "reports", "releases");
+  return path.join(root, tag);
 }
 
 export function statePath(tag: string): string {

@@ -100,6 +100,29 @@ scanning for operations.
 
 See `docs/adr/ADR-021-cicd-deployment.md` and ISS-128 for the full release contract.
 
+### N-1 compatibility
+
+Before a release, the previous tag's journal must be an exact prefix of the
+current journal and every migration added since must be `expand` (old code keeps
+running during the soak):
+
+```bash
+npx tsx scripts/deploy/n1-check.ts --current v0.1.1 --previous v0.1.0
+```
+
+A non-expand migration fails the check; ship it through the separate contract
+workflow after the expand release has soaked. The release workflow records the
+result in the release state/evidence.
+
+### Restore drill
+
+`scripts/deploy/restore.ts` restores a recorded Neon branch or encrypted dump
+into a scratch database and verifies the applied-migration count, row counts
+(`orders`/`bookings`/`users` within a tolerance), and `/api/ready`. It refuses
+the production endpoint (host + database) unless `--force`. See
+[`OPERATIONS.md`](../operations/OPERATIONS.md) → "Backup restore and drills" for
+the quarterly cadence and exact commands.
+
 ## Maintenance mode
 
 `MAINTENANCE_MODE=true` is a storefront availability switch, never an auth bypass.
@@ -141,7 +164,6 @@ that cannot be made backward-compatible.
   migration, or the migration ran against a different database.
 - **Audit says a migration is missing a phase**: add the marker and regenerate; do not
   bypass the checker.
-
 
 ### Legal version history (ISS-125)
 

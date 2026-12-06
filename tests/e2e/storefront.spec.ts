@@ -1,7 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { waitForStreamedContent } from "./helpers/streaming";
 
 test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
-  test("navigates landing page, views rich PDP, adds to cart (opening drawer), and visits cart", async ({ page }) => {
+  test("navigates landing page, views rich PDP, adds to cart (opening drawer), and visits cart", async ({
+    page,
+  }) => {
     // 1. Visit Rich Landing Page
     await page.goto("/en");
     await expect(page).toHaveTitle(/Commerce/i);
@@ -14,6 +17,8 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
 
     // 2. Open known seeded product
     await page.goto("/en/products/minimalist-wool-hoodie");
+    await waitForStreamedContent(page);
+    await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("h1")).toContainText("Minimalist Wool Hoodie");
 
     // 3. Click Add to Cart and verify Slide-Over Cart Drawer opens
@@ -32,8 +37,18 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
   });
 
   test("renders public institutional & legal pages and submits contact form", async ({ page }) => {
-    for (const route of ["/en/catalog", "/en/about", "/en/faq", "/en/terms", "/en/privacy", "/en/cookies", "/en/shipping"]) {
+    for (const route of [
+      "/en/catalog",
+      "/en/about",
+      "/en/faq",
+      "/en/terms",
+      "/en/privacy",
+      "/en/cookies",
+      "/en/shipping",
+    ]) {
       await page.goto(route);
+      await waitForStreamedContent(page);
+      await expect(page.locator("h1")).toHaveCount(1);
       await expect(page.locator("h1")).toBeVisible();
     }
 

@@ -145,6 +145,24 @@ export async function runPreflight(
         ),
   );
 
+  // Audit G-R04: the workflow gate is a repository variable. The preflight runs
+  // inside the gated workflow, so a missing value is a configuration warning,
+  // not a reason to deploy: the manual checklist in OPERATIONS.md remains.
+  const releaseGate = env.RELEASE_GATE_ENABLED ?? process.env.RELEASE_GATE_ENABLED;
+  checks.push(
+    releaseGate === "true"
+      ? block(
+          "SEC-C-release-gate",
+          "pass",
+          "RELEASE_GATE_ENABLED=true; the protected production environment and secrets are required by the workflow",
+        )
+      : warn(
+          "SEC-C-release-gate",
+          "warn",
+          "RELEASE_GATE_ENABLED is not true; confirm the production environment, required secrets and manual checklist in OPERATIONS.md before deploying",
+        ),
+  );
+
   const explicitUrl = hasExplicitMigrationDatabaseUrl(env);
   const migrationUrl = migrationDatabaseUrl(env);
   if (!explicitUrl) {

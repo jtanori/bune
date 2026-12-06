@@ -168,6 +168,7 @@ jobs:
           PROD_SENTRY_DSN: ${{ secrets.PROD_SENTRY_DSN }}
           PROD_ANALYTICS_ID: ${{ secrets.PROD_ANALYTICS_ID }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          RELEASE_GATE_ENABLED: ${{ vars.RELEASE_GATE_ENABLED }}
         run: npx tsx scripts/deploy/preflight.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
 
       - name: Backup before migration
@@ -207,6 +208,19 @@ jobs:
         run: |
           unset DATABASE_URL
           npx tsx scripts/check-migration-safety.ts
+
+      - name: N-1 migration compatibility
+        run: |
+          PREVIOUS="$(git describe --tags --abbrev=0 --match 'v*' "${RELEASE_SHA}^" 2>/dev/null || true)"
+          if [ -z "$PREVIOUS" ]; then
+            echo "N-1 check skipped: no previous v* tag reachable from ${RELEASE_SHA}^"
+            exit 0
+          fi
+          npx tsx scripts/deploy/n1-check.ts \
+            --current "${RELEASE_TAG}" \
+            --previous "$PREVIOUS" \
+            --tag "${RELEASE_TAG}" \
+            --sha "${RELEASE_SHA}"
 
       - name: Legal compliance gate (post-migration)
         env:
