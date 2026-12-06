@@ -230,12 +230,27 @@ describe("Booking ownership (ISS-181 U-C03)", () => {
   });
 
   it("still lets staff act, which support depends on", async () => {
-    // Same booking, staff role: the ownership guard must not become a
-    // support tool's regression.
+    // Its own booking: reusing `directBookingNumber` here depended on this
+    // file's execution order — an earlier test cancels that row, and a
+    // cancelled booking cannot move to `confirmed`, so the assertion would
+    // have failed for a reason unrelated to authorization.
+    const start = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const [staffTarget] = await db
+      .insert(bookings)
+      .values({
+        bookingNumber: `BK-STAFF-${unique}`,
+        collaboratorId,
+        status: "confirmed",
+        scheduledStartAt: start,
+        scheduledEndAt: new Date(start.getTime() + 30 * 60 * 1000),
+      })
+      .returning();
+    fixtureIds.bookings.push(staffTarget!.id);
+
     const rescheduled = await rescheduleBooking({
-      bookingNumber: directBookingNumber,
-      newStartAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
-      newEndAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000 + 30 * 60 * 1000),
+      bookingNumber: `BK-STAFF-${unique}`,
+      newStartAt: new Date(start.getTime() + 60 * 60 * 1000),
+      newEndAt: new Date(start.getTime() + 90 * 60 * 1000),
       userId: "00000000-0000-0000-0000-0000000000fa",
       role: "admin",
     });
