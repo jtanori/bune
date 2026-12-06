@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
+import { revalidateTag } from "next/cache";
 import { db } from "@/infrastructure/db/client";
 import { appSettings } from "@/infrastructure/db/schema";
-import { CONFIGURATION_KEY } from "@/modules/settings/registry";
+import { CONFIGURATION_KEY, SETTINGS_CACHE_TAG } from "@/modules/settings/registry";
 
 /**
  * ISS-182 test fixture.
@@ -15,6 +16,14 @@ import { CONFIGURATION_KEY } from "@/modules/settings/registry";
  * Suites using this must ALSO stub `next/cache` (see `tests/integration/
  * settings-configuration.test.ts`) because `unstable_cache` needs a Next
  * request store that Vitest does not provide.
+ *
+ * Every write below calls `revalidateTag(SETTINGS_CACHE_TAG)` for the same
+ * reason `updateSettings` does. Under `isolate: false` the whole integration
+ * run is one process, and `unstable_cache` genuinely memoises for its 60s TTL.
+ * Without the invalidation a suite that seeds and a later suite that expects the
+ * module on can disagree — intermittently, depending on elapsed time, which is
+ * the worst kind of test failure. Mutating the row the way a real write does
+ * keeps the cache contract honest instead of working around it.
  */
 
 export interface SettingsSeed {
@@ -38,6 +47,21 @@ export async function seedSettings(values: SettingsSeed): Promise<void> {
   } else {
     await db.insert(appSettings).values({ key: CONFIGURATION_KEY, value: merged });
   }
+  invalidateSettingsCache();
+}
+
+/**
+ * Drop the settings cache entry, mirroring what `updateSettings` does after a
+ * successful write. Safe to call under a mocked `next/cache` (the mock is a
+ * no-op) and under a real one.
+ */
+export function invalidateSettingsCache(): void {
+  try {
+    revalidateTag(SETTINGS_CACHE_TAG);
+  } catch {
+    // Outside a Next request store — the mocked passthrough makes this a no-op,
+    // and a genuinely absent cache means there is nothing to invalidate.
+  }
 }
 
 /**
@@ -60,4 +84,5 @@ export async function enableGeneratedDeliverables(extra: SettingsSeed = {}): Pro
 /** Remove the configuration row entirely, restoring safe-default-off. */
 export async function resetSettings(): Promise<void> {
   await db.delete(appSettings).where(eq(appSettings.key, CONFIGURATION_KEY));
+  invalidateSettingsCache();
 }

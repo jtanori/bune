@@ -29,7 +29,7 @@ import { inventoryService } from "@/modules/inventory/service";
 const { getCurrentUserMock } = vi.hoisted(() => ({ getCurrentUserMock: vi.fn() }));
 
 vi.mock("@/modules/auth/service", () => ({ getCurrentUser: getCurrentUserMock }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock")).nextCacheMock);
 // redirect() throws by design in Next; stub it so the action can be awaited and
 // the *destination* asserted instead of catching a control-flow exception.
 const { redirectMock } = vi.hoisted(() => ({

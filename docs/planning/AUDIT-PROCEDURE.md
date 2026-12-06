@@ -184,6 +184,8 @@ paste the output summary, cite the file+line.
 | 10 | Privacy/GDPR | export/deletion/retention grep; consent records; DPA list | rights implemented, not just linked |
 | 11 | Deploy/rollback | workflows exist; rollback drilled; gradual rollout? | rollback practiced, evidence attached |
 | 12 | Incident readiness | runbook? status page? on-call? post-incident template? | all four exist and were used once |
+| 13 | Settings & configuration | `npx tsx scripts/check-settings-audit.ts` | every setting classified; no dead or undeclared env var; secrets never rendered |
+| 14 | i18n of operator surfaces | `npx vitest run tests/unit/i18n.test.ts -t parity` | 100% en/es-MX parity; every operator-facing string in a catalog |
 
 ### 2.2 The "claimed vs. built" test
 
@@ -199,6 +201,86 @@ Stop when each category has **one verdict (🟢/🟡/🔴), one sentence of why,
 least one piece of evidence, and every 🔴 has a named fix and an issue spec.**
 Do not attempt to enumerate every instance of a pattern; count them
 (`"13/19 pages lack pagination"`) and cite three examples.
+
+---
+
+## 2A. Settings & configuration audit (categories 13–14)
+
+Configuration drifted into a state where `.env.example` documented 55 variables
+and nothing read 28 of them, while `MODULE_GENERATED_DELIVERABLES` sat in both
+templates, in the release audit, and in Vercel, gated nothing, and made
+"enable this product" a redeploy. That is a *category 13* failure: the system
+made a claim about itself (an operator-visible switch) that the code did not
+honour.
+
+The classification and the rule live in **ADR-034**; the current answer lives
+in **`docs/operations/SETTINGS-MATRIX.md`**. This section is how to re-run it.
+
+### 2A.1 Execution (one command, deterministic)
+
+```bash
+npx tsx scripts/check-settings-audit.ts
+```
+
+It is a **gate**, not a report: it exits non-zero on any of the following, so a
+regression fails CI instead of aging in a document.
+
+| Failure | Why it matters |
+|---|---|
+| A `process.env` read in `src/` that no registry entry claims | An unclassified setting. Either classify it or delete it — never leave it ambiguous. |
+| A registry env var absent from requirement and from both `.env` templates | Documented-but-never-read (the ISS-182 defect class). |
+| An env var required by `check-env-contract` / `preflight` that no runtime code reads | The deploy gate enforces a decorative value (finding G-S04). |
+| An admin setting whose copy keys are missing from `messages/*` | Operator UI would render blank. |
+| A stored admin value path bypassing `settings:manage` / the audit row | Unaudited policy change. |
+| `MODULE_GENERATED_DELIVERABLES` (or any admin setting) read via `process.env` in `src/` | The redeploy trap returning. |
+
+### 2A.2 Manual pass, when a setting's *home* is in question
+
+The command checks consistency; only a human can decide whether a value is a
+credential, a deployment property, or a policy. Ask, in order:
+
+1. **Does it authenticate, sign or decrypt?** → secret. Env only. Never in the DB.
+2. **Is it read where the database is unavailable** (Edge middleware, build-time
+   `NEXT_PUBLIC_*`), **or must it work when the DB is down** (maintenance mode)?
+   → config var. Redeploy to change is acceptable because the value describes
+   what the deployment *is*.
+3. **Is it a business or operational decision an operator might reasonably
+   change on a Tuesday?** → admin setting. Env supplies the *default*; the
+   database wins; every change is audit-logged.
+
+If a value is both secret and operator-changeable, the answer is **not** "put
+the secret in the database" — it is "make the *selection* an admin setting and
+keep the credential a secret" (the email-provider pattern, matrix §4).
+
+### 2A.3 Claimed-vs-built, applied to settings
+
+This is §2.2 with a narrower blade. For each setting, `claim` = what the matrix
+says, `built` = what the gate proves. A row where those disagree is a finding.
+Record it against **G-S** (secrets/environment) with the matrix as evidence and
+update the matrix in the same change — two documents disagreeing about a
+setting's home is exactly what §5 forbids.
+
+### 2A.4 Category 14 — operator-surface i18n
+
+The configuration screen is operator-facing UI and must be translated
+(`I18N-01`). The registry therefore stores **copy keys**, never English prose,
+and `src/modules/settings/copy.ts` holds the exhaustive literal lookups the
+scanner can verify. Check with:
+
+```bash
+npx vitest run tests/unit/i18n.test.ts tests/unit/settings-registry.test.ts
+```
+
+Two traps worth knowing, both hit while implementing ISS-182:
+
+- **Dynamic keys fail the scanner.** `t(\`setting.${key}.label\`)` is reported as
+  an unresolved key and the allowlist is intentionally empty. Use an exhaustive
+  literal map — `footerLinkLabels` in `src/components/layout/footer.tsx` is the
+  existing precedent.
+- **next-intl splits keys on dots.** A catalog key containing dots
+  (`settings.llm.model.label`) is unaddressable: next-intl resolves `llm` as a
+  namespace object and gives up. Flat, dot-free keys
+  (`llmModelLabel`) are the only form that works.
 
 ---
 
@@ -277,6 +359,7 @@ needs design, say so and write the plan (that is what `ISS-15x`/`16x` are).
 | Global (12 categories) | before each production release, and quarterly | owner |
 | Design system (§1.7) | after any merge touching `src/components`, `src/app`, `src/themes`, `tailwind.config.ts`, or `globals.css`; and before a release | whoever changed the UI |
 | Post-merge delta (§3) | every merge to `main` | PR author |
+| Settings (categories 13–14, §2A) | automatically, on every push (`Gate 2b`); manual pass when a setting's *home* is in question | whoever adds or reclassifies a setting |
 
 Keep a one-line log at the bottom of each audit: `date · revision · verdict`.
 
@@ -297,6 +380,7 @@ find "src/app/[locale]" -name page.tsx | xargs wc -l | sort -n | tail -30
 # 3. cross-cutting sweeps (§1.4 block)
 # 4. per-page checklist (§1.3), page→action→service→schema→test
 # 5. global category table (§2.1) if this is a global audit
+#    - categories 13-14: npx tsx scripts/check-settings-audit.ts
 # 6. if this touches UI: design-system sweep (§1.7), incl. token adoption + palette count
 # 7. write the deliverable in the §4 format, ending with Strengths
 # 8. file specs for every C/H; list mechanical fixes for a quick-fix session

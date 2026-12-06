@@ -41,16 +41,7 @@ const { getCurrentUserMock } = vi.hoisted(() => ({
 vi.mock("@/modules/auth/service", () => ({
   getCurrentUser: getCurrentUserMock,
 }));
-vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  // ISS-182: the settings service reads through `unstable_cache`. Passthrough
-  // here too, since this file mocks the whole module for the legal actions.
-  unstable_cache:
-    <T extends (...args: never[]) => unknown>(fn: T) =>
-    (...args: Parameters<T>) =>
-      fn(...args),
-}));
+vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock")).nextCacheMock);
 
 import { updateProductAction, archiveProductAction } from "@/app/actions/admin";
 import {

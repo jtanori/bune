@@ -9,6 +9,7 @@ import {
 } from "@/modules/settings/registry";
 import { getResolvedSettings } from "@/modules/settings/service";
 import { SettingsForm } from "@/components/settings/settings-form";
+import { buildSettingCopyMap } from "@/modules/settings/copy";
 
 export const dynamic = "force-dynamic";
 
@@ -46,15 +47,28 @@ export default async function ConfigurationPage({ params, searchParams }: Config
   const tier = TIERS.find((value) => value === query.tier) ?? "business";
 
   const t = await getTranslations({ locale, namespace: "Configuration" });
+  // Labels and help text are translated: the registry stores copy *keys*, and
+  // this map is the exhaustive literal lookup the i18n scanner can verify.
+  // Root-scoped: copy keys in the registry are full catalog paths
+  // (`Settings.<slug>Label`), so a namespace-scoped translator would look up
+  // `Settings.Settings.<slug>Label` and miss every message.
+  const tRoot = await getTranslations({ locale });
+  const copyByKey = buildSettingCopyMap((key) => tRoot(key));
   const resolved = await getResolvedSettings();
   const settings: readonly AdminSettingDefinition[] = adminSettingsByTier(tier);
 
   const describe = (definition: AdminSettingDefinition) => {
     const entry = resolved.get(definition.key);
+    const copy = copyByKey[definition.key];
+    if (!copy) {
+      // A renderable setting without copy is a programming error, not a reason
+      // to print an empty label to an operator.
+      throw new Error(`No copy for renderable setting '${definition.key}'`);
+    }
     return {
       key: definition.key,
-      label: definition.label,
-      help: definition.help,
+      label: copy.label,
+      help: copy.help,
       value: entry?.value ?? definition.fallback,
       source: entry?.source ?? "fallback",
       sourceLabel: sourceLabel(entry?.source ?? "fallback"),

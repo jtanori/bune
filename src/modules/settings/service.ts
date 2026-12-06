@@ -1,5 +1,4 @@
 import "server-only";
-import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, type Database } from "@/infrastructure/db/client";
@@ -46,10 +45,19 @@ const cachedStoredConfiguration = unstable_cache(
 );
 
 /**
- * The stored configuration, cached. Request-level `cache()` de-duplicates the
- * React render; `unstable_cache` handles cross-request reuse.
+ * The stored configuration.
+ *
+ * Deliberately NOT wrapped in React's `cache()`. Outside a request/render store
+ * that helper is a process-wide memo, not a request-scoped one — which made the
+ * resolved settings permanent for the lifetime of the process. In production
+ * that is merely redundant (unstable_cache already caches), but in the test
+ * suite, where `isolate: false` runs every integration file in one process, it
+ * meant the first reader of the configuration decided the answer for every
+ * later suite. The symptom was maddening: tests passed alone, failed together,
+ * and failed differently on each run. `unstable_cache` alone gives the same
+ * cross-request behaviour with correct tag invalidation and a bounded TTL.
  */
-export const getStoredConfiguration = cache(async (): Promise<SettingValues> => {
+export const getStoredConfiguration = async (): Promise<SettingValues> => {
   try {
     return await cachedStoredConfiguration();
   } catch {
@@ -57,13 +65,13 @@ export const getStoredConfiguration = cache(async (): Promise<SettingValues> => 
     // environment defaults rather than break every admin screen.
     return {};
   }
-});
+};
 
 /** Fully resolved settings with their provenance, for the admin screen. */
-export const getResolvedSettings = cache(async (): Promise<Map<string, ResolvedSetting>> => {
+export const getResolvedSettings = async (): Promise<Map<string, ResolvedSetting>> => {
   const state: RawSettingState = { stored: await getStoredConfiguration(), env: process.env };
   return resolveAdminSettings(state);
-});
+};
 
 /** Convenience accessor: resolved values only. */
 export async function getSettingValues(): Promise<SettingValues> {

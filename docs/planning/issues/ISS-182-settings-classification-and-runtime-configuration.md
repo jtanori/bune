@@ -73,7 +73,26 @@ construction would freeze the budget an admin just changed.
 gate — checked on both enqueue and processing, so a job queued while the module
 was on cannot generate after it is switched off.
 
-### 6. Admin surface
+### 6. Operator copy is translated (category 14)
+
+Registry definitions carry copy *keys*, not English prose. Wording lives in the
+`Settings` namespace of `messages/en.json` / `messages/es-MX.json`;
+`src/modules/settings/copy.ts` holds the exhaustive literal lookup because the
+i18n scanner rejects dynamic keys and next-intl cannot address a catalog key
+containing dots. Definitions that are never rendered carry `labelKey: null`.
+Verified in both locales against a running server (0 English strings leaking
+into `/es-MX`).
+
+### 7. The audit is executable (category 13)
+
+`scripts/check-settings-audit.ts` — `npm run audit:settings`, **CI Gate 2b** —
+blocks: an unclassified `process.env` read in `src/`; a template variable read
+nowhere that is not a recorded finding; an admin setting read straight from
+`process.env`; a secret carrying renderable copy; setting copy missing from a
+locale. `docs/planning/AUDIT-PROCEDURE.md` §2A makes this category 13–14 of the
+standing procedure, and `GLOBAL-AUDIT.md` §18 owns the findings.
+
+### 8. Admin surface
 
 - `/[locale]/admin/settings/configuration` — three tiers (business, operations,
   developer), provenance badge per row, boolean toggles rendered as explicit
@@ -109,6 +128,12 @@ was on cannot generate after it is switched off.
       with the reason they cannot be DB-backed.
 - [x] Dead and undeclared variables enumerated with evidence and recommendations.
 - [x] Registry/test drift gate in CI.
-- [ ] Postmark adapter (§4) — deferred, tracked separately.
-- [ ] `SMTP_HOST`/`SMTP_PORT` gate mismatch (§6.1) — own issue.
-- [ ] `BETTER_AUTH_SECRET` unread (§6.6) — own issue, highest risk.
+- [x] Operator copy translated in `en` and `es-MX`; no dynamic i18n keys.
+- [x] The audit is a CI gate (category 13) and part of the audit procedure.
+- [x] `EMAIL_FROM` no longer bypasses the settings layer (found by the gate).
+- [x] `SETUP_AUDIT_SALT` / `JITSI_BASE_URL` declared; Jitsi promoted.
+- [ ] Postmark adapter (matrix §4) — deferred, tracked separately.
+- [ ] `SMTP_HOST`/`SMTP_PORT` gate mismatch (G-S04) — own issue.
+- [ ] `BETTER_AUTH_SECRET` unread (G-S05) — own issue, highest risk.
+- [ ] `SENTRY_DSN`/`ANALYTICS_ID`/`STRIPE_PUBLISHABLE_KEY` unread (G-O02 etc.),
+      recorded as findings rather than silently deleted.

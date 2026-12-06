@@ -3,24 +3,15 @@ import { eq } from "drizzle-orm";
 
 /**
  * `unstable_cache` and `revalidateTag` need a Next request/render store, which
- * does not exist under Vitest. They are replaced with passthroughs so these
- * tests exercise the *real* database path — the caching behaviour itself is
- * covered by the TTL/tag contract in `service.ts` and by E2E through the actual
- * app, not simulated here.
+ * does not exist under Vitest, so they are replaced by
+ * `tests/helpers/settings-cache-mock.ts`: a real cache with real tag
+ * invalidation, shared across the single process the integration run uses.
  */
-const revalidatedTags: string[] = [];
-vi.mock("next/cache", () => ({
-  unstable_cache:
-    <T extends (...args: never[]) => unknown>(fn: T) =>
-    (...args: Parameters<T>) =>
-      fn(...args),
-  revalidateTag: (tag: string) => {
-    revalidatedTags.push(tag);
-  },
-  revalidatePath: () => {},
-}));
 
-import { CONFIGURATION_KEY, SETTINGS_CACHE_TAG } from "@/modules/settings/registry";
+vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock")).nextCacheMock);
+
+import { CONFIGURATION_KEY } from "@/modules/settings/registry";
+import { invalidateSettingsCache } from "../helpers/settings-fixture";
 import { db } from "@/infrastructure/db/client";
 import { adminAuditLog, appSettings, users } from "@/infrastructure/db/schema";
 import {
@@ -61,6 +52,10 @@ const originalEnv: Record<string, string | undefined> = {};
 
 async function clearStoredConfiguration() {
   await db.delete(appSettings).where(eq(appSettings.key, CONFIGURATION_KEY));
+  // Deleting the row is a configuration write like any other: without the tag
+  // invalidation the cache keeps serving the previous answer, which made this
+  // suite pass alone and fail when run after any other suite.
+  invalidateSettingsCache();
 }
 
 beforeAll(async () => {

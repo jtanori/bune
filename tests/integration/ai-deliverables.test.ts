@@ -5,14 +5,7 @@ import { users, orders, orderItems, jobs, deliverables } from "@/infrastructure/
 import { aiDeliverablesService } from "@/modules/ai-deliverables/service";
 // ISS-182: settings are read through `unstable_cache`, which needs a Next
 // request store; passthrough so the real database path runs under Vitest.
-vi.mock("next/cache", () => ({
-  unstable_cache:
-    <T extends (...args: never[]) => unknown>(fn: T) =>
-    (...args: Parameters<T>) =>
-      fn(...args),
-  revalidateTag: () => {},
-  revalidatePath: () => {},
-}));
+vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock")).nextCacheMock);
 import { jobService } from "@/modules/jobs/service";
 import { storageService } from "@/modules/storage/service";
 import { eq } from "drizzle-orm";

@@ -84,6 +84,11 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
 
   // --- Vercel-only runtime ------------------------------------------------
   { source: "S3_REGION", targets: "vercel" },
+  {
+    source: "JITSI_BASE_URL",
+    targets: "vercel",
+    note: "Read by src/modules/booking/jitsi.ts; was absent from every template until ISS-182.",
+  },
   { source: "S3_FORCE_PATH_STYLE", targets: "vercel" },
   { source: "STRIPE_PUBLISHABLE_KEY", targets: "vercel" },
   { source: "EMAIL_FROM", targets: "vercel", required: true },

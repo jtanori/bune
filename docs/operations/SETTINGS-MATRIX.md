@@ -5,8 +5,15 @@
 
 This is the audit of every runtime setting in the application: where its value
 comes from, why it lives there, and what an operator has to do to change it.
-The registry is the executable form of this document —
-`tests/unit/settings-registry.test.ts` fails if the two drift apart.
+
+**This document is enforced, not just written.** `npm run audit:settings`
+(`scripts/check-settings-audit.ts`, CI Gate 2b, audit procedure category 13)
+fails the build on an unclassified environment read, a variable declared but
+read nowhere, an admin setting read straight from `process.env`, a secret that
+carries renderable copy, or setting copy missing from a locale catalog. The
+registry (`src/modules/settings/registry.ts`) is the machine-readable form of
+this document; `tests/unit/settings-registry.test.ts` covers the finer
+invariants.
 
 **Rule of thumb**
 
@@ -23,6 +30,13 @@ The registry is the executable form of this document —
 Stored in `app_settings` under the `configuration` key. The environment variable
 supplies the **default** that seeds the value; once set in admin, the database
 wins. Every change writes an `admin_audit_log` row with before and after.
+
+Labels and help text are **translated**, not embedded in the registry: each
+definition carries copy *keys* (`Settings.<slug>Label` / `Settings.<slug>Help`)
+and the wording lives in `messages/en.json` + `messages/es-MX.json`. The
+exhaustive literal lookup is `src/modules/settings/copy.ts` — literal because
+the i18n scanner rejects dynamic keys, and dot-free because next-intl splits
+catalog keys on dots.
 
 ### Business
 
@@ -223,7 +237,30 @@ claim from the template — and is the most consequential finding of this audit.
 Consumed only as a GitHub repository variable in `contract-migration.yml`. It is
 now also an admin setting with the same meaning for the smoke check.
 
-### 6.8 `MODULE_GENERATED_DELIVERABLES` was decorative — **Fixed here**
+### 6.8 `EMAIL_FROM` was read around the settings layer — **Fixed here (G-S08)**
+
+The transports read `process.env.EMAIL_FROM` directly while `email.fromAddress`
+became an admin setting. That combination is worse than either alone: the admin
+field renders, accepts a save, writes an audit row — and changes nothing.
+Found by the new gate (`settings-no-ambient-admin-reads`), not by review.
+
+`mailpit.ts`/`resend.ts` now take the sender from the caller, and
+`EmailService.send` resolves it from the admin setting with a safe fallback.
+
+### 6.9 `SETUP_AUDIT_SALT` was classified but undeclared — **Fixed here (G-S09)**
+
+Read by `src/app/actions/setup.ts`, absent from every template, so production
+silently used the `"setup-audit"` default — a salt that is in the source tree.
+Now declared in `.env.example` with an explanation of what changing it does.
+
+### 6.10 `JITSI_BASE_URL` could never reach production — **Fixed here (G-S07)**
+
+Read by `src/modules/booking/jitsi.ts`, in no template, and in no
+`env-manifest` entry — so the promotion script had no way to set it and every
+deployment silently used the public default. Now documented in both templates
+and promoted to Vercel by the manifest.
+
+### 6.11 `MODULE_GENERATED_DELIVERABLES` was decorative — **Fixed here**
 
 Declared, validated, promoted, read by nothing. The module was effectively gated
 on `LLM_API_KEY` presence. Now the switch the runtime actually obeys; see
@@ -236,7 +273,7 @@ on `LLM_API_KEY` presence. Now the switch the runtime actually obeys; see
 
 **Turn AI deliverables on, now, without a redeploy**
 
-1. `admin/settings/configuration` → Business → *Sell AI-generated deliverables* → **On** → Save.
+1. `admin/settings/configuration` → Business → the generated-deliverables switch → **On** → Save.
 2. Set *Daily token budget* and *Token cap per order* on the same screen.
 3. Confirm `LLM_API_KEY` is present in Vercel (shown as configured; the value is never displayed).
 4. The next request obeys the new policy. `/admin/llm-costs` shows the module state.
@@ -252,3 +289,21 @@ are on sale. Confirming records `setup.configuration_reviewed` in the audit trai
 Every row on the configuration screen shows its provenance: *set in admin*, *env
 default*, or *built-in default*. A stored value that fails validation is flagged
 rather than silently replaced.
+
+---
+
+## 8. Re-running this audit
+
+`docs/planning/AUDIT-PROCEDURE.md` §2A is the procedure (categories 13–14).
+The short form:
+
+```bash
+npm run audit:settings                      # the gate: classification + honesty
+npx vitest run tests/unit/i18n.test.ts \
+                tests/unit/settings-registry.test.ts   # copy + registry invariants
+```
+
+Then read §6 and confirm every recorded finding is still accurate. A finding
+that has been fixed gets marked addressed with its commit — per the audit
+procedure, findings are never deleted, because the history is the evidence
+that the audit worked.

@@ -2,14 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // ISS-182: settings reads go through `unstable_cache`, which needs a Next
 // request store. Passthrough it so the real database path is exercised.
-vi.mock("next/cache", () => ({
-  unstable_cache:
-    <T extends (...args: never[]) => unknown>(fn: T) =>
-    (...args: Parameters<T>) =>
-      fn(...args),
-  revalidateTag: () => {},
-  revalidatePath: () => {},
-}));
+vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock")).nextCacheMock);
 import { randomUUID } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";

@@ -138,6 +138,45 @@ same redeploy trap in a different place.
   inherited by `owner`. The check runs against the session-derived role before
   any input is parsed.
 
+### Operator copy is translated
+
+The configuration screen is operator-facing UI, so `I18N-01` applies. Registry
+definitions carry copy **keys** (`Settings.<slug>Label` / `Settings.<slug>Help`),
+never English prose; wording lives in `messages/en.json` and
+`messages/es-MX.json`; `src/modules/settings/copy.ts` holds the exhaustive
+literal lookup.
+
+Two constraints shaped that design and are worth not re-litigating:
+
+- **No dynamic keys.** `t(\`${prefix}.${key}\`)` is reported as an unresolved key
+  by `tests/helpers/i18n-scanner.ts`, whose allowlist is deliberately empty
+  ("prefer exhaustive literal mappings"). `footerLinkLabels` in
+  `src/components/layout/footer.tsx` is the existing precedent for the literal
+  map, which is why `copy.ts` exists rather than a one-line helper.
+- **No dots in catalog keys.** next-intl splits keys on `.`, so
+  `settings.llm.model.label` is unaddressable — it resolves `llm` as a namespace
+  object and gives up. Keys are flattened to `llmModelLabel`.
+
+The cost is that adding an admin setting requires two catalog entries; the
+benefit is that a missing translation is impossible to ship silently, because
+the gate and `tests/unit/settings-registry.test.ts` both fail on it. Definitions
+that are never rendered carry `labelKey: null`, which states the fact instead of
+leaving an omission for someone to interpret.
+
+### The audit is a gate, not a document
+
+`npm run audit:settings` (`scripts/check-settings-audit.ts`, CI **Gate 2b**,
+audit procedure **category 13**) fails on: an unclassified `process.env` read in
+`src/`; a variable declared but read nowhere and not a recorded finding; an admin
+setting read straight from `process.env` (the redeploy trap returning); a secret
+carrying renderable copy; or setting copy missing from a locale.
+
+This matters more than the document it enforces. The ISS-182 defect was drift,
+not a bug: every affected variable was correctly gitignored, correctly
+documented, and correctly promoted — a hygiene audit passed throughout. Only a
+check that compares the *env surface* against the *runtime readers* catches it,
+which is why the gate lives in CI and the matrix is its prose.
+
 ### Setup wizard
 
 The install wizard (`ISS-131`) gains a **Review your configuration** step
@@ -155,6 +194,8 @@ is never written by a migration, a seed, or the wizard.
 
 **Positive**
 
+- The classification is enforced in CI (Gate 2b), so the next
+  declared-but-unread variable fails a build instead of aging in a document.
 - Enabling or disabling the sale of generated deliverables, and changing every
   spend limit, takes effect on the next request. No redeploy.
 - The flag an operator sees in the dashboard is the flag the runtime obeys.
@@ -207,6 +248,12 @@ recommendation.
 7. `LEGAL_ROUTES_ENABLED` is consumed only as a workflow variable in
    `contract-migration.yml`; it is now also an admin setting with the same
    meaning, defaulting to on.
+8. `EMAIL_FROM` was read directly by the mail transports after it became an
+   admin setting, so the field would have saved and changed nothing. Caught by
+   the new gate, fixed in `EmailService.send`.
+9. `SETUP_AUDIT_SALT` and `JITSI_BASE_URL` were read but declared nowhere;
+   both are now in the templates, and `JITSI_BASE_URL` is promoted by the
+   manifest (it previously could not reach production at all).
 
 ## Alternatives considered
 

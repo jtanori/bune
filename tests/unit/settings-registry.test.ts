@@ -8,6 +8,7 @@ import {
   ALL_SETTINGS,
   adminSettingEnvVars,
 } from "@/modules/settings/registry";
+import { SETTING_COPY_KEYS, buildSettingCopyMap, resolveSettingCopy } from "@/modules/settings/copy";
 
 /**
  * ISS-182 — the settings registry has to stay true to the code and to the env
@@ -21,6 +22,20 @@ import {
  */
 
 const REPO_ROOT = process.cwd();
+
+/** Flatten a nested catalog into `a.b.c` keys. */
+function flatten(obj: Record<string, unknown>, prefix = ""): Set<string> {
+  const keys = new Set<string>();
+  for (const [key, value] of Object.entries(obj)) {
+    const next = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      for (const nested of flatten(value as Record<string, unknown>, next)) keys.add(nested);
+    } else {
+      keys.add(next);
+    }
+  }
+  return keys;
+}
 const ENV_FILES = [".env.example", ".env.production.example"];
 
 function declaredEnvVars(): Set<string> {
@@ -67,16 +82,24 @@ describe("settings registry (ISS-182)", () => {
     expect(new Set(vars).size).toBe(vars.length);
   });
 
-  it("documents a reason for every config var that cannot be DB-backed", () => {
-    for (const definition of CONFIG_VARS) {
-      expect(definition.reason.length, definition.key).toBeGreaterThan(20);
-    }
-  });
-
   it("never marks an admin setting as sensitive without a schema", () => {
     for (const definition of ADMIN_SETTINGS) {
       expect(definition.schema, definition.key).toBeDefined();
-      expect(definition.help.length, definition.key).toBeGreaterThan(20);
+    }
+  });
+
+  it("gives every renderable setting copy keys and no other setting any", () => {
+    // Admin settings are rendered on the configuration screen; config vars and
+    // secrets are environment-only and must stay unrendered. Making the second
+    // half explicit means a future "let's show secrets in the UI" change has to
+    // delete an assertion rather than slip in unnoticed.
+    for (const definition of ADMIN_SETTINGS) {
+      expect(definition.labelKey, definition.key).toBeTruthy();
+      expect(definition.helpKey, definition.key).toBeTruthy();
+    }
+    for (const definition of [...CONFIG_VARS, ...SECRETS]) {
+      expect(definition.labelKey, definition.key).toBeNull();
+      expect(definition.helpKey, definition.key).toBeNull();
     }
   });
 
@@ -124,4 +147,51 @@ describe("settings registry (ISS-182)", () => {
     const reads = source.match(/process\.env\.MODULE_GENERATED_DELIVERABLES/g) ?? [];
     expect(reads).toEqual([]);
   });
+
+  it("resolves every copy key in both locales", () => {
+    // The registry stores keys; the catalogs must actually define them. This is
+    // the check that stops a new admin setting from rendering two blank lines.
+    const en = flatten(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/en.json"), "utf8")));
+    const es = flatten(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/es-MX.json"), "utf8")));
+
+    for (const definition of ADMIN_SETTINGS) {
+      for (const key of [definition.labelKey, definition.helpKey]) {
+        expect(key, definition.key).toBeTruthy();
+        expect(en.has(key!), `${key} missing from messages/en.json`).toBe(true);
+        expect(es.has(key!), `${key} missing from messages/es-MX.json`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the exhaustive copy map in step with the registry", () => {
+    // `buildSettingCopyMap` uses literal translator calls so the i18n scanner
+    // can verify them, which means it is hand-maintained. This is the gate that
+    // makes that maintenance automatic instead of aspirational.
+    const mapped = Object.keys(SETTING_COPY_KEYS).sort();
+    const registered = ADMIN_SETTINGS.map((entry) => entry.key).sort();
+    expect(mapped).toEqual(registered);
+
+    for (const definition of ADMIN_SETTINGS) {
+      expect(SETTING_COPY_KEYS[definition.key], definition.key).toBe(definition.labelKey);
+    }
+  });
+
+  it("provides a translation for every key the copy map asks for", () => {
+    const requested: string[] = [];
+    buildSettingCopyMap((key) => {
+      requested.push(key);
+      return key;
+    });
+    expect(requested.length).toBe(ADMIN_SETTINGS.length * 2);
+    const en = flatten(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/en.json"), "utf8")));
+    for (const key of requested) expect(en.has(key), key).toBe(true);
+  });
+
+  it("refuses to resolve copy for a definition with no copy keys", () => {
+    // Rendering an unrendered-by-design definition must fail loudly, not print
+    // an empty label.
+    const secret = SECRETS[0]!;
+    expect(() => resolveSettingCopy((key) => key, secret)).toThrow(/has no copy keys/);
+  });
+
 });

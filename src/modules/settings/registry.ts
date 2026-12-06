@@ -51,9 +51,16 @@ export interface SettingDefinitionBase {
   /** Environment variable that supplies the default (if any). */
   envVar?: string;
   tier: SettingTier;
-  label: string;
-  /** One sentence an operator can act on, shown next to the field. */
-  help: string;
+  /**
+   * i18n key under the `Settings` namespace, or `null` where the definition is
+   * never rendered. Keys, not text: operator copy is translated (ADR-034).
+   * The catalog must use *flat* keys (`"Settings.llmModelLabel"`) because a
+   * dotted setting key would make next-intl read `llm` as a namespace object
+   * and fail to resolve the leaf.
+   */
+  labelKey: string | null;
+  /** i18n key for the guidance sentence shown beside the field. */
+  helpKey: string | null;
   /** Values that must not appear in an exported config or a log line. */
   sensitive?: boolean;
 }
@@ -64,8 +71,11 @@ export interface SecretSettingDefinition extends SettingDefinitionBase {
 
 export interface ConfigVarSettingDefinition extends SettingDefinitionBase {
   home: "config-var";
-  /** Why this cannot live in the database. */
-  reason: string;
+  /**
+   * Why this cannot live in the database. Architecture rationale for the
+   * settings audit, never rendered to an operator, so intentionally untranslated.
+   */
+  reason?: string;
 }
 
 export interface AdminSettingDefinition extends SettingDefinitionBase {
@@ -124,8 +134,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "MODULE_GENERATED_DELIVERABLES",
     home: "admin-setting",
     tier: "business",
-    label: "Sell AI-generated deliverables",
-    help: "When off, customers never see the generated-deliverables option and no LLM call is ever made. Turning it on is what enables the paid product.",
+    labelKey: "Settings.moduleGeneratedDeliverablesLabel",
+    helpKey: "Settings.moduleGeneratedDeliverablesHelp",
     schema: booleanFlag,
     fallback: false,
     safeDefaultOff: true,
@@ -135,8 +145,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_DAILY_TOKEN_BUDGET",
     home: "admin-setting",
     tier: "business",
-    label: "Daily token budget",
-    help: "Tokens allowed per UTC day across all generations. 0 or empty means uncapped — keep a cap in production so a runaway loop cannot spend without bound.",
+    labelKey: "Settings.llmDailyTokenBudgetLabel",
+    helpKey: "Settings.llmDailyTokenBudgetHelp",
     schema: nonNegativeInt(1_000_000_000),
     fallback: 0,
     unit: "tokens/day",
@@ -146,8 +156,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_MAX_TOKENS_PER_ORDER",
     home: "admin-setting",
     tier: "business",
-    label: "Token cap per order",
-    help: "Total prompt plus completion tokens one order may ever consume. A value of 0 is refused at validation time because it would block every generation.",
+    labelKey: "Settings.llmMaxTokensPerOrderLabel",
+    helpKey: "Settings.llmMaxTokensPerOrderHelp",
     schema: nonNegativeInt(10_000_000),
     fallback: 8000,
     unit: "tokens/order",
@@ -157,8 +167,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_MAX_COMPLETION_TOKENS",
     home: "admin-setting",
     tier: "business",
-    label: "Max completion tokens per call",
-    help: "The hard max_tokens sent on every provider request. Lowering it is the fastest way to cut the cost of a single generation.",
+    labelKey: "Settings.llmMaxCompletionTokensLabel",
+    helpKey: "Settings.llmMaxCompletionTokensHelp",
     schema: z
       .union([z.number(), z.string()])
       .transform((value) => (typeof value === "number" ? value : Number.parseInt(value.trim(), 10)))
@@ -171,8 +181,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_COST_ALERT_PCT",
     home: "admin-setting",
     tier: "operations",
-    label: "Cost alert threshold",
-    help: "Share of the daily budget at which one alert is raised per UTC day. Set 0 to disable alerting.",
+    labelKey: "Settings.llmCostAlertPctLabel",
+    helpKey: "Settings.llmCostAlertPctHelp",
     schema: nonNegativeInt(100),
     fallback: 80,
     unit: "% of daily budget",
@@ -182,8 +192,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_ALERT_EMAIL",
     home: "admin-setting",
     tier: "operations",
-    label: "Cost alert email",
-    help: "Address that receives the once-per-day budget alert. Leave empty to keep alerts in the admin audit trail only.",
+    labelKey: "Settings.llmAlertEmailLabel",
+    helpKey: "Settings.llmAlertEmailHelp",
     schema: z.string().trim().max(320),
     fallback: "",
   },
@@ -192,8 +202,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_MODEL",
     home: "admin-setting",
     tier: "developer",
-    label: "LLM model",
-    help: "Model id sent to the provider. An unknown model is priced at the most expensive tier so spend is never under-reported.",
+    labelKey: "Settings.llmModelLabel",
+    helpKey: "Settings.llmModelHelp",
     schema: z.string().trim().min(1).max(200),
     fallback: "gpt-4o-mini",
   },
@@ -202,8 +212,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_BASE_URL",
     home: "admin-setting",
     tier: "developer",
-    label: "LLM base URL",
-    help: "OpenAI-compatible endpoint root. Any OpenAI-compatible provider works; the provider name is inferred from this host.",
+    labelKey: "Settings.llmBaseUrlLabel",
+    helpKey: "Settings.llmBaseUrlHelp",
     schema: z.string().trim().url().max(500),
     fallback: "https://api.openai.com/v1",
   },
@@ -212,8 +222,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_TEMPERATURE",
     home: "admin-setting",
     tier: "developer",
-    label: "LLM temperature",
-    help: "0 to 2. Lower is more deterministic; deliverable copy is templated so a low value is usually right.",
+    labelKey: "Settings.llmTemperatureLabel",
+    helpKey: "Settings.llmTemperatureHelp",
     schema: boundedFloat(0, 2),
     fallback: 0.3,
   },
@@ -222,8 +232,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_TIMEOUT_MS",
     home: "admin-setting",
     tier: "developer",
-    label: "LLM request timeout",
-    help: "Milliseconds before a provider call is abandoned. Raising it trades worker time for tolerance of a slow provider.",
+    labelKey: "Settings.llmTimeoutMsLabel",
+    helpKey: "Settings.llmTimeoutMsHelp",
     schema: z
       .union([z.number(), z.string()])
       .transform((value) => (typeof value === "number" ? value : Number.parseInt(value.trim(), 10)))
@@ -236,8 +246,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_RESPONSE_FORMAT",
     home: "admin-setting",
     tier: "developer",
-    label: "LLM structured-output mode",
-    help: "How structured output is requested. `auto` picks the strongest mode the model supports; `none` relies on prompt discipline alone.",
+    labelKey: "Settings.llmResponseFormatLabel",
+    helpKey: "Settings.llmResponseFormatHelp",
     schema: z.enum(["auto", "json_schema", "json_object", "none"]),
     fallback: "auto",
     options: ["auto", "json_schema", "json_object", "none"],
@@ -247,8 +257,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LLM_AUTH_SCHEME",
     home: "admin-setting",
     tier: "developer",
-    label: "LLM auth scheme",
-    help: "How the API key is presented: `bearer` (Authorization header), `api-key` (api-key header) or `none` for a local model.",
+    labelKey: "Settings.llmAuthSchemeLabel",
+    helpKey: "Settings.llmAuthSchemeHelp",
     schema: z.enum(["bearer", "api-key", "none"]),
     fallback: "bearer",
     options: ["bearer", "api-key", "none"],
@@ -258,8 +268,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "EMAIL_FROM",
     home: "admin-setting",
     tier: "operations",
-    label: "Sender address",
-    help: "From address on transactional email. A verified sender on the configured provider avoids spam filtering.",
+    labelKey: "Settings.emailFromAddressLabel",
+    helpKey: "Settings.emailFromAddressHelp",
     schema: z.string().trim().min(3).max(320),
     fallback: "orders@commerce.local",
   },
@@ -268,8 +278,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "EMAIL_PROVIDER",
     home: "admin-setting",
     tier: "business",
-    label: "Email provider",
-    help: "Which transport sends transactional mail. Credentials still come from secrets; this only chooses the adapter.",
+    labelKey: "Settings.emailProviderLabel",
+    helpKey: "Settings.emailProviderHelp",
     schema: z.enum(["mailpit", "resend"]),
     fallback: "mailpit",
     options: ["mailpit", "resend"],
@@ -279,8 +289,8 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     envVar: "LEGAL_ROUTES_ENABLED",
     home: "admin-setting",
     tier: "operations",
-    label: "Smoke-test legal routes after deploy",
-    help: "When on, the post-deploy smoke check requests /privacy and /terms so a broken legal page fails the release instead of shipping.",
+    labelKey: "Settings.legalSmokeRoutesEnabledLabel",
+    helpKey: "Settings.legalSmokeRoutesEnabledHelp",
     schema: booleanFlag,
     fallback: true,
   },
@@ -296,146 +306,120 @@ export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
     envVar: "APP_URL",
     home: "config-var",
     tier: "operations",
-    label: "Canonical public origin",
-    help: "Absolute origin used for payment redirects and absolute links.",
-    reason:
-      "Read while building URLs in places that must work before the database is consulted (and in edge-adjacent code paths). Changing it is a deployment change.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "app.publicUrl",
     envVar: "NEXT_PUBLIC_APP_URL",
     home: "config-var",
     tier: "operations",
-    label: "Public origin (browser bundle)",
-    help: "The NEXT_PUBLIC_ copy of the origin. Inlined into the client bundle at build time.",
-    reason:
-      "NEXT_PUBLIC_* values are inlined at build time; they cannot be read from the database at runtime by definition.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "runtime.maintenanceMode",
     envVar: "MAINTENANCE_MODE",
     home: "config-var",
     tier: "operations",
-    label: "Maintenance mode",
-    help: "Return 503 with Retry-After for storefront pages and the job processor. Admin, login, health and spec stay up.",
-    reason:
-      "Read by the Edge middleware, which has no database access. A DB read here would also be wrong on principle: maintenance mode must keep working when the database is down. Requires a redeploy.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "runtime.headlessStorefrontOnly",
     envVar: "HEADLESS_STOREFRONT_ONLY",
     home: "config-var",
     tier: "developer",
-    label: "Headless storefront only",
-    help: "Serve only admin, login, /api and /spec; public storefront pages return 404. Intended for api.<domain> deployments.",
-    reason:
-      "Read by the Edge middleware (routing decision before any request reaches a Node runtime). Requires a redeploy.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "runtime.corsAllowedOrigins",
     envVar: "CORS_ALLOWED_ORIGINS",
     home: "config-var",
     tier: "developer",
-    label: "CORS allowlist",
-    help: "Comma-separated browser origins allowed to call /api/v1. Empty means server-to-server only.",
-    reason:
-      "Read by the Edge middleware to answer preflight requests before routing. Requires a redeploy.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "runtime.specPublicEnabled",
     envVar: "SPEC_PUBLIC_ENABLED",
     home: "config-var",
     tier: "developer",
-    label: "Public API spec",
-    help: "Serve /spec and /spec/agent without a token. Set false to require an admin Bearer token.",
-    reason: "Read by the Edge middleware. Requires a redeploy.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "runtime.cookieDomain",
     envVar: "COOKIE_DOMAIN",
     home: "config-var",
     tier: "developer",
-    label: "Shared cookie domain",
-    help: "Cookie domain for multi-subdomain deployments, e.g. .mydomain.com.",
-    reason:
-      "A cookie domain that disagrees with the deployed host logs everyone out. It is a property of the deployment, not a runtime knob.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "storage.bucket",
     envVar: "S3_BUCKET_NAME",
     home: "config-var",
     tier: "developer",
-    label: "Storage bucket",
-    help: "Bucket that holds generated deliverables.",
-    reason:
-      "Identifies the infrastructure the deployment was provisioned with. Rotating it is a migration, not a settings change.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "storage.region",
     envVar: "S3_REGION",
     home: "config-var",
     tier: "developer",
-    label: "Storage region",
-    help: "Region of the bucket above.",
-    reason: "Part of the same provisioning identity as the bucket.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "storage.endpoint",
     envVar: "S3_ENDPOINT",
     home: "config-var",
     tier: "developer",
-    label: "Storage endpoint",
-    help: "S3-compatible endpoint. Local development points at MinIO.",
-    reason:
-      "Provisioning identity, and it is paired with credentials that are secrets. Keeping the pair in one place avoids a DB row that points at one store with keys for another.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "storage.forcePathStyle",
     envVar: "S3_FORCE_PATH_STYLE",
     home: "config-var",
     tier: "developer",
-    label: "Force path-style URLs",
-    help: "Required by MinIO and some S3-compatible providers; not needed on AWS S3.",
-    reason: "A property of the endpoint implementation, fixed at provisioning time.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "email.smtpHost",
     envVar: "SMTP_HOST",
     home: "config-var",
     tier: "operations",
-    label: "SMTP host",
-    help: "Validated at deploy time as a non-localhost host. (See the audit: the current mailer does not read it — tracked as a finding.)",
-    reason:
-      "The release audit blocks a production deploy that points at localhost. That check is a deploy-time gate, so the value must be knowable without the database.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "email.smtpPort",
     envVar: "SMTP_PORT",
     home: "config-var",
     tier: "operations",
-    label: "SMTP port",
-    help: "Port for the SMTP host above.",
-    reason: "Paired with the host; validated at deploy time.",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "booking.jitsiBaseUrl",
     envVar: "JITSI_BASE_URL",
     home: "config-var",
     tier: "developer",
-    label: "Jitsi base URL",
-    help: "Self-hosted Jitsi origin for session rooms. Defaults to the public meet.jit.si service.",
-    reason:
-      "Infrastructure identity for a third-party service. (See the audit: it is read in code but absent from every .env template.)",
+    labelKey: null,
+    helpKey: null,
   },
   {
     key: "owner.setupEmail",
     envVar: "OWNER_SETUP_EMAIL",
     home: "config-var",
     tier: "operations",
-    label: "Ownership claim allowlist",
-    help: "Only this email may claim ownership. Removed after the first claim.",
-    reason:
-      "A bootstrap value that must be enforced before any owner exists — it cannot depend on a database that has no admin to configure it.",
+    labelKey: null,
+    helpKey: null,
   },
 ];
 
@@ -449,8 +433,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "DATABASE_URL",
     home: "secret",
     tier: "operations",
-    label: "Database URL",
-    help: "Runtime (pooled) Postgres connection string.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -458,8 +442,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "BETTER_AUTH_SECRET",
     home: "secret",
     tier: "operations",
-    label: "Session signing secret",
-    help: "Signs session tokens. Rotating it logs every user out.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -467,8 +451,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "SETUP_AUDIT_SALT",
     home: "secret",
     tier: "operations",
-    label: "Audit IP salt",
-    help: "Salt used to hash the IP recorded when the disclaimer is accepted.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -476,8 +460,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "CRON_SECRET",
     home: "secret",
     tier: "operations",
-    label: "Worker endpoint secret",
-    help: "Bearer token the scheduler presents to /api/jobs/process.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -485,8 +469,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "OWNER_SETUP_TOKEN",
     home: "secret",
     tier: "operations",
-    label: "Ownership claim token",
-    help: "One-time token for claiming ownership. Remove it after the first claim.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -494,8 +478,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "STRIPE_SECRET_KEY",
     home: "secret",
     tier: "operations",
-    label: "Stripe secret key",
-    help: "Empty keeps Stripe explicitly unconfigured. Never mocked silently.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -503,8 +487,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "STRIPE_WEBHOOK_SECRET",
     home: "secret",
     tier: "operations",
-    label: "Stripe webhook secret",
-    help: "Verifies webhook signatures.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -512,8 +496,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "CONEKTA_PRIVATE_KEY",
     home: "secret",
     tier: "operations",
-    label: "Conekta private key",
-    help: "Empty keeps Conekta explicitly unconfigured.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -521,8 +505,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "CONEKTA_WEBHOOK_SECRET",
     home: "secret",
     tier: "operations",
-    label: "Conekta webhook secret",
-    help: "Verifies webhook signatures. The legacy alias CONEKTA_SECRET_KEY is still honored.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -530,8 +514,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "RESEND_API_KEY",
     home: "secret",
     tier: "operations",
-    label: "Resend API key",
-    help: "Credential for the Resend transport.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -539,8 +523,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "S3_ACCESS_KEY_ID",
     home: "secret",
     tier: "operations",
-    label: "Storage access key id",
-    help: "Credential for the object store.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -548,8 +532,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "S3_SECRET_ACCESS_KEY",
     home: "secret",
     tier: "operations",
-    label: "Storage secret key",
-    help: "Credential for the object store.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
   {
@@ -557,8 +541,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     envVar: "LLM_API_KEY",
     home: "secret",
     tier: "operations",
-    label: "LLM provider API key",
-    help: "Credential for the OpenAI-compatible provider. Unset keeps the deterministic fallback.",
+    labelKey: null,
+    helpKey: null,
     sensitive: true,
   },
 ];

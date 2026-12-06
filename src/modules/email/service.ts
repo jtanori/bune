@@ -5,16 +5,37 @@ import { EmailSendResult, SendEmailOptions } from "./types";
 import { sendMailpitEmail } from "./mailpit";
 import { sendResendEmail } from "./resend";
 import { renderOrderConfirmationEmail } from "./templates/order-confirmation";
+import { getSetting } from "@/modules/settings/service";
 
 export class EmailService {
+  /**
+   * Sends one email.
+   *
+   * The sender address is resolved from the admin configuration (ADR-034), not
+   * from the environment: it is an operator-editable setting, so reading
+   * EMAIL_FROM directly would make the admin field inert. A read failure falls
+   * back to the transport default rather than blocking mail.
+   */
   async send(options: SendEmailOptions): Promise<EmailSendResult> {
     const resendApiKey = process.env.RESEND_API_KEY;
+    const from = options.from ?? (await this.resolveFromAddress());
+    const resolved: SendEmailOptions = { ...options, from };
 
     if (process.env.NODE_ENV === "production" && resendApiKey) {
-      return sendResendEmail(options, resendApiKey);
+      return sendResendEmail(resolved, resendApiKey);
     }
 
-    return sendMailpitEmail(options);
+    return sendMailpitEmail(resolved);
+  }
+
+  private async resolveFromAddress(): Promise<string | undefined> {
+    try {
+      const configured = await getSetting<string>("email.fromAddress");
+      return typeof configured === "string" && configured.trim().length > 0 ? configured : undefined;
+    } catch {
+      // Configuration is a nicety here; an outage must not stop transactional mail.
+      return undefined;
+    }
   }
 
   async sendOrderConfirmation(orderId: string): Promise<EmailSendResult | null> {
