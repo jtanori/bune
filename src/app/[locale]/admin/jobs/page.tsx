@@ -6,6 +6,12 @@ import { desc, eq, sql } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { drainJobsAction, retryJobAction } from "@/app/actions/portal";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { Button } from "@/components/ui/button";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
@@ -46,20 +52,19 @@ export default async function AdminJobsPage({ params }: AdminJobsPageProps) {
       })
       .from(jobs)
       .groupBy(jobs.queue, jobs.status),
-    db
-      .select()
-      .from(jobs)
-      .where(eq(jobs.status, "failed"))
-      .orderBy(desc(jobs.createdAt))
-      .limit(50),
+    db.select().from(jobs).where(eq(jobs.status, "failed")).orderBy(desc(jobs.createdAt)).limit(50),
     db.select().from(jobs).orderBy(desc(jobs.createdAt)).limit(50),
   ]);
 
   // Fold (queue, status) counts into one row per queue.
   const summaryMap = new Map<string, QueueSummary>();
   for (const row of queueCounts) {
-    const summary =
-      summaryMap.get(row.queue) ?? { queue: row.queue, pending: 0, processing: 0, failed: 0 };
+    const summary = summaryMap.get(row.queue) ?? {
+      queue: row.queue,
+      pending: 0,
+      processing: 0,
+      failed: 0,
+    };
     if (row.status === "pending") summary.pending += row.count;
     else if (row.status === "processing") summary.processing += row.count;
     else if (row.status === "failed") summary.failed += row.count;
@@ -68,49 +73,62 @@ export default async function AdminJobsPage({ params }: AdminJobsPageProps) {
   const summaries = [...summaryMap.values()].sort((a, b) => a.queue.localeCompare(b.queue));
 
   return (
-    <div className="space-y-6" data-testid="admin-jobs">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-zinc-900">{t("jobs")}</h2>
-          <p className="mt-1 text-xs text-zinc-500">{t("jobsSubtitle")}</p>
-        </div>
+    <AdminTemplate
+      title={t("jobs")}
+      description={t("jobsSubtitle")}
+      data-testid="admin-jobs"
+      actions={
         <form action={drainJobsAction}>
-          <button
-            type="submit"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
-          >
+          <Button type="submit" variant="primary" size="sm">
             {t("drainQueue")}
-          </button>
+          </Button>
         </form>
-      </div>
-
+      }
+    >
       {/* Per-queue health */}
-      <section>
-        <h3 className="text-sm font-bold uppercase text-slate-500">{t("queueHealth")}</h3>
+      <AdminFormSection title={t("queueHealth")}>
         {summaries.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">{t("noQueuesYet")}</p>
+          <p className="text-xs text-fg-muted">{t("noQueuesYet")}</p>
         ) : (
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="queue-summary">
+          <div
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            data-testid="queue-summary"
+          >
             {summaries.map((summary) => (
               <div
                 key={summary.queue}
-                className={`rounded-xl border bg-white p-4 shadow-sm ${
-                  summary.failed > 0 ? "border-red-300" : "border-zinc-200"
-                }`}
+                data-tone={summary.failed > 0 ? "danger" : "default"}
+                className="rounded-card border-control border-border-subtle bg-surface-card p-card data-[tone=danger]:border-status-error-border"
               >
-                <p className="font-mono text-xs font-bold text-zinc-900">{summary.queue}</p>
+                <p className="font-mono text-xs font-semibold text-fg-default">{summary.queue}</p>
                 <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
                   <div>
-                    <dt className="text-[10px] font-bold uppercase text-amber-600">{t("pending")}</dt>
-                    <dd className="text-lg font-extrabold text-zinc-900">{summary.pending}</dd>
+                    <dt className="text-2xs font-semibold uppercase text-status-warning">
+                      {t("pending")}
+                    </dt>
+                    <dd className="text-lg font-semibold tabular-nums text-fg-default">
+                      {summary.pending}
+                    </dd>
                   </div>
                   <div>
-                    <dt className="text-[10px] font-bold uppercase text-sky-600">{t("processing")}</dt>
-                    <dd className="text-lg font-extrabold text-zinc-900">{summary.processing}</dd>
+                    <dt className="text-2xs font-semibold uppercase text-status-info">
+                      {t("processing")}
+                    </dt>
+                    <dd className="text-lg font-semibold tabular-nums text-fg-default">
+                      {summary.processing}
+                    </dd>
                   </div>
                   <div>
-                    <dt className="text-[10px] font-bold uppercase text-red-600">{t("failedJobs")}</dt>
-                    <dd className={`text-lg font-extrabold ${summary.failed > 0 ? "text-red-700" : "text-zinc-900"}`}>
+                    <dt className="text-2xs font-semibold uppercase text-status-error">
+                      {t("failedJobs")}
+                    </dt>
+                    <dd
+                      className={
+                        summary.failed > 0
+                          ? "text-lg font-semibold tabular-nums text-status-error"
+                          : "text-lg font-semibold tabular-nums text-fg-default"
+                      }
+                    >
                       {summary.failed}
                     </dd>
                   </div>
@@ -119,85 +137,81 @@ export default async function AdminJobsPage({ params }: AdminJobsPageProps) {
             ))}
           </div>
         )}
-      </section>
+      </AdminFormSection>
 
       {/* Failed jobs with retry */}
-      <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
-        <h3 className="text-sm font-bold uppercase text-slate-500">{t("failedJobsList")}</h3>
-        {failedJobs.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">{t("noFailedJobs")}</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full divide-y divide-zinc-200 text-sm">
-              <thead>
-                <tr className="text-left text-xs font-bold uppercase text-zinc-500">
-                  <th className="py-2 pr-4">{t("queue")}</th>
-                  <th className="px-4 py-2">{t("jobType")}</th>
-                  <th className="px-4 py-2">{t("attempts")}</th>
-                  <th className="px-4 py-2">{t("lastError")}</th>
-                  <th className="py-2 pl-4 text-right">{t("actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {failedJobs.map((job) => (
-                  <tr key={job.id}>
-                    <td className="py-2 pr-4 font-mono text-xs">{job.queue}</td>
-                    <td className="px-4 py-2 font-mono text-xs">{job.name}</td>
-                    <td className="px-4 py-2 text-xs">
-                      {job.attempts} / {job.maxAttempts}
-                    </td>
-                    <td
-                      className="max-w-xs truncate px-4 py-2 text-xs text-red-700"
-                      title={job.lastError ?? ""}
-                    >
-                      {job.lastError ?? "—"}
-                    </td>
-                    <td className="py-2 pl-4 text-right">
-                      <form action={retryJobAction}>
-                        <input type="hidden" name="jobId" value={job.id} />
-                        <button
-                          type="submit"
-                          data-testid={`retry-job-${job.id}`}
-                          className="rounded-md bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700"
-                        >
-                          {t("retryJob")}
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="mt-3 text-[11px] text-slate-500">{t("retryNote")}</p>
-      </section>
+      <AdminFormSection title={t("failedJobsList")}>
+        <AdminDataTable
+          caption={t("failedJobsList")}
+          columns={[
+            { id: "queue", header: t("queue") },
+            { id: "jobType", header: t("jobType") },
+            { id: "attempts", header: t("attempts"), align: "end" },
+            { id: "lastError", header: t("lastError") },
+            { id: "actions", header: t("actions"), align: "end" },
+          ]}
+          rows={failedJobs}
+          rowKey={(job) => job.id}
+          emptyTitle={t("noFailedJobs")}
+          footer={<p className="text-2xs text-fg-muted">{t("retryNote")}</p>}
+          renderRow={(job) => (
+            <TableRow>
+              <TableCell className="font-mono text-xs">{job.queue}</TableCell>
+              <TableCell className="font-mono text-xs">{job.name}</TableCell>
+              <TableCell className="text-end text-xs">
+                {job.attempts} / {job.maxAttempts}
+              </TableCell>
+              <TableCell
+                className="max-w-xs truncate text-xs text-status-error"
+                title={job.lastError ?? ""}
+              >
+                {job.lastError ?? "—"}
+              </TableCell>
+              <TableCell className="text-end">
+                <form action={retryJobAction}>
+                  <input type="hidden" name="jobId" value={job.id} />
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    size="sm"
+                    data-testid={`retry-job-${job.id}`}
+                  >
+                    {t("retryJob")}
+                  </Button>
+                </form>
+              </TableCell>
+            </TableRow>
+          )}
+        />
+      </AdminFormSection>
 
       {/* Recent jobs (existing view) */}
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-xs">
-        <table className="min-w-full divide-y divide-zinc-200 text-sm">
-          <thead>
-            <tr className="text-left text-xs font-bold uppercase text-zinc-500">
-              <th className="py-3 pr-4">{t("queue")}</th>
-              <th className="px-4 py-3">{t("jobType")}</th>
-              <th className="px-4 py-3">{t("status")}</th>
-              <th className="px-4 py-3">{t("attempts")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {recentJobs.map((j) => (
-              <tr key={j.id}>
-                <td className="py-3 pr-4 font-mono text-xs">{j.queue}</td>
-                <td className="px-4 py-3 font-mono text-xs">{j.name}</td>
-                <td className="px-4 py-3 capitalize">{j.status}</td>
-                <td className="px-4 py-3 text-xs">
-                  {j.attempts} / {j.maxAttempts}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <AdminFormSection title={t("jobs")}>
+        <AdminDataTable
+          caption={t("jobs")}
+          columns={[
+            { id: "queue", header: t("queue") },
+            { id: "jobType", header: t("jobType") },
+            { id: "status", header: t("status") },
+            { id: "attempts", header: t("attempts"), align: "end" },
+          ]}
+          rows={recentJobs}
+          rowKey={(job) => job.id}
+          emptyTitle={t("noQueuesYet")}
+          renderRow={(job) => (
+            <TableRow>
+              <TableCell className="font-mono text-xs">{job.queue}</TableCell>
+              <TableCell className="font-mono text-xs">{job.name}</TableCell>
+              <TableCell>
+                <AdminStatusBadge status={job.status} />
+              </TableCell>
+              <TableCell className="text-end text-xs">
+                {job.attempts} / {job.maxAttempts}
+              </TableCell>
+            </TableRow>
+          )}
+        />
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

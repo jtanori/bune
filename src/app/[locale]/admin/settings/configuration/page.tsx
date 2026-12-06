@@ -10,6 +10,10 @@ import {
 import { getResolvedSettings } from "@/modules/settings/service";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { buildSettingCopyMap } from "@/modules/settings/copy";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
+import { Alert } from "@/components/ui/alert";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +31,11 @@ const TIER_LABEL_KEY = {
 } as const;
 
 function sourceLabel(source: "stored" | "env" | "fallback"): string {
-  return source === "stored" ? "set in admin" : source === "env" ? "env default" : "built-in default";
+  return source === "stored"
+    ? "set in admin"
+    : source === "env"
+      ? "env default"
+      : "built-in default";
 }
 
 /**
@@ -80,37 +88,28 @@ export default async function ConfigurationPage({ params, searchParams }: Config
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900">{t("title")}</h1>
-        <p className="mt-1 text-sm text-zinc-600">{t("intro")}</p>
-      </header>
-
-      <nav className="mt-6 flex flex-wrap gap-2" aria-label={t("tierNav")}>
-        {TIERS.map((value) => (
-          <a
-            key={value}
-            href={`?tier=${value}`}
-            aria-current={value === tier ? "page" : undefined}
-            data-testid={`config-tier-${value}`}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-              value === tier
-                ? "bg-zinc-900 text-white"
-                : "border border-zinc-300 text-zinc-700 hover:bg-zinc-100"
-            }`}
-          >
-            {t(TIER_LABEL_KEY[value])}
-          </a>
-        ))}
-      </nav>
-
+    <AdminTemplate
+      title={t("title")}
+      description={t("intro")}
+      toolbar={
+        <AdminTabNav
+          label={t("tierNav")}
+          items={TIERS.map((value) => ({
+            id: value,
+            label: t(TIER_LABEL_KEY[value]),
+            href: `?tier=${value}`,
+            current: value === tier,
+            testId: `config-tier-${value}`,
+          }))}
+        />
+      }
+    >
       {tier === "developer" && (
-        <p
-          className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-          data-testid="config-developer-warning"
-        >
-          {t("developerWarning")}
-        </p>
+        <span className="block" data-testid="config-developer-warning">
+          <Alert tone="warning" live="off">
+            {t("developerWarning")}
+          </Alert>
+        </span>
       )}
 
       <SettingsForm
@@ -125,27 +124,23 @@ export default async function ConfigurationPage({ params, searchParams }: Config
         }}
       />
 
-      <section className="mt-10 rounded-xl border border-zinc-200 bg-white p-5">
-        <h2 className="font-bold text-zinc-900">{t("whereSettingsLive")}</h2>
-        <p className="mt-1 text-sm text-zinc-600">{t("whereSettingsLiveDetail")}</p>
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+      <AdminFormSection title={t("whereSettingsLive")} description={t("whereSettingsLiveDetail")}>
+        <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
-            <dt className="font-semibold text-zinc-900">{t("secretTitle")}</dt>
-            <dd className="text-zinc-600">{t("secretDetail")}</dd>
+            <dt className="font-semibold text-fg-default">{t("secretTitle")}</dt>
+            <dd className="text-fg-muted">{t("secretDetail")}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-zinc-900">{t("configVarTitle")}</dt>
-            <dd className="text-zinc-600">{t("configVarDetail")}</dd>
+            <dt className="font-semibold text-fg-default">{t("configVarTitle")}</dt>
+            <dd className="text-fg-muted">{t("configVarDetail")}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-zinc-900">{t("adminSettingTitle")}</dt>
-            <dd className="text-zinc-600">{t("adminSettingDetail")}</dd>
+            <dt className="font-semibold text-fg-default">{t("adminSettingTitle")}</dt>
+            <dd className="text-fg-muted">{t("adminSettingDetail")}</dd>
           </div>
         </dl>
-        <p className="mt-4 text-xs text-zinc-500">
-          {t("auditNote", { count: ADMIN_SETTINGS.length })}
-        </p>
-      </section>
-    </div>
+        <p className="text-xs text-fg-muted">{t("auditNote", { count: ADMIN_SETTINGS.length })}</p>
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

@@ -1,0 +1,531 @@
+import React from "react";
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AdminShell } from "@/components/surfaces/admin/admin-shell";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
+import { AdminFilterBar } from "@/components/surfaces/admin/admin-filter-bar";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatCard } from "@/components/surfaces/admin/admin-stat-card";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
+import { AdminStateRegion } from "@/components/surfaces/admin/admin-state";
+import {
+  ADMIN_NON_READY_STATES,
+  ADMIN_SURFACE_STATES,
+} from "@/components/surfaces/admin/admin-state";
+import { AccountSurface } from "@/components/surfaces/account/account-surface";
+import { DensitySwitch } from "@/components/surfaces/admin/density-switch";
+import {
+  ACCOUNT_REGION_ORDER,
+  type AccountSurfaceProps,
+} from "@/components/surfaces/account/account-surface-contract";
+import type {
+  AdminNavigationItem,
+  AdminTemplateProps,
+} from "@/components/surfaces/admin/admin-surface-contract";
+import type { AdminDataTableColumn } from "@/components/surfaces/admin/admin-data-table";
+
+/**
+ * Surface contract tests (ISS-203 AC-05).
+ *
+ * Every surface is rendered from fixture props only — no route, no session, no
+ * database — and asserted on its output: `data-surface`, `data-state`, region
+ * markers, slot overrides, and the accessible names the spec requires. If a
+ * surface ever needs a route to render, this file stops compiling.
+ *
+ * Rendering uses `react-dom/server`, the same path the app uses for server
+ * components (the unit environment is `node`; see `tests/unit/components/render.ts`).
+ */
+function render(element: React.ReactElement): string {
+  return renderToStaticMarkup(element);
+}
+
+const navigation: AdminNavigationItem[] = [
+  { href: "/en/admin", label: "Dashboard", current: true },
+  { href: "/en/admin/orders", label: "Orders", testId: "nav-orders" },
+];
+
+const breadcrumbs = [{ label: "Products", href: "/en/admin/products" }, { label: "Edit product" }];
+
+const templateProps: AdminTemplateProps = {
+  title: "Orders",
+  description: "Every order, newest first.",
+  breadcrumbs,
+  actions: React.createElement("button", { type: "button" }, "Export"),
+  toolbar: React.createElement("div", { "data-testid": "fixture-toolbar" }, "filters"),
+  children: React.createElement("p", { "data-testid": "fixture-body" }, "body"),
+};
+
+describe("AdminShell (AC-01: one chrome, nav from props)", () => {
+  const html = render(
+    React.createElement(AdminShell, {
+      locale: "en",
+      navigation,
+      brand: "Commerce Starter",
+      roleLabel: React.createElement(AdminStatusBadge, { status: "owner" }),
+      sessionControl: React.createElement("button", { type: "submit" }, "Sign out"),
+      utilities: React.createElement("span", { "data-testid": "fixture-utility" }, "density"),
+      skipLinkLabel: "Skip to content",
+      children: React.createElement("p", { "data-testid": "fixture-child" }, "page"),
+    }),
+  );
+
+  it("renders the four shell regions", () => {
+    expect(html).toContain('data-surface="admin-shell"');
+    for (const region of ["sidebar", "topbar", "content"]) {
+      expect(html, region).toContain(`data-region="${region}"`);
+    }
+    expect(html).toContain('id="admin-content"');
+  });
+
+  it("renders every navigation item from props, including the additive testId", () => {
+    expect(html).toContain('href="/en/admin"');
+    expect(html).toContain("Dashboard");
+    expect(html).toContain('data-testid="nav-orders"');
+    expect(html).toContain('aria-current="page"');
+  });
+
+  it("renders the caller-supplied session control, utilities, and skip link", () => {
+    expect(html).toContain("Sign out");
+    expect(html).toContain('data-testid="fixture-utility"');
+    expect(html).toContain('href="#admin-content"');
+    expect(html).toContain("Skip to content");
+  });
+
+  it("declares no role prop: the nav is already filtered by the layout", () => {
+    // A type-level assertion, not a runtime one: if `AdminShellProps` grew a
+    // `role`, this object literal would still compile — so assert the source.
+    const source = require("node:fs").readFileSync(
+      require("node:path").resolve(
+        process.cwd(),
+        "src/components/surfaces/admin/admin-surface-contract.ts",
+      ),
+      "utf8",
+    ) as string;
+    const shellBlock = /export interface AdminShellProps \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? "";
+    expect(shellBlock).toContain("navigation: readonly AdminNavigationItem[]");
+    expect(shellBlock).not.toMatch(/\brole\b\s*:/);
+  });
+});
+
+describe("AdminTemplate (states + regions + slots)", () => {
+  it("renders page-header, toolbar, and content in the documented order", () => {
+    const html = render(React.createElement(AdminTemplate, templateProps));
+    const headerAt = html.indexOf('data-region="page-header"');
+    const toolbarAt = html.indexOf('data-region="toolbar"');
+    const bodyAt = html.indexOf('data-testid="fixture-body"');
+    expect(headerAt).toBeGreaterThan(-1);
+    expect(toolbarAt).toBeGreaterThan(headerAt);
+    expect(bodyAt).toBeGreaterThan(toolbarAt);
+    expect(html).toContain('data-surface="admin-template"');
+  });
+
+  it.each(["ready", "loading", "empty", "error", "unauthorized"] as const)(
+    "declares data-state=%s",
+    (state) => {
+      const html = render(React.createElement(AdminTemplate, { ...templateProps, state }));
+      expect(html).toContain(`data-state="${state}"`);
+    },
+  );
+
+  it("keeps the header but replaces the body in a non-ready state", () => {
+    const html = render(React.createElement(AdminTemplate, { ...templateProps, state: "error" }));
+    expect(html).toContain("Orders");
+    expect(html).not.toContain('data-testid="fixture-body"');
+    expect(html).toContain('data-slot="admin-state"');
+    expect(html).not.toContain('data-region="toolbar"');
+  });
+
+  it("honours a whole-state override via stateContent", () => {
+    const html = render(
+      React.createElement(AdminTemplate, {
+        ...templateProps,
+        state: "empty",
+        stateContent: {
+          empty: React.createElement("p", { "data-testid": "custom-empty" }, "No orders yet"),
+        },
+      }),
+    );
+    expect(html).toContain('data-testid="custom-empty"');
+    expect(html).toContain('data-slot="admin-state-content"');
+  });
+
+  it("renders breadcrumbs with a current crumb and no href on the last item", () => {
+    const html = render(React.createElement(AdminTemplate, templateProps));
+    expect(html).toContain('aria-label="Breadcrumb"');
+    expect(html).toContain('href="/en/admin/products"');
+    expect(html).toContain('aria-current="page"');
+  });
+});
+
+describe("AdminDataTable (AC-02: stable table contract)", () => {
+  const columns: AdminDataTableColumn[] = [
+    { id: "number", header: "Order" },
+    { id: "total", header: "Total", align: "end" },
+  ];
+  const rows = [
+    { id: "o1", number: "ORD-1" },
+    { id: "o2", number: "ORD-2" },
+  ];
+
+  it("renders one row per rowKey and the route's pagination footer", () => {
+    const html = render(
+      React.createElement(AdminDataTable<{ id: string; number: string }>, {
+        caption: "Orders",
+        columns,
+        rows,
+        rowKey: (row) => row.id,
+        renderRow: (row) =>
+          React.createElement("tr", { key: row.id }, React.createElement("td", null, row.number)),
+        footer: React.createElement("span", { "data-testid": "pager" }, "Page 1 of 3"),
+      }),
+    );
+    expect(html).toContain("ORD-1");
+    expect(html).toContain("ORD-2");
+    expect(html).toContain('data-testid="pager"');
+    expect(html).toContain('aria-label="Orders"');
+  });
+
+  it("renders an empty region, never a blank tbody, when there are no rows", () => {
+    const html = render(
+      React.createElement(AdminDataTable<{ id: string; number: string }>, {
+        caption: "Orders",
+        columns,
+        rows: [] as Array<{ id: string; number: string }>,
+        rowKey: (row) => row.id,
+        renderRow: (row) => React.createElement("tr", { key: row.id }),
+        emptyTitle: "No orders yet",
+        emptyDescription: "Orders appear here once a checkout completes.",
+      }),
+    );
+    expect(html).toContain('data-state="empty"');
+    expect(html).toContain("No orders yet");
+    expect(html).toContain("Orders appear here once a checkout completes.");
+  });
+
+  it("forwards aria-sort only for a column the route owns sorting for", () => {
+    const html = render(
+      React.createElement(AdminDataTable<{ id: string; number: string }>, {
+        caption: "Orders",
+        columns: [{ id: "number", header: "Order", sort: "ascending" as const }],
+        rows,
+        rowKey: (row) => row.id,
+        renderRow: (row) => React.createElement("tr", { key: row.id }),
+      }),
+    );
+    expect(html).toContain('aria-sort="ascending"');
+  });
+});
+
+describe("AdminFilterBar / AdminFormSection / AdminStatCard / AdminStatusBadge", () => {
+  it("AdminFilterBar renders the route's controls, active chips, and reset link", () => {
+    const html = render(
+      React.createElement(AdminFilterBar, {
+        controls: [
+          { kind: "search", name: "q", label: "Search", defaultValue: "ORD" },
+          {
+            kind: "select",
+            name: "status",
+            label: "Status",
+            options: [
+              { value: "", label: "All" },
+              { value: "paid", label: "Paid" },
+            ],
+            defaultValue: "paid",
+          },
+        ],
+        submitLabel: "Apply filters",
+        resetLabel: "Reset",
+        resetHref: "/en/admin/orders",
+        activeFilters: [
+          { label: "Status: paid", clearHref: "/en/admin/orders", clearLabel: "Clear filter" },
+        ],
+        "data-testid": "orders-filter",
+      }),
+    );
+    expect(html).toContain('data-testid="orders-filter"');
+    expect(html).toContain("Status: paid");
+    expect(html).toContain("Reset");
+    expect(html).toContain('name="q"');
+    expect(html).toContain("Apply filters");
+  });
+
+  it("AdminFormSection renders title, description, actions, and footer in one card", () => {
+    const html = render(
+      React.createElement(
+        AdminFormSection,
+        {
+          title: "Queue health",
+          description: "Jobs in the last 24h.",
+          actions: React.createElement("button", { type: "button" }, "Drain"),
+          footer: React.createElement("span", { "data-testid": "section-footer" }, "footer"),
+          "data-testid": "queue-summary",
+        },
+        React.createElement("p", null, "queue body"),
+      ),
+    );
+    expect(html).toContain('data-region="sections"');
+    expect(html).toContain('data-form-section="true"');
+    expect(html).toContain('data-testid="queue-summary"');
+    expect(html).toContain("Queue health");
+    expect(html).toContain("Drain");
+    expect(html).toContain('data-testid="section-footer"');
+  });
+
+  it("AdminFormSection tone=muted keeps the same structure", () => {
+    const html = render(React.createElement(AdminFormSection, { tone: "muted", title: "Done" }));
+    expect(html).toContain('data-region="sections"');
+    expect(html).toContain('data-form-section="true"');
+    expect(html).toContain("Done");
+  });
+
+  it("AdminStatCard exposes the caller-formatted value and its tone", () => {
+    const html = render(
+      React.createElement(AdminStatCard, {
+        label: "Low stock",
+        value: 3,
+        tone: "warning",
+        href: "/en/admin/inventory",
+        "data-testid": "low-stock-kpi",
+      }),
+    );
+    expect(html).toContain('data-testid="low-stock-kpi"');
+    expect(html).toContain('href="/en/admin/inventory"');
+    expect(html).toContain("text-status-warning");
+  });
+
+  it("AdminStatusBadge maps a known status to a tone and stays neutral for unknown ones", () => {
+    const known = render(React.createElement(AdminStatusBadge, { status: "no_show" }));
+    const unknown = render(React.createElement(AdminStatusBadge, { status: "not_a_status" }));
+    expect(known).toContain('data-tone="danger"');
+    expect(known).toContain("no show");
+    expect(unknown).toContain('data-tone="neutral"');
+  });
+
+  it("AdminStatusBadge forwards a native title for a failure reason", () => {
+    const html = render(
+      React.createElement(AdminStatusBadge, {
+        status: "failed",
+        title: "provider timeout",
+        label: "Failed",
+      }),
+    );
+    expect(html).toContain('title="provider timeout"');
+    expect(html).toContain("Failed");
+  });
+});
+
+describe("AdminTabNav (links vs tabs)", () => {
+  const items = [
+    {
+      id: "details",
+      label: "Details",
+      href: "/en/x?tab=details",
+      current: true,
+      testId: "edit-tab-details",
+    },
+    { id: "prompts", label: "Prompts", href: "/en/x?tab=prompts" },
+  ];
+
+  it("renders links with aria-current for URL-driven tabs", () => {
+    const html = render(React.createElement(AdminTabNav, { items, label: "Sections" }));
+    expect(html).toContain('aria-label="Sections"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('data-testid="edit-tab-details"');
+    expect(html).toContain('data-kind="navigation"');
+  });
+
+  it("renders a real tablist for the client container", () => {
+    const html = render(
+      React.createElement(AdminTabNav, {
+        kind: "tabs",
+        mode: "buttons",
+        label: "Details / Prompts",
+        items: [
+          { id: "details", label: "Details", current: true, testId: "edit-tab-details" },
+          { id: "prompts", label: "Prompts", current: false },
+        ],
+      }),
+    );
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('role="tab"');
+    expect(html).toContain('aria-selected="true"');
+  });
+});
+
+describe("DensitySwitch (AC-04: global density, no per-surface prop)", () => {
+  // The switch is a client component; `react-dom/server` renders its initial
+  // markup with the provider's default density, which is what the root
+  // `<html data-density>` holds on first paint.
+  const html = render(
+    React.createElement(DensitySwitch, {
+      label: "Density",
+      options: { comfortable: "Comfortable", compact: "Compact" },
+    }),
+  );
+
+  it("renders both density options from the closed union", () => {
+    expect(html).toContain('data-density-option="comfortable"');
+    expect(html).toContain('data-density-option="compact"');
+    expect(html).toContain('data-testid="density-switch"');
+  });
+
+  it("reflects the active density and exposes it as a pressed state", () => {
+    expect(html).toMatch(/data-density="(comfortable|compact)"/);
+    expect(html).toContain("aria-pressed");
+  });
+
+  it("borrows no per-surface density prop: the root html attribute is the input", () => {
+    const source = require("node:fs").readFileSync(
+      require("node:path").resolve(
+        process.cwd(),
+        "src/components/surfaces/admin/density-switch.tsx",
+      ),
+      "utf8",
+    ) as string;
+    // It reads the shared provider; it must not read a cookie itself and must
+    // not accept a `density` prop.
+    expect(source).toContain("useStoreTheme");
+    expect(source).not.toMatch(/\bprops?\s*:\s*\{[^}]*\bdensity\b/);
+    expect(source).not.toContain("document.cookie");
+  });
+});
+
+describe("AdminStateRegion (defaults are complete regions)", () => {
+  it("covers every non-ready state", () => {
+    expect([...ADMIN_NON_READY_STATES]).toEqual(["loading", "empty", "error", "unauthorized"]);
+    expect([...ADMIN_SURFACE_STATES]).toEqual([
+      "ready",
+      "loading",
+      "empty",
+      "error",
+      "unauthorized",
+    ]);
+  });
+
+  it.each(["loading", "empty", "error", "unauthorized"] as const)(
+    "renders a non-empty region for %s",
+    (state) => {
+      const html = render(React.createElement(AdminStateRegion, { state }));
+      expect(html.length).toBeGreaterThan(40);
+      expect(html).toContain(`data-state="${state}"`);
+    },
+  );
+
+  it("announces loading with aria-busy and a labelled spinner", () => {
+    const html = render(React.createElement(AdminStateRegion, { state: "loading" }));
+    expect(html).toContain('aria-busy="true"');
+  });
+
+  it("uses route-supplied labels without an i18n lookup", () => {
+    const html = render(
+      React.createElement(AdminStateRegion, {
+        state: "unauthorized",
+        labels: { unauthorized: "No access to this report" },
+      }),
+    );
+    expect(html).toContain("No access to this report");
+  });
+});
+
+describe("AccountSurface (regions, slots, states)", () => {
+  const tabs = [
+    { id: "overview", label: "Overview", href: "/en/account?tab=overview", current: true },
+    { id: "sessions", label: "My Sessions", href: "/en/account?tab=sessions" },
+    { id: "orders", label: "Orders", href: "/en/account?tab=orders" },
+    { id: "deliverables", label: "Deliverables", href: "/en/account?tab=deliverables" },
+    { id: "security", label: "Security", href: "/en/account?tab=security" },
+  ];
+
+  const base: AccountSurfaceProps = {
+    title: "My Account",
+    identity: "customer@example.com · CUSTOMER",
+    activeTab: "orders",
+    tabs,
+    navLabel: "Account",
+    metrics: [{ id: "orders", label: "Orders", value: 2, testId: "account-metric-orders" }],
+    overview: React.createElement("p", { "data-testid": "overview-region" }, "overview"),
+    sessions: React.createElement("p", { "data-testid": "sessions-region" }, "sessions"),
+    orders: React.createElement("p", { "data-testid": "orders-region" }, "orders"),
+    deliverables: React.createElement(
+      "p",
+      { "data-testid": "deliverables-region" },
+      "deliverables",
+    ),
+    security: React.createElement("p", { "data-testid": "security-region" }, "security"),
+  };
+
+  it("declares the §5.3 region order", () => {
+    expect([...ACCOUNT_REGION_ORDER]).toEqual([
+      "nav",
+      "overview",
+      "sessions",
+      "orders",
+      "deliverables",
+      "security",
+    ]);
+  });
+
+  it("renders only the active tab's region", () => {
+    const html = render(React.createElement(AccountSurface, base));
+    expect(html).toContain('data-surface="account"');
+    expect(html).toContain('data-region="orders"');
+    expect(html).toContain('data-testid="orders-region"');
+    expect(html).not.toContain('data-testid="sessions-region"');
+    expect(html).toContain('data-region="nav"');
+  });
+
+  it("renders the overview metrics on the overview tab", () => {
+    const html = render(React.createElement(AccountSurface, { ...base, activeTab: "overview" }));
+    expect(html).toContain('data-testid="account-metric-orders"');
+  });
+
+  it("lets a slot replace a declared region without reordering", () => {
+    const html = render(
+      React.createElement(AccountSurface, {
+        ...base,
+        slots: {
+          orders: React.createElement("p", { "data-testid": "slot-orders" }, "replaced"),
+        },
+      }),
+    );
+    expect(html).toContain('data-testid="slot-orders"');
+    expect(html).not.toContain('data-testid="orders-region"');
+  });
+
+  it.each(["loading", "empty", "error", "unauthorized"] as const)(
+    "renders the %s state region instead of tab content",
+    (state) => {
+      const html = render(React.createElement(AccountSurface, { ...base, state }));
+      expect(html).toContain(`data-state="${state}"`);
+      expect(html).not.toContain('data-testid="orders-region"');
+    },
+  );
+
+  it("accepts a stateContent override for the caller's own error copy", () => {
+    const html = render(
+      React.createElement(AccountSurface, {
+        ...base,
+        state: "error",
+        stateContent: {
+          error: React.createElement("p", { "data-testid": "account-error" }, "Try again later"),
+        },
+      }),
+    );
+    expect(html).toContain('data-testid="account-error"');
+  });
+
+  it("declares no money or session prop: the route formats rows", () => {
+    const source = require("node:fs").readFileSync(
+      require("node:path").resolve(
+        process.cwd(),
+        "src/components/surfaces/account/account-surface-contract.ts",
+      ),
+      "utf8",
+    ) as string;
+    expect(source).not.toMatch(/totalInCents\s*:/);
+    expect(source).not.toMatch(/subtotalInCents\s*:/);
+    expect(source).not.toMatch(/\b(role|user|session)\s*:/);
+  });
+});

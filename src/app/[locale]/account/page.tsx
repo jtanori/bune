@@ -8,16 +8,33 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { logoutAction } from "@/app/actions/auth";
 import { changeCustomerPasswordAction, toggleCustomerMfaAction } from "@/app/actions/portal";
-import { formatMoney } from "@/modules/pricing/calculator";
-import { CurrencyCode } from "@/modules/pricing/types";
+import {
+  isFallbackDeliverable,
+  isSkippedDeliverable,
+} from "@/modules/ai-deliverables/cost-controls";
+import { Button } from "@/components/ui/button";
+import { AccountSurface } from "@/components/surfaces/account/account-surface";
+import {
+  AccountDeliverableList,
+  AccountOrderList,
+  AccountSecurityPanel,
+  AccountSessionList,
+} from "@/components/surfaces/account/account-sections";
 import DeliverableDownloadButton from "../orders/[orderNumber]/download-button";
-import { isFallbackDeliverable, isSkippedDeliverable } from "@/modules/ai-deliverables/cost-controls";
 
 interface AccountPageProps {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{ tab?: string }>;
 }
 
+/**
+ * The account route (ISS-203).
+ *
+ * Responsibilities that stay here (§5.7): the session check and redirect, the
+ * four queries, the tab choice, money formatting for the rows, and passing the
+ * two server actions. The presentation lives in
+ * `src/components/surfaces/account/*`, which cannot reach the session or the DB.
+ */
 export default async function AccountPage({ params, searchParams }: AccountPageProps) {
   const { locale } = await params;
   const { tab = "overview" } = await searchParams;
@@ -45,7 +62,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     .orderBy(desc(deliverables.createdAt));
   // ISS-157: budget-skipped rows have no file and are not customer-facing.
   const visibleDeliverables = userDeliverables.filter(
-    (item) => !isSkippedDeliverable(item.metadata as Record<string, unknown>)
+    (item) => !isSkippedDeliverable(item.metadata as Record<string, unknown>),
   );
 
   const userBookings = await db
@@ -60,232 +77,131 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     { id: "orders", label: t("tabOrders") },
     { id: "deliverables", label: t("tabDeliverables") },
     { id: "security", label: t("tabSecurity") },
+  ].map((item) => ({
+    ...item,
+    href: `/${locale}/account?tab=${item.id}`,
+    current: tab === item.id,
+    testId: `account-tab-${item.id}`,
+  }));
+
+  const identity = (
+    <>
+      {sessionUser.email} · <span className="font-semibold uppercase">{sessionUser.role}</span>
+    </>
+  );
+
+  const utilities = (
+    <>
+      {can(sessionUser.role, "portal:access") && (
+        <Button asChild variant="primary" size="sm">
+          <Link href={`/${locale}/admin`}>{tAuth("adminLink")}</Link>
+        </Button>
+      )}
+      <form action={logoutAction}>
+        <Button type="submit" variant="outline" size="sm">
+          {tAuth("logout")}
+        </Button>
+      </form>
+    </>
+  );
+
+  const metrics = [
+    {
+      id: "orders",
+      label: t("tabOrders"),
+      value: userOrders.length,
+      testId: "account-metric-orders",
+    },
+    {
+      id: "sessions",
+      label: t("tabSessions"),
+      value: userBookings.length,
+      testId: "account-metric-sessions",
+    },
+    {
+      id: "deliverables",
+      label: t("tabDeliverables"),
+      value: visibleDeliverables.length,
+      testId: "account-metric-deliverables",
+    },
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-6">
-        <div>
-          <h1 className="text-3xl font-extrabold text-zinc-900">{t("title")}</h1>
-          <p className="mt-1 text-sm text-zinc-600">
-            {sessionUser.email} · <span className="font-semibold uppercase">{sessionUser.role}</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {can(sessionUser.role, "portal:access") && (
-            <Link
-              href={`/${locale}/admin`}
-              className="rounded-md bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-600"
-            >
-              {tAuth("adminLink")}
-            </Link>
-          )}
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-            >
-              {tAuth("logout")}
-            </button>
-          </form>
-        </div>
-      </div>
-
-      {/* Tab Navigation */}
-      <div className="mt-6 flex flex-wrap gap-2 border-b border-zinc-200 pb-3">
-        {tabs.map((item) => (
-          <Link
-            key={item.id}
-            href={`/${locale}/account?tab=${item.id}`}
-            className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
-              tab === item.id
-                ? "bg-zinc-900 text-white"
-                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-            }`}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </div>
-
-      {/* Tab Content */}
-      <div className="mt-8">
-        {tab === "overview" && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-zinc-200 bg-white p-6">
-              <p className="text-xs font-bold uppercase text-zinc-500">{t("tabOrders")}</p>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-900">{userOrders.length}</p>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-6">
-              <p className="text-xs font-bold uppercase text-zinc-500">{t("tabSessions")}</p>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-900">{userBookings.length}</p>
-            </div>
-            <div className="rounded-xl border border-zinc-200 bg-white p-6">
-              <p className="text-xs font-bold uppercase text-zinc-500">{t("tabDeliverables")}</p>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-900">{visibleDeliverables.length}</p>
-            </div>
-          </div>
-        )}
-
-        {tab === "sessions" && (
-          <div className="rounded-xl border border-zinc-200 bg-white p-6">
-            <h2 className="text-lg font-bold text-zinc-900">{t("tabSessions")}</h2>
-            {userBookings.length === 0 ? (
-              <p className="mt-4 text-sm text-zinc-500">{tBooking("noBookings")}</p>
-            ) : (
-              <div className="mt-4 space-y-4">
-                {userBookings.map((b) => (
-                  <div key={b.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 p-4">
-                    <div>
-                      <p className="font-mono text-sm font-bold text-zinc-900">{b.bookingNumber}</p>
-                      <p className="text-xs text-zinc-600">
-                        {new Date(b.scheduledStartAt).toUTCString()} ({b.durationMinutes} min)
-                      </p>
-                      <span className="mt-1 inline-block rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold capitalize">
-                        {b.status}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {b.meetingUrl && (
-                        <a
-                          href={b.meetingUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white"
-                        >
-                          {tBooking("joinVideoCall")}
-                        </a>
-                      )}
-                      {b.voiceOnlyUrl && (
-                        <a
-                          href={b.voiceOnlyUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700"
-                        >
-                          {tBooking("joinVoiceOnly")}
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === "orders" && (
-          <div className="rounded-xl border border-zinc-200 bg-white p-6">
-            <h2 className="text-lg font-bold text-zinc-900">{t("orderHistory")}</h2>
-            {userOrders.length === 0 ? (
-              <p className="mt-4 text-sm text-zinc-500">{t("noOrders")}</p>
-            ) : (
-              <div className="mt-4 divide-y divide-zinc-200">
-                {userOrders.map((ord) => (
-                  <div key={ord.id} className="flex items-center justify-between py-4 text-sm">
-                    <div>
-                      <p className="font-mono font-bold text-zinc-900">{ord.orderNumber}</p>
-                      <p className="text-xs text-zinc-500 capitalize">{ord.status}</p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="font-semibold">
-                        {formatMoney(ord.totalInCents, ord.currency as CurrencyCode, locale)}
-                      </span>
-                      <Link
-                        href={`/${locale}/orders/${ord.orderNumber}`}
-                        className="rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white"
-                      >
-                        {t("viewOrder")}
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === "deliverables" && (
-          <div className="rounded-xl border border-zinc-200 bg-white p-6">
-            <h2 className="text-lg font-bold text-zinc-900">{t("downloadDeliverables")}</h2>
-            {visibleDeliverables.length === 0 ? (
-              <p className="mt-4 text-sm text-zinc-500">{t("noDeliverables")}</p>
-            ) : (
-              <div className="mt-4 space-y-3">
-                {visibleDeliverables.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between rounded-lg border border-zinc-200 p-4">
-                    <div>
-                      <p className="font-semibold text-zinc-900">{d.title}</p>
-                      <p className="text-xs text-zinc-500">{d.contentType}</p>
-                      {/* ISS-157: deterministic fallback output is labelled, never disguised. */}
-                      {isFallbackDeliverable(d.metadata as Record<string, unknown>) && (
-                        <p
-                          className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
-                          data-testid={`fallback-badge-${d.id}`}
-                        >
-                          {t("fallbackBadge")}
-                        </p>
-                      )}
-                    </div>
-                    <DeliverableDownloadButton deliverableId={d.id} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === "security" && (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div className="rounded-xl border border-zinc-200 bg-white p-6">
-              <h2 className="text-base font-bold text-zinc-900">{t("changePassword")}</h2>
-              <form action={changeCustomerPasswordAction} className="mt-4 space-y-3">
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700">{t("newPassword")}</label>
-                  <input
-                    type="password"
-                    name="newPassword"
-                    minLength={8}
-                    required
-                    className="mt-1 w-full rounded border border-zinc-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white"
-                >
-                  {t("updatePasswordButton")}
-                </button>
-              </form>
-            </div>
-
-            <div className="rounded-xl border border-zinc-200 bg-white p-6">
-              <h2 className="text-base font-bold text-zinc-900">{t("mfaTitle")}</h2>
-              <p className="mt-1 text-xs text-zinc-600">
-                Status: <strong>{dbUser?.mfaEnabled ? t("mfaEnabled") : t("mfaDisabled")}</strong>
-              </p>
-              {dbUser?.mfaEnabled && dbUser.mfaSecret && (
-                <p className="mt-2 rounded bg-zinc-100 p-2 font-mono text-xs text-zinc-800">
-                  Secret: {dbUser.mfaSecret}
-                </p>
-              )}
-              <form action={toggleCustomerMfaAction} className="mt-4">
-                <input
-                  type="hidden"
-                  name="mfaAction"
-                  value={dbUser?.mfaEnabled ? "disable" : "enable"}
-                />
-                <button
-                  type="submit"
-                  className="rounded-md border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-50"
-                >
-                  {dbUser?.mfaEnabled ? t("disableMfa") : t("enableMfa")}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+    <AccountSurface
+      title={t("title")}
+      identity={identity}
+      utilities={utilities}
+      activeTab={tab}
+      tabs={tabs}
+      navLabel={t("title")}
+      metrics={metrics}
+      sessions={
+        <AccountSessionList
+          rows={userBookings.map((booking) => ({
+            id: booking.id,
+            bookingNumber: booking.bookingNumber,
+            scheduledStartAt: booking.scheduledStartAt,
+            durationMinutes: booking.durationMinutes,
+            status: booking.status,
+            meetingUrl: booking.meetingUrl,
+            voiceOnlyUrl: booking.voiceOnlyUrl,
+          }))}
+          title={t("tabSessions")}
+          emptyLabel={tBooking("noBookings")}
+          joinVideoLabel={tBooking("joinVideoCall")}
+          joinVoiceLabel={tBooking("joinVoiceOnly")}
+        />
+      }
+      orders={
+        <AccountOrderList
+          rows={userOrders.map((order) => ({
+            id: order.id,
+            orderNumber: order.orderNumber,
+            status: order.status,
+            totalInCents: order.totalInCents,
+            currency: order.currency,
+            href: `/${locale}/orders/${order.orderNumber}`,
+          }))}
+          title={t("orderHistory")}
+          emptyLabel={t("noOrders")}
+          viewLabel={t("viewOrder")}
+          caption={t("orderHistory")}
+          locale={locale}
+        />
+      }
+      deliverables={
+        <AccountDeliverableList
+          rows={visibleDeliverables.map((item) => ({
+            id: item.id,
+            title: item.title,
+            contentType: item.contentType,
+            isFallback: isFallbackDeliverable(item.metadata as Record<string, unknown>),
+          }))}
+          title={t("downloadDeliverables")}
+          emptyLabel={t("noDeliverables")}
+          fallbackLabel={t("fallbackBadge")}
+          renderAction={(row) => <DeliverableDownloadButton deliverableId={row.id} />}
+        />
+      }
+      security={
+        <AccountSecurityPanel
+          passwordTitle={t("changePassword")}
+          passwordLabel={t("newPassword")}
+          passwordButton={t("updatePasswordButton")}
+          passwordAction={changeCustomerPasswordAction}
+          mfaTitle={t("mfaTitle")}
+          statusLabel={t("statusLabel")}
+          mfaEnabled={Boolean(dbUser?.mfaEnabled)}
+          enabledLabel={t("mfaEnabled")}
+          disabledLabel={t("mfaDisabled")}
+          mfaSecret={dbUser?.mfaEnabled ? dbUser.mfaSecret : null}
+          secretLabel={t("mfaSecretLabel")}
+          enableLabel={t("enableMfa")}
+          disableLabel={t("disableMfa")}
+          mfaAction={toggleCustomerMfaAction}
+          mfaActionValue={dbUser?.mfaEnabled ? "disable" : "enable"}
+        />
+      }
+    />
   );
 }

@@ -7,6 +7,15 @@ import {
   addAvailabilityExceptionAction,
   deleteAvailabilityExceptionAction,
 } from "@/app/actions/portal";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -32,156 +41,145 @@ export default async function CollaboratorCalendarPage({
   const exceptions = await collaboratorService.getExceptions(user.id);
 
   return (
-    <div className="space-y-8" data-testid="collaborator-calendar">
+    <AdminTemplate
+      title={t("myCalendar")}
+      description={t("calendarSubtitle")}
+      data-testid="collaborator-calendar"
+    >
       {/* Accepting Bookings & Timezone */}
-      <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
-        <h2 className="text-lg font-bold text-zinc-900">{t("myCalendar")}</h2>
-        <p className="mt-1 text-xs text-zinc-500">{t("calendarSubtitle")}</p>
-
-        <form action={saveCollaboratorProfileAction} className="mt-4 space-y-4">
+      <AdminFormSection title={t("myCalendar")}>
+        <form action={saveCollaboratorProfileAction} className="flex flex-col gap-4">
           <input type="hidden" name="displayName" value={profile.displayName} />
           <input type="hidden" name="bio" value={profile.bio ?? ""} />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-bold text-zinc-700">{t("timezone")}</label>
-              <select
-                name="timezone"
-                defaultValue={profile.timezone}
-                className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
-              >
+            <Field label={t("timezone")}>
+              <Select name="timezone" defaultValue={profile.timezone}>
                 <option value="America/New_York">America/New_York (EST/EDT)</option>
                 <option value="America/Chicago">America/Chicago (CST/CDT)</option>
                 <option value="America/Mexico_City">America/Mexico_City (CST)</option>
                 <option value="America/Los_Angeles">America/Los_Angeles (PST/PDT)</option>
                 <option value="UTC">UTC</option>
-              </select>
-            </div>
-            <div className="flex items-center pt-5">
-              <label className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-                <input
-                  type="checkbox"
-                  name="isAcceptingBookings"
-                  defaultChecked={profile.isAcceptingBookings}
-                  className="h-4 w-4 rounded border-zinc-300"
-                />
-                <span>{t("acceptingBookings")}</span>
-              </label>
+              </Select>
+            </Field>
+            <div className="flex items-center gap-2 pt-5">
+              <Checkbox
+                id="is-accepting-bookings"
+                name="isAcceptingBookings"
+                defaultChecked={profile.isAcceptingBookings}
+              />
+              <Label htmlFor="is-accepting-bookings">{t("acceptingBookings")}</Label>
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
-          >
-            {t("saveSchedule")}
-          </button>
+          <div>
+            <Button type="submit" variant="primary" size="sm">
+              {t("saveSchedule")}
+            </Button>
+          </div>
         </form>
-      </section>
+      </AdminFormSection>
 
       {/* Weekly Recurring Hours */}
-      <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
-        <h3 className="text-base font-bold text-zinc-900">{t("weeklyHours")}</h3>
-        <form action={saveCollaboratorAvailabilityAction} className="mt-4 space-y-3">
+      <AdminFormSection title={t("weeklyHours")}>
+        <form action={saveCollaboratorAvailabilityAction} className="flex flex-col gap-3">
           {DAY_NAMES.map((dayName, dayIndex) => {
             const win = windows.find((w) => w.dayOfWeek === dayIndex && w.isActive);
             return (
               <div
                 key={dayName}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 p-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-control border-control border-border-subtle p-3 text-sm"
               >
-                <label className="flex items-center gap-2 font-medium text-zinc-900 w-36">
-                  <input
-                    type="checkbox"
+                <div className="flex w-36 items-center gap-2">
+                  <Checkbox
+                    id={`day-${dayIndex}-enabled`}
                     name={`day_${dayIndex}_enabled`}
                     defaultChecked={Boolean(win)}
-                    className="h-4 w-4 rounded border-zinc-300"
                   />
-                  <span>{dayName}</span>
-                </label>
+                  <Label htmlFor={`day-${dayIndex}-enabled`} className="font-medium">
+                    {dayName}
+                  </Label>
+                </div>
                 <div className="flex items-center gap-2 text-xs">
-                  <input
-                    type="time"
+                  <Input
+                    type="text"
                     name={`day_${dayIndex}_start`}
+                    size="sm"
                     defaultValue={win ? formatMin(win.startMinutes) : "09:00"}
-                    className="rounded border border-zinc-300 px-2 py-1"
+                    aria-label={`${dayName} start`}
+                    className="w-24"
                   />
-                  <span>to</span>
-                  <input
-                    type="time"
+                  <span aria-hidden="true">to</span>
+                  <Input
+                    type="text"
                     name={`day_${dayIndex}_end`}
+                    size="sm"
                     defaultValue={win ? formatMin(win.endMinutes) : "17:00"}
-                    className="rounded border border-zinc-300 px-2 py-1"
+                    aria-label={`${dayName} end`}
+                    className="w-24"
                   />
                 </div>
               </div>
             );
           })}
 
-          <button
-            type="submit"
-            className="mt-4 rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
-          >
-            {t("saveSchedule")}
-          </button>
+          <div>
+            <Button type="submit" variant="primary" size="sm">
+              {t("saveSchedule")}
+            </Button>
+          </div>
         </form>
-      </section>
+      </AdminFormSection>
 
       {/* Date Exceptions / Time Off */}
-      <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
-        <h3 className="text-base font-bold text-zinc-900">{t("exceptionsTitle")}</h3>
-        <form action={addAvailabilityExceptionAction} className="mt-4 flex flex-wrap items-end gap-3">
-          <div>
-            <label className="block text-xs font-bold text-zinc-700">Date</label>
+      <AdminFormSection title={t("exceptionsTitle")}>
+        <form action={addAvailabilityExceptionAction} className="flex flex-wrap items-end gap-3">
+          <Field label="Date" className="w-full sm:w-auto">
+            {/* A native date control: `Input`'s closed `type` union is text-family
+                only, so the route-local form uses the browser picker directly and
+                relies on `Field` for the label/error association. */}
             <input
               type="date"
               name="date"
               required
-              className="mt-1 rounded border border-zinc-300 px-3 py-1.5 text-xs"
+              className="h-control-md rounded-control border-control border-border-default bg-surface-card px-control-padding text-sm text-fg-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus-offset"
             />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-zinc-700">Type</label>
-            <select name="type" className="mt-1 rounded border border-zinc-300 bg-white px-3 py-1.5 text-xs">
+          </Field>
+          <Field label="Type" className="w-full sm:w-auto">
+            <Select name="type" size="md" className="w-max">
               <option value="blocked">{t("blockDate")}</option>
               <option value="custom_open">Custom Open</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-zinc-700">Reason</label>
-            <input
-              type="text"
-              name="reason"
-              placeholder="Holiday / Conference"
-              className="mt-1 rounded border border-zinc-300 px-3 py-1.5 text-xs"
-            />
-          </div>
-          <button
-            type="submit"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
-          >
+            </Select>
+          </Field>
+          <Field label="Reason" className="w-full sm:w-56">
+            <Input type="text" name="reason" placeholder="Holiday / Conference" size="md" />
+          </Field>
+          <Button type="submit" variant="primary" size="sm">
             + {t("addException")}
-          </button>
+          </Button>
         </form>
 
-        {exceptions.length > 0 && (
-          <ul className="mt-4 divide-y divide-zinc-100 border-t border-zinc-100 pt-3 text-xs">
+        {exceptions.length === 0 ? (
+          <AdminEmptyState title={t("exceptionsTitle")} description={t("blockDate")} />
+        ) : (
+          <ul className="divide-y divide-border-subtle border-t-control border-border-subtle pt-2 text-xs">
             {exceptions.map((ex) => (
               <li key={ex.id} className="flex items-center justify-between py-2">
                 <span>
-                  <strong>{new Date(ex.startsAt).toISOString().slice(0, 10)}</strong> — {ex.type} ({ex.reason || "No reason"})
+                  <strong>{new Date(ex.startsAt).toISOString().slice(0, 10)}</strong> — {ex.type} (
+                  {ex.reason || "No reason"})
                 </span>
                 <form action={deleteAvailabilityExceptionAction}>
                   <input type="hidden" name="exceptionId" value={ex.id} />
-                  <button type="submit" className="text-red-600 hover:underline">
+                  <Button type="submit" variant="ghost" size="sm" className="text-status-error">
                     Remove
-                  </button>
+                  </Button>
                 </form>
               </li>
             ))}
           </ul>
         )}
-      </section>
-    </div>
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

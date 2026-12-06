@@ -4,6 +4,13 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { aiDeliverablesService } from "@/modules/ai-deliverables/service";
 import { resolveModulePolicy } from "@/modules/settings/policy";
+import { cn } from "@/lib/cn";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
+import { AdminStatCard, AdminStatGrid } from "@/components/surfaces/admin/admin-stat-card";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
@@ -44,29 +51,34 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
       ? t("llmBudgetUncapped")
       : `${formatTokens(spend.today.tokens)} / ${formatTokens(budget.dailyTokenBudget)}`;
 
+  const moduleLabel = policy.enabled
+    ? t("llmModuleOn")
+    : policy.reason === "missing_provider_key"
+      ? t("llmModuleOffMissingKey")
+      : t("llmModuleOff");
+
   return (
-    <div className="space-y-6" data-testid="admin-llm-costs">
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">{t("llmCosts")}</h1>
-        <p className="mt-1 text-xs text-slate-500">{t("llmCostsSubtitle")}</p>
-        <p
-          className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-            policy.enabled ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-700"
-          }`}
+    <AdminTemplate
+      title={t("llmCosts")}
+      description={t("llmCostsSubtitle")}
+      data-testid="admin-llm-costs"
+      actions={
+        <span
           data-testid="llm-module-status"
           data-enabled={policy.enabled}
           data-reason={policy.reason}
         >
-          {policy.enabled
-            ? t("llmModuleOn")
-            : policy.reason === "missing_provider_key"
-              ? t("llmModuleOffMissingKey")
-              : t("llmModuleOff")}
-        </p>
-      </div>
-
+          <AdminStatusBadge
+            status={policy.enabled ? "active" : "inactive"}
+            tone={policy.enabled ? "success" : "neutral"}
+            label={moduleLabel}
+            size="md"
+          />
+        </span>
+      }
+    >
       {/* Spend windows */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="llm-spend-windows">
+      <AdminStatGrid className="sm:grid-cols-3" data-testid="llm-spend-windows">
         {(
           [
             { key: "today", label: t("llmToday"), window: spend.today },
@@ -74,32 +86,26 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
             { key: "30d", label: t("llmLast30Days"), window: spend.last30Days },
           ] as const
         ).map((entry) => (
-          <div key={entry.key} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-            <p className="text-[10px] font-bold uppercase text-zinc-500">{entry.label}</p>
-            <p className="mt-1 text-2xl font-extrabold text-zinc-900">
-              {formatUsd(entry.window.costUsd)}
-            </p>
-            <p className="mt-1 text-xs text-zinc-600">
-              {formatTokens(entry.window.tokens)} {t("llmTokens")} · {entry.window.generations}{" "}
-              {t("llmGenerations")}
-            </p>
-          </div>
+          <AdminStatCard
+            key={entry.key}
+            label={entry.label}
+            value={formatUsd(entry.window.costUsd)}
+            hint={`${formatTokens(entry.window.tokens)} ${t("llmTokens")} · ${entry.window.generations} ${t("llmGenerations")}`}
+          />
         ))}
-      </section>
+      </AdminStatGrid>
 
       {/* Daily budget bar */}
-      <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold uppercase text-slate-500">{t("llmDailyBudget")}</h2>
-          <p className="font-mono text-xs text-zinc-700">{budgetLabel}</p>
-        </div>
-        {/*
-          The meter must stay visible when there is no daily cap (or zero usage):
-          an empty, borderless track is indistinguishable from a rendering
-          failure and can collapse to zero height in a flex/block parent.
-        */}
+      <AdminFormSection
+        title={t("llmDailyBudget")}
+        actions={<p className="font-mono text-xs text-fg-muted">{budgetLabel}</p>}
+      >
+        {/* The meter must stay visible when there is no daily cap (or zero
+            usage): an empty, borderless track is indistinguishable from a
+            rendering failure and can collapse to zero height in a flex/block
+            parent. The width is dynamic geometry, not a themeable value. */}
         <div
-          className="mt-3 h-3 w-full rounded-full border border-zinc-300 bg-zinc-200"
+          className="h-3 w-full rounded-pill border-control border-border-default bg-surface-sunken"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -108,73 +114,66 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
           data-testid="llm-budget-bar"
         >
           <div
-            className={`h-full rounded-full ${spend.alertDue ? "bg-red-500" : "bg-emerald-500"}`}
+            className={cn(
+              "h-full rounded-pill",
+              spend.alertDue ? "bg-status-error" : "bg-status-success",
+            )}
             style={{
               width: `${spend.dailyUsagePercent ?? 0}%`,
               minWidth: spend.today.tokens > 0 ? "4px" : undefined,
             }}
           />
         </div>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="text-xs text-fg-muted">
           {budget.dailyTokenBudget === null
             ? t("llmBudgetUncappedHint")
             : t("llmAlertHint", { pct: budget.costAlertPct })}
         </p>
         {spend.alertDue && (
-          <p className="mt-2 text-xs font-semibold text-red-700" data-testid="llm-alert-active">
+          <p className="text-xs font-semibold text-status-error" data-testid="llm-alert-active">
             {t("llmAlertActive")}
           </p>
         )}
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-          <div>
-            <dt className="font-bold uppercase text-zinc-500">{t("llmMaxPerOrder")}</dt>
-            <dd className="font-mono text-zinc-900">{formatTokens(budget.maxTokensPerOrder)}</dd>
-          </div>
-          <div>
-            <dt className="font-bold uppercase text-zinc-500">{t("llmMaxCompletion")}</dt>
-            <dd className="font-mono text-zinc-900">{formatTokens(budget.maxCompletionTokens)}</dd>
-          </div>
-          <div>
-            <dt className="font-bold uppercase text-zinc-500">{t("llmAlertPct")}</dt>
-            <dd className="font-mono text-zinc-900">{budget.costAlertPct}%</dd>
-          </div>
-          <div>
-            <dt className="font-bold uppercase text-zinc-500">{t("llmFallbackLabel")}</dt>
-            <dd className="font-mono text-zinc-900">{t("llmFallbackHint")}</dd>
-          </div>
+        <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+          {[
+            { label: t("llmMaxPerOrder"), value: formatTokens(budget.maxTokensPerOrder) },
+            { label: t("llmMaxCompletion"), value: formatTokens(budget.maxCompletionTokens) },
+            { label: t("llmAlertPct"), value: `${budget.costAlertPct}%` },
+            { label: t("llmFallbackLabel"), value: t("llmFallbackHint") },
+          ].map((row) => (
+            <div key={row.label}>
+              <dt className="font-semibold uppercase text-fg-muted">{row.label}</dt>
+              <dd className="font-mono text-fg-default">{row.value}</dd>
+            </div>
+          ))}
         </dl>
-      </section>
+      </AdminFormSection>
 
       {/* Top spenders */}
-      <section className="overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-sm">
-        <h2 className="border-b border-zinc-100 px-5 py-3 text-sm font-bold uppercase text-slate-500">
-          {t("llmTopSpenders")}
-        </h2>
-        {spend.topSpenders.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-slate-500">{t("llmNoSpendYet")}</p>
-        ) : (
-          <table className="min-w-full divide-y divide-zinc-200 text-sm">
-            <thead className="bg-zinc-50 text-left text-xs font-bold uppercase text-zinc-500">
-              <tr>
-                <th className="px-5 py-2">{t("llmAccount")}</th>
-                <th className="px-5 py-2">{t("llmTokens")}</th>
-                <th className="px-5 py-2">{t("llmCost")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {spend.topSpenders.map((row, index) => (
-                <tr key={`${row.userId ?? "guest"}-${index}`}>
-                  <td className="px-5 py-2 font-mono text-xs text-zinc-800">
-                    {row.userId ?? t("llmGuest")}
-                  </td>
-                  <td className="px-5 py-2 font-mono text-xs">{formatTokens(row.tokens)}</td>
-                  <td className="px-5 py-2 font-mono text-xs">{formatUsd(row.costUsd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </div>
+      <AdminFormSection title={t("llmTopSpenders")}>
+        <AdminDataTable
+          caption={t("llmTopSpenders")}
+          columns={[
+            { id: "account", header: t("llmAccount") },
+            { id: "tokens", header: t("llmTokens"), align: "end" },
+            { id: "cost", header: t("llmCost"), align: "end" },
+          ]}
+          rows={spend.topSpenders}
+          rowKey={(row) => `${row.userId ?? "guest"}-${row.email ?? ""}-${row.tokens}`}
+          emptyTitle={t("llmNoSpendYet")}
+          renderRow={(row) => (
+            <TableRow>
+              <TableCell className="font-mono text-xs text-fg-default">
+                {row.userId ?? t("llmGuest")}
+              </TableCell>
+              <TableCell className="text-end font-mono text-xs">
+                {formatTokens(row.tokens)}
+              </TableCell>
+              <TableCell className="text-end font-mono text-xs">{formatUsd(row.costUsd)}</TableCell>
+            </TableRow>
+          )}
+        />
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

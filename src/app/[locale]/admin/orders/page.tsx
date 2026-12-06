@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { db } from "@/infrastructure/db/client";
 import { orders, users } from "@/infrastructure/db/schema";
 import { desc, eq, inArray } from "drizzle-orm";
@@ -8,6 +9,13 @@ import { can } from "@/modules/auth/permissions";
 import { assignOrderAction, updateOrderStatusAction } from "@/app/actions/portal";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFilterBar } from "@/components/surfaces/admin/admin-filter-bar";
+import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +40,7 @@ export default async function AdminOrdersPage({ params, searchParams }: AdminOrd
   }
 
   const t = await getTranslations({ locale, namespace: "Admin" });
+  const tCommon = await getTranslations({ locale, namespace: "common" });
 
   // Join customer email so search/display can resolve user-backed orders.
   const rows = await db
@@ -54,143 +63,127 @@ export default async function AdminOrdersPage({ params, searchParams }: AdminOrd
     if (status && order.status !== status) return false;
     if (!needle) return true;
     const customer = (row.customerEmail ?? order.guestEmail ?? "").toLowerCase();
-    return (
-      order.orderNumber.toLowerCase().includes(needle) ||
-      customer.includes(needle)
-    );
+    return order.orderNumber.toLowerCase().includes(needle) || customer.includes(needle);
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold text-zinc-900">{t("orders")}</h2>
-        <form method="GET" className="flex flex-wrap items-center gap-2" data-testid="orders-filter">
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder={t("searchOrdersPlaceholder")}
-            aria-label={t("searchOrdersPlaceholder")}
-            className="w-56 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs"
-          />
-          <select
-            name="status"
-            defaultValue={status}
-            aria-label={t("status")}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs"
-          >
-            <option value="">{t("allStatuses")}</option>
-            {STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
-          >
-            {t("filter")}
-          </button>
-        </form>
-      </div>
-
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-xs">
-        <table className="min-w-full divide-y divide-zinc-200 text-sm">
-          <thead>
-            <tr className="text-left text-xs font-bold uppercase text-zinc-500">
-              <th className="py-3 pr-4">{t("orderNumber")}</th>
-              <th className="px-4 py-3">{t("customer")}</th>
-              <th className="px-4 py-3">{t("amount")}</th>
-              <th className="px-4 py-3">{t("status")}</th>
-              <th className="px-4 py-3">{t("assignedTo")}</th>
-              <th className="px-4 py-3">{t("updateStatus")}</th>
-              <th className="py-3 pl-4">{t("view")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-sm text-zinc-500">
-                  {t("noOrdersFound")}
-                </td>
-              </tr>
-            ) : (
-              filtered.map(({ order, customerEmail }) => (
-                <tr key={order.id} className="align-middle">
-                  <td className="py-3 pr-4 font-mono font-medium text-zinc-900">
-                    <a
-                      href={`/${locale}/admin/orders/${order.orderNumber}`}
-                      className="text-sky-600 hover:underline"
-                      data-testid="order-detail-link"
-                    >
-                      {order.orderNumber}
-                    </a>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-zinc-600">
-                    {customerEmail ?? order.guestEmail ?? "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    {formatMoney(order.totalInCents, order.currency as CurrencyCode, locale)}
-                  </td>
-                  <td className="px-4 py-3 capitalize">{order.status}</td>
-                  <td className="px-4 py-3">
-                    <form action={assignOrderAction} className="flex items-center gap-2">
-                      <input type="hidden" name="orderId" value={order.id} />
-                      <select
-                        name="collaboratorId"
-                        defaultValue={order.assignedToUserId ?? ""}
-                        className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs"
-                      >
-                        <option value="">{t("unassigned")}</option>
-                        {staffUsers.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.email} ({s.role})
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="submit"
-                        className="rounded bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-white"
-                      >
-                        {t("assign")}
-                      </button>
-                    </form>
-                  </td>
-                  <td className="px-4 py-3">
-                    <form action={updateOrderStatusAction} className="flex items-center gap-2">
-                      <input type="hidden" name="orderId" value={order.id} />
-                      <select
-                        name="status"
-                        defaultValue={order.status}
-                        className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs"
-                      >
-                        <option value="paid">paid</option>
-                        <option value="fulfilled">fulfilled</option>
-                        <option value="cancelled">cancelled</option>
-                      </select>
-                      <button
-                        type="submit"
-                        className="rounded border border-zinc-300 px-2.5 py-1 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
-                      >
-                        {t("updateStatus")}
-                      </button>
-                    </form>
-                  </td>
-                  <td className="py-3 pl-4">
-                    <a
-                      href={`/${locale}/admin/orders/${order.orderNumber}`}
-                      className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
-                    >
-                      {t("view")}
-                    </a>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <AdminTemplate
+      title={t("orders")}
+      toolbar={
+        <AdminFilterBar
+          data-testid="orders-filter"
+          submitLabel={t("filter")}
+          controls={[
+            {
+              kind: "search",
+              name: "q",
+              label: t("searchOrdersPlaceholder"),
+              placeholder: t("searchOrdersPlaceholder"),
+              defaultValue: q,
+            },
+            {
+              kind: "select",
+              name: "status",
+              label: t("status"),
+              defaultValue: status,
+              options: [
+                { value: "", label: t("allStatuses") },
+                ...STATUS_OPTIONS.map((s) => ({ value: s, label: s })),
+              ],
+            },
+          ]}
+        />
+      }
+    >
+      <AdminDataTable
+        caption={t("orders")}
+        columns={[
+          { id: "orderNumber", header: t("orderNumber") },
+          { id: "customer", header: t("customer") },
+          { id: "amount", header: t("amount"), align: "end" },
+          { id: "status", header: t("status") },
+          { id: "assignedTo", header: t("assignedTo") },
+          { id: "updateStatus", header: t("updateStatus") },
+          { id: "view", header: t("view"), align: "end" },
+        ]}
+        rows={filtered}
+        rowKey={(row) => row.order.id}
+        emptyTitle={t("noOrdersFound")}
+        emptyDescription={tCommon("resetFilters")}
+        renderRow={({ order, customerEmail }) => (
+          <TableRow className="align-middle">
+            <TableCell className="font-mono font-medium">
+              <Link
+                href={`/${locale}/admin/orders/${order.orderNumber}`}
+                className="text-fg-link underline-offset-2 hover:text-fg-link-hover hover:underline"
+                data-testid="order-detail-link"
+              >
+                {order.orderNumber}
+              </Link>
+            </TableCell>
+            <TableCell className="text-xs text-fg-muted">
+              {customerEmail ?? order.guestEmail ?? "—"}
+            </TableCell>
+            <TableCell className="text-end">
+              {formatMoney(order.totalInCents, order.currency as CurrencyCode, locale)}
+            </TableCell>
+            <TableCell>
+              <AdminStatusBadge status={order.status} />
+            </TableCell>
+            <TableCell>
+              <form action={assignOrderAction} className="flex items-center gap-2">
+                <input type="hidden" name="orderId" value={order.id} />
+                <Select
+                  name="collaboratorId"
+                  size="sm"
+                  defaultValue={order.assignedToUserId ?? ""}
+                  aria-label={t("assignedTo")}
+                  className="w-max min-w-32"
+                >
+                  <option value="">{t("unassigned")}</option>
+                  {staffUsers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.email} ({s.role})
+                    </option>
+                  ))}
+                </Select>
+                <Button type="submit" size="sm" variant="primary">
+                  {t("assign")}
+                </Button>
+              </form>
+            </TableCell>
+            <TableCell>
+              <form action={updateOrderStatusAction} className="flex items-center gap-2">
+                <input type="hidden" name="orderId" value={order.id} />
+                <Select
+                  name="status"
+                  size="sm"
+                  defaultValue={order.status}
+                  aria-label={t("updateStatus")}
+                  className="w-max"
+                >
+                  <option value="paid">paid</option>
+                  <option value="fulfilled">fulfilled</option>
+                  <option value="cancelled">cancelled</option>
+                </Select>
+                <Button type="submit" size="sm" variant="outline">
+                  {t("updateStatus")}
+                </Button>
+              </form>
+            </TableCell>
+            <TableCell className="text-end">
+              <Button asChild size="sm" variant="outline">
+                <Link
+                  href={`/${locale}/admin/orders/${order.orderNumber}`}
+                  className="whitespace-nowrap"
+                >
+                  {t("view")}
+                </Link>
+              </Button>
+            </TableCell>
+          </TableRow>
+        )}
+      />
+    </AdminTemplate>
   );
 }

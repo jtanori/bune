@@ -7,6 +7,12 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { retryJobAction } from "@/app/actions/portal";
 import { PresignedLinkButton } from "./presigned-link-button";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { Button } from "@/components/ui/button";
+import { TableCell, TableRow } from "@/components/ui/table";
 import {
   isFallbackDeliverable,
   isSkippedDeliverable,
@@ -55,148 +61,142 @@ export default async function AdminDeliverablesPage({ params }: AdminDeliverable
   ]);
 
   return (
-    <div className="space-y-6" data-testid="admin-deliverables">
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">{t("deliverables")}</h1>
-        <p className="mt-1 text-xs text-slate-500">{t("deliverablesSubtitle")}</p>
-      </div>
-
+    <AdminTemplate
+      title={t("deliverables")}
+      description={t("deliverablesSubtitle")}
+      data-testid="admin-deliverables"
+    >
       {/* Generated deliverables */}
-      <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <h2 className="border-b border-slate-100 px-5 py-3 text-sm font-bold uppercase text-slate-500">
-          {t("generatedDeliverables")}
-        </h2>
-        {rows.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-slate-500">{t("noDeliverablesYet")}</p>
-        ) : (
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-bold uppercase text-slate-500">
-              <tr>
-                <th className="px-5 py-2">{t("deliverableTitle")}</th>
-                <th className="px-5 py-2">{t("orderNumber")}</th>
-                <th className="px-5 py-2">{t("generatorColumn")}</th>
-                <th className="px-5 py-2">{t("tokensColumn")}</th>
-                <th className="px-5 py-2">{t("costColumn")}</th>
-                <th className="px-5 py-2">{t("fileSize")}</th>
-                <th className="px-5 py-2">{t("placedOn")}</th>
-                <th className="px-5 py-2 text-right">{t("actions")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map(({ deliverable, orderNumber }) => {
-                const metadata = (deliverable.metadata ?? {}) as Record<string, unknown>;
-                const tokens = Math.round(
-                  Number((metadata.tokens as { totalTokens?: number } | undefined)?.totalTokens ?? 0)
-                );
-                const costUsd = Number(metadata.costUsd ?? 0);
-                const skipped = isSkippedDeliverable(metadata);
-                const fallback = isFallbackDeliverable(metadata);
-                return (
-                <tr key={deliverable.id}>
-                  <td className="px-5 py-2 font-medium text-slate-900">
+      <AdminFormSection title={t("generatedDeliverables")}>
+        <AdminDataTable
+          caption={t("generatedDeliverables")}
+          columns={[
+            { id: "title", header: t("deliverableTitle") },
+            { id: "orderNumber", header: t("orderNumber") },
+            { id: "generator", header: t("generatorColumn") },
+            { id: "tokens", header: t("tokensColumn"), align: "end" },
+            { id: "cost", header: t("costColumn"), align: "end" },
+            { id: "fileSize", header: t("fileSize") },
+            { id: "placedOn", header: t("placedOn") },
+            { id: "actions", header: t("actions"), align: "end" },
+          ]}
+          rows={rows}
+          rowKey={({ deliverable }) => deliverable.id}
+          emptyTitle={t("noDeliverablesYet")}
+          renderRow={({ deliverable, orderNumber }) => {
+            const metadata = (deliverable.metadata ?? {}) as Record<string, unknown>;
+            const tokens = Math.round(
+              Number((metadata.tokens as { totalTokens?: number } | undefined)?.totalTokens ?? 0),
+            );
+            const costUsd = Number(metadata.costUsd ?? 0);
+            const skipped = isSkippedDeliverable(metadata);
+            const fallback = isFallbackDeliverable(metadata);
+            return (
+              <TableRow>
+                <TableCell className="font-medium">
+                  <div className="flex flex-wrap items-center gap-2">
                     {deliverable.title}
                     {skipped && (
-                      <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                        {t("skippedBudget")}
-                      </span>
-                    )}
-                    {fallback && (
-                      <span
-                        className="ml-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700"
-                        title={String(metadata.fallbackReason ?? "")}
-                      >
-                        {t("llmFallbackLabel")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-5 py-2 font-mono text-xs">
-                    {orderNumber ? (
-                      <a
-                        href={`/${locale}/admin/orders/${orderNumber}`}
-                        className="text-sky-600 hover:underline"
-                      >
-                        {orderNumber}
-                      </a>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-5 py-2 font-mono text-xs text-slate-700">
-                    {String(metadata.generator ?? "—")}
-                    <span className="ml-1 text-[10px] text-slate-400">
-                      {String(metadata.model ?? "")}
-                    </span>
-                  </td>
-                  <td className="px-5 py-2 font-mono text-xs text-slate-700">
-                    {tokens.toLocaleString("en-US")}
-                  </td>
-                  <td className="px-5 py-2 font-mono text-xs text-slate-700">
-                    ${costUsd.toFixed(costUsd < 1 ? 4 : 2)}
-                  </td>
-                  <td className="px-5 py-2 text-xs text-slate-600">
-                    {Math.max(1, Math.round(deliverable.fileSize / 1024))} KB ·{" "}
-                    {deliverable.contentType}
-                  </td>
-                  <td className="px-5 py-2 text-xs text-slate-600">
-                    {deliverable.createdAt.toLocaleDateString(locale)}
-                  </td>
-                  <td className="px-5 py-2 text-right">
-                    {skipped ? (
-                      <span className="text-xs text-slate-400">—</span>
-                    ) : (
-                      <PresignedLinkButton
-                        deliverableId={deliverable.id}
-                        label={t("getDownloadLink")}
-                        openLabel={t("openDownload")}
-                        loadingLabel={t("preparingLink")}
+                      <AdminStatusBadge
+                        status="skipped"
+                        tone="warning"
+                        label={t("skippedBudget")}
                       />
                     )}
-                  </td>
-                </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
+                    {fallback && (
+                      <AdminStatusBadge
+                        status="fallback"
+                        tone="warning"
+                        label={t("llmFallbackLabel")}
+                        title={String(metadata.fallbackReason ?? "")}
+                      />
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell className="font-mono text-xs">
+                  {orderNumber ? (
+                    <a
+                      href={`/${locale}/admin/orders/${orderNumber}`}
+                      className="text-fg-link underline-offset-2 hover:text-fg-link-hover hover:underline"
+                    >
+                      {orderNumber}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell className="font-mono text-xs text-fg-muted">
+                  {String(metadata.generator ?? "—")}
+                  <span className="ml-1 text-2xs text-fg-subtle">
+                    {String(metadata.model ?? "")}
+                  </span>
+                </TableCell>
+                <TableCell className="text-end font-mono text-xs text-fg-muted">
+                  {tokens.toLocaleString("en-US")}
+                </TableCell>
+                <TableCell className="text-end font-mono text-xs text-fg-muted">
+                  ${costUsd.toFixed(costUsd < 1 ? 4 : 2)}
+                </TableCell>
+                <TableCell className="text-xs text-fg-muted">
+                  {Math.max(1, Math.round(deliverable.fileSize / 1024))} KB ·{" "}
+                  {deliverable.contentType}
+                </TableCell>
+                <TableCell className="text-xs text-fg-muted">
+                  {deliverable.createdAt.toLocaleDateString(locale)}
+                </TableCell>
+                <TableCell className="text-end">
+                  {skipped ? (
+                    <span className="text-xs text-fg-subtle">—</span>
+                  ) : (
+                    <PresignedLinkButton
+                      deliverableId={deliverable.id}
+                      label={t("getDownloadLink")}
+                      openLabel={t("openDownload")}
+                      loadingLabel={t("preparingLink")}
+                    />
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          }}
+        />
+      </AdminFormSection>
 
       {/* Failed generations with re-enqueue */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-bold uppercase text-slate-500">
-          {t("failedGenerations")}
-        </h2>
+      <AdminFormSection title={t("failedGenerations")}>
         {failedGenerationJobs.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">{t("noFailedGenerations")}</p>
+          <p className="text-xs text-fg-muted">{t("noFailedGenerations")}</p>
         ) : (
-          <ul className="mt-3 space-y-2">
+          <ul className="space-y-2">
             {failedGenerationJobs.map((job) => (
               <li
                 key={job.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-control border-control border-status-error-border bg-status-error-bg px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="font-mono text-xs font-semibold text-slate-900">{job.name}</p>
-                  <p className="truncate text-[11px] text-red-700" title={job.lastError ?? ""}>
+                  <p className="font-mono text-xs font-semibold text-fg-default">{job.name}</p>
+                  <p className="truncate text-2xs text-status-error-fg" title={job.lastError ?? ""}>
                     {job.lastError ?? "—"}
                   </p>
                 </div>
                 {canRetry && (
                   <form action={retryJobAction}>
                     <input type="hidden" name="jobId" value={job.id} />
-                    <button
+                    <Button
                       type="submit"
+                      variant="destructive"
+                      size="sm"
                       data-testid={`reenqueue-job-${job.id}`}
-                      className="rounded-md bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700"
                     >
                       {t("reenqueue")}
-                    </button>
+                    </Button>
                   </form>
                 )}
               </li>
             ))}
           </ul>
         )}
-      </section>
-    </div>
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

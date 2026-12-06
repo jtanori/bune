@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
 
 interface CopyLinkButtonProps {
   url: string;
@@ -15,7 +16,13 @@ interface CopyLinkButtonProps {
  * DASH-P2-AC-01: Jitsi link + voice-only fallback copyable). Uses the async
  * clipboard API in secure contexts with a textarea fallback otherwise.
  */
-export function CopyLinkButton({ url, label, copyLabel, copiedLabel, testId }: CopyLinkButtonProps) {
+export function CopyLinkButton({
+  url,
+  label,
+  copyLabel,
+  copiedLabel,
+  testId,
+}: CopyLinkButtonProps) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -40,23 +47,18 @@ export function CopyLinkButton({ url, label, copyLabel, copiedLabel, testId }: C
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-2">
       <a
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="text-xs font-semibold text-sky-600 hover:underline"
+        className="text-xs font-semibold text-fg-link underline-offset-2 hover:text-fg-link-hover hover:underline"
       >
         {label} ↗
       </a>
-      <button
-        type="button"
-        onClick={handleCopy}
-        data-testid={testId}
-        className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
-      >
+      <Button type="button" variant="outline" size="sm" onClick={handleCopy} data-testid={testId}>
         {copied ? copiedLabel : copyLabel}
-      </button>
+      </Button>
     </span>
   );
 }

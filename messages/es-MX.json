@@ -394,7 +394,13 @@
     "llmModuleOff_missing_provider_key": "Los entregables de IA están activos pero falta la clave del proveedor",
     "llmModuleOff": "Los entregables de IA están desactivados",
     "llmModuleOffMissingKey": "Los entregables de IA están activos pero falta la clave del proveedor",
-    "llmModuleOn": "Los entregables de IA están a la venta"
+    "llmModuleOn": "Los entregables de IA están a la venta",
+    "densityLabel": "Densidad",
+    "densityComfortable": "Cómoda",
+    "densityCompact": "Compacta",
+    "ownerReadOnly": "Owner — solo lectura",
+    "lastOwnerRuleTitle": "Protección del owner",
+    "lastOwnerRule": "Las filas de owner son de solo lectura para administradores. El último owner activo no puede ser degradado."
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",
@@ -434,7 +440,9 @@
     "mfaDisabled": "Desactivado",
     "enableMfa": "Activar Doble Factor",
     "disableMfa": "Desactivar Doble Factor",
-    "fallbackBadge": "Generado desde plantilla (proveedor de IA no disponible)"
+    "fallbackBadge": "Generado desde plantilla (proveedor de IA no disponible)",
+    "statusLabel": "Estado",
+    "mfaSecretLabel": "Secreto"
   },
   "pdp": {
     "description": "Descripción y Detalles",
@@ -472,7 +480,17 @@
     "notFoundBody": "La página o producto que buscas no existe."
   },
   "common": {
-    "backToHome": "Volver al Inicio"
+    "backToHome": "Volver al Inicio",
+    "skipToContent": "Saltar al contenido",
+    "loading": "Cargando…",
+    "notFoundTitle": "No encontrado",
+    "errorTitle": "Algo salió mal",
+    "applyFilters": "Aplicar filtros",
+    "resetFilters": "Restablecer",
+    "clearFilter": "Quitar filtro",
+    "paginationSummary": "Página {page} de {totalPages}",
+    "openMenu": "Abrir",
+    "logout": "Cerrar sesión"
   },
   "Consent": {
     "bannerTitle": "Valoramos tu privacidad",

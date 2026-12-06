@@ -1,0 +1,271 @@
+# ISS-203 — Stream B contract (admin + account surfaces)
+
+**Status:** in flight. Contract frozen 2026-12-06; migration + tests landing on
+`arena/16aaee3d-com`.
+**Issue:** [`ISS-203-admin-surface-contracts.md`](./issues/ISS-203-admin-surface-contracts.md) (GitHub #109)
+**Standard:** [`DESIGN-SYSTEM-SPEC.md`](../specs/DESIGN-SYSTEM_SPEC.md) §5.2, §5.3, §5.4, §5.6
+**Sibling streams:** `ISS-202` (Stream A: `login`, `register`, `admin/setup`,
+`admin/products/new`, `product-details-form`) — those five files are **not**
+edited here and still count toward the combined AC-06 palette count.
+
+---
+
+## 1. What was agreed (binding, 2026-12-06)
+
+The props below are frozen. Any widening is additive, documented here, and
+recorded in §4.
+
+```ts
+type SurfaceState = "ready" | "loading" | "empty" | "error" | "unauthorized";
+
+interface SurfaceStateProps {
+  state?: SurfaceState;
+  children: React.ReactNode;
+  stateContent?: Partial<Record<SurfaceState, React.ReactNode>>;
+}
+
+interface AdminNavigationItem {
+  href: string; // locale-aware; built by the layout
+  label: string; // translated by the layout, never in a surface
+  current?: boolean;
+  icon?: React.ReactNode;
+}
+
+interface AdminShellProps {
+  locale: string;
+  navigation: readonly AdminNavigationItem[]; // already role-filtered
+  children: React.ReactNode;
+}
+
+interface AdminTemplateProps extends SurfaceStateProps {
+  title: string;
+  description?: string;
+  breadcrumbs?: readonly { label: string; href?: string }[];
+  actions?: React.ReactNode;
+  toolbar?: React.ReactNode;
+}
+```
+
+Rules that follow from the agreement and are enforced by tests:
+
+1. **Routes own everything that is not layout.** Fetching, authorization,
+   validation, redirects, `notFound()`, the choice of `state`, and every server
+   action stay in `src/app/[locale]/**/page.tsx`. A surface that imported
+   `@/modules`, `@/infrastructure`, or `next/headers` would be a design bug —
+   asserted statically in `tests/unit/surfaces/admin-contract.test.tsx`.
+2. **`AdminShell` is presentation only.** It receives `navigation` already
+   filtered by capability and never sees a role. The revenue-opacity rule
+   (AC-03) therefore cannot be broken inside a surface: no surface declares a
+   `totalInCents`/`subtotalInCents` prop at all.
+3. **Density is global.** The root `<html data-density>` attribute (written by
+   the locale layout from the cookie) is the only density input. No surface
+   accepts a `density` prop; the compact geometry comes from the tokens that
+   attribute switches (`h-control-*`, `p-card`, `h-table-row`, `h-badge`).
+4. **Server Components by default.** Only `DensitySwitch`, `AdminTabNav`
+   consumers that swap panels, and pre-existing client controls declare
+   `"use client"`.
+5. **A surface over 250 lines extracts an organism.** `AdminTemplate`,
+   `AdminDataTable`, `AdminFormSection`, and the account regions are separate
+   files for exactly this reason.
+
+---
+
+## 2. Delivered surfaces
+
+| Surface            | File                                                  | Regions (§5.3)                                                      | States             |
+| ------------------ | ----------------------------------------------------- | ------------------------------------------------------------------- | ------------------ |
+| `AdminShell`       | `src/components/surfaces/admin/admin-shell.tsx`       | `sidebar`, `topbar`, `page-header`, `content`                       | — (layout)         |
+| `AdminTemplate`    | `…/admin-template.tsx`                                | `page-header`, `toolbar`, `content`                                 | all five           |
+| `AdminPageHeader`  | `…/admin-page-header.tsx`                             | breadcrumbs, title, description, actions                            | —                  |
+| `AdminDataTable`   | `…/admin-data-table.tsx`                              | `table`, `empty`, `footer` (pagination)                             | `ready`/`empty`    |
+| `AdminFilterBar`   | `…/admin-filter-bar.tsx`                              | `filters` (search + active chips + reset)                           | —                  |
+| `AdminEmptyState`  | `…/admin-empty-state.tsx`                             | `empty`                                                             | `empty`            |
+| `AdminFormSection` | `…/admin-form-section.tsx`                            | `sections` (title, description, actions, footer)                    | —                  |
+| `AdminStatCard`    | `…/admin-stat-card.tsx`                               | dashboard KPI                                                       | tone variants      |
+| `AdminStatusBadge` | `…/admin-status-badge.tsx`                            | status vocabulary over `Badge`                                      | —                  |
+| `AdminTabNav`      | `…/admin-tab-nav.tsx`                                 | section switch (links \| tabs)                                      | current state      |
+| `AdminStateRegion` | `…/admin-state.tsx`                                   | default `loading`/`empty`/`error`/`unauthorized`                    | all non-ready      |
+| `DensitySwitch`    | `…/density-switch.tsx`                                | topbar utility, client                                              | —                  |
+| `AccountSurface`   | `src/components/surfaces/account/account-surface.tsx` | `nav`, `overview`, `sessions`, `orders`, `deliverables`, `security` | all five           |
+| Account regions    | `…/account-sections.tsx`                              | `sessions`, `orders`, `deliverables`, `security`                    | `empty` per region |
+
+`AdminShell` additionally takes `brand`, `roleLabel`, `secondaryNavigation`,
+`sessionControl`, `utilities`, and `skipLinkLabel` — all optional except
+`brand`/`roleLabel`, all pre-rendered nodes. These are additive to the frozen
+`AdminShellProps` and are what keep the shell to one chrome without giving it
+data access (see §4).
+
+---
+
+## 3. Migrated inventory
+
+Migrated in this pass (all `tsc --noEmit` clean, all palette-free):
+
+- `src/app/[locale]/admin/page.tsx` (dashboard; tables extracted to
+  `admin/dashboard-tables.tsx`)
+- `admin/orders/page.tsx`, `admin/orders/[orderNumber]/page.tsx` (regions in
+  `orders/[orderNumber]/order-detail-regions.tsx`)
+- `admin/products/page.tsx`, `admin/products/[id]/edit/page.tsx`,
+  `admin/products/[id]/edit/product-edit-tabs.tsx`,
+  `admin/products/[id]/edit/prompts-panel.tsx`
+- `admin/inventory/page.tsx`, `admin/sessions/page.tsx` (table in
+  `sessions/sessions-table.tsx`), `admin/sessions/copy-link-button.tsx`
+- `admin/customers/page.tsx`, `admin/customers/[id]/page.tsx`
+- `admin/users/page.tsx`
+- `admin/jobs/page.tsx`, `admin/deliverables/page.tsx`,
+  `admin/deliverables/presigned-link-button.tsx`
+- `admin/newsletter/page.tsx`, `admin/contact/page.tsx`
+- `admin/llm-costs/page.tsx`
+- `admin/my-orders/page.tsx`, `admin/my-sessions/page.tsx`,
+  `admin/my-calendar/page.tsx`, `admin/my-profile/page.tsx`
+- `admin/settings/configuration/page.tsx`, `admin/settings/legal/page.tsx`
+  (form tabs in `settings/legal/legal-sections.tsx`), and the owner-only
+  `admin/compliance/page.tsx`, which now also renders inside `AdminTemplate`
+  (the readiness panel takes `heading={false}` so the page keeps one `h1`)
+- `admin/layout.tsx` (one shell, role-filtered nav from props, density switch,
+  sign-out via `logoutAction`)
+- `src/app/[locale]/account/page.tsx` (265 → 194 lines; regions extracted)
+- `src/components/compliance/{statutory-identity,readiness-panel,legal-action-form,document-editor}.tsx`
+- `src/components/settings/settings-form.tsx`
+- `src/components/account/account-popover.tsx`
+
+### Palette count (AC-06)
+
+| Scope                                                                | Before                                                             | After                                                                                                          |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Migrated admin pages/components + account + auth-adjacent components | 60/264 (dashboard) … per-file baseline in `DESIGN-SYSTEM-AUDIT.md` | **0** per file                                                                                                 |
+| Files still carrying palette classes                                 | 26 admin TSX files                                                 | **3** — all Stream A (`admin/setup` 42, `admin/products/new` 23, `products/[id]/edit/product-details-form` 33) |
+
+AC-06 **cannot close from Stream B alone**: the three remaining files belong to
+ISS-202. Stream A's merge makes the combined count zero; the static gate lives
+in `tests/unit/surfaces/palette-gate.test.ts` and is scoped to what this branch
+owns (see §5).
+
+---
+
+## 4. Additive props (widening the frozen contract)
+
+Recorded so the integration owner can fold these into the spec instead of
+rediscovering them:
+
+| Component             | Addition                                                                                    | Why it does not weaken the contract                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `AdminNavigationItem` | `testId?: string`                                                                           | Preserves pre-existing E2E selectors (`nav-legal`, `nav-compliance`, `nav-sessions`, …). Presentation metadata, not a permission. |
+| `AdminShellProps`     | `brand`, `roleLabel`, `secondaryNavigation`, `sessionControl`, `utilities`, `skipLinkLabel` | Pre-rendered nodes supplied by the layout; the shell still never fetches, authorizes, or filters.                                 |
+| `AdminTemplateProps`  | `"data-testid"?: string`, `className?`                                                      | Test hooks and page-level width only.                                                                                             |
+| `AdminTemplateProps`  | `stateLabels?: AdminStateLabels`                                                            | Lets a route pass translated state copy without the surface calling `useTranslations`.                                            |
+| `AdminTemplateProps`  | `headingLevel?: "h1" \| "h2"`                                                               | Keeps heading order legal when a template nests under another `h1`.                                                               |
+| `AdminDataTable`      | `footer?: React.ReactNode`, `captionHidden?`                                                | Pagination stays route-owned; the table only positions it.                                                                        |
+| `AdminFormSection`    | `tone?: "default" \| "muted"`, `actions?`, `footer?`, `headingLevel?`, `flush?`             | Section-level presentation; no data.                                                                                              |
+| `AdminStatusBadge`    | `title?: string` (native tooltip), `label?`, `tone?`, `size?`                               | LLM fallback reason and status vocabularies. Text only, never HTML.                                                               |
+| `AdminTabNav`         | `kind?: "navigation" \| "tabs"`                                                             | The product-edit container is a real `role="tablist"`; URL-driven tabs stay `<a aria-current>`.                                   |
+| `AccountSurface`      | `slots` keyed by `AccountRegion`                                                            | §5.2 slot override, same shape as `stateContent`.                                                                                 |
+
+`AdminTemplateProps.title`/`description` are `string` on purpose: passing JSX
+gave TS2322 twice during migration, and a string keeps the header text
+translatable at the call site.
+
+---
+
+## 5. Tests
+
+| Test                                                 | Covers                                                                                                                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/surfaces/admin-contract.test.tsx`        | fixture-props render of shell, template (all five states), data table (empty + footer), form section slots, tab nav (links + tabs), status badge, stat card, account surface (each tab + slot override) |
+| `tests/unit/surfaces/palette-gate.test.ts`           | AC-06 for every file this stream owns, plus AC-07 (250-line ceiling)                                                                                                                                    |
+| `tests/unit/component-boundaries.test.ts` (existing) | atom import boundary                                                                                                                                                                                    |
+| `tests/unit/i18n.test.ts` (existing)                 | parity + static key resolution for all new `Admin.*`, `Collaborator.*`, `Account.*` keys                                                                                                                |
+
+Latest run (branch `arena/16aaee3d-com`, 2026-12-06):
+
+```
+tests/unit/surfaces/admin-contract.test.tsx   44 passed
+tests/unit/surfaces/palette-gate.test.ts      10 passed
+tests/unit                                   1122 passed (82 files)
+npx tsc --noEmit                              clean
+npx next lint --dir src --max-warnings=0      no warnings
+npx next build                                succeeds (all admin + account routes compiled)
+npx prettier --check (touched files)          clean
+```
+
+Integration and e2e suites need Postgres on `:5433` (not available in this
+sandbox); they are unrun here, not skipped.
+
+```bash
+npx vitest run tests/unit/surfaces
+npx tsc --noEmit
+npx next lint --dir src --max-warnings=0
+```
+
+---
+
+## 6. Manifest handoff (integration owner)
+
+`src/components/ui/manifest.ts` and `docs/specs/COMPONENT-CATALOG.md` are
+reserved. Submit these entries; do not edit the files from this branch:
+
+```ts
+// src/components/surfaces/admin/admin-shell.tsx
+{ name: "AdminShell", layer: "surface", status: "stable",
+  purpose: "Single admin chrome: sidebar, topbar, content.",
+  whenToUse: "The admin layout only.",
+  whenNotToUse: "Never re-declare chrome inside a page.",
+  ownerSurface: ["admin"], tokens: ["surface-*", "border-*", "space-*", "z-*"] }
+
+// …/admin-template.tsx
+{ name: "AdminTemplate", layer: "surface",
+  purpose: "Admin page body: page header, toolbar, state-aware content.",
+  whenToUse: "Every admin page.", ownerSurface: ["admin"] }
+
+// …/admin-data-table.tsx
+{ name: "AdminDataTable", layer: "organism",
+  purpose: "Stable table contract: columns, rows, empty, pagination footer.",
+  whenToUse: "Every admin list.", ownerSurface: ["admin"] }
+
+// …/admin-form-section.tsx   (AdminFormSection)
+// …/admin-filter-bar.tsx     (AdminFilterBar)
+// …/admin-empty-state.tsx    (AdminEmptyState)
+// …/admin-stat-card.tsx      (AdminStatCard)
+// …/admin-status-badge.tsx   (AdminStatusBadge)
+// …/admin-tab-nav.tsx        (AdminTabNav)
+// …/admin-state.tsx          (AdminStateRegion)
+// …/density-switch.tsx       (DensitySwitch, layer "molecule")
+// src/components/surfaces/account/account-surface.tsx  (AccountSurface, layer "surface")
+// src/components/surfaces/account/account-sections.tsx (AccountSessionList, AccountOrderList,
+//                                                        AccountDeliverableList, AccountSecurityPanel)
+```
+
+Each entry needs `file`, `purpose`, `whenToUse`, `whenNotToUse`, `a11y`, and
+`since: "ISS-203"` filled in the manifest's own shape.
+
+---
+
+## 7. ISS-203 acceptance-criteria status
+
+| AC                                                                 | Status                      | Evidence / blocker                                                                                                                                            |
+| ------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-01 one admin shell, role-aware nav from props                   | **done**                    | `admin/layout.tsx` builds the filtered arrays; `AdminShell` has no role prop.                                                                                 |
+| AC-02 empty/loading/error, pagination, stable table contract       | **done for migrated lists** | `AdminDataTable` + `AdminStateRegion` + `footer`; pagination control is route-supplied where a list paginates.                                                |
+| AC-03 collaborators never receive `totalInCents`/`subtotalInCents` | **done by construction**    | No surface declares a money prop; `Money` receives formatted rows inside route-built markup. Needs Stream A's integrated review to confirm combined coverage. |
+| AC-04 density switch (`data-density="compact"`)                    | **done**                    | `DensitySwitch` in the admin topbar writes the root attribute; tokens switch geometry.                                                                        |
+| AC-05 contract tests with fixture props + slot overrides           | **done**                    | `tests/unit/surfaces/admin-contract.test.tsx`.                                                                                                                |
+| AC-06 zero palette classes in admin/account/auth                   | **partial**                 | 0 in every Stream B file; 3 Stream A files remain (`setup`, `products/new`, `product-details-form`).                                                          |
+| AC-07 no admin page > 250 lines without extraction                 | **done**                    | Every owned `page.tsx` is ≤ 250 lines (largest: order detail 241, dashboard 216, legal 197, account 194). `palette-gate.test.ts` asserts the ceiling.         |
+
+**Waiting on Stream A (ISS-202):** AC-06 final count, and the four files listed
+above for a combined palette gate. `AuthTemplate` is used from its frozen
+contract (ISS-204) and is not edited here.
+
+---
+
+## 8. Missing token mappings (for review, not fixed here)
+
+- Account and admin "muted panel" backgrounds use `bg-surface-muted`; there is
+  no distinct `surface-inset` token, so a shaded sub-panel and a disabled field
+  share a colour.
+- The legal editor's draft preview uses `status-warning-*`; a dedicated
+  `surface-review` token would read better than borrowing a status colour.
+- `max-w-content` maps to `container-default`; the legal identity and
+  configuration screens previously used `max-w-3xl`/`max-w-4xl`. Both now use
+  `max-w-content` — worth confirming `container-default` is the intended
+  reading width.
