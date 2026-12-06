@@ -18,7 +18,9 @@ import {
 } from "@/modules/booking/state-machine";
 import { collaboratorService, WeeklyWindowInput } from "@/modules/collaborators/service";
 import { defaultWorker } from "@/modules/jobs/worker";
+import "@/modules/jobs/register-handlers";
 import { jobService } from "@/modules/jobs/service";
+import { SKIPPED_BUDGET_ERROR } from "@/modules/ai-deliverables/service";
 import crypto from "crypto";
 
 /**
@@ -331,6 +333,14 @@ export async function retryJobAction(formData: FormData): Promise<void> {
   }
   if (job.status !== "failed") {
     throw new Error("Only failed jobs can be retried");
+  }
+
+  // ISS-157: a budget refusal is terminal by design. Re-enqueueing it here would
+  // bypass the spend cap; the operator must raise the budget instead.
+  if (job.lastError?.startsWith(SKIPPED_BUDGET_ERROR)) {
+    throw new Error(
+      `Job ${job.id} was skipped for LLM budget reasons and must not be retried; raise LLM_DAILY_TOKEN_BUDGET or LLM_MAX_TOKENS_PER_ORDER instead.`
+    );
   }
 
   await jobService.enqueue(job.queue, job.name, job.payload);

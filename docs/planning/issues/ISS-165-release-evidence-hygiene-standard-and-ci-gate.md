@@ -1,7 +1,7 @@
 # ISS-165: Release-evidence hygiene standard and CI gate
 
 - **Issue**: ISS-165
-- **Status**: Ready (mechanical fix scripted; review required for the standard)
+- **Status**: Verification — Gate 7, the standard, the provenance checker and `scripts/capture-evidence.ts` are implemented; the reviewer-commentary rule is decided and recorded; see `reports/ISS-165-LOCAL-EVIDENCE.md`
 - **Epic**: `EPIC-013`
 - **Priority**: P2 — `operations`, `security`
 - **Subsystem**: `reports/**`, new `docs/operations/EVIDENCE.md`, new `scripts/check-evidence-hygiene.ts`, `.github/workflows/ci.yml`
@@ -31,11 +31,39 @@ separate checker is needed.
 
 ## Acceptance criteria
 
-- [ ] Zero ANSI escapes under `reports/`.
-- [ ] `scripts/check-evidence-hygiene.ts` exits 0 and runs as CI Gate 7.
-- [ ] `docs/operations/EVIDENCE.md` defines required header, forbidden content, naming, redaction-by-omission, review step.
-- [ ] At least one new bundle demonstrates the provenance header.
-- [ ] Reviewer-commentary rule decided and recorded.
+- [x] Zero ANSI escapes under `reports/`.
+- [x] `scripts/check-evidence-hygiene.ts` exits 0 and runs as CI Gate 7.
+- [x] `docs/operations/EVIDENCE.md` defines required header, forbidden content, naming, redaction-by-omission, review step.
+- [x] At least one new bundle demonstrates the provenance header.
+  `reports/ISS-165-LOCAL-EVIDENCE.md` and `reports/ISS-167-LOCAL-EVIDENCE.md`
+  are both written by `scripts/capture-evidence.ts`.
+- [x] Reviewer-commentary rule decided and recorded.
+  Allowed only inside a dated `## Review` section; agent narration is banned
+  everywhere. The checker flags an empty section.
+
+## Implementation (this change)
+
+- `scripts/capture-evidence.ts` — the missing "capture helper" the scope
+  assumed existed. Runs each `--command`, strips ANSI at capture time, records
+  `command / revision / runner / date / exit` (worst exit wins), refuses to
+  rewrite a published bundle, `--append` for a dated addition, `--dry-run`.
+- `scripts/check-evidence-hygiene.ts` — the comment claimed a WARN-only
+  provenance reminder that no code implemented (G-EH02 stayed open because of
+  it). It now checks the five header fields and empty `## Review` sections, both
+  as WARN so a stale historical bundle cannot block a release.
+- `reports/LEGACY-EVIDENCE.md` — explicit allowlist for the 25 pre-standard
+  bundles. Never retro-edited; a new file here is a reviewable decision.
+- `docs/operations/EVIDENCE.md` — "How to capture" and the decided
+  reviewer-commentary rule.
+- `tests/unit/evidence-hygiene.test.ts` — 11 tests: ANSI stripping, dirty-tree
+  revision, runner detection, worst-exit header, block vs warn severities, the
+  local-fixture allowance, allowlist behaviour, empty review detection.
+
+**Why the header check is WARN, not BLOCK:** the 25 existing bundles are quoted
+by published release notes and cannot acquire a truthful header. Making it
+BLOCK would force retro-editing history (forbidden by the standard itself) or a
+permanently red gate. New bundles therefore warn, and the allowlist makes the
+exemption explicit rather than invisible.
 
 ## Verification level
 

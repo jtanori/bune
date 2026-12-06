@@ -83,6 +83,13 @@ jobs:
       - name: Gate 2 - ESLint
         run: npm run lint
 
+      # Category 13 of the audit procedure: settings must stay classified and
+      # honest. Fails on an unclassified env read, a documented-but-unread
+      # variable, an admin setting read straight from process.env (the redeploy
+      # trap), a secret with UI copy, or missing translations for setting copy.
+      - name: Gate 2b - Settings audit
+        run: npm run audit:settings
+
       - name: Gate 3 - Unit Tests & i18n Parity Guard
         run: npm run test:unit
 

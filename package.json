@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "audit:settings": "tsx scripts/check-settings-audit.ts",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -50,6 +51,8 @@
     "issues:state:apply": "npx tsx scripts/sync-issue-state.ts --apply",
     "catalog:build": "tsx scripts/generate-component-catalog.ts",
     "catalog:check": "tsx scripts/generate-component-catalog.ts --check",
+    "evidence:capture": "tsx scripts/capture-evidence.ts",
+    "evidence:check": "tsx scripts/check-evidence-hygiene.ts",
     "theme:css": "tsx scripts/generate-theme-css.ts",
     "theme:check": "tsx scripts/generate-theme-css.ts --check"
   },

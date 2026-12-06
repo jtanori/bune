@@ -2,9 +2,10 @@ import { EmailSendResult, SendEmailOptions } from "./types";
 
 export async function sendResendEmail(
   options: SendEmailOptions,
-  apiKey: string
+  apiKey: string,
 ): Promise<EmailSendResult> {
-  const fromEmail = options.from || process.env.EMAIL_FROM || "Commerce Starter <orders@commerce.local>";
+  // Resolved by the caller from the admin setting (ADR-034), never read here.
+  const fromEmail = options.from || "Commerce Starter <orders@commerce.local>";
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -18,6 +19,8 @@ export async function sendResendEmail(
       subject: options.subject,
       html: options.html,
       text: options.text,
+      // Resend expects `reply_to`; omitted unless requested (ISS-167).
+      ...(options.replyTo ? { reply_to: options.replyTo } : {}),
     }),
   });
 

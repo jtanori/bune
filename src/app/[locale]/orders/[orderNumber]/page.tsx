@@ -11,6 +11,7 @@ import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import DeliverableDownloadButton from "./download-button";
 import ClearCartOnMount from "./clear-cart-on-mount";
+import { isFallbackDeliverable, isSkippedDeliverable } from "@/modules/ai-deliverables/cost-controls";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toOrderConfirmationScreenProps } from "@/themes/screen-props";
 
@@ -59,6 +60,10 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
     .select()
     .from(deliverables)
     .where(eq(deliverables.orderId, order.id));
+  // ISS-157: budget-skipped rows carry no file and must never appear as downloads.
+  const visibleDeliverables = orderDeliverables.filter(
+    (item) => !isSkippedDeliverable(item.metadata as Record<string, unknown>)
+  );
 
   const content = (
     <div className="mx-auto max-w-3xl px-4 py-12">
@@ -86,11 +91,11 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
         </div>
 
         {/* Deliverables Section */}
-        {orderDeliverables.length > 0 && (
+        {visibleDeliverables.length > 0 && (
           <div className="mt-8 rounded-lg bg-zinc-50 p-6 border border-zinc-200">
             <h2 className="text-base font-semibold text-zinc-900">{t("download")}</h2>
             <div className="mt-4 space-y-3">
-              {orderDeliverables.map((item) => (
+              {visibleDeliverables.map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center justify-between rounded-md bg-white p-4 shadow-sm border border-zinc-200"
@@ -98,6 +103,15 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                   <div>
                     <p className="font-medium text-zinc-900">{item.title}</p>
                     <p className="text-xs text-zinc-500">{item.contentType}</p>
+                    {/* ISS-157: a provider outage must be visible, not silent. */}
+                    {isFallbackDeliverable(item.metadata as Record<string, unknown>) && (
+                      <p
+                        className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+                        data-testid={`fallback-badge-${item.id}`}
+                      >
+                        {t("fallbackBadge")}
+                      </p>
+                    )}
                   </div>
                   <DeliverableDownloadButton deliverableId={item.id} />
                 </div>

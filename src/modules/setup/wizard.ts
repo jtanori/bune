@@ -26,11 +26,14 @@ import { LEGAL_DISCLAIMER } from "@/config/legal-disclaimer";
 import { saveLegalJurisdiction } from "@/modules/compliance/editor";
 import { readComplianceReport } from "@/modules/compliance/repository";
 import { legalSettings } from "@/infrastructure/db/schema";
+import { ADMIN_SETTINGS } from "@/modules/settings/registry";
+import { getResolvedSettings } from "@/modules/settings/service";
 
 /** Audit actions this wizard owns. Not reused anywhere else. */
 export const SETUP_AUDIT = {
   disclaimerAccepted: "setup.disclaimer_accepted",
   editorsReviewed: "setup.legal_editors_reviewed",
+  configurationReviewed: "setup.configuration_reviewed",
   wentLive: "setup.went_live",
 } as const;
 
@@ -38,11 +41,55 @@ export const SETUP_ENTITY = "setup";
 
 export interface SetupStepState {
   /** Stable id, used for anchors and test ids. */
-  id: "ownership" | "disclaimer" | "legal" | "live";
+  id: "ownership" | "disclaimer" | "legal" | "configuration" | "live";
   title: string;
   complete: boolean;
   /** One line describing the current state; shown whether or not complete. */
   detail: string;
+}
+
+export interface SetupConfigurationReview {
+  /** Human-readable summary of what the environment seeded. */
+  detail: string;
+  /** Editable settings whose current value came from the environment. */
+  fromEnvironment: number;
+  /** Admin-editable settings whose value an admin already changed. */
+  fromAdmin: number;
+  /** The headline switch an operator most often needs to decide about. */
+  generatedDeliverablesEnabled: boolean;
+}
+
+async function readConfigurationReview(): Promise<SetupConfigurationReview> {
+  try {
+    const resolved = await getResolvedSettings();
+    let fromEnvironment = 0;
+    let fromAdmin = 0;
+    for (const definition of ADMIN_SETTINGS) {
+      const source = resolved.get(definition.key)?.source;
+      if (source === "env") fromEnvironment += 1;
+      if (source === "stored") fromAdmin += 1;
+    }
+    const generatedDeliverablesEnabled =
+      resolved.get("module.generatedDeliverables")?.value === true;
+    return {
+      fromEnvironment,
+      fromAdmin,
+      generatedDeliverablesEnabled,
+      detail:
+        fromAdmin > 0
+          ? `${fromAdmin} setting${fromAdmin === 1 ? "" : "s"} already set in admin, ${fromEnvironment} inherited from this deployment's config vars.`
+          : `${fromEnvironment} setting${fromEnvironment === 1 ? "" : "s"} inherited from this deployment's config vars. Review them and change any that do not match your business.`,
+    };
+  } catch {
+    // A failed read must not break the wizard; the step simply reports that the
+    // configuration could not be read and remains pending.
+    return {
+      fromEnvironment: 0,
+      fromAdmin: 0,
+      generatedDeliverablesEnabled: false,
+      detail: "Configuration could not be read right now. Check the database before going live.",
+    };
+  }
 }
 
 export interface SetupState {
@@ -57,6 +104,8 @@ export interface SetupState {
   warnings: string[];
   /** Current legal mode, or "unknown" when it could not be read. */
   mode: "demo" | "live" | "unknown";
+  /** ISS-182: what the deployment's config vars seeded, for the review step. */
+  configuration: SetupConfigurationReview;
 }
 
 interface AuditRow {
@@ -121,6 +170,11 @@ export async function readSetupState(database: Database = db): Promise<SetupStat
     warnings = ["Legal content could not be read right now. Fix the database before going live."];
   }
 
+  // ISS-182: the wizard reviews the configuration that the deployment's config
+  // vars seeded. It is a review, not a gate: nothing here can block going live.
+  const configuration = await readConfigurationReview();
+  const configurationReviewed = audit.some((row) => row.action === SETUP_AUDIT.configurationReviewed);
+
   const disclaimerAccepted = acceptedCurrentDisclaimer(audit);
   const editorsReviewed = audit.some((row) => row.action === SETUP_AUDIT.editorsReviewed);
   const wentLive = audit.some((row) => row.action === SETUP_AUDIT.wentLive);
@@ -152,6 +206,12 @@ export async function readSetupState(database: Database = db): Promise<SetupStat
         : "Open the identity and document editors. Editing is optional but recommended.",
     },
     {
+      id: "configuration",
+      title: "Review your configuration",
+      complete: configurationReviewed,
+      detail: configuration.detail,
+    },
+    {
       id: "live",
       title: "Go live",
       complete: wentLive || mode === "live",
@@ -169,6 +229,7 @@ export async function readSetupState(database: Database = db): Promise<SetupStat
     disclaimerAccepted,
     warnings,
     mode,
+    configuration,
   };
 }
 
@@ -212,6 +273,26 @@ export async function recordEditorsReviewed(
     entityType: SETUP_ENTITY,
     entityId: "legal-editors",
     after: { locales: ["en", "es-MX"] },
+  });
+}
+
+/**
+ * ISS-182: record that the operator reviewed the environment-seeded
+ * configuration. Like the legal-editors step this is a statement of fact —
+ * "the defaults were put in front of me" — not a gate on going live.
+ */
+export async function recordConfigurationReviewed(
+  input: { actorUserId: string; fromEnvironment: number; fromAdmin: number },
+  database: Database = db,
+): Promise<void> {
+  const rows = await readSetupAudit(database);
+  if (rows.some((row) => row.action === SETUP_AUDIT.configurationReviewed)) return;
+  await database.insert(adminAuditLog).values({
+    actorUserId: input.actorUserId,
+    action: SETUP_AUDIT.configurationReviewed,
+    entityType: SETUP_ENTITY,
+    entityId: "configuration",
+    after: { fromEnvironment: input.fromEnvironment, fromAdmin: input.fromAdmin },
   });
 }
 

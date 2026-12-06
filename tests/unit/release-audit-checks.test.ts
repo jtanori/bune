@@ -114,6 +114,35 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
     );
   });
 
+  it("warns when the deliverables module is enabled without a daily LLM budget (ISS-157)", () => {
+    const enabled = checkEnvContract({
+      ...validEnv,
+      MODULE_GENERATED_DELIVERABLES: "true",
+    });
+    expect(isBlockingFailure(enabled)).toBe(false);
+    expect(enabled.find((entry) => entry.check === "llm-budget")?.status).toBe("warn");
+
+    const budgeted = checkEnvContract({
+      ...validEnv,
+      MODULE_GENERATED_DELIVERABLES: "true",
+      LLM_DAILY_TOKEN_BUDGET: "250000",
+      LLM_MAX_TOKENS_PER_ORDER: "8000",
+    });
+    expect(budgeted.find((entry) => entry.check === "llm-budget")?.status).toBe("pass");
+    expect(budgeted.find((entry) => entry.check === "llm-order-cap")?.status).toBe("pass");
+
+    const invalid = checkEnvContract({
+      ...validEnv,
+      MODULE_GENERATED_DELIVERABLES: "true",
+      LLM_DAILY_TOKEN_BUDGET: "not-a-number",
+    });
+    expect(invalid.find((entry) => entry.check === "llm-budget")?.status).toBe("warn");
+
+    // With the module off the checks are not emitted at all.
+    const disabled = checkEnvContract({ ...validEnv, MODULE_GENERATED_DELIVERABLES: "false" });
+    expect(disabled.find((entry) => entry.check === "llm-budget")).toBeUndefined();
+  });
+
   it("warns without blocking when only optional integrations are absent", () => {
     const checks = checkEnvContract({
       ...validEnv,

@@ -25,3 +25,27 @@ export type JobHandler = (
   payload: Record<string, unknown>,
   job: JobRecord
 ) => Promise<Record<string, unknown> | void>;
+
+/**
+ * Marker base class for job errors that must not be retried (ISS-157).
+ *
+ * It lives in the jobs module so the worker never has to import an optional
+ * feature module (ADR-025). A handler signals "do not retry" by throwing a
+ * subclass; `failJob` then marks the job failed immediately and keeps the
+ * message in `lastError`.
+ */
+export class TerminalJobError extends Error {
+  readonly terminal = true;
+  constructor(message: string) {
+    super(message);
+    this.name = "TerminalJobError";
+  }
+}
+
+/** True when an error must not be retried. */
+export function isTerminalJobError(error: unknown): boolean {
+  return (
+    error instanceof TerminalJobError ||
+    (typeof error === "object" && error !== null && (error as { terminal?: unknown }).terminal === true)
+  );
+}
