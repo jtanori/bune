@@ -90,6 +90,11 @@ beforeAll(async () => {
     .values({
       bookingNumber,
       collaboratorId,
+      // ISS-181: this row used to have no `userId` and the test then
+      // rescheduled/cancelled it as `role: "customer"` — which only worked
+      // because ownership was never checked. That is precisely the habit the
+      // guard now forbids, so the fixture owns its booking.
+      userId: customerId,
       status: "pending",
       scheduledStartAt: start,
       scheduledEndAt: new Date(start.getTime() + 30 * 60 * 1000),
@@ -176,9 +181,13 @@ describe("Integration: Booking lifecycle emails via Mailpit (ISS-103)", () => {
   }, 30000);
 
   it("prefers the booking row's customer email over order/user lookups", async () => {
+    // Staff, not customer: `directBookingNumber` has no `userId` (it exists to
+    // carry a row-level customerEmail), so a customer could only reach it
+    // through the ownership hole ISS-181 closes. The property under test —
+    // row email wins over order/user lookups — is unaffected by who cancels.
     const cancelled = await cancelBooking({
       bookingNumber: directBookingNumber,
-      role: "customer",
+      role: "admin",
       userId: customerId,
     });
     expect(cancelled?.status).toBe("cancelled");
@@ -187,4 +196,86 @@ describe("Integration: Booking lifecycle emails via Mailpit (ISS-103)", () => {
     expect(mail).not.toBeNull();
     expect(bodyOf(mail)).toContain("Direct Contact");
   }, 30000);
+});
+
+/**
+ * ISS-181 / ACCOUNT-AUDIT U-C03 — ownership is enforced in the service.
+ *
+ * Deliberately asserted here rather than in a new file: it is the same
+ * lifecycle, and the point is that the *existing* customer paths above keep
+ * working while a non-owner is refused.
+ */
+describe("Booking ownership (ISS-181 U-C03)", () => {
+  it("refuses a customer operating on someone else's booking", async () => {
+    await expect(
+      cancelBooking({
+        bookingNumber,
+        role: "customer",
+        // A real, signed-in customer — just not this booking's.
+        userId: "00000000-0000-0000-0000-0000000000f9",
+      }),
+    ).rejects.toThrow(/Booking not found/i);
+  });
+
+  it("refuses a customer rescheduling a guest booking (no user_id)", async () => {
+    await expect(
+      rescheduleBooking({
+        bookingNumber: directBookingNumber,
+        newStartAt: new Date(Date.now() + 9 * 24 * 60 * 60 * 1000),
+        newEndAt: new Date(Date.now() + 9 * 24 * 60 * 60 * 1000 + 30 * 60 * 1000),
+        userId: customerId,
+        role: "customer",
+      }),
+    ).rejects.toThrow(/Booking not found/i);
+  });
+
+  it("still lets staff act, which support depends on", async () => {
+    // Its own booking: reusing `directBookingNumber` here depended on this
+    // file's execution order — an earlier test cancels that row, and a
+    // cancelled booking cannot move to `confirmed`, so the assertion would
+    // have failed for a reason unrelated to authorization.
+    const start = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const [staffTarget] = await db
+      .insert(bookings)
+      .values({
+        bookingNumber: `BK-STAFF-${unique}`,
+        collaboratorId,
+        // Notifies a real address, so the lifecycle email path does not have to
+        // resolve a recipient through a missing order.
+        userId: customerId,
+        customerEmail: guestEmail,
+        status: "confirmed",
+        scheduledStartAt: start,
+        scheduledEndAt: new Date(start.getTime() + 30 * 60 * 1000),
+      })
+      .returning();
+    fixtureIds.bookings.push(staffTarget!.id);
+
+    const rescheduled = await rescheduleBooking({
+      bookingNumber: `BK-STAFF-${unique}`,
+      newStartAt: new Date(start.getTime() + 60 * 60 * 1000),
+      newEndAt: new Date(start.getTime() + 90 * 60 * 1000),
+      // A different person entirely: the exemption under test is the *role*,
+      // not ownership.
+      userId: "00000000-0000-0000-0000-0000000000fa",
+      role: "admin",
+    });
+    expect(rescheduled?.scheduledStartAt.getTime()).toBe(
+      new Date(start.getTime() + 60 * 60 * 1000).getTime(),
+    );
+  });
+
+  it("uses the same message for missing and not-yours, so numbers cannot be probed", async () => {
+    const notYours = await cancelBooking({
+      bookingNumber,
+      role: "customer",
+      userId: "00000000-0000-0000-0000-0000000000fb",
+    }).catch((error: Error) => error.message);
+    const missing = await cancelBooking({
+      bookingNumber: "BK-00000000-000000",
+      role: "customer",
+      userId: customerId,
+    }).catch((error: Error) => error.message);
+    expect(notYours).toBe(missing);
+  });
 });

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db, DrizzleTx } from "../../infrastructure/db/client";
 import {
@@ -14,10 +15,22 @@ import { CheckoutInput, CheckoutInputSchema, OrderStatus } from "./types";
 export class OrderService {
   /**
    * Generates a human-friendly unique order number (e.g. ORD-TIMESTAMP-RANDOM).
+   *
+   * ISS-181 / ACCOUNT-AUDIT U-C02: the suffix used to be four characters from
+   * `Math.random()`, and the timestamp is predictable to the second, so the
+   * whole number was enumerable — which mattered because the storefront order
+   * page had no authorization at all. It has one now, and this removes the
+   * second half of that pair rather than relying on the first.
+   *
+   * `randomBytes` rather than `Math.random()` because the latter is not
+   * cryptographic and its sequence is recoverable from a few outputs.
+   *
+   * Existing numbers stay valid: lookup is by exact value, so nothing needs
+   * migrating.
    */
   private generateOrderNumber(): string {
     const timestamp = Date.now().toString(36).toUpperCase();
-    const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const randomSuffix = randomBytes(5).toString("hex").toUpperCase().slice(0, 8);
     return `ORD-${timestamp}-${randomSuffix}`;
   }
 

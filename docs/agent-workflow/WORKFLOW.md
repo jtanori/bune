@@ -69,6 +69,7 @@ Matrix rows for every subsystem touched are updated in the same commit:
 - LLM/AI -> docs/guides/LLM-PROVIDERS.md, .env.example, docs/domains/ai-deliverables.md
 - Jobs/cron -> docs/guides/BACKGROUND-JOBS.md, docs/architecture/ARCHITECTURE.md
 - Env/config -> .env.example, README.md, scripts/doctor.sh
+- Local verification environment -> docs/guides/SANDBOX-TOOLCHAINS.md
 
 ## 6. Multi-Agent / Concurrent Task Isolation (ISS-112)
 

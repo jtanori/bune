@@ -1,0 +1,320 @@
+# Sandbox Toolchains: Chromium and PostgreSQL Without the CDN
+
+How to get a real browser and a real database inside a network-restricted
+sandbox, where `npx playwright install` and Docker are not available.
+
+> **Why this file exists.** This setup was re-derived from scratch more than
+> five times across sessions, each time costing 30–60 minutes and usually one
+> wrong hypothesis ("the cookie is broken", "the app 500s") before the actual
+> cause was found. Every command below was verified in this repository's
+> environment, from a clean sandbox, on 2026-12-05. If you are about to
+> reproduce an E2E or integration failure locally, start here instead of
+> rediscovering it.
+>
+> **The rule this file encodes:** a failed `playwright install` or a missing
+> `psql` is an *environment setup problem*, not a reason to weaken a test, skip
+> a gate, or accept that a failure "only happens in CI". Install the binary.
+
+## 0. What the sandbox actually allows
+
+Outbound access is limited to `github.com`, `codeload.github.com`,
+`api.github.com`, `registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org`.
+
+| Need | Blocked? | Working route |
+|---|---|---|
+| Chromium for Playwright | `cdn.playwright.dev` → `ECONNRESET` | `@sparticuz/chromium` from npm |
+| PostgreSQL server | Docker unavailable | `@embedded-postgres/linux-x64` from npm |
+| `psql` / `createdb` | **not shipped** by embedded-postgres | `postgres` (the JS client) |
+| `gh run view --log`, artifact downloads | `*.blob.core.windows.net` TLS-closed | read the run page in a browser |
+
+Two consequences worth internalising:
+
+1. **`npm` works.** `registry.npmjs.org` is reachable, so anything published as
+   a package with prebuilt binaries is installable. Prefer npm over CDNs.
+2. **`/tmp` does not survive a sandbox reset.** Install into `/tmp` for speed,
+   but never store anything there that you would need to re-derive. This guide
+   lives in the repo for exactly that reason.
+
+## 1. Chromium via `@sparticuz/chromium`
+
+`npx playwright install chromium` fails here:
+
+```
+Downloading Chrome for Testing 159.0.8154.6 from
+  https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux64/chrome-linux64.zip
+  code: 'ECONNRESET', host: 'cdn.playwright.dev'
+```
+
+`@sparticuz/chromium` ships the same unbundled Chromium **inside the npm
+tarball**, so no CDN is involved. Verified version: **158.0.0**, which extracts
+to **Chromium 158.0.8127.0** (Playwright `^1.65.1` drives it fine — the version
+does not need to match exactly, only be recent enough).
+
+```bash
+mkdir -p /tmp/chrom && cd /tmp/chrom && npm init -y && npm i @sparticuz/chromium
+```
+
+### Extract the binary
+
+```bash
+cd /tmp/chrom && node -e '
+(async () => {
+  const mod = require("@sparticuz/chromium");
+  const Chromium = mod.default ?? mod;   // NOTE: .default is required
+  console.log(await Chromium.executablePath());
+})();
+'
+# -> /tmp/chromium
+```
+
+**API gotchas, both of which cost time:**
+
+- `require("@sparticuz/chromium").default` — the export is wrapped. Without
+  `.default` you get `undefined`.
+- `executablePath` is a **static on the default export**, not an instance
+  method. `const c = new Chromium(); c.executablePath()` does not exist.
+- `require("@sparticuz/chromium/package.json")` throws
+  `ERR_PACKAGE_PATH_NOT_EXPORTED` — read the version with
+  `grep -m1 '"version"' node_modules/@sparticuz/chromium/package.json`.
+
+### Supply the missing shared libraries
+
+The extracted binary needs NSS/NSPR, which this sandbox does not have:
+
+```
+/tmp/chromium: error while loading shared libraries: libnspr4.so:
+  cannot open shared object file: No such file or directory
+```
+
+The libraries are in the same npm package, brotli-compressed. Decompress them
+once:
+
+```bash
+cd /tmp/chrom && node -e '
+const fs = require("fs"), zlib = require("zlib");
+fs.writeFileSync(
+  "/tmp/al2023.tar",
+  zlib.brotliDecompressSync(
+    fs.readFileSync("node_modules/@sparticuz/chromium/bin/al2023.tar.br"),
+  ),
+);
+'
+mkdir -p /tmp/libs && tar -xf /tmp/al2023.tar -C /tmp/libs
+# -> /tmp/libs/lib (12 files: libnspr4, libnss3, libnssutil3, libfreebl3, …)
+```
+
+Then **every** invocation needs the library path:
+
+```bash
+LD_LIBRARY_PATH=/tmp/libs/lib /tmp/chromium --version
+# -> Chromium 158.0.8127.0
+```
+
+### Point Playwright at it
+
+Do not edit `playwright.config.ts` for a sandbox. Use a local, uncommitted
+config that extends the real one:
+
+```ts
+// playwright.local.config.ts  — GITIGNORED, never commit
+import base from "./playwright.config";
+
+export default {
+  ...base,
+  use: {
+    ...base.use,
+    launchOptions: {
+      executablePath: "/tmp/chromium",
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+    },
+  },
+};
+```
+
+```bash
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
+```
+
+> **Never add `--single-process` or `--no-zygote`.** They were tried to reduce
+> memory once and turned a clean 37-test suite into 18 failures with
+> `Target page, context or browser has been closed` — a harness crash that
+> looks exactly like an app bug. Leave them out.
+
+> **Keep `playwright.local.config.ts` out of commits.** `git add -A` will take
+> it; `git rm --cached playwright.local.config.ts` if it slips in.
+
+## 2. PostgreSQL via `@embedded-postgres/linux-x64`
+
+No Docker, so the repo's `docker compose` services are unavailable. The npm
+package ships the real binaries. Verified version: **19.0.0-beta.20**
+(PostgreSQL 19.0 on x86_64-pc-linux-gnu).
+
+```bash
+mkdir -p /tmp/pgtest && cd /tmp/pgtest && npm init -y \
+  && npm i @embedded-postgres/linux-x64
+```
+
+### It ships three binaries, and that is all
+
+```
+node_modules/@embedded-postgres/linux-x64/native/bin/
+  initdb  pg_ctl  postgres
+```
+
+**There is no `psql` and no `createdb`.** Any instructions using them will fail.
+Use the `postgres` JS client instead (below).
+
+### Initialise and start
+
+```bash
+export PGBIN=/tmp/pgtest/node_modules/@embedded-postgres/linux-x64/native/bin
+
+$PGBIN/initdb -D /tmp/pgdata -U commerce --auth=trust
+$PGBIN/pg_ctl -D /tmp/pgdata \
+  -o "-p 5433 -k /tmp" -l /tmp/pg.log start
+$PGBIN/pg_ctl -D /tmp/pgdata status     # confirm it is up
+```
+
+`-k /tmp` sets the unix-socket directory; `-p 5433` matches the port the repo
+already uses for Postgres, so existing `DATABASE_URL` values keep working.
+
+### Create the database without `psql`
+
+```bash
+cd /tmp/pgtest && npm i postgres && node -e '
+(async () => {
+  const mod = require("postgres");
+  const sql = (mod.default ?? mod)("postgres://commerce@localhost:5433/postgres");
+  await sql.unsafe("CREATE DATABASE commerce").catch(() => {});
+  const r = await sql.unsafe("SELECT version()");
+  console.log(r[0].version.split(",")[0]);   // PostgreSQL 19.0 on x86_64…
+  await sql.end();
+})();
+'
+```
+
+`require("postgres")` needs the same `.default` unwrap as the Chromium package
+in a CJS context.
+
+### Environment for the app
+
+```bash
+export DATABASE_URL=postgres://commerce@localhost:5433/commerce
+export DATABASE_URL_UNPOOLED=$DATABASE_URL
+export BETTER_AUTH_SECRET=local-dev-secret-for-e2e-verification-only
+```
+
+## 3. Migrations and seeds (the part that actually bites)
+
+`scripts/migrate-16a.ts` **fails on a fresh database** with `42P01`. Use the
+migration runner directly instead:
+
+```bash
+cd <repo> && npx tsx -e '
+import { runMigrations } from "./src/infrastructure/db/migrate";
+runMigrations();
+'
+```
+
+Seed order matters. `runSeeds()` needs the React Server Component condition:
+
+```bash
+npx tsx --conditions=react-server -e '
+import { runSeeds } from "./src/infrastructure/db/seed";
+runSeeds();
+'
+npx tsx scripts/seed.ts
+npx tsx src/infrastructure/db/seed-legal.ts    # REQUIRED for checkout E2E
+```
+
+**Skipping `seed-legal.ts` is the single most common false failure.** Without
+it, checkout redirects to `/en/checkout?consent=legal_unavailable` and the E2E
+times out waiting for `/orders/ORD-`, which reads like an authorization bug and
+is not one.
+
+## 4. Running the E2E suite against the real production build
+
+This is the configuration that matches Gate 6, and therefore the only one whose
+result predicts CI:
+
+```bash
+npm run build
+npx next start -p 3000        # production build, NODE_ENV=production
+
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
+  --config=playwright.local.config.ts
+```
+
+The suite's `webServer` uses `reuseExistingServer: !process.env.CI`, so a
+server you started by hand is reused rather than fought with.
+
+### Reproduce CI's environment literally
+
+Gate 6 runs the **production** build, so anything the production path refuses to
+do without configuration will fail there and not in unit or integration tests.
+The clearest example: `ORDER_PROOF_SECRET`, which deliberately throws in
+production rather than fall back to a forgeable constant. When CI did not
+provide it, checkout threw while issuing the guest order proof and Playwright
+reported only:
+
+```
+TimeoutError: page.waitForURL: Timeout 20000ms exceeded
+```
+
+A navigation timeout, for a missing environment variable. When an E2E fails in
+BOTH CI and locally, and the local server log shows a thrown error, read the
+server log before reading the test:
+
+```bash
+npx next start -p 3000 2>&1 | tee /tmp/server.log   # then grep for "⨯ Error"
+```
+
+Also check for a stale `.env.local` before concluding anything — it will supply
+variables CI does not have and hide the difference you are chasing. Copy the
+job's `env:` block from `.github/workflows/ci.yml` and run with `env -u`:
+
+```bash
+env -u BETTER_AUTH_SECRET ORDER_PROOF_SECRET=<ci-value> \
+  DATABASE_URL=… npx next start -p 3000
+```
+
+## 5. What still cannot be done from here
+
+- **CI logs and artifacts.** `gh run view --log` and artifact downloads resolve
+  to `*.blob.core.windows.net`, which TLS-closes. Only
+  `gh api repos/…/check-runs/<id>/annotations` works. Ask the user to read the
+  run page, or run the failing gate locally with the recipe above.
+- **MinIO and Mailpit.** Without them, integration tests that touch storage or
+  email fail locally for environmental reasons. Compare against `origin/main`
+  before attributing such a failure to a change.
+
+## 6. Cheat sheet
+
+```bash
+# Chromium
+mkdir -p /tmp/chrom && cd /tmp/chrom && npm init -y && npm i @sparticuz/chromium
+node -e 'const m=require("@sparticuz/chromium"),C=m.default??m;C.executablePath().then(console.log)'
+node -e 'const f=require("fs"),z=require("zlib");f.writeFileSync("/tmp/al2023.tar",z.brotliDecompressSync(f.readFileSync("node_modules/@sparticuz/chromium/bin/al2023.tar.br")))'
+mkdir -p /tmp/libs && tar -xf /tmp/al2023.tar -C /tmp/libs
+LD_LIBRARY_PATH=/tmp/libs/lib /tmp/chromium --version      # Chromium 158.0.8127.0
+
+# Postgres
+mkdir -p /tmp/pgtest && cd /tmp/pgtest && npm init -y && npm i @embedded-postgres/linux-x64
+B=/tmp/pgtest/node_modules/@embedded-postgres/linux-x64/native/bin
+$B/initdb -D /tmp/pgdata -U commerce --auth=trust
+$B/pg_ctl -D /tmp/pgdata -o "-p 5433 -k /tmp" -l /tmp/pg.log start
+
+# E2E (always both variables)
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
+```
+
+## 7. When this guide is wrong
+
+Package layouts change. Verify rather than assume, and fix this file in the
+same commit that proves it wrong:
+
+```bash
+ls node_modules/@embedded-postgres/linux-x64/native/bin/   # psql present?
+ls node_modules/@sparticuz/chromium/bin/                   # *.br names changed?
+grep -m1 '"version"' node_modules/@sparticuz/chromium/package.json
+```

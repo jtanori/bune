@@ -1,7 +1,7 @@
 # ISS-181: Order and booking authorization hardening
 
 - **Issue**: ISS-181
-- **Status**: Ready (spec complete; verified against `main@85af9c9`)
+- **Status**: **Implemented** — PR #106
 - **Epic**: `EPIC-011` / account remediation block
 - **Priority**: P0 — `security`, `orders`, `bookings`
 - **Subsystem**: `src/app/[locale]/orders/[orderNumber]/page.tsx`, `src/modules/orders/service.ts`, `src/app/actions/booking.ts`, `src/modules/booking/service.ts`
@@ -115,3 +115,80 @@ this issue's authorization logic may call.
 - `docs/planning/ACCOUNT-AUDIT.md` U-C02, U-C03, Appendix A
 - `src/app/api/v1/account/orders/[orderNumber]/route.ts` — known-good behaviour
 - `src/modules/orders/service.ts:18-22` — number generation
+
+## Implementation notes (2026-12-05)
+
+### The guest proof is a signed cookie, not "order number + email"
+
+The spec followed the audit's suggestion (order number plus the email the buyer
+paid with). Implementing it exposed two problems:
+
+1. **It is weak in the way that matters.** The email address is not a secret and
+   the order number is guessable. Together they are two low-entropy facts; a
+   forwarded receipt or a shared inbox is enough to read an order.
+2. **It adds friction at the worst moment.** The buyer has just paid. A form
+   asking them to retype their email on the page where they collect their
+   download is a conversion cost for no security gain.
+
+So checkout now sets `ORDER_PROOF_COOKIE`, an HMAC-SHA256 token over
+`<orderId>.<issuedAt>` (`src/modules/orders/order-proof.ts`). It is
+unguessable, needs no interaction, and is bound to the order **id** (a UUID,
+not the enumerable number), so a token for one order cannot open another.
+Verification is constant-time and rejects a token from the future. The cookie
+accommodates several orders, bounded at 8.
+
+This also kept the existing checkout E2E working unchanged — it waits for
+`/orders/ORD-…` after paying, which a proof-required-with-a-form design would
+have broken.
+
+`ORDER_PROOF_SECRET` (falling back to `BETTER_AUTH_SECRET`) is required in
+production and **fails closed** there rather than defaulting to a constant: a
+forgeable proof is the same as no proof.
+
+Because it fails closed, it is an *environment contract*, and Gate 6 is where
+that contract gets paid: the E2E suite starts the production build, so the
+checkout action needs the secret the first time it issues a guest proof. When
+CI did not provide it, the action threw, the confirmation page rendered its
+error boundary, and Playwright reported
+`page.waitForURL: Timeout 20000ms exceeded` — a message about navigation that
+said nothing about a missing secret, which cost four CI runs to attribute.
+`ci.yml` now declares a CI-fixture value, both `.env` examples document it, and
+`tests/unit/order-proof-env-guard.test.ts` asserts all three, so the next
+missing provision fails in Gate 3 in milliseconds instead.
+
+### The rule lives in one module, called by two transports
+
+`src/modules/orders/authorization.ts` — `canAccessOrder(order, caller, guestProof)`.
+The page and `api/v1/account/orders/[orderNumber]` both call it. The API route
+was the known-good implementation; making it call the shared rule means the
+page cannot drift from it again.
+
+The API stays stricter than the page on purpose: it requires a session, so
+staff/owner are the only non-owner callers that pass there.
+
+### A fixture that relied on the hole
+
+`tests/integration/booking-email.test.ts` rescheduled and cancelled a booking
+with **no `userId`** while passing `role: "customer"` — it only worked because
+ownership was never checked, which is exactly the behaviour U-C03 reports. The
+fixture now owns its booking, and new cases assert the refusals, the shared
+"Booking not found" message, and that staff are still exempt.
+
+### Order-number entropy
+
+`generateOrderNumber` used `Math.random().toString(36)` for a 4-character
+suffix with a second-precision timestamp. Now `randomBytes(5)` hex, 8 chars.
+Lookup is by exact value, so no migration and old numbers keep resolving.
+
+### Residual, recorded rather than hidden
+
+The proof is possession of a link, not authentication of a person. A buyer who
+forwards their confirmation email forwards read access. That is the correct
+threat model for a receipt page — the risk being mitigated is enumeration by a
+stranger — but it should not be mistaken for more.
+
+### Not done here
+
+Order status vocabulary and the missing state machine (C-03/C-04) remain
+ISS-175, deliberately: they rewrite `updateOrderStatus`, which this issue's
+authorization logic sits adjacent to.

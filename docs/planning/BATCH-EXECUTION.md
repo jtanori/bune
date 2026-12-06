@@ -194,7 +194,7 @@ Ordered by "unblocks the most, costs the least":
 | 4 | ~~Run `00-run-all.sh --apply` as its own PR~~ **done** — PR #89 `97cc761` | agent | Shipped 2026-12-05T21:15Z, 9/9 checks green |
 | 5 | ISS-160 (dependency majors) — **3 of 4 steps done**, see §5.1.2. Steps 1–2 + the wizard sit together in PR #97, blocked on billing | agent | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work |
 | 6 | ~~ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE)~~ **done** — in PR #97 | agent | Implemented 2026-12-05; merges with item 5 once billing is restored |
-| 7 | Audit Sprint 0 (`ISS-170`…) — **C-01 + C-02 + C-02a done, PR #102**. Remaining: ISS-180 checkout identity, ISS-181 order/booking auth, then F-C02/F-C03 | agent | PR #102 Gate 4 is red on a pre-existing `legal-documents` assertion that PR #100 fixes; rebase after #100. **ISS-180 must precede ISS-181** |
+| 7 | Audit Sprint 0 (`ISS-170`…) — **all four fixes done: C-01 + C-02 + C-02a in PR #102, ISS-180 + ISS-181 in PR #105 (green)**. Remaining: F-C02/F-C03 | agent | PR #105 all six jobs green on `8644434`, including Gate 6 and themed Gate 6b. Gate 6 had failed for four runs on a missing `ORDER_PROOF_SECRET` provision, not on the authorization code |
 | 8 | ISS-167 contact inbox | agent | Pre-audit issue + closes F-S01/F-S02 |
 | 9 | Drills: rollback + N-1 (ISS-159), then close ISS-128/#57 | operator + agent | Needs a preview target; script the drill, operator triggers |
 | 10 | ISS-158 observability, ISS-157 LLM cost | agent | Before enabling the AI module or taking real traffic |
