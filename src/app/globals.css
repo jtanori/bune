@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Legacy aliases — superseded by src/themes/generated/themes.css (ADR-034 / ISS-200).
+   Kept only during migration; do not add new variables here. */
 :root {
   --bg-primary: #f8fafc;
   --bg-surface: #ffffff;

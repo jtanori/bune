@@ -84,3 +84,21 @@
   and the Sprint-0 correctness issues from the three page audits.
 - **Tracker:** `docs/planning/issues/ISS-15*.md`, `ISS-16*.md` (synced via
   `scripts/sync-issue-plans.ts` once GitHub issues are created).
+
+## EPIC-014: Design System Contract (audit-derived)
+
+- **Purpose:** make the advertised "theme without editing components" promise true by unifying the
+  token vocabulary, adding the atom/molecule/organism layer, and giving every surface (storefront,
+  admin, account, auth, legal, error) a contracted default implementation.
+- **Scope:** tokens + generated CSS (`ISS-200`), atoms (`ISS-201`), auth/admin form migration
+  (`ISS-202`), admin surfaces (`ISS-203`), storefront templates/screens/slots (`ISS-204`), token
+  expansion (`ISS-205`), prompts/docs (`ISS-206`), governance gates (`ISS-207`), config split
+  (`ISS-208`), component catalog + contributor guide + anti-duplication (`ISS-210`).
+- **Affected Domains:** Design System, Storefront, Administration, Account, Compliance UI.
+- **Prerequisite:** none for Sprint 0; `ISS-203`+ runs with the surface work it touches. Read
+  `docs/specs/DESIGN-SYSTEM_SPEC.md` first.
+- **Verification Strategy:** token completeness + contrast tests, component contract tests, surface
+  contract tests, theme/mode/density e2e matrix, and the static design-system gate in `verify`.
+- **Tracker:** `docs/planning/issues/ISS-20*.md` (synced via `scripts/sync-issue-plans.ts` once the
+  GitHub issues are created).
+- **Audit / ADR:** `docs/planning/DESIGN-SYSTEM-AUDIT.md`, `docs/adr/ADR-034-component-surface-token-architecture.md`.

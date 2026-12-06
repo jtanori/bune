@@ -9,6 +9,7 @@ labels: ["type:feature", "status:ready"]
 
 ## References
 <!-- ADRs, domain specs, or product contract sections -->
+<!-- UI work: docs/specs/DESIGN-SYSTEM_SPEC.md + docs/specs/COMPONENT-CATALOG.md -->
 
 ## Scope & Exclusions
 - In scope:
@@ -17,6 +18,7 @@ labels: ["type:feature", "status:ready"]
 ## Acceptance Criteria
 - [ ] `AC-01`: 
 - [ ] `AC-02`: 
+- [ ] `AC-03` (UI only): existing catalog component reused/extended, or new component registered in the manifest and catalog
 
 ## Verification Plan
 - Level: Static / Unit / Integration / E2E

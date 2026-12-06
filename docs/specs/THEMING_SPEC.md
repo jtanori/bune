@@ -155,31 +155,22 @@ export const nordicForestTheme: ThemePreset = {
 
 ## 5. Using Semantic Tokens in Components
 
-Components can consume theme tokens either via standard CSS variables or Tailwind arbitrary values:
+Components consume tokens through the Tailwind utilities generated from
+`tailwind.config.ts`. Do not use inline `style={{}}` for themeable values, and do not
+use palette classes (`bg-zinc-900`), hex values, or `dark:` variants.
 
 ~~~tsx
-<section
-  style={{
-    backgroundColor: "var(--surface-card)",
-    color: "var(--fg-default)",
-    borderColor: "var(--border-default)",
-    borderRadius: "var(--radius-lg)",
-  }}
->
-  <h2 style={{ fontFamily: "var(--font-display)", letterSpacing: "var(--heading-tracking)" }}>
-    Themed Heading
-  </h2>
-  <button
-    style={{
-      backgroundColor: "var(--brand-primary)",
-      color: "var(--brand-primary-fg)",
-      borderRadius: "var(--radius-md)",
-    }}
-  >
+<section className="rounded-card border border-border-subtle bg-surface-card p-card text-fg-default">
+  <h2 className="font-display tracking-tight text-fg-default">Themed Heading</h2>
+  <button className="rounded-control bg-brand-primary px-control py-2 text-brand-primary-fg hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
     Primary Action
   </button>
 </section>
 ~~~
+
+For the full token inventory, Tailwind mapping, component conventions, and surface/region contracts,
+and the governance gates, see `docs/specs/DESIGN-SYSTEM_SPEC.md`. Where the two documents
+disagree, the design-system spec wins.
 
 ## Runtime activation (ISS-104)
 
@@ -196,14 +187,18 @@ valid `StorefrontSlotName` values (`HeroSection`, `ProductCard`, ...); the pack 
 Current wiring: `HeroSection`, `FeaturedGrid`, `FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, and
 `NewsletterSection` on the landing page; `ProductCard` in the catalog grid; plus `Header` and `Footer` in the locale
 layout. All ten `<CommerceScreen>` routes are wired (landing, catalog, product detail, checkout, order confirmation,
-about, contact, FAQ, terms, privacy). `SlotPropsMap` is keyed by `StorefrontSlotName`.
+about, contact, FAQ, terms, privacy). Only `LandingScreen` and `CatalogScreen` have bundled pack implementations;
+the other eight use page-local fallbacks until `ISS-204` extracts them into contracted surface defaults.
+`SlotPropsMap` is keyed by `StorefrontSlotName`.
 `FooterSlotProps.policyLinks` entries carry an optional `labelKey` that resolves through the `Navigation` catalog
 (`footerLinks.*`); `label` remains the untranslated fallback for consumers that do not resolve i18n.
 
-All ISS-104 slot targets now render through `<StoreSlot>` (`Header`, `Footer`, `HeroSection`, `FeaturedGrid`,
+All ISS-104 slot targets render through `<StoreSlot>` (`Header`, `Footer`, `HeroSection`, `FeaturedGrid`,
 `FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, `NewsletterSection`, `ProductCard`,
-`PdpMediaGallery`, `BookingSlotPicker`), and all 10 `<CommerceScreen>` routes are wired. `PromoBar` still renders
-inside `Header` rather than through its own slot. Three integrations are worth calling out:
+`PdpMediaGallery`, `BookingSlotPicker`), and all 10 `<CommerceScreen>` routes are wired. Two slot-contract
+gaps are tracked in `DESIGN-SYSTEM-AUDIT.md` (DS-M03): `PromoBar` renders inside `Header` rather than through
+its own slot, and `CartDrawerSlotProps` has no matching `StorefrontSlotName`. `ISS-204` resolves both (register
+as real slots, preferred). Three integrations are worth calling out:
 
 - `ProductCard` is client-bound; its fallback lives in `src/components/catalog/product-card-slot.tsx` and receives only
   serializable product fields.

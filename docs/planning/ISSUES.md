@@ -41,6 +41,16 @@
 | **ISS-165** | EPC-13 | Release-Evidence Hygiene | ANSI-free, provenance-headed, credential-URL-checked evidence; CI Gate 7 | CI gate + Doc |
 | **ISS-166** | EPC-13 | Issue-State Reconciliation | Dry-run/apply state sync; closes Done only, never Verification | Unit + Manual |
 | **ISS-167** | EPC-12 | Contact Inbox Persistence (ISS-127 C) | Persist-first contact inbox, real errors, honeypot, Reply-To | Integration + E2E |
+| **ISS-200** | EPC-014 | Token contract unification + generated CSS | One vocabulary; `-rgb` companions; build-time `themes.css`; `data-theme`/`data-mode`/`data-density`; no invalid utilities; completeness + contrast tests | Unit + Integration |
+| **ISS-201** | EPC-014 | Primitive component library (atoms) | Button/Input/Textarea/Select/Field/Label/Card/Badge/Alert/Spinner/Skeleton/EmptyState/ErrorState; variants/states/a11y; manifest | Unit |
+| **ISS-202** | EPC-014 | Migrate auth, owner setup, admin forms to atoms | Zero palette classes in login/register/setup/admin product forms; correct labels/errors/focus; no regression | Unit + E2E |
+| **ISS-203** | EPC-014 | Admin surface contracts | `AdminShell`/`AdminTemplate`/`AdminPageHeader`/`DataTable`/`FilterBar`/`EmptyState`; all 28 pages migrate; density switch | Integration + E2E |
+| **ISS-204** | EPC-014 | Storefront templates, default screens, slot gaps | 10 default screens extracted; `PromoBar`/`CartDrawer` resolved; every declared slot used or `reserved`; surface contract tests | Unit + E2E |
+| **ISS-205** | EPC-014 | Token expansion II (type, space, elevation, motion, layout, component, density) | Every family exists; shadows/radii/containers/arbitrary text migrated; no visual regression | Unit |
+| **ISS-206** | EPC-014 | Theming prompts + docs rewrite | Six prompts match the standard; `THEMING_SPEC`/`README`/ADR-030 match the code; component catalog | Doc + Static |
+| **ISS-207** | EPC-014 | Design-system governance gates | Palette/raw-element/inline-style/manifest/slot/contrast/freshness gates in `verify`; warn→error rollout evidence | CI |
+| **ISS-208** | EPC-014 | Config boundary split | `brand`/`policy`/`features`/`navigation` separated; free-shipping single source with F-C03; no behavioural change | Unit + Integration |
+| **ISS-210** | EPC-014 | Component catalog + contributor guide + anti-duplication | `COMPONENT-CATALOG.md` generated from `manifest.ts`; `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`; AGENTS/WORKFLOW/issue/PR templates point at the standard; duplicate preflight in review + manifest gate | Doc + Static + CI |
 | **ISS-131** | EPC-12 | Production Legal-Mode Guard & Bootstrap | Production-mode requirement reusing `isProductionClassified` + audited demo acknowledgement + first-owner bootstrap path; new orders only | Integration + E2E + Workflow |
 
 > **Audit-derived issue numbering (final, re-planned 2026-12-05).**
@@ -54,9 +64,17 @@
 > | Dashboard remediation | **`ISS-170`…`ISS-179`** | `DASHBOARD-AUDIT.md` §14 |
 > | Account remediation | **`ISS-180`…`ISS-189`** | `ACCOUNT-AUDIT.md` §10 |
 > | Storefront remediation | **`ISS-190`…`ISS-199`** | `STOREFRONT-AUDIT.md` §7 |
-> | Unallocated | `ISS-200+` | new findings |
+> | Design system | **`ISS-200`…`ISS-210`** | `DESIGN-SYSTEM-AUDIT.md` §6 |
+> | Unallocated | `ISS-211+` | new findings |
 >
 > Stable references remain the in-document IDs (`C-01`, `U-C01`, `F-C01`,
 > `G-###`). The `ISS-` number is only the tracker handle — quote the document
 > ID in commits and PRs so a renumber never breaks a cross-reference.
 > `scripts/sync-issue-state.ts` enforces one spec file per `ISS-` number.
+>
+> **Design-system GitHub handles (filed 2026-12-06):** `ISS-200` [#106](https://github.com/jtanori/com/issues/106),
+> `ISS-201` [#107](https://github.com/jtanori/com/issues/107), `ISS-202` [#108](https://github.com/jtanori/com/issues/108),
+> `ISS-203` [#109](https://github.com/jtanori/com/issues/109), `ISS-204` [#110](https://github.com/jtanori/com/issues/110),
+> `ISS-205` [#111](https://github.com/jtanori/com/issues/111), `ISS-206` [#112](https://github.com/jtanori/com/issues/112),
+> `ISS-207` [#113](https://github.com/jtanori/com/issues/113), `ISS-208` [#114](https://github.com/jtanori/com/issues/114),
+> `ISS-210` [#115](https://github.com/jtanori/com/issues/115). `ISS-209` remains unallocated (visual regression).

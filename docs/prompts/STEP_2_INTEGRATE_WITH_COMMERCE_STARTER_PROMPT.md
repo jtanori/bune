@@ -1,50 +1,52 @@
 # Step 2: Integrate Commerce Screens with Commerce Starter Prompt
 
 ~~~text
-You are an expert full-stack engineer.
+You are an expert full-stack engineer integrating an existing `./commerce-screens/` pack into the
+Commerce Starter monolith.
 
-GOAL:
-Integrate the custom screens located in `./commerce-screens/` with the Commerce Starter monolith.
+READ FIRST
+- docs/specs/DESIGN-SYSTEM_SPEC.md (§4 components, §5 surfaces, §6 packs)
+- src/themes/screen-registry.tsx, screen-contracts.ts, slot-registry.tsx
+- docs/specs/THEMING_SPEC.md (registration and precedence)
 
-INSTRUCTIONS:
-1. Validate the custom screens pack:
-   npm run screens:import -- ./commerce-screens/index.ts
+STEPS
+1. Validate the pack:
+     npm run screens:import -- ./commerce-screens/index.ts
+   Fix every error. Warnings are defects; do not suppress them.
+2. Register the pack server-side, in a layout/server module that runs in the Next process.
+   Registration inside a Playwright spec does NOT mutate the server registry.
+     import { registerCommerceScreensPack } from "@/themes";
+     import screensPack from "../../../commerce-screens";
+     registerCommerceScreensPack(screensPack);
+   All ten storefront routes render through <CommerceScreen>, so a registered pack is visible
+   immediately. Do not add a per-page import.
+3. Reconcile components before wiring screens. For every local `./commerce-screens/ui/*` atom, search
+   `docs/specs/COMPONENT-CATALOG.md`: if an equivalent exists, delete the local copy and use the
+   repository atom; if the local one is genuinely better, extend/replace the repository atom through
+   a reviewed change. Never ship two vocabularies. Add/update the manifest entry and regenerate the
+   catalog (`npm run catalog:build`).
+4. Replace page-local fallbacks only where the pack provides a screen; leave the rest working.
+   Do not delete a fallback that other routes still use.
+5. If the pack needs a new region, add it as a real slot (closed union + props + default component
+   + usage test), not as a direct render inside a page.
 
-2. Register the screens pack server-side (a layout/server module that runs in the Next process).
-   Registration in a Playwright spec will NOT mutate the server's in-memory registry.
-   import { registerCommerceScreensPack } from "@/themes";
-   import screensPack from "../../../commerce-screens";
-   registerCommerceScreensPack(screensPack);
-   All ten storefront routes render through `<CommerceScreen>` (ISS-104), so a registered pack is visible immediately.
+RUNTIME
+- Themes: <html data-theme data-mode data-density> from cookies; build-time CSS; no inline <style>,
+  no theme script.
+- Components consume semantic tokens only. No palette classes, hex, dark:, or themeable inline styles.
 
-3. Verify that:
-   - Once ISS-104 is merged, the Storefront routes render your custom screens with the Commerce Starter
-     engine powering state, cart, auth, booking, and checkout.
-   - The verification suite passes: `bash scripts/verify.sh`
+MUST PRESERVE (reject a pack that breaks these)
+- Legal: LegalConsent or equivalent unchecked terms/privacy, links outside labels + aria-describedby,
+  server-resolved versions/time, draft/integrity warnings outside the override, MX statutory identity.
+- Checkout: checkoutAction / /api/v1/checkout only; never call order persistence directly; API still
+  requires acceptTerms/acceptPrivacy.
+- Auth/authz and data scope stay in routes/services; a screen must not fetch or authorize.
+- Collaborator revenue opacity.
+
+VERIFY (paste results)
+  npm run screens:import -- ./commerce-screens/index.ts
+  npm run theme:css -- --check
+  npm run verify
+Then state status explicitly as Verified / Implemented (unverified) / Failed / Blocked. Do not mark
+Done without captured evidence. Do not weaken tests/types/lint to pass.
 ~~~
-
-
-## Legal-content integration boundary (ISS-125)
-
-- Keep legal documents DB-backed via the shared server `LegalDocumentPage`;
-  never rebuild them from client environment variables or copied message text.
-- A Privacy/Terms screen override receives safe rendered `children`; preserve
-  the document, version and date. Do not use raw HTML for database content.
-- Do not suppress draft/review/integrity warnings outside the override. Live
-  content requires matching immutable reviewed history; tampered published rows
-  show safe history/drafts with a warning, never unreviewed authoritative copy.
-- Use `FooterSlotProps.legalIdentity` (public server-resolved strings) and retain
-  the refunds/accessibility links. Never import the DB or server-only legal
-  config from a client component. Mexico's statutory block is rendered outside
-  the Footer override (ISS-126); never hide it. Unknown settings/outages retain
-  a pending/unavailable identity region rather than silently hiding MX disclosure.
-
-- Checkout overrides must retain unchecked required terms/privacy controls with
-  locale links outside checkbox labels, associated via `aria-describedby`.
-  Reading a policy must not toggle consent. Reuse `components/consent/legal-consent.tsx` and submit through
-  `checkoutAction` or `/api/v1/checkout`; never call order persistence directly.
-  The API requires `acceptTerms: true` and `acceptPrivacy: true` (422 if missing).
-  Versions/time are resolved on the server; do not send hardcoded IDs. Live
-  unready/unknown legal state blocks new orders (503); settled/pending replays
-  retain original consent, but acceptance/input validation still runs. Demo records
-  are marked `demo:`; deployment environment alone does not prohibit demo orders.

@@ -21,17 +21,17 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
   - Per-variant session durations (`booking_configs.durationMinutes`, `bufferMinutes`, `assigneeMode: "any" | "specific"`).
   - State machine enforcing a 24-hour customer cancellation cutoff and 10-minute specialist no-show grace period. Rescheduling cutoff/availability limitations require operational review (see the legal guide).
   - Open-source **Jitsi Meet** integration with unguessable room names and one-click voice-only fallback URLs.
-- **3-Layer Theming, Slot & Full-Screen Override Engine**:
-  - **Layer 1 (Tokens)**: Ready-to-use CSS custom property presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) via `<ThemeProvider />`.
-  - **Layer 2 (Slots)**: Micro-level component overrides (`<StoreSlot />`, `registerThemePack`).
-  - **Layer 3 (Full Screens)**: Macro-level full commerce screen overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
+- **3-Layer Theming, Slot & Full-Screen Override Engine** (contract: `docs/specs/DESIGN-SYSTEM_SPEC.md`):
+  - **Layer 1 (Tokens)**: semantic token presets and packs (`minimal-mono`, `warm-editorial`, `cyber-modern`) emitted as build-time CSS; `<html data-theme data-mode data-density>` is resolved on the server (no inline style, no flash). Components consume tokens only.
+  - **Layer 2 (Slots)**: micro-level component overrides (`<StoreSlot />`, `registerThemePack`); every declared slot has a typed contract and a real default.
+  - **Layer 3 (Full Screens)**: macro-level full surface overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) for all ten storefront screens plus portal surfaces (admin/account/auth/legal/error) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
 - **Headless JSON API & Agent Spec**: Versioned `/api/v1/*` endpoints over the existing domain services, Bearer-token auth (cookie optional), `X-Cart-Id` carts with zero cookie dependency, strict CORS allowlist, collaborator revenue-opacity projections, and self-describing `GET /spec` (OpenAPI 3.1) + `GET /spec/agent` (Markdown build recipes).
 - **Production Release Gate**: `scripts/release-audit.sh` adds env/security/migration/debt and legal-readiness checks to the six verification gates. `.github/workflows/release.yml` is the sole production deploy path; preflight and the post-migration legal gate evaluate actual legal state and upload release evidence. Contract/rollback workflows also use the protected environment but do not deploy new code.
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
-- **Accessible Design & Compliance**: Semantic design tokens built on Tailwind CSS complying with WCAG 2.2 AA, granular Cookie Consent banner/preferences modal, and 9 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`, `/refunds`, `/accessibility`).
+- **Accessible Design & Compliance**: Semantic design tokens (contrast-checked pairs) and an atom/molecule layer with keyboard, focus, label, and ARIA rules; granular Cookie Consent banner/preferences modal; and 9 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`, `/refunds`, `/accessibility`). Component a11y rules: `docs/specs/DESIGN-SYSTEM_SPEC.md` §4.6.
 
 ---
 
@@ -396,10 +396,13 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/architecture/` | Architecture, domain map, integration registry |
 | `docs/adr/` | Architecture Decision Records (including ADR-003 & ADR-029 schema rules) |
 | `docs/domains/` | Per-domain specifications |
+| `docs/specs/DESIGN-SYSTEM_SPEC.md` | Authoritative token/component/surface standard and governance gates |
 | `docs/specs/THEMING_SPEC.md` | 3-Layer Theming, CSS tokens, Slot & Screen override specifications |
 | `docs/specs/PAGES_SPEC.md` | Storefront, Catalog, PDP, Portal & Institutional page contracts |
 | `docs/specs/ADMIN_SPEC.md` | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab) |
+| `docs/specs/COMPONENT-CATALOG.md` | Generated inventory of existing components by layer (atom/molecule/organism/surface) |
 | `docs/guides/INTEGRATION_GUIDE.md` | Step-by-step guide for rebranding or embedding Commerce Starter |
+| `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` | Start here for any UI change: architecture, component catalog, recipes, no-duplicate protocol |
 | `docs/guides/STARTER-UPGRADES.md` | Downstream upgrade workflow: upstream remote, tagged merges, migration caveat, rollback |
 | `docs/guides/HEADLESS-API.md` | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode |
 | `docs/guides/DATABASE-MIGRATIONS.md` | Pooled/direct URLs, expand/contract, phase annotations, maintenance mode |
@@ -407,6 +410,8 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter |
 | `docs/prompts/THEME_EXTRACTION_PROMPT.md` | Agent Prompt: Extract a token + slot `ThemePack` from any codebase |
 | `docs/prompts/THEME_IMPORT_PROMPT.md` | Agent Prompt: Import & activate a `ThemePack` in Commerce Starter |
+| `docs/prompts/COMPONENT_BUILD_PROMPT.md` | Agent Prompt: Add/change a UI component under the design-system contract |
+| `docs/prompts/DESIGN_SYSTEM_AUDIT_PROMPT.md` | Agent Prompt: Re-run the design-system audit (§1.7) |
 | `docs/planning/` | Development plan, milestones, epics, issues, baseline |
 | `docs/agent-workflow/` | Agent operating procedure and verification standards |
 | `docs/security/`, `docs/testing/`, `docs/operations/` | Security, testing, and operations guides |

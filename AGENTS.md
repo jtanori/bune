@@ -9,7 +9,7 @@ The core principle of this project: **evidence over assertions**.
 3. `docs/product/PRODUCT-CONTRACT.md` - scope, invariants, exclusions
 4. `docs/architecture/ARCHITECTURE.md` and `docs/architecture/DOMAIN-MAP.md`
 5. `docs/adr/README.md` - accepted decisions that bind you
-6. `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, and `docs/guides/INTEGRATION_GUIDE.md` - when touching UI, themes, slots, or screen packs
+6. `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` (start here for any UI change), `docs/specs/DESIGN-SYSTEM_SPEC.md`, `docs/specs/COMPONENT-CATALOG.md`, `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, and `docs/guides/INTEGRATION_GUIDE.md` - when touching UI, themes, slots, screens, tokens, or components
 7. `docs/agent-workflow/WORKFLOW.md` - the full operating procedure
 8. The domain spec in `docs/domains/` for every domain you touch
 
@@ -39,6 +39,8 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
 - Present unverified work as complete.
 
 ### Always:
+- Search `docs/specs/COMPONENT-CATALOG.md` before creating any UI; reuse or extend an existing component and never add a second component for the same role (design-system spec §4.10).
+- Update `src/components/ui/manifest.ts` and regenerate `docs/specs/COMPONENT-CATALOG.md` in the same PR that adds/changes/deprecates a component.
 - Report status as one of: `Verified` / `Implemented (unverified)` / `Failed` / `Blocked` - explicitly and separately.
 - Keep documentation, tests, and implementation synchronized.
 - Run `npm run verify` (or `bash scripts/verify.sh`) before reporting any work complete.
@@ -55,7 +57,7 @@ Documentation is part of the Definition of Done. Update the mandatory files for 
 | Database / migrations (`schema.ts`, `drizzle/*`) | `README.md`, `docs/architecture/DOMAIN-MAP.md`, schema comments |
 | Auth / RBAC (`modules/auth`, `modules/identity`) | `docs/domains/identity-auth.md`, `docs/security/SECURITY.md`, `README.md` |
 | Booking / collaborators (`modules/booking`, `modules/collaborators`) | `docs/domains/booking.md`, `docs/domains/collaborators.md`, `docs/specs/PAGES_SPEC.md` |
-| Theming / slots / screens (`themes`, `components`, `app`) | `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, `docs/prompts/*` |
+| Theming / slots / screens / design system (`themes`, `components`, `app`, `tailwind.config.ts`, `globals.css`) | `docs/specs/DESIGN-SYSTEM_SPEC.md`, `docs/specs/COMPONENT-CATALOG.md`, `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, `docs/planning/DESIGN-SYSTEM-AUDIT.md`, `docs/prompts/*` |
 | Payments / checkout (`modules/payments`, `actions/commerce.ts`) | `docs/domains/payments.md`, `docs/architecture/INTEGRATIONS.md` |
 | LLM / AI deliverables (`modules/ai-deliverables`) | `docs/guides/LLM-PROVIDERS.md`, `.env.example`, `docs/domains/ai-deliverables.md` |
 | Jobs / queue / cron (`modules/jobs`, `app/api/jobs`) | `docs/guides/BACKGROUND-JOBS.md`, `docs/architecture/ARCHITECTURE.md` |
