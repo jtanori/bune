@@ -107,22 +107,14 @@ export class JobService {
   /**
    * Handles job failure: re-queues with exponential backoff if attempts < maxAttempts,
    * or transitions to terminal 'failed' state.
-   *
-   * `options.terminal` marks an error that must not be retried (for example the
-   * ISS-157 `skipped_budget` refusal): the job is failed immediately, with the
-   * reason preserved in `lastError`.
    */
-  async failJob(
-    jobId: string,
-    error: Error | string,
-    options: { terminal?: boolean } = {}
-  ): Promise<JobStatus> {
+  async failJob(jobId: string, error: Error | string): Promise<JobStatus> {
     const errorMessage = typeof error === "string" ? error : error.message;
 
     const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
     if (!job) return "failed";
 
-    if (options.terminal || job.attempts >= job.maxAttempts) {
+    if (job.attempts >= job.maxAttempts) {
       await db
         .update(jobs)
         .set({

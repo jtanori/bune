@@ -8,7 +8,6 @@ import { readSetupState } from "@/modules/setup/wizard";
 import {
   acceptDisclaimerAction,
   goLiveAction,
-  reviewConfigurationAction,
   reviewEditorsAction,
 } from "@/app/actions/setup";
 
@@ -141,49 +140,6 @@ export default async function SetupPage({
                     </button>
                   </form>
                 )}
-              </div>
-            )}
-
-            {stepState.id === "configuration" && (
-              <div className="mt-4 space-y-4" data-testid="setup-configuration">
-                <p className="text-sm text-zinc-700">{state.configuration.detail}</p>
-                <p className="text-sm text-zinc-700">{t("configurationSeeding")}</p>
-                {state.configuration.generatedDeliverablesEnabled ? (
-                  <p
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
-                    data-testid="setup-generated-enabled"
-                  >
-                    {t("configurationDeliverablesOn")}
-                  </p>
-                ) : (
-                  <p
-                    className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700"
-                    data-testid="setup-generated-off"
-                  >
-                    {t("configurationDeliverablesOff")}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    href={`/${locale}/admin/settings/configuration`}
-                    className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800"
-                    data-testid="setup-open-configuration"
-                  >
-                    {t("openConfiguration")}
-                  </Link>
-                  {!stepState.complete && (
-                    <form action={reviewConfigurationAction}>
-                      <input type="hidden" name="locale" value={locale} />
-                      <button
-                        type="submit"
-                        className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-                        data-testid="setup-configuration-reviewed"
-                      >
-                        {t("markConfigurationReviewed")}
-                      </button>
-                    </form>
-                  )}
-                </div>
               </div>
             )}
 

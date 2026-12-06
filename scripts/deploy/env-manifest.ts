@@ -84,16 +84,6 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
 
   // --- Vercel-only runtime ------------------------------------------------
   { source: "S3_REGION", targets: "vercel" },
-  {
-    source: "ORDER_PROOF_TTL_SECONDS",
-    targets: "vercel",
-    note: "Guest order-link lifetime. Classified as a config var by the ISS-182 audit.",
-  },
-  {
-    source: "JITSI_BASE_URL",
-    targets: "vercel",
-    note: "Read by src/modules/booking/jitsi.ts; was absent from every template until ISS-182.",
-  },
   { source: "S3_FORCE_PATH_STYLE", targets: "vercel" },
   { source: "STRIPE_PUBLISHABLE_KEY", targets: "vercel" },
   { source: "EMAIL_FROM", targets: "vercel", required: true },
@@ -111,17 +101,6 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   { source: "LLM_RESPONSE_FORMAT", targets: "vercel" },
   { source: "LLM_AUTH_SCHEME", targets: "vercel" },
   { source: "LLM_EXTRA_HEADERS_JSON", targets: "vercel", secret: true },
-  // ISS-157 cost controls. Pushed to Vercel (runtime) and GitHub (so the
-  // release audit can validate the production values).
-  { source: "LLM_DAILY_TOKEN_BUDGET", targets: "both" },
-  { source: "LLM_MAX_TOKENS_PER_ORDER", targets: "both" },
-  { source: "LLM_MAX_COMPLETION_TOKENS", targets: "both" },
-  { source: "LLM_COST_ALERT_PCT", targets: "both" },
-  {
-    source: "LLM_ALERT_EMAIL",
-    targets: "vercel",
-    note: "Default only since ISS-182; the admin configuration overrides it at runtime.",
-  },
   { source: "CORS_ALLOWED_ORIGINS", targets: "vercel" },
   { source: "COOKIE_DOMAIN", targets: "vercel" },
   { source: "HEADLESS_STOREFRONT_ONLY", targets: "vercel" },

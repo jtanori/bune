@@ -38,4 +38,3 @@ All foundational technical choices are recorded here. Status values: `Proposed`,
 | [ADR-032](./ADR-032-legal-data-model-owner-governance.md) | Legal data model, owner governance, and compliance release gate | Proposed                                                                 |
 | [ADR-033](./ADR-033-tracker-lifecycle-and-audit-provenance.md) | Issue lifecycle, tracker scope, audit provenance | Accepted |
 | [ADR-034](./ADR-034-component-surface-token-architecture.md) | Component, surface, and token architecture (amends ADR-016) | Proposed |
-| [ADR-035](./ADR-035-settings-classification-and-runtime-configuration.md) | Settings classification, runtime configuration, and secret boundaries | Accepted |

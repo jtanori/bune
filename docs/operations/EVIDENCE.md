@@ -14,6 +14,11 @@ bundle trustworthy and safe to publish.
    # date:     <ISO-8601 UTC>
    # exit:     <code>
    ```
+   A dirty working tree is recorded as `abc1234 (+2 dirty)`, never hidden: if
+   the revision does not describe the run, say so in the header.
+   `scripts/check-evidence-hygiene.ts` warns when a field is missing. Files
+   captured before this standard are listed in `reports/LEGACY-EVIDENCE.md`
+   and are exempt — they are historical records, not retro-edited.
 2. **The real output**, including failures, skips, and infrastructure
    failures. A bundle with only green runs is not evidence, it is marketing.
 3. **The command's own exit code**, captured explicitly. A pasted log without
@@ -28,11 +33,57 @@ bundle trustworthy and safe to publish.
 | API keys/tokens/bearer strings | permanent in git history | gitleaks (fix 01) |
 | Session cookies, TOTP secrets, password hashes | auth material | gitleaks + review |
 | Customer PII beyond synthetic fixtures | LFPDPPP exposure | review |
-| Verbatim reviewer/collaborator commentary | mixes opinion into evidence, goes stale | review |
+| Verbatim reviewer/collaborator commentary outside a `## Review` section | mixes opinion into evidence, goes stale | review + checker (empty section) |
 | Agent/assistant narration ("I ran…", "as an AI…") | not reproducible | review |
 
 Synthetic fixtures (`buyer@merchant.test`, `postgres://commerce:commerce@localhost:5433`)
 are fine — they are the repo's own documented local defaults.
+
+## How to capture
+
+Use the helper. It is the only supported way to create a bundle, because it is
+the only thing that writes the header, strips ANSI at capture time, and records
+the real exit code:
+
+```bash
+npx tsx scripts/capture-evidence.ts \
+  --issue ISS-167 --kind LOCAL-EVIDENCE \
+  --command "npm run typecheck" \
+  --command "npx vitest run tests/integration/contact-inbox.test.ts"
+```
+
+- Each `--command` runs in order; stdout **and** stderr are recorded.
+- The header's `exit` is the **worst** exit code captured.
+- `--dry-run` prints the bundle without writing it.
+- Published bundles are append-only: a second run gets a new file, or
+  `--append` adds a dated `## Appended …` section. The helper refuses to
+  rewrite a file whose header it did not write.
+- A gate that needs the bundle to be green is not a reason to leave a red
+  command out. Capture it, then fix it.
+
+## Reviewer commentary: decided rule
+
+Reviewer and collaborator commentary **is allowed**, but only inside an
+explicit `## Review` section at the end of the bundle, written by a named
+person with a date:
+
+```markdown
+## Review
+
+Reviewed by @owner on 2026-12-06. The two integration failures above are the
+Mailpit-dependent suites; MinIO/Mailpit were not running in this sandbox.
+Scope of this bundle therefore excludes storage and mail delivery.
+```
+
+Rationale: the audit found the ISS-126 bundle passed manual review *only*
+because a human happened to read it. Banning commentary outright pushes it into
+PR threads where it is not archived with the evidence; allowing it everywhere
+mixes opinion into the capture. A dedicated section keeps the capture
+machine-verifiable and the opinion clearly attributable. An empty `## Review`
+heading is flagged by the checker as stale scaffolding.
+
+Agent narration ("I ran…", "as an AI…") is never allowed anywhere in a bundle —
+it is not reproducible and not attributable.
 
 ## Naming
 

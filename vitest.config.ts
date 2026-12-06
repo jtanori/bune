@@ -14,10 +14,6 @@ export default defineConfig({
         isolate: false,
       },
     },
-    // `next/cache` needs a request store that does not exist here; one
-    // deterministic double for every file keeps the settings cache honest under
-    // `isolate: false`. See tests/helpers/next-cache-setup.ts.
-    setupFiles: ["./tests/helpers/next-cache-setup.ts"],
     // Audit G-T01: coverage floors, ratcheted up as Sprint 0/1 issues land.
     // Run with `npm run test:coverage` (requires @vitest/coverage-v8).
     coverage: {

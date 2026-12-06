@@ -1,10 +1,8 @@
 import { jobService } from "./service";
-import { JobRecord, isTerminalJobError } from "./types";
+import { JobRecord } from "./types";
+import { aiDeliverablesService } from "@/modules/ai-deliverables/service";
 
-export type JobHandler = (
-  payload: Record<string, unknown>,
-  job: JobRecord
-) => Promise<Record<string, unknown> | void>;
+export type JobHandler = (payload: Record<string, unknown>) => Promise<void>;
 
 export interface DrainResult {
   queue: string;
@@ -35,12 +33,12 @@ export class JobWorker {
     }
 
     try {
-      await handler(job.payload, job);
+      await handler(job.payload);
       await jobService.completeJob(job.id);
       return job;
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      await jobService.failJob(job.id, errorMsg, { terminal: isTerminalJobError(err) });
+      await jobService.failJob(job.id, errorMsg);
       return job;
     }
   }
@@ -66,12 +64,12 @@ export class JobWorker {
       }
 
       try {
-        await handler(job.payload, job);
+        await handler(job.payload);
         await jobService.completeJob(job.id);
         completedIds.push(job.id);
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : String(err);
-        await jobService.failJob(job.id, errorMsg, { terminal: isTerminalJobError(err) });
+        await jobService.failJob(job.id, errorMsg);
         failedIds.push(job.id);
       }
     }
@@ -98,3 +96,6 @@ export class JobWorker {
 }
 
 export const defaultWorker = new JobWorker();
+defaultWorker.registerHandler("deliverables", async (payload: Record<string, unknown>) => {
+  await aiDeliverablesService.processGenerationJob(payload);
+});

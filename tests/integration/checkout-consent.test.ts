@@ -57,18 +57,7 @@ beforeAll(async () => {
       set: (name: string, value: string) => cookies.set(name, { value }),
     }),
   }));
-  // The settings layer (reached via EmailService) registers `unstable_cache`
-  // here, so the mock must provide it and must honour tag invalidation —
-  // otherwise a cached answer outlives its seeded row. `revalidateTag` stays the
-  // local spy *and* invalidates, so this suite's legal-tag assertion still bites.
-  const helpers = await import("../helpers/settings-cache-mock");
-  vi.doMock("next/cache", () => ({
-    ...helpers.nextCacheMock,
-    revalidateTag: (tag: string) => {
-      invalidateTag(tag);
-      helpers.revalidateTag(tag);
-    },
-  }));
+  vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: invalidateTag }));
   vi.doMock("next-intl/server", () => ({
     getLocale: async () => "es-MX",
     getTranslations: async () => (key: string) => key,

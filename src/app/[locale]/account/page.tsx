@@ -11,7 +11,6 @@ import { changeCustomerPasswordAction, toggleCustomerMfaAction } from "@/app/act
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import DeliverableDownloadButton from "../orders/[orderNumber]/download-button";
-import { isFallbackDeliverable, isSkippedDeliverable } from "@/modules/ai-deliverables/cost-controls";
 
 interface AccountPageProps {
   params: Promise<{ locale: string }>;
@@ -43,10 +42,6 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     .from(deliverables)
     .where(eq(deliverables.userId, sessionUser.id))
     .orderBy(desc(deliverables.createdAt));
-  // ISS-157: budget-skipped rows have no file and are not customer-facing.
-  const visibleDeliverables = userDeliverables.filter(
-    (item) => !isSkippedDeliverable(item.metadata as Record<string, unknown>)
-  );
 
   const userBookings = await db
     .select()
@@ -122,7 +117,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
             </div>
             <div className="rounded-xl border border-zinc-200 bg-white p-6">
               <p className="text-xs font-bold uppercase text-zinc-500">{t("tabDeliverables")}</p>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-900">{visibleDeliverables.length}</p>
+              <p className="mt-2 text-3xl font-extrabold text-zinc-900">{userDeliverables.length}</p>
             </div>
           </div>
         )}
@@ -208,24 +203,15 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
         {tab === "deliverables" && (
           <div className="rounded-xl border border-zinc-200 bg-white p-6">
             <h2 className="text-lg font-bold text-zinc-900">{t("downloadDeliverables")}</h2>
-            {visibleDeliverables.length === 0 ? (
+            {userDeliverables.length === 0 ? (
               <p className="mt-4 text-sm text-zinc-500">{t("noDeliverables")}</p>
             ) : (
               <div className="mt-4 space-y-3">
-                {visibleDeliverables.map((d) => (
+                {userDeliverables.map((d) => (
                   <div key={d.id} className="flex items-center justify-between rounded-lg border border-zinc-200 p-4">
                     <div>
                       <p className="font-semibold text-zinc-900">{d.title}</p>
                       <p className="text-xs text-zinc-500">{d.contentType}</p>
-                      {/* ISS-157: deterministic fallback output is labelled, never disguised. */}
-                      {isFallbackDeliverable(d.metadata as Record<string, unknown>) && (
-                        <p
-                          className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
-                          data-testid={`fallback-badge-${d.id}`}
-                        >
-                          {t("fallbackBadge")}
-                        </p>
-                      )}
                     </div>
                     <DeliverableDownloadButton deliverableId={d.id} />
                   </div>

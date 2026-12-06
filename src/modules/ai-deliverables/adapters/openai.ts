@@ -7,15 +7,12 @@ import {
   getLlmConfig,
   LlmConfig,
 } from "../llm-config";
-import { sanitizeProviderError } from "../cost-controls";
 
 export interface OpenAiAdapterConfig {
   apiKey?: string;
   model?: string;
   baseUrl?: string;
   timeoutMs?: number;
-  /** ISS-157: hard `max_tokens` sent on every provider call. */
-  maxCompletionTokens?: number;
 }
 
 class LlmHttpError extends Error {
@@ -32,16 +29,11 @@ class LlmHttpError extends Error {
 /**
  * OpenAI-compatible structured outputs adapter. OpenAI is one preset; the endpoint,
  * auth scheme, model and structured-output mode all come from the generic LLM config.
- *
- * ISS-157: every call sends `max_tokens`; a fallback to the deterministic adapter is
- * always surfaced through `fallbackReason` so the caller can label the deliverable
- * instead of silently presenting template output as generated.
  */
 export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
   readonly providerName: string;
   private readonly fallbackAdapter = new DeterministicAiGeneratorAdapter();
   private readonly config: LlmConfig;
-  private readonly maxCompletionTokens: number;
 
   constructor(overrides: OpenAiAdapterConfig = {}) {
     const base = getLlmConfig();
@@ -57,7 +49,6 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
       isConfigured: Boolean(apiKey) || !base.requiresApiKey,
     };
     this.providerName = `${this.config.provider}-compatible`;
-    this.maxCompletionTokens = overrides.maxCompletionTokens ?? 2000;
   }
 
   private resolveFormats(): Array<"json_schema" | "json_object" | null> {
@@ -93,7 +84,6 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
     const body: Record<string, unknown> = {
       model: this.config.model,
       temperature: this.config.temperature,
-      max_tokens: this.maxCompletionTokens,
       messages: [
         { role: "system", content: request.systemPrompt },
         { role: "user", content: request.userPrompt },
@@ -144,7 +134,7 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
 
   async generateStructured(request: AiGenerationRequest): Promise<AiGenerationResponse> {
     if (!this.config.isConfigured) {
-      return this.fallback(request, "provider not configured");
+      return this.fallbackAdapter.generateStructured(request);
     }
 
     const modes = this.resolveFormats();
@@ -164,30 +154,15 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
 
     const reason =
       lastError instanceof Error ? lastError.message : String(lastError ?? "unknown error");
-    return this.fallback(request, reason);
-  }
-
-  /**
-   * Returns deterministic output tagged with `fallbackReason`. Never throws: a
-   * provider outage must not fail the customer's paid order, but it must be
-   * visible in metadata, logs and the customer UI (ISS-157).
-   */
-  private async fallback(
-    request: AiGenerationRequest,
-    reason: string
-  ): Promise<AiGenerationResponse> {
-    const safeReason = sanitizeProviderError(reason);
     console.warn(
       "[ai-deliverables] LLM fallback to deterministic adapter",
       JSON.stringify({
         provider: this.config.provider,
         model: this.config.model,
         baseUrl: this.config.baseUrl,
-        reason: safeReason,
+        reason,
       })
     );
-
-    const result = await this.fallbackAdapter.generateStructured(request);
-    return { ...result, fallbackReason: safeReason };
+    return this.fallbackAdapter.generateStructured(request);
   }
 }

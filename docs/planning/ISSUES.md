@@ -38,9 +38,9 @@
 | **ISS-162** | EPC-13 | CDN/Caching Strategy & ISR | Timed + tag revalidation, immutable static assets, image optimization | Integration + Manual |
 | **ISS-163** | EPC-13 | Data-Subject Rights (ARCO) | Export, deletion + grace, rectification inbox, retention schedule | Integration + E2E |
 | **ISS-164** | EPC-13 | Incident Readiness | Severity model, runbook, status page, on-call, post-incident template | Operational Drill |
-| **ISS-165** | EPC-13 | Release-Evidence Hygiene | ANSI-free, provenance-headed, credential-URL-checked evidence; CI Gate 7 | CI gate + Doc |
+| **ISS-165** | EPC-13 | Release-Evidence Hygiene | ANSI-free, provenance-headed, credential-URL-checked evidence; CI Gate 7; `capture-evidence` helper; review rule decided | CI gate + Doc |
 | **ISS-166** | EPC-13 | Issue-State Reconciliation | Dry-run/apply state sync; closes Done only, never Verification | Unit + Manual |
-| **ISS-167** | EPC-12 | Contact Inbox Persistence (ISS-127 C) | Persist-first contact inbox, real errors, honeypot, Reply-To | Integration + E2E |
+| **ISS-167** | EPC-12 | Contact Inbox Persistence (ISS-127 C) | Persist-first contact inbox, real errors, honeypot, Reply-To, `/admin/contact` (migration `0010`) | Integration + E2E |
 | **ISS-200** | EPC-014 | Token contract unification + generated CSS | One vocabulary; `-rgb` companions; build-time `themes.css`; `data-theme`/`data-mode`/`data-density`; no invalid utilities; completeness + contrast tests | Unit + Integration |
 | **ISS-201** | EPC-014 | Primitive component library (atoms) | Button/Input/Textarea/Select/Field/Label/Card/Badge/Alert/Spinner/Skeleton/EmptyState/ErrorState; variants/states/a11y; manifest | Unit |
 | **ISS-202** | EPC-014 | Migrate auth, owner setup, admin forms to atoms | Zero palette classes in login/register/setup/admin product forms; correct labels/errors/focus; no regression | Unit + E2E |

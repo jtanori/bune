@@ -41,7 +41,9 @@ const { getCurrentUserMock } = vi.hoisted(() => ({
 vi.mock("@/modules/auth/service", () => ({
   getCurrentUser: getCurrentUserMock,
 }));
-vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock")).nextCacheMock);
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+}));
 
 import { updateProductAction, archiveProductAction } from "@/app/actions/admin";
 import {

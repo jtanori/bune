@@ -1,7 +1,7 @@
 # ISS-157: LLM cost controls and prompt-injection hardening
 
 - **Issue**: ISS-157
-- **Status**: Done — implemented on `arena/8f62b134-com` (rebased onto `main` at `79aa8eb`), CI green on PR [#104](https://github.com/jtanori/com/pull/104) run [47605030803](https://github.com/jtanori/com/actions/runs/47605030803) (Gates 1–7 + 6b). Evidence: `reports/ISS-157-VERIFICATION.md`
+- **Status**: Ready (planning complete; implementation not started)
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES`
 - **Subsystem**: `src/modules/ai-deliverables/{llm-config,service,prompts}.ts`, `adapters/openai.ts`, `actions/deliverables.ts`, new admin cost view
@@ -25,14 +25,10 @@ Two further gaps:
 - `processGenerationJob`: pre-flight check of the order/user daily totals (single `SUM` over `deliverables.metadata->>'tokens'` scoped by `created_at::date`); over budget ⇒ mark job `skipped_budget`, record reason, alert, do not call the provider.
 - Hard cap: refuse to enqueue in `enqueueGenerationJob` when the order already has a deliverable (idempotent), and when the per-order token cap is exceeded.
 - Rate limit: reuse the limiter planned in ISS-143 (`rate_limit_buckets`) keyed by `userId` + action, 3 generations/hour.
-  **Deviation (transparent, not a weakening):** ISS-143 has not shipped and this issue must not add a migration, so the
-  limiter counts `deliverables` rows for the user in the last rolling hour. Same 3/hour bound, durable across
-  serverless instances; swap in `rate_limit_buckets` when ISS-143 lands.
 
 ### Spending visibility
 - Per-model price table (input/output per 1M tokens) in `llm-config.ts`; compute `costUsd` into `deliverables.metadata`.
 - Admin view (smallest useful): today/7d/30d tokens + cost, top spenders, budget bar. Reuse the ISS-133 list primitives.
-  Implemented as `/[locale]/admin/llm-costs` with plain tables (ISS-133 primitives do not exist yet).
 
 ### Alerting
 - At `LLM_COST_ALERT_PCT` of the daily budget, emit one alert per day (depends on ISS-158 alert channel; console + audit row in the interim).
@@ -47,17 +43,14 @@ Two further gaps:
 
 ## Acceptance criteria
 
-- [x] Env contract covers the 4 new variables (`.env.example`, `.env.production.example`, `scripts/deploy/env-manifest.ts`); `check-env-contract.ts` adds `llm-budget`/`llm-order-cap` warnings when `MODULE_GENERATED_DELIVERABLES=true` and the budget is unset or invalid. Evidence: `tests/unit/release-audit-checks.test.ts`.
-- [x] A job that would exceed the per-order or daily budget never calls the provider and is recorded as `skipped_budget` (terminal job failure + `deliverables` row with `metadata.skipped`). Evidence: `cost-controls.ts` `evaluateBudget`, `service.ts#processGenerationJob`, `handler.ts`; unit coverage in `ai-deliverables-cost-controls.test.ts` + `ai-deliverables-handler.test.ts`.
-- [x] `max_tokens` is sent on every provider call. Evidence: `adapters/openai.ts`, `ai-deliverables-adapter-costs.test.ts`.
-- [x] Cost (USD) is stored per deliverable (`metadata.costUsd`) and aggregated at `/[locale]/admin/llm-costs` (today/7d/30d, budget bar, top spenders) plus generator/token/cost columns in the admin deliverables table.
-- [x] One alert per day crosses the threshold: one `admin_audit_log` row (`llm_cost_alert`) per UTC day, with a `console.warn` fallback until the ISS-158 alert channel exists. Evidence: `recordDailyCostAlertOnce`, `isCostAlertDue`.
-- [x] Customer notes are delimited, length-capped (500 chars, both Zod schemas), and injection attempts are dropped + audited (`prompt_injection_suspected`). Evidence: `cost-controls.ts#assessCustomerNotes`, `prompts.ts`, `ai-deliverables-cost-controls.test.ts`.
-- [x] Deterministic fallback is labelled in metadata (`metadata.generator="deterministic-fallback"`, `fallback`, `fallbackReason`) and in the UI (order page + account page badges, admin deliverables badge). Evidence: `describeGenerator`, `adapters/openai.ts`, order/account pages.
-- [x] Unit tests for budget math, injection wrapping, and fallback labelling: 30 new tests across `ai-deliverables-cost-controls` (23), `ai-deliverables-adapter-costs` (3), `ai-deliverables-handler` (4), plus 1 release-audit check.
-- [x] Integration verification against PostgreSQL 16.16 + an S3-compatible store: `tests/integration/ai-deliverables-cost-controls.test.ts` (6 tests, new) and the whole Gate 4 suite (41 files / 171 tests) passed.
-- [x] `/[locale]/admin/llm-costs` rendered over real HTTP against the production build for admin (EN + es-MX), anonymous (307 → login) and customer (307 → login); fallback badge and skipped-row filtering verified in rendered markup.
-- [x] Playwright Gate 6: full suite run locally against a real Chromium — 38 passed, 1 skipped (themed pack), 0 failed. This surfaced a real defect the new spec caught (the budget meter's fill was `0%` wide inside a borderless track, so the track read as hidden); the meter is now a labelled, bordered `role="progressbar"` that is visible for capped and uncapped budgets.
+- [ ] Env contract covers the 4 new variables; preflight fails when the module is on and the budget is unset.
+- [ ] A job that would exceed the per-order or daily budget never calls the provider and is recorded as `skipped_budget`.
+- [ ] `max_tokens` is sent on every provider call.
+- [ ] Cost (USD) is stored per deliverable and aggregated in an admin view.
+- [ ] One alert per day crosses the threshold.
+- [ ] Customer notes are delimited, length-capped, and injection attempts are audited.
+- [ ] Deterministic fallback is labelled in metadata and in the UI.
+- [ ] Unit tests for budget math, injection wrapping, and fallback labelling.
 
 ## Verification level
 

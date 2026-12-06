@@ -1,7 +1,7 @@
 # ISS-166: Issue-state reconciliation (close what shipped, guard what drifted)
 
 - **Issue**: ISS-166
-- **Status**: Ready (script design; `--apply` needs owner sign-off)
+- **Status**: Ready (script implemented and unit-tested; the first `--apply` run still needs owner sign-off and is the only open criterion)
 - **Epic**: `EPIC-013`
 - **Priority**: P2 — `operations`, `tracker`
 - **Subsystem**: new `scripts/sync-issue-state.ts`, `docs/planning/ISSUES.md`, GitHub issue state
@@ -31,10 +31,22 @@ body still carries the owner's plaintext merge instruction.
 
 ## Acceptance criteria
 
-- [ ] Dry-run lists every spec with its GitHub number and a proposed action.
-- [ ] `--apply` closes only `Done` issues; `Verification` is reported, never closed.
-- [ ] A test proves the parser handles the real status-line formats in `docs/planning/issues/`.
+- [x] Dry-run lists every spec with its GitHub number and a proposed action.
+- [x] `--apply` closes only `Done` issues; `Verification` is reported, never closed.
+  `scripts/sync-issue-state.ts` closes only `classification === "done"` and
+  emits a `REVIEW` line for every `Verification` spec.
+- [x] A test proves the parser handles the real status-line formats in `docs/planning/issues/`.
+  `tests/unit/sync-issue-state.test.ts` replays the verbatim status lines from
+  the specs (all `Done` variants, both `Verification` spellings, all four
+  `Ready` shapes, missing) and pins that `Verification` outranks `Done` and
+  that "not started … done" prose stays `open`.
 - [ ] Owner approves the first `--apply` run.
+
+Dry-run at `4f1e543` (the reconciliation #87 asked for): **zero** `Done` specs
+remain open on GitHub — the drift #87 documented (#52, #53, #57, #59) was
+already reconciled. The command still reports four `VERIFICATION`,
+`ISS-124/128` (already closed) and the three open specs that must not be
+auto-closed.
 
 ## Verification level
 

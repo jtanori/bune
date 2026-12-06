@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { defaultWorker } from "@/modules/jobs/worker";
-import "@/modules/jobs/register-handlers";
 import {
   processExpiredPendingBookings,
   processUpcomingBookingReminders,
