@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M05
 - **GitHub**: #113
+- **Status**: Ready (all dependencies met) — the gates it wires into `verify` need the manifest and atoms, both on `main` (set 2026-12-06; the line was missing, so the tracker read this as open work).
 
 ## Problem
 

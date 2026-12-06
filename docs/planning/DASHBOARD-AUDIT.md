@@ -991,3 +991,34 @@ order-status vocabulary is fixed in one shared module both layers import.
 - i18n key parity + scanner + ICU validation; integer minor units end-to-end.
 - Spec discipline (ADMIN_SPEC / PAGES_SPEC / ISS-117 evidence) — this audit
   exists because the specs are honest about scope. Keep writing them.
+
+---
+
+## 14. Implementation addendum — 2026-12-06 (Sprint 0 shipped)
+
+§2.1 **C-01**, **C-02**, and the **C-02a** addendum are fixed on `main`. This
+section exists because the audit text above still reads as open, and the spec
+that tracked the fixes (`ISS-170`) carried no `Status` line — so for a day after
+the merge, both the audit and the tracker described shipped work as pending.
+
+**C-01 — dashboard inventory adjust.** `admin/page.tsx` now submits
+`name="adjustment"`, matching `adjustInventoryAction`. The dashboard-only field
+mismatch described in §2.1 is gone; the dedicated inventory page was always
+correct.
+
+**C-02 / C-02a — product creation.** `createProductAction` parses through
+`CreateProductSchema`, writes via `catalogService.createProduct` in one
+transaction, and redirects to the new product's edit page. The three
+non-transactional inserts that omitted `availableStock` are gone, so C-02a's
+"every dashboard-created product has zero sellable stock" no longer reproduces.
+`scripts/audit/unsellable-stock.ts` remains the read-only backfill report for
+rows created before the fix.
+
+**Evidence.** PR #102 (merged 2026-12-06T03:36Z, `79aa8eb`);
+`tests/integration/dashboard-sprint0.test.ts` covers DSH-AC-01…08, including the
+create → cart regression and the duplicate-slug redirect.
+
+**Still open, unchanged.** `F-C02` (inactive variants render on the PDP) and
+`F-C03` (free-shipping copy vs. flat `$500`) per §5.1; `C-03`/`C-04` remain
+ISS-175. Appendix A's spot-check list is historical and now partly describes the
+pre-fix code — read it as "what the audit found", not "what the code does".

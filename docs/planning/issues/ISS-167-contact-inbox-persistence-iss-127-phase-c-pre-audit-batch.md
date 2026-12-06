@@ -1,7 +1,7 @@
 # ISS-167: Contact inbox persistence (ISS-127 Phase C, pre-audit batch)
 
 - **Issue**: ISS-167
-- **Status**: Verification — persist-first inbox shipped on migration `0010_contact_inbox`; every acceptance criterion checked. The outstanding Gate-6-with-Mailpit criterion was **executed** on 2026-12-06 against the production build (47 passed / 1 skipped; `contact-admin.spec.ts` 2/2) — see `reports/ISS-167-CI-EVIDENCE.md`. **Ready to close** — remaining step is the owner's confirmation (ADR-033).
+- **Status**: Done (2026-12-06) — persist-first contact inbox shipped on migration `0010_contact_inbox`; the Gate-6-with-Mailpit criterion was executed against the production build (47 passed / 1 skipped; `contact-admin.spec.ts` 2/2, `reports/ISS-167-CI-EVIDENCE.md`); owner confirmed and closed #88 by hand (ADR-033).
 - **Epic**: `EPIC-012`
 - **Priority**: P1 — `commerce`, `trust` (canonical F-S01/F-S02)
 - **Subsystem**: new `contact_messages` migration, `src/modules/contact/service.ts`, `src/app/actions/contact.ts`, `/admin/contact`, tests

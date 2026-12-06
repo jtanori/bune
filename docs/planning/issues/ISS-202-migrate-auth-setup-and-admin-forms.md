@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-H01 (invalid utilities), DS-M01
 - **GitHub**: #108
+- **Status**: Ready (all dependencies met) — atoms landed in PR #123 and the design-system tracker defects are fixed (set 2026-12-06; the line was missing, so the tracker read this as open work).
 
 ## Problem
 

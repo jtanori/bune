@@ -1,7 +1,7 @@
 # ISS-124: Owner role, owner-only governance, and Vercel-safe owner bootstrap
 
 - **Issue**: ISS-124
-- **Status**: Verification — owner role/governance/bootstrap implemented; CI green
+- **Status**: Done (2026-12-06) — owner role, owner-only governance, and the Vercel-safe bootstrap shipped; the owner confirmed the evidence bundle and closed #51 by hand, per ADR-033's rule that a held spec is closed only by a human.
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `security`, `authorization`, `operations`
 - **Subsystem**: `src/modules/auth/permissions.ts`, `src/modules/authorization/guards.ts`,

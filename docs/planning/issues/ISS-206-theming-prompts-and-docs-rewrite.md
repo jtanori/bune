@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-L01, DS-L02
 - **GitHub**: #112
+- **Status**: Ready (all dependencies met) — the catalog, manifest, and generated docs it must match landed in PR #123 (set 2026-12-06; the line was missing, so the tracker read this as open work).
 
 ## Problem
 

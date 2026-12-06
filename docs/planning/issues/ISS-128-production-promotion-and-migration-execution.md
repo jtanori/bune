@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Verification — first production release `v0.1.1` green. **The implementation is complete and on `main`**; the only open items are the rollback and restore drills, which need a live preview target and are tracked in ISS-159
+- **Status**: Done (2026-12-06) — first production release `v0.1.1` green; the implementation is complete and on `main`. The rollback and restore drills need a live preview target and are **not** part of this issue: they are tracked in ISS-159 (#80), which is still open. Owner confirmed the release evidence and closed #57 by hand (ADR-033).
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new

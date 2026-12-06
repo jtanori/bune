@@ -1,7 +1,7 @@
 # ISS-182: Settings classification, runtime configuration, and secret boundaries
 
 - **Issue**: ISS-182
-- **Status**: In review — implemented on `arena/8f62b134-com`
+- **Status**: Done (2026-12-06) — settings classification and admin-driven runtime configuration shipped in PR #104 (merged 2026-12-06T08:27Z as `a9c62eb`); every checklist item is checked. The three unread-variable findings it surfaced were filed as their own issues and are fixed: G-S04 as ISS-211 (#118), G-S05 as ISS-212 (#119). Postmark remains deferred, tracked separately.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES` in production
 - **Subsystem**: `src/modules/settings/*`, `src/modules/ai-deliverables/service.ts`, `src/app/[locale]/admin/settings/configuration/`, `src/modules/setup/wizard.ts`
@@ -133,7 +133,17 @@ standing procedure, and `GLOBAL-AUDIT.md` §18 owns the findings.
 - [x] `EMAIL_FROM` no longer bypasses the settings layer (found by the gate).
 - [x] `SETUP_AUDIT_SALT` / `JITSI_BASE_URL` declared; Jitsi promoted.
 - [ ] Postmark adapter (matrix §4) — deferred, tracked separately.
-- [ ] `SMTP_HOST`/`SMTP_PORT` gate mismatch (G-S04) — own issue.
-- [ ] `BETTER_AUTH_SECRET` unread (G-S05) — own issue, highest risk.
-- [ ] `SENTRY_DSN`/`ANALYTICS_ID`/`STRIPE_PUBLISHABLE_KEY` unread (G-O02 etc.),
+- [x] `SMTP_HOST`/`SMTP_PORT` gate mismatch (G-S04) — filed as ISS-211 (#118), fixed.
+- [x] `BETTER_AUTH_SECRET` unread (G-S05) — filed as ISS-212 (#119), fixed.
+- [x] `SENTRY_DSN`/`ANALYTICS_ID`/`STRIPE_PUBLISHABLE_KEY` unread (G-O02 etc.),
       recorded as findings rather than silently deleted.
+
+## Shipped (2026-12-06)
+
+PR #104 shipped the classification registry, the admin configuration surface, and
+the runtime synthesis this spec defines (ADR-035). The checklist above is complete
+apart from the Postmark adapter, which is deferred and tracked separately.
+
+The three unread-variable findings this issue recorded rather than deleted were
+each filed and then fixed: G-S04 as ISS-211 (#118), G-S05 as ISS-212 (#119). Both
+are closed on `main`.

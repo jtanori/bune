@@ -47,15 +47,34 @@ export interface SpecMeta {
   status: string;
 }
 
-/** Extract the GitHub issue number from a spec's "- **GitHub**: #N" line (first hit). */
+/**
+ * Extract the GitHub issue number from a spec's "- **GitHub**: ..." line.
+ *
+ * Accepted spellings, all of which exist in `docs/planning/issues/`:
+ *   - **GitHub**: #125
+ *   - **GitHub**: [#125](https://github.com/jtanori/com/issues/125)
+ *   - **GitHub**: #118 — https://github.com/jtanori/com/issues/118
+ *
+ * The `[#125](...)` form used to parse as `null`, so the spec named its issue
+ * on line 6 and both tracker scripts still reported it as unlinked. A tracker
+ * that loses a link is worse than one that fails: it reports confidently.
+ */
 export function parseGitHubIssue(body: string): number | null {
-  const match = body.match(/^- \*\*GitHub\*\*: #(\d+)\b/m);
-  return match?.[1] ? Number(match[1]) : null;
+  const match = body.match(/^- \*\*GitHub\*\*:\s*(?:\[#(\d+)\]\([^)]*\)|#(\d+)\b)/m);
+  const value = match?.[1] ?? match?.[2];
+  return value ? Number(value) : null;
 }
 
-/** Extract "- **Status**: <value>" from a spec body. */
+/**
+ * Extract "- **Status**: <value>" from a spec body.
+ *
+ * `- **Status:** <value>` (colon inside the bold) is the same field written by
+ * hand; `ISSUE-STANDARD.md` documents the colon-outside form and one live
+ * document does not follow it. Reading that as `unknown` turned a finished bug
+ * into permanent open work.
+ */
 export function parseStatus(body: string): string {
-  const match = body.match(/^- \*\*Status\*\*: (.+)$/m);
+  const match = body.match(/^- \*\*Status:?\*\*\s*:?\s*(.+)$/m);
   return match?.[1]?.trim() ?? "unknown";
 }
 

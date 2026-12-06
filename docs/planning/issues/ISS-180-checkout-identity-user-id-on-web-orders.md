@@ -1,7 +1,7 @@
 # ISS-180: Checkout identity — the web action never passes `userId`
 
 - **Issue**: ISS-180
-- **Status**: **Implemented** — PR #104 (identity + cart-split findings below)
+- **Status**: Done (2026-12-06) — U-C01 fixed: the checkout buyer now comes from `getCurrentUser()`, so a signed-in customer's web order carries `user_id`. Shipped in PR #104 (merged 2026-12-06T08:27Z as `a9c62eb`); U-C02/U-C03 shipped in PR #105 as ISS-181. Guarded statically by `tests/unit/checkout-identity-source.test.ts`.
 - **Epic**: `EPIC-011` / account remediation block
 - **Priority**: P0 — `orders`, `identity`, `data-integrity`
 - **Subsystem**: `src/app/actions/commerce.ts`, `src/modules/checkout/service.ts`
@@ -132,3 +132,14 @@ contract is `userId || guestEmail` (`checkout/service.ts:126`), so a signed-in
 buyer needs no guest email — but the web action still collects one from the form
 and now always forwards it, for the receipt reason above. The two are
 compatible; the AC is met by the guest-email-is-for-contact framing.
+
+## Shipped (2026-12-06)
+
+PR #104 (`feat(ISS-157, ISS-182): LLM cost controls + admin-driven settings`) also
+closed this issue's U-C01 finding: `checkoutAction` no longer takes the buyer from
+a form field, so `user_id` is written for signed-in checkouts and the order appears
+in the customer's account. `guestEmail` is still forwarded when present, because
+`customerEmail` is read from it and dropping it would silently stop receipts.
+
+`tests/unit/checkout-identity-source.test.ts` asserts both invariants statically —
+each is a one-line edit that a behaviour-only test would still pass.

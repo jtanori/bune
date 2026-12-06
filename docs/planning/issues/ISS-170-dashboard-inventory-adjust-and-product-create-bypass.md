@@ -1,7 +1,7 @@
 # ISS-170: Dashboard Sprint 0 — inventory adjust and product-create bypass
 
 - **Issue**: ISS-170
-- **Status**: Ready (specs complete; fixes verified against `main@85af9c9`)
+- **Status**: Done (2026-12-06) — C-01 and C-02 shipped in PR #102 (merged 2026-12-06T03:36Z as `79aa8eb`), which also closed the C-02a P0 found while writing this spec. Re-verified on `main@3fd9963`: `admin/page.tsx` submits `name="adjustment"` and `createProductAction` delegates to `catalogService.createProduct` through `CreateProductSchema`. Regression cover is `tests/integration/dashboard-sprint0.test.ts` (DSH-AC-01…08). This spec carried no `Status` line until 2026-12-06, so the tracker read it as open work for a day after it shipped.
 - **Epic**: `EPIC-011` (parallel execution) / dashboard remediation block
 - **Priority**: P0 — `catalog`, `inventory`, `dashboard`
 - **Subsystem**: `src/app/[locale]/admin/page.tsx`, `src/app/actions/commerce.ts`, `src/app/actions/admin.ts`, `src/modules/catalog/service.ts`
@@ -172,3 +172,44 @@ attempted together.
 - `docs/planning/ACCOUNT-AUDIT.md` U-C01 (checkout identity, ISS-180)
 - `src/modules/catalog/service.ts:169-230` — the correct write path
 - `src/modules/inventory/service.ts:52,149` — why `available_stock` matters
+
+## Shipped (2026-12-06)
+
+Both defects this spec was written for are fixed and on `main`. The section exists
+because the spec said `Ready` while the fix was already merged, and nothing in the
+tracker compared the two.
+
+### C-01 — dashboard inventory adjust
+
+`admin/page.tsx:187` now submits `name="adjustment"`, matching
+`adjustInventoryAction` (`actions/commerce.ts:218`). The dedicated inventory page
+already used the right name, so this was always the dashboard-only bug the audit
+described.
+
+### C-02 / C-02a — product create honours the service contract
+
+`actions/admin.ts` parses the form into `CreateProductSchema`, calls
+`catalogService.createProduct` in one transaction, and redirects to the new
+product's edit page with `?success=created`. The three non-transactional inserts
+that omitted `availableStock` are gone, so a dashboard-created product is
+sellable, not merely visible.
+
+### Evidence
+
+- PR #102 — `fix(dashboard): inventory adjust + product-create bypass, and the unsellable-stock P0`.
+- `tests/integration/dashboard-sprint0.test.ts` — 7 cases across DSH-AC-01…08,
+  including the C-02a regression (create → cart) and the duplicate-slug redirect.
+- `scripts/audit/unsellable-stock.ts` — read-only backfill report for products
+  created through the old action, per the spec's operator-decides rule.
+
+### Residual, deliberately out of scope
+
+`F-C02` (inactive variants still render on the PDP) and `F-C03` (free-shipping
+copy vs. flat `$500`) remain open in `docs/planning/BATCH-EXECUTION.md` §5.1;
+they were never part of DSH-AC-01…08. `C-03`/`C-04` remain ISS-175.
+
+### Tracker note
+
+This document now carries `- **GitHub**: #<n>` once an issue exists; it had none,
+which is why `sync-issue-state.ts` never reported it. A shipped spec with no issue
+is invisible work — write the line even when the number comes later.

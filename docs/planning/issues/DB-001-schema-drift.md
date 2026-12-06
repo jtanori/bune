@@ -1,6 +1,6 @@
 # ISSUE DB-001: Schema drift broke db:migrate (42703 guest_session_id)
 
-- **Status:** Done
+- **Status**: Done
 - **Severity:** Blocker (batch-03-04 halted at step 10/11)
 - **Reported:** 2026-12-01
 - **Environment:** local dev, Postgres 16 (docker compose, volume `commerce-pgdata`)

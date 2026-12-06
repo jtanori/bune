@@ -36,6 +36,29 @@ Epics are tracked but **never auto-closed**: they contain work rather than being
 a unit of shippable, verifiable work, so there is no evidence bundle for a human
 to confirm. `sync-issue-state.ts` accepts their state but refuses to write it.
 
+**Write the metadata line exactly as shown above.** The parsers in
+`scripts/sync-issue-state.ts` and `scripts/sync-issue-plans.ts` accept three
+tolerated variants, because live documents used them and were then misread for
+days:
+
+| Form                              | Accepted | Why it is tolerated                                                                                                   |
+| --------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `- **Status**: Done`              | yes      | the documented form                                                                                                   |
+| `- **Status:** Done`              | yes      | colon inside the bold; `DB-001` wrote this and was read as `(missing)` — open work forever                            |
+| `- **GitHub**: #125`              | yes      | the documented form                                                                                                   |
+| `- **GitHub**: [#125](https://…)` | yes      | a markdown link; `ISS-213` wrote this and parsed as _unlinked_, so it was reported `UNTRACKED` while naming its issue |
+| `- **GitHub**: #118 — https://…`  | yes      | a bare number with the URL appended                                                                                   |
+
+Tolerance is a safety net, not a style. New documents use the documented forms;
+the variants exist so a hand-written line cannot silently detach a document from
+its issue.
+
+**A `Status` line must not contain the word "verification"** unless the spec is
+genuinely held for human confirmation. The classifier is a substring test, so a
+`Done` line that merely cites an evidence file named `…-VERIFICATION.md` reads as
+a hold. That is the intended trade — a false hold costs one glance, a false close
+buries unconfirmed evidence — but word the line accordingly.
+
 ## 2. Acceptance Criteria Rules
 
 - Each criterion has a stable ID so evidence can trace to it.

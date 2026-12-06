@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M01, DS-M05, DS-L01, DS-L02 (discoverability)
 - **GitHub**: #115
+- **Status**: Ready (partially implemented) — the catalog, guide, and anti-duplication preflight shipped in Phase A; templates and the dry-run review remain (set 2026-12-06; the line was missing, so the tracker read this as open work).
 
 ## Problem
 
