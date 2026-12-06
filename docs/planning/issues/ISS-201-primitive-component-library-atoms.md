@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M01, DS-M05
 - **GitHub**: #107
-- **Status**: Verification — atoms, manifest entries, catalog, and unit gates green locally; every CI check green on PR #123 (run 47686328620: typecheck, lint, unit, settings audit, integration, production build, Playwright, migration, secret scan). Needs a human to confirm evidence and close #107.
+- **Status**: Verification — atoms, manifest entries, catalog, and unit gates green locally; every CI check green on PR #123 at `4c52b64` (run 47702863502, after merging `main` @083b5dc), covering typecheck, lint, unit, settings audit, integration, production build, Playwright, migration, and secret scan. Needs a human to confirm evidence and close #107.
 
 ## Problem
 
@@ -96,9 +96,13 @@ the spec left a gap are recorded in `DESIGN-SYSTEM_SPEC.md` §4.2 ("Implemented 
 | AC-07 variants, disabled/loading, className merge, ref/rest, ARIA | Per-atom tests |
 
 Local gates: `npm run typecheck` PASS, `npm run lint` PASS (0 warnings), `npm run catalog:check` PASS,
-`npm run test:unit` PASS (78 files / 1,033 tests), `npm run audit:settings` PASS. CI on PR #123
-(run 47686328620) passes every check, including Gate 4 integration, Gate 5 production build, and
-Gate 6 Playwright. Captured runs: [`reports/ISS-201-LOCAL-EVIDENCE.md`](../../../reports/ISS-201-LOCAL-EVIDENCE.md).
+`npm run test:unit` PASS, `npm run audit:settings` PASS. CI on PR #123 passes every check, including
+Gate 4 integration, Gate 5 production build, and Gate 6 Playwright.
+
+Re-verified after merging `main` @`083b5dc` into the branch (merge commit `4c52b64`, run
+`47702863502`): typecheck, lint, `catalog:check`, `audit:settings`, and `test:unit`
+(**80 files / 1,068 tests** — the extra files/tests are `main`'s new session-signing and email-transport
+suites) all pass, and the 165 atom assertions are unaffected. Captured runs: [`reports/ISS-201-LOCAL-EVIDENCE.md`](../../../reports/ISS-201-LOCAL-EVIDENCE.md).
 
 Deferred within the plan: the remaining molecules the catalog listed against `ISS-201`
 (`FormField`, `SearchField`, `PriceBlock`, `QuantityStepper`, `PaginationBar`) were not built because
