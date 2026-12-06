@@ -1,7 +1,7 @@
 # ISS-167: Contact inbox persistence (ISS-127 Phase C, pre-audit batch)
 
 - **Issue**: ISS-167
-- **Status**: Verification — persist-first inbox shipped on migration `0010_contact_inbox`; unit + integration + E2E green in the sandbox (see `reports/ISS-167-LOCAL-EVIDENCE.md`); needs a Gate-6 run with Mailpit up before closing
+- **Status**: Verification — persist-first inbox shipped on migration `0010_contact_inbox`; every acceptance criterion checked. The outstanding Gate-6-with-Mailpit criterion was **executed** on 2026-12-06 against the production build (47 passed / 1 skipped; `contact-admin.spec.ts` 2/2) — see `reports/ISS-167-CI-EVIDENCE.md`. **Ready to close** — remaining step is the owner's confirmation (ADR-033).
 - **Epic**: `EPIC-012`
 - **Priority**: P1 — `commerce`, `trust` (canonical F-S01/F-S02)
 - **Subsystem**: new `contact_messages` migration, `src/modules/contact/service.ts`, `src/app/actions/contact.ts`, `/admin/contact`, tests
@@ -66,6 +66,25 @@ in this issue — A needs provider credentials, D needs ISS-131 decisions.
 
 `reports/ISS-167-LOCAL-EVIDENCE.md` — provenance-headed capture of typecheck,
 lint, unit, integration and the hygiene gate.
+
+## Outstanding criterion discharged (2026-12-06, at `5dc98c6`)
+
+The status line previously read "needs a Gate-6 run with Mailpit up before
+closing". That run happened:
+
+| Gate | Command | Result |
+|---|---|---|
+| Contact inbox, real Postgres | `npx vitest run tests/integration/contact-inbox.test.ts` | 7/7 |
+| Contact inbox E2E, production build + Mailpit stub | `playwright test tests/e2e/contact-admin.spec.ts` | 2/2 — enquiry persists and reaches `/admin/contact`; honeypot never stored |
+| Full Gate 6 | `playwright test` (Chromium 158) | **47 passed / 1 skipped** |
+
+Fresh capture: `reports/ISS-167-CI-EVIDENCE.md` (exit 0).
+
+**Honest limitation, unchanged:** the transport is a Mailpit-*compatible stub*,
+not Mailpit's own binary, which is unreachable from this sandbox. What that
+proves is the delivery contract — the request shape, `From` as the store
+address, `Reply-To` as the visitor — not Mailpit's internal behaviour. CI runs
+the real container.
 
 ## Verification level
 

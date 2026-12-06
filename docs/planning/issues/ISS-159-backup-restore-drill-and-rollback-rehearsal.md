@@ -1,7 +1,7 @@
 # ISS-159: Backup restore drill and rollback rehearsal
 
 - **Issue**: ISS-159
-- **Status**: Verification — branch restore drill PASS (pre-migration, 0/0); dump/rollback/N-1 and re-review pending
+- **Status**: VERIFICATION BLOCKED ON OWNER — branch restore drill PASS (pre-migration, 0/0); local gates now all run and green. The single open criterion is a **rollback drill against a real preview environment** (needs `RESTORE_SCRATCH_URL` + preview target), and N-1 needs the `v0.1.2` tag, which exists only as an unpublished draft release. Neither is obtainable from the repo.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`, `database`
 - **Subsystem**: new `scripts/deploy/restore.ts`, `scripts/deploy/rollback-drill.ts`, `.github/workflows/rollback.yml`, `docs/operations/OPERATIONS.md`, `docs/guides/DATABASE-MIGRATIONS.md`
@@ -85,6 +85,14 @@ billing-blocked and local resources are constrained. A preliminary
 `npx tsc --noEmit` exited 0 before that direction; it is a signal, not the
 authoritative gate. The review agent should run the unit file, typecheck, lint,
 and Prettier on the changed files.
+
+> **Superseded (2026-12-06).** The billing block has cleared: CI runs green on
+> every `main` push again (`5dc98c6` and later). The local gates were therefore
+> run directly instead of delegated — typecheck 0, lint 0 warnings, unit 903,
+> integration 210/213 (the 3 are the known `dashboard-sprint0` in-suite ordering
+> artefact), Gate 6 47 passed / 1 skipped. That closes the *verification*
+> question, **not the issue**: the one open acceptance criterion needs a preview
+> environment and an N-1 release tag that this sandbox does not have.
 
 ## Review fixes (2026-12-05)
 
