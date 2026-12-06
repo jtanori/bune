@@ -25,6 +25,9 @@ coverage/
 .nyc_output/
 playwright-report/
 test-results/
+# Sandbox-specific browser config (see docs/guides/SANDBOX-TOOLCHAINS.md).
+# Never commit: it hardcodes a local Chromium path that CI does not have.
+playwright.local.config.ts
 blob-report/
 reports/latest.md
 *.tsbuildinfo

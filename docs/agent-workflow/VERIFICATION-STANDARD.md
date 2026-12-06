@@ -36,3 +36,8 @@ the adapter contract. It does NOT prove the external provider works.
 
 An agent must never substitute a mock to make a failing test pass. If a
 service is unavailable, the state is BLOCKED, not passed via mock.
+
+A missing browser or database binary is not an unavailable service — it is an
+unfinished environment setup. Both are installable from npm without CDN or
+Docker access; see `docs/guides/SANDBOX-TOOLCHAINS.md` before concluding that a
+gate "only fails here".
