@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M01, DS-M05
 - **GitHub**: #107
-- **Status**: Verification — atoms, manifest entries, catalog, and unit gates green locally (typecheck, lint, catalog:check, test:unit incl. 165 component assertions); full CI gates pending.
+- **Status**: Verification — atoms, manifest entries, catalog, and unit gates green locally; every CI check green on PR #123 (run 47686328620: typecheck, lint, unit, settings audit, integration, production build, Playwright, migration, secret scan). Needs a human to confirm evidence and close #107.
 
 ## Problem
 
@@ -96,8 +96,9 @@ the spec left a gap are recorded in `DESIGN-SYSTEM_SPEC.md` §4.2 ("Implemented 
 | AC-07 variants, disabled/loading, className merge, ref/rest, ARIA | Per-atom tests |
 
 Local gates: `npm run typecheck` PASS, `npm run lint` PASS (0 warnings), `npm run catalog:check` PASS,
-`npm run test:unit` PASS (78 files / 1,033 tests), `npm run audit:settings` PASS. Integration, build,
-and browser gates run in CI. Captured run: [`reports/ISS-201-LOCAL-EVIDENCE.md`](../../../reports/ISS-201-LOCAL-EVIDENCE.md).
+`npm run test:unit` PASS (78 files / 1,033 tests), `npm run audit:settings` PASS. CI on PR #123
+(run 47686328620) passes every check, including Gate 4 integration, Gate 5 production build, and
+Gate 6 Playwright. Captured runs: [`reports/ISS-201-LOCAL-EVIDENCE.md`](../../../reports/ISS-201-LOCAL-EVIDENCE.md).
 
 Deferred within the plan: the remaining molecules the catalog listed against `ISS-201`
 (`FormField`, `SearchField`, `PriceBlock`, `QuantityStepper`, `PaginationBar`) were not built because
@@ -107,7 +108,7 @@ nothing consumes them yet; the planned list now attributes each to the issue tha
 ## Completion checklist
 
 - [x] All acceptance criteria pass with captured evidence
-- [ ] `npm run verify` green (or CI green with the run linked)
+- [x] `npm run verify` green (or CI green with the run linked) — CI run 47686328620, all checks pass
 - [x] No tests, types, or lint weakened to pass
 - [x] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached
