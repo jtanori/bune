@@ -186,13 +186,19 @@ export function resolveTagSha(tag: string): string {
   return git(["rev-parse", "--verify", `refs/tags/${tag}^{commit}`]);
 }
 
-/** Vercel deployment metadata is the authoritative revision for a preview,
- * including deployments built before this tool existed. */
-export async function fetchDeploymentSha(
+export interface DeploymentMetadata {
+  sha: string | null;
+  url: string;
+  aliases: string[];
+}
+
+/** Vercel deployment metadata is the authoritative revision and URL for a
+ * preview, including deployments built before this tool existed. */
+export async function fetchDeployment(
   deploymentId: string,
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
+): Promise<DeploymentMetadata | null> {
   const token = env.VERCEL_TOKEN;
   if (!token) return null;
   const teamId = env.VERCEL_ORG_ID;
@@ -207,13 +213,34 @@ export async function fetchDeploymentSha(
     );
     if (!response.ok) return null;
     const body = (await response.json()) as {
+      url?: unknown;
+      alias?: unknown;
       meta?: { githubCommitSha?: unknown; gitCommitSha?: unknown };
     };
-    const value = body.meta?.githubCommitSha ?? body.meta?.gitCommitSha;
-    return typeof value === "string" && value.trim() ? value.trim() : null;
+    const sha = body.meta?.githubCommitSha ?? body.meta?.gitCommitSha;
+    return {
+      sha: typeof sha === "string" && sha.trim() ? sha.trim() : null,
+      url: typeof body.url === "string" ? body.url : "",
+      aliases: Array.isArray(body.alias)
+        ? body.alias.filter((value): value is string => typeof value === "string")
+        : [],
+    };
   } catch {
     return null;
   }
+}
+
+/** The supplied smoke URL must belong to the verified preview deployment. */
+export function deploymentMatchesUrl(
+  deployment: DeploymentMetadata,
+  requestedUrl: string,
+): boolean {
+  const requested = normalizeOrigin(requestedUrl);
+  if (!requested) return false;
+  const candidates = [deployment.url, ...deployment.aliases]
+    .filter(Boolean)
+    .map((value) => normalizeOrigin(value.startsWith("http") ? value : `https://${value}`));
+  return candidates.includes(requested);
 }
 
 function runStep(step: DrillStep): DrillResult {
@@ -284,31 +311,49 @@ async function main(): Promise<void> {
 
   const results: DrillResult[] = [];
   if (args.dryRun) {
-    results.push({
-      name: "preview-revision",
-      ok: true,
-      detail: `planned: verify deployment ${args.previewDeploymentId} runs ${previousSha}`,
-    });
+    results.push(
+      {
+        name: "rollback-target-revision",
+        ok: true,
+        detail: `planned: verify ${args.previousDeploymentId} runs ${previousSha}`,
+      },
+      {
+        name: "preview-revision",
+        ok: true,
+        detail: `planned: verify ${args.previewDeploymentId} runs ${previousSha} and owns ${args.previewUrl}`,
+      },
+    );
   } else {
     if (!process.env.VERCEL_TOKEN) {
-      throw new Error("VERCEL_TOKEN is required to verify the preview deployment revision");
+      throw new Error("VERCEL_TOKEN is required to verify the drill deployments");
     }
-    const revision = await fetchDeploymentSha(args.previewDeploymentId);
+    const [rollbackTarget, preview] = await Promise.all([
+      fetchDeployment(args.previousDeploymentId),
+      fetchDeployment(args.previewDeploymentId),
+    ]);
+    results.push({
+      name: "rollback-target-revision",
+      ok: rollbackTarget?.sha === previousSha,
+      detail: rollbackTarget
+        ? `${rollbackTarget.sha ?? "no SHA"} (deployment ${args.previousDeploymentId}, expected ${previousSha.slice(0, 12)})`
+        : `deployment ${args.previousDeploymentId} metadata unavailable`,
+    });
+    const previewUrlMatches = preview ? deploymentMatchesUrl(preview, args.previewUrl) : false;
     results.push({
       name: "preview-revision",
-      ok: revision === previousSha,
-      detail: revision
-        ? `${revision.slice(0, 12)} (deployment ${args.previewDeploymentId}, expected ${previousSha.slice(0, 12)})`
-        : `deployment ${args.previewDeploymentId} exposes no commit SHA`,
+      ok: preview?.sha === previousSha && previewUrlMatches,
+      detail: preview
+        ? `${preview.sha ?? "no SHA"} (deployment ${args.previewDeploymentId}, url ${preview.url}, url-match ${previewUrlMatches})`
+        : `deployment ${args.previewDeploymentId} metadata unavailable`,
     });
-    if (revision !== previousSha) {
+    if (results.some((result) => !result.ok)) {
       const file = writeReport(args, previousSha, startedAt, results);
       for (const result of results) {
         console.error(
           `[rollback-drill] ${result.ok ? "PASS" : "FAIL"} ${result.name}: ${result.detail}`,
         );
       }
-      console.error(`[rollback-drill] wrote ${file}; refusing to smoke the wrong revision`);
+      console.error(`[rollback-drill] wrote ${file}; refusing to smoke unverified deployments`);
       process.exitCode = 1;
       return;
     }

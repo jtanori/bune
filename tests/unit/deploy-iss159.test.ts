@@ -5,8 +5,10 @@ import {
   databaseIdentity,
   databaseName,
   parseRestoreArgs,
+  buildPgRestoreInvocation,
   pgEnvironment,
   productionDatabaseUrl,
+  productionDatabaseUrls,
   redactSecrets,
   renderRestoreReport,
   resolveBranchUrl,
@@ -16,7 +18,8 @@ import {
 import {
   buildDrillSteps,
   drillStateDir,
-  fetchDeploymentSha,
+  deploymentMatchesUrl,
+  fetchDeployment,
   isProductionPreview,
   parseDrillArgs,
   renderDrillReport,
@@ -82,19 +85,19 @@ describe("restore args and safety (ISS-159)", () => {
     const production = "postgres://u:p@ep-x.us-east-2.aws.neon.tech/neondb?sslmode=require";
     const pooled = "postgres://u:p@ep-x-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require";
     expect(
-      assertSafeTarget({ targetUrl: pooled, productionUrl: production, force: false }),
+      assertSafeTarget({ targetUrl: pooled, productionUrls: [production], force: false }),
     ).toMatchObject({ allowed: false });
     expect(
-      assertSafeTarget({ targetUrl: production, productionUrl: pooled, force: false }),
+      assertSafeTarget({ targetUrl: production, productionUrls: [pooled], force: false }),
     ).toMatchObject({ allowed: false });
     expect(
-      assertSafeTarget({ targetUrl: pooled, productionUrl: production, force: true }),
+      assertSafeTarget({ targetUrl: pooled, productionUrls: [production], force: true }),
     ).toMatchObject({ allowed: true });
     // A Neon branch is a different endpoint with the same database name.
     expect(
       assertSafeTarget({
         targetUrl: "postgres://u:p@ep-branch.us-east-2.aws.neon.tech/neondb",
-        productionUrl: production,
+        productionUrls: [production],
         force: false,
       }),
     ).toMatchObject({ allowed: true });
@@ -104,7 +107,7 @@ describe("restore args and safety (ISS-159)", () => {
     expect(
       assertSafeTarget({
         targetUrl: "postgres://u:p@scratch.example/restore",
-        productionUrl: undefined,
+        productionUrls: [],
         force: false,
         requireProduction: true,
       }),
@@ -112,7 +115,7 @@ describe("restore args and safety (ISS-159)", () => {
     expect(
       assertSafeTarget({
         targetUrl: "postgres://u:p@scratch.example/restore",
-        productionUrl: undefined,
+        productionUrls: [],
         force: false,
         requireProduction: false,
       }),
@@ -128,6 +131,22 @@ describe("restore args and safety (ISS-159)", () => {
     );
   });
 
+  it("compares every production identity even with a local DATABASE_URL", () => {
+    const urls = productionDatabaseUrls({
+      DATABASE_URL: "postgres://u:p@localhost/dev",
+      PROD_DATABASE_URL_UNPOOLED: "postgres://u:p@ep-prod.neon.tech/app",
+    });
+    expect(urls[0]).toContain("ep-prod.neon.tech/app");
+    expect(urls).toContain("postgres://u:p@localhost/dev");
+    expect(
+      assertSafeTarget({
+        targetUrl: "postgres://u:p@ep-prod.neon.tech/app",
+        productionUrls: urls,
+        force: false,
+      }).allowed,
+    ).toBe(false);
+  });
+
   it("passes credentials through PG* variables and redacts error text", () => {
     const env = pgEnvironment("postgres://user:p%40ss@db.example:5432/app?sslmode=require");
     expect(env).toMatchObject({
@@ -138,11 +157,24 @@ describe("restore args and safety (ISS-159)", () => {
       PGPASSWORD: "p@ss",
       PGSSLMODE: "require",
     });
+    const synthetic = ["not", "a", "real", "credential"].join("-");
     const redacted = redactSecrets(
-      "pg_restore failed for postgres://user:secret@db.example/app PGPASSWORD=secret",
+      `pg_restore failed for postgres://user:${synthetic}@db.invalid/app PGPASSWORD=${synthetic}`,
     );
-    expect(redacted).not.toContain("secret");
+    expect(redacted).not.toContain(synthetic);
     expect(redacted).toContain("postgres://user:***@");
+  });
+
+  it("selects pg_restore database mode without putting credentials in argv", () => {
+    const invocation = buildPgRestoreInvocation(
+      "/tmp/backup.dump",
+      "postgres://user:p%40ss@db.example:5432/app?sslmode=require",
+    );
+    expect(invocation.args).toContain("--dbname");
+    expect(invocation.args).toContain("app");
+    expect(invocation.args.join(" ")).not.toContain("p@ss");
+    expect(invocation.args.join(" ")).not.toContain("postgres://");
+    expect(invocation.env.PGPASSWORD).toBe("p@ss");
   });
 
   it("validates the baseline shape before using it as evidence", () => {
@@ -198,7 +230,7 @@ describe("restore args and safety (ISS-159)", () => {
       calls.push(String(input));
       return calls.length === 1
         ? jsonResponse({ branch: { current_state: "ready" } })
-        : jsonResponse({ uri: "postgres://user:secret@branch.example/neondb" });
+        : jsonResponse({ uri: "postgres://user:fixture@branch.invalid/neondb" });
     }) as unknown as typeof fetch;
     const uri = await resolveBranchUrl(
       "br-1",
@@ -206,7 +238,7 @@ describe("restore args and safety (ISS-159)", () => {
       fetchImpl,
       { databaseName: "neondb", roleName: "owner", pooled: false },
     );
-    expect(uri).toBe("postgres://user:secret@branch.example/neondb");
+    expect(uri).toBe("postgres://user:fixture@branch.invalid/neondb");
     expect(calls[0]).toContain("/projects/proj/branches/br-1");
     expect(calls[1]).toContain("/projects/proj/connection_uri?");
     expect(calls[1]).toContain("branch_id=br-1");
@@ -314,14 +346,24 @@ describe("rollback drill planner (ISS-159)", () => {
     expect(smoke.env?.RELEASE_STATE_DIR).toContain("drills");
   });
 
-  it("verifies the preview deployment revision through Vercel metadata", async () => {
+  it("verifies the deployment revision and URL through Vercel metadata", async () => {
     const fetchImpl = vi.fn(async () =>
-      jsonResponse({ meta: { githubCommitSha: "abc123" } }),
+      jsonResponse({
+        url: "preview-abc.vercel.app",
+        alias: ["preview.example"],
+        meta: { githubCommitSha: "abc123" },
+      }),
     ) as unknown as typeof fetch;
-    expect(await fetchDeploymentSha("dpl_preview", { VERCEL_TOKEN: "t" }, fetchImpl)).toBe(
-      "abc123",
-    );
-    expect(await fetchDeploymentSha("dpl_preview", {}, fetchImpl)).toBeNull();
+    const deployment = await fetchDeployment("dpl_preview", { VERCEL_TOKEN: "t" }, fetchImpl);
+    expect(deployment).toMatchObject({
+      sha: "abc123",
+      url: "preview-abc.vercel.app",
+      aliases: ["preview.example"],
+    });
+    expect(deploymentMatchesUrl(deployment!, "https://preview.example")).toBe(true);
+    expect(deploymentMatchesUrl(deployment!, "https://preview-abc.vercel.app")).toBe(true);
+    expect(deploymentMatchesUrl(deployment!, "https://evil.example")).toBe(false);
+    expect(await fetchDeployment("dpl_preview", {}, fetchImpl)).toBeNull();
   });
 
   it("renders the bound rehearsal result", () => {

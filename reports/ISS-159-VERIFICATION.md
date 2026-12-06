@@ -39,6 +39,18 @@ PR #100 review findings addressed:
 6. Drill child state (rollback + smoke) is isolated under
    `reports/drills/state`; real release smoke evidence is never overwritten.
 
+### Second re-review fixes (5f92459)
+
+1. `pg_restore` uses `--dbname` for direct database mode; credentials remain in
+   `PG*` env. The subprocess-contract test pins the invocation.
+2. Every configured production identity is compared (explicit `PROD_*` first);
+   a local `DATABASE_URL` cannot mask a production endpoint. Mixed-config
+   regression test added.
+3. The drill verifies both the rollback target and preview deployment revisions,
+   and requires `--preview-url` to belong to the preview deployment.
+4. The GitGuardian fixture is constructed dynamically with `.invalid` hosts, so
+   the static `PGPASSWORD=secret` pattern is gone.
+
 ## Local verification
 
 Per the owner's direction, heavy local verification is delegated to the review

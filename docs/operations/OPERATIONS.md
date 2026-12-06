@@ -328,11 +328,15 @@ npx tsx scripts/deploy/restore.ts --from-branch <neon-branch-id> \
 ```
 
 `restore.ts` refuses the production endpoint (host + database) unless `--force` is
-passed. A pooled Neon URL and its direct endpoint are treated as the same
-production endpoint, and an executable restore requires an explicit production
-identity (`PROD_DATABASE_URL`, `DATABASE_URL`, or the `_UNPOOLED` form); set
-`PROD_DATABASE_URL` to the production endpoint for a production drill or the
-restore fails closed. The
+passed. The target is compared against **every** configured production identity
+(`PROD_DATABASE_URL`, `PROD_DATABASE_URL_UNPOOLED`, `DATABASE_URL_UNPOOLED`,
+`DATABASE_URL`); explicit `PROD_*` values are considered even when a local
+`DATABASE_URL` is present. A pooled Neon URL and its direct endpoint are treated
+as the same production endpoint, and an executable restore requires at least one
+configured production identity; set `PROD_DATABASE_URL` to the production endpoint
+for a production drill or the restore fails closed. `pg_restore` enters
+database-restore mode via `--dbname` and receives credentials only through `PG*`
+variables. The
 baseline is `{"orders":N,"bookings":N,"users":N}` with `--tolerance-pct` (default 5) and must include at least one key. A missing `BACKUP_PASSPHRASE`, unreachable
 branch, failed `pg_restore`, applied-count mismatch, row-count drift, or non-green
 `/api/ready` fails the drill. An executable restore must configure at least one
@@ -350,9 +354,11 @@ npx tsx scripts/deploy/rollback-drill.ts --tag v0.1.1 --previous v0.1.0 \
   --preview-url https://<preview> --execute
 ```
 
-The preview must be a deployment of `--previous`. The drill checks the preview
-deployment's Vercel metadata commit against the previous tag's commit and refuses
-to smoke a mismatch. It refuses a preview that resolves to
+The preview must be a deployment of `--previous`. Both
+`--previous-deployment-id` and `--preview-deployment-id` are resolved through
+Vercel metadata; both must match the previous tag's commit, and the supplied
+`--preview-url` must belong to the preview deployment (its URL or an alias). The
+drill refuses to smoke a mismatch. It refuses a preview that resolves to
 `PROD_APP_URL`/`APP_URL`, validates the rollback decision with `rollback.ts
 --dry-run` against the bound previous deployment, and writes
 `reports/drills/rollback-<date>.md`. Rollback and smoke child state is isolated

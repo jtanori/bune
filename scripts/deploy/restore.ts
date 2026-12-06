@@ -130,56 +130,65 @@ export function databaseHost(url: string): string {
   return databaseIdentity(url).host;
 }
 
-/** Resolve the explicit production identity, including the unpooled-only form. */
+/** All configured production identities, explicit production variables first. */
+export function productionDatabaseUrls(
+  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
+): string[] {
+  const values = [
+    env.PROD_DATABASE_URL,
+    env.PROD_DATABASE_URL_UNPOOLED,
+    env.DATABASE_URL_UNPOOLED,
+    env.DATABASE_URL,
+  ];
+  return [...new Set(values.filter((value): value is string => Boolean(value)))];
+}
+
+/** Convenience: the highest-priority configured production identity. */
 export function productionDatabaseUrl(
   env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
 ): string | undefined {
-  return (
-    env.PROD_DATABASE_URL ??
-    env.DATABASE_URL ??
-    env.PROD_DATABASE_URL_UNPOOLED ??
-    env.DATABASE_URL_UNPOOLED
-  );
+  return productionDatabaseUrls(env)[0];
 }
 
 /** Pure safety decision so the production guard is unit-tested without a DB. */
 export function assertSafeTarget(input: {
   targetUrl: string;
-  productionUrl?: string;
+  productionUrls?: string[];
   force: boolean;
   requireProduction?: boolean;
 }): { allowed: boolean; reason: string } {
   const target = databaseIdentity(input.targetUrl);
-  const production = input.productionUrl
-    ? databaseIdentity(input.productionUrl)
-    : { host: "", database: "" };
-  const knownProduction = Boolean(production.host && production.database);
+  const identities = (input.productionUrls ?? [])
+    .map((url) => databaseIdentity(url))
+    .filter((identity) => identity.host && identity.database);
 
-  if (!knownProduction) {
+  if (identities.length === 0) {
     return input.requireProduction
       ? {
           allowed: false,
           reason:
-            "production database identity is required for an executable restore; set PROD_DATABASE_URL or DATABASE_URL(_UNPOOLED)",
+            "production database identity is required for an executable restore; set PROD_DATABASE_URL, PROD_DATABASE_URL_UNPOOLED or DATABASE_URL_UNPOOLED",
         }
       : { allowed: true, reason: "production database identity is unknown; dry-run only" };
   }
 
-  const sameEndpoint = target.host === production.host && target.database === production.database;
-  if (sameEndpoint) {
+  const matched = identities.find(
+    (production) => target.host === production.host && target.database === production.database,
+  );
+  if (matched) {
     return input.force
       ? {
           allowed: true,
-          reason: `production endpoint '${target.host}/${target.database}' explicitly forced`,
+          reason: `production endpoint '${matched.host}/${matched.database}' explicitly forced`,
         }
       : {
           allowed: false,
-          reason: `target is the production endpoint '${target.host}/${target.database}'; pass --force only for an approved restore`,
+          reason: `target is a configured production endpoint '${matched.host}/${matched.database}'; pass --force only for an approved restore`,
         };
   }
   return {
     allowed: true,
-    reason: `target '${target.host}/${target.database || "unknown"}' is not the production endpoint`,
+    reason: `target '${target.host}/${target.database || "unknown"}' is not a configured production endpoint`,
   };
 }
 
@@ -301,12 +310,37 @@ function decryptDump(source: string): { path: string; cleanup: boolean } {
   return { path: decrypted, cleanup: true };
 }
 
+export interface PgRestoreInvocation {
+  command: "pg_restore";
+  args: string[];
+  env: NodeJS.ProcessEnv;
+}
+
+/** `pg_restore` needs `--dbname` to select direct-database mode; `PGDATABASE`
+ * alone writes SQL to stdout. The database name is not a credential. */
+export function buildPgRestoreInvocation(dumpPath: string, targetUrl: string): PgRestoreInvocation {
+  const environment = pgEnvironment(targetUrl);
+  return {
+    command: "pg_restore",
+    args: [
+      "--clean",
+      "--if-exists",
+      "--no-owner",
+      "--no-privileges",
+      "--dbname",
+      environment.PGDATABASE,
+      dumpPath,
+    ],
+    env: { ...process.env, ...environment },
+  };
+}
+
 function restoreDump(dumpPath: string, targetUrl: string): void {
-  execFileSync(
-    "pg_restore",
-    ["--clean", "--if-exists", "--no-owner", "--no-privileges", dumpPath],
-    { stdio: "pipe", env: { ...process.env, ...pgEnvironment(targetUrl) } },
-  );
+  const invocation = buildPgRestoreInvocation(dumpPath, targetUrl);
+  execFileSync(invocation.command, invocation.args, {
+    stdio: "pipe",
+    env: invocation.env,
+  });
 }
 
 async function appliedCount(url: string): Promise<number> {
@@ -436,7 +470,7 @@ async function verify(
 async function main(): Promise<void> {
   const args = parseRestoreArgs(process.argv.slice(2));
   const startedAt = new Date().toISOString();
-  const productionUrl = productionDatabaseUrl();
+  const productionUrls = productionDatabaseUrls();
 
   let targetUrl = args.targetUrl;
   if (args.mode === "branch") {
@@ -456,7 +490,7 @@ async function main(): Promise<void> {
 
   const safety = assertSafeTarget({
     targetUrl,
-    productionUrl,
+    productionUrls,
     force: args.force,
     requireProduction: !args.dryRun,
   });
@@ -468,11 +502,10 @@ async function main(): Promise<void> {
   const baseline = args.baselinePath
     ? validateBaseline(JSON.parse(fs.readFileSync(args.baselinePath, "utf8")))
     : null;
-  const knownProduction = Boolean(
-    productionUrl &&
-    databaseIdentity(productionUrl).host &&
-    databaseIdentity(productionUrl).database,
-  );
+  const knownProduction = productionUrls.some((url) => {
+    const identity = databaseIdentity(url);
+    return Boolean(identity.host && identity.database);
+  });
 
   if (args.dryRun) {
     const checks: RestoreCheck[] = [

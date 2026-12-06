@@ -87,6 +87,21 @@ PR #100 review findings addressed:
 6. Drill child state (rollback + smoke) is isolated under `reports/drills/state`,
    so it cannot overwrite the real release's smoke evidence.
 
+### Second re-review (5f92459)
+
+1. `pg_restore` selects direct database mode with `--dbname`; credentials stay in
+   `PG*` environment variables. A subprocess-contract test asserts the invocation
+   contains `--dbname` and not the password/URL.
+2. Production identity selection compares every configured identity (explicit
+   `PROD_*` first), so a local `DATABASE_URL` cannot mask a production endpoint.
+   A mixed local/production regression test covers it.
+3. The drill verifies both the rollback target's and the preview deployment's
+   Vercel metadata revision, and requires the supplied `--preview-url` to belong
+   to the preview deployment (URL or alias).
+4. GitGuardian fixture disposition: the synthetic credential strings are built
+   dynamically and use `.invalid` hosts, removing the static `PGPASSWORD=secret`
+   pattern from the test source.
+
 ## Verification level
 
 Operational drill (real Neon branch + preview deployment)
