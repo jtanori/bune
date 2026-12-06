@@ -48,14 +48,8 @@ export interface FooterSlotProps {
   policyLinks?: Array<{ label: string; labelKey?: string; href: string }>;
 }
 
-export interface CartDrawerSlotProps {
-  isOpen: boolean;
-  onClose: () => void;
-  subtotalInCents: number;
-  currency: string;
-  itemCount: number;
-  children?: ReactNode;
-}
+/** CartDrawer is a client slot; implementations read the shared cart context. */
+export type CartDrawerSlotProps = Record<string, never>;
 
 export interface PdpSlotProps {
   product: {
@@ -72,7 +66,7 @@ export interface PdpSlotProps {
 }
 
 export type SlotPropsMap = {
-  PromoBar: Record<string, unknown>;
+  PromoBar: Record<string, never>;
   Header: NavbarSlotProps;
   Footer: FooterSlotProps;
   HeroSection: HeroSlotProps;
@@ -96,4 +90,5 @@ export type SlotPropsMap = {
   ProductCard: ProductCardSlotProps;
   PdpMediaGallery: PdpSlotProps;
   BookingSlotPicker: { variantId: string; durationMinutes: number };
+  CartDrawer: CartDrawerSlotProps;
 };

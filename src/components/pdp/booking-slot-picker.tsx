@@ -81,7 +81,7 @@ export function BookingSlotPicker({ variantId, variantName, productTitle, priceI
   };
 
   return (
-    <div className="rounded-xl border border-border-default/60 bg-surface-card p-5 mt-6">
+    <div className="rounded-card border border-border-default/60 bg-surface-card p-5 mt-6">
       <h3 className="text-base font-semibold text-fg-default">Select Session Time</h3>
       <p className="text-xs text-fg-muted mt-1">Times displayed in UTC</p>
 
@@ -105,7 +105,7 @@ export function BookingSlotPicker({ variantId, variantName, productTitle, priceI
                 key={s.start}
                 type="button"
                 onClick={() => handleSelectSlot(s)}
-                className={`flex flex-col items-center justify-center p-2.5 rounded-lg border text-xs transition-colors ${
+                className={`flex flex-col items-center justify-center p-2.5 rounded-control border text-xs transition-colors ${
                   isSelected
                     ? "border-brand-primary bg-brand-primary/10 text-brand-primary font-medium"
                     : "border-border-default hover:bg-surface-muted/30 text-fg-default"
@@ -123,7 +123,7 @@ export function BookingSlotPicker({ variantId, variantName, productTitle, priceI
         type="button"
         disabled={!selectedSlot || reserving}
         onClick={handleBookNow}
-        className="mt-5 w-full rounded-full bg-brand-primary text-brand-primary-fg py-3 text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
+        className="mt-5 w-full rounded-pill bg-brand-primary text-fg-on-brand py-3 text-sm font-medium hover:bg-brand-primary-hover disabled:opacity-50 transition-colors"
       >
         {reserving ? "Holding Slot..." : "Reserve & Add to Cart"}
       </button>

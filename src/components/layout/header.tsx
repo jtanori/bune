@@ -9,7 +9,6 @@ import { storeConfig } from "@/config/store.config";
 import { can } from "@/modules/auth/permissions";
 import { AccountPopover, HeaderUser } from "@/components/account/account-popover";
 import { BrandLogo } from "./brand-logo";
-import { PromoBar } from "./promo-bar";
 
 export function Header({ user }: { user: HeaderUser | null }) {
   const t = useTranslations("Navigation");
@@ -30,9 +29,8 @@ export function Header({ user }: { user: HeaderUser | null }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200 bg-white/90 backdrop-blur-md">
-      <PromoBar />
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-surface-card/90 backdrop-blur-md">
+      <div className="mx-auto flex h-header max-w-page items-center justify-between px-page-x">
         {/* Left: [logo/branding] */}
         <div className="flex flex-shrink-0 items-center">
           <BrandLogo locale={locale} />
@@ -42,38 +40,38 @@ export function Header({ user }: { user: HeaderUser | null }) {
         <nav className="hidden md:flex md:items-center md:gap-8">
           <Link
             href={`/${locale}`}
-            className="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900"
+            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
           >
             {t("store")}
           </Link>
           <Link
             href={`/${locale}/catalog`}
-            className="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900"
+            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
           >
             {t("catalog")}
           </Link>
           <Link
             href={`/${locale}/about`}
-            className="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900"
+            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
           >
             {t("about")}
           </Link>
           <Link
             href={`/${locale}/faq`}
-            className="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900"
+            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
           >
             {t("faq")}
           </Link>
           <Link
             href={`/${locale}/contact`}
-            className="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900"
+            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
           >
             {t("contact")}
           </Link>
           {can(user?.role, "portal:access") && (
             <Link
               href={`/${locale}/admin`}
-              className="text-sm font-semibold text-emerald-700 transition-colors hover:text-emerald-900"
+              className="text-sm font-semibold text-status-success transition-colors hover:text-status-success"
             >
               {t("admin")}
             </Link>
@@ -86,7 +84,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
             <button
               type="button"
               onClick={() => setIsSearchOpen(!isSearchOpen)}
-              className="rounded-full p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+              className="rounded-pill p-2 text-fg-muted hover:bg-surface-hover hover:text-fg-default"
               aria-label={t("searchButton")}
               data-testid="search-trigger"
             >
@@ -99,7 +97,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
           <Link
             href={`/${otherLocale}`}
             aria-label={t("switchLocale")}
-            className="rounded-md border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
+            className="rounded-control border border-border-subtle px-2.5 py-1 text-xs font-semibold text-fg-default hover:bg-surface-hover"
           >
             {otherLocale === "en" ? "EN" : "ES-MX"}
           </Link>
@@ -109,7 +107,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
               type="button"
               onClick={openCartDrawer}
               data-testid="cart-drawer-trigger"
-              className="group relative flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-200"
+              className="group relative flex items-center gap-1.5 rounded-pill bg-surface-sunken px-3 py-1.5 text-xs font-semibold text-fg-default hover:bg-surface-hover"
               aria-label={t("cart")}
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -117,7 +115,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
               </svg>
               <span>{t("cart")}</span>
               {itemCount > 0 && (
-                <span className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white">
+                <span className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-pill bg-brand-primary text-2xs font-bold text-fg-on-brand">
                   {itemCount}
                 </span>
               )}
@@ -125,7 +123,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
           ) : (
             <Link
               href={`/${locale}/cart`}
-              className="rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+              className="rounded-control bg-brand-primary px-3 py-1.5 text-xs font-semibold text-fg-on-brand hover:bg-brand-primary-hover"
             >
               {t("cart")}
             </Link>
@@ -134,7 +132,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
           {storeConfig.features.enableAccountPopover ? (
             <AccountPopover user={user} locale={locale} />
           ) : (
-            <Link href={`/${locale}/login`} className="text-sm font-medium text-zinc-600 hover:text-zinc-900">
+            <Link href={`/${locale}/login`} className="text-sm font-medium text-fg-muted hover:text-fg-default">
               {t("login")}
             </Link>
           )}
@@ -143,7 +141,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="rounded-md p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 md:hidden"
+            className="rounded-control p-2 text-fg-muted hover:bg-surface-hover hover:text-fg-default md:hidden"
             aria-label="Toggle Menu"
           >
             <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -155,19 +153,19 @@ export function Header({ user }: { user: HeaderUser | null }) {
 
       {/* Expandable Search Bar */}
       {isSearchOpen && (
-        <div className="border-t border-zinc-200 bg-zinc-50 px-4 py-3">
+        <div className="border-t border-border-subtle bg-surface-muted px-4 py-3">
           <form onSubmit={handleSearchSubmit} className="mx-auto flex max-w-3xl gap-2">
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("searchPlaceholder")}
-              className="flex-1 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+              className="flex-1 rounded-control border border-border-default bg-surface-card px-3.5 py-2 text-sm text-fg-default focus:border-brand-primary focus:outline-none"
               autoFocus
             />
             <button
               type="submit"
-              className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
+              className="rounded-control bg-brand-primary px-4 py-2 text-sm font-semibold text-fg-on-brand hover:bg-brand-primary-hover"
             >
               {t("searchButton")}
             </button>
@@ -177,13 +175,13 @@ export function Header({ user }: { user: HeaderUser | null }) {
 
       {/* Mobile Drawer Menu */}
       {isMobileMenuOpen && (
-        <div className="border-t border-zinc-200 bg-white px-4 py-4 md:hidden">
+        <div className="border-t border-border-subtle bg-surface-card px-4 py-4 md:hidden">
           <nav className="flex flex-col space-y-3">
             {storeConfig.navigation.headerLinks.map((link) => (
               <Link
                 key={link.href}
                 href={`/${locale}${link.href === "/" ? "" : link.href}`}
-                className="text-sm font-medium text-zinc-700 hover:text-zinc-900"
+                className="text-sm font-medium text-fg-default hover:text-fg-default"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 {link.label}

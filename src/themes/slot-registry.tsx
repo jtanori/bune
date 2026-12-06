@@ -1,23 +1,21 @@
 import React from "react";
+import type { SlotPropsMap } from "./slot-contracts";
 import type { StorefrontSlotName } from "./types";
 
 type AnySlotComponent = React.ComponentType<any>;
 
 const slotOverrideRegistry = new Map<StorefrontSlotName, AnySlotComponent>();
 
-/**
- * Register a custom React component to override a default storefront page slot.
- */
-export function registerSlotOverride<P = Record<string, unknown>>(
-  slotName: StorefrontSlotName,
-  component: React.ComponentType<P>
+/** Register one override using the props contract for its slot name. */
+export function registerSlotOverride<K extends StorefrontSlotName>(
+  slotName: K,
+  component: React.ComponentType<SlotPropsMap[K]>,
 ): void {
+  // Map.set intentionally keeps last-registration-wins behavior.
   slotOverrideRegistry.set(slotName, component as AnySlotComponent);
 }
 
-/**
- * Clear a single slot override or reset the entire registry.
- */
+/** Clear a single slot override or reset the entire registry. */
 export function clearSlotOverrides(slotName?: StorefrontSlotName): void {
   if (slotName) {
     slotOverrideRegistry.delete(slotName);
@@ -26,29 +24,25 @@ export function clearSlotOverrides(slotName?: StorefrontSlotName): void {
   }
 }
 
-/**
- * Resolve the active component for a named slot (returns custom override if registered, otherwise default fallback).
- */
-export function getSlotComponent<P = Record<string, unknown>>(
-  slotName: StorefrontSlotName | string,
-  defaultComponent?: React.ComponentType<P>
-): React.ComponentType<P> {
-  const override = slotOverrideRegistry.get(slotName as StorefrontSlotName);
-  return ((override as React.ComponentType<P> | undefined) ?? defaultComponent) as React.ComponentType<P>;
+/** Resolve a typed override, optionally returning the caller's typed fallback. */
+export function getSlotComponent<K extends StorefrontSlotName>(
+  slotName: K,
+  defaultComponent?: React.ComponentType<SlotPropsMap[K]>,
+): React.ComponentType<SlotPropsMap[K]> | undefined {
+  const override = slotOverrideRegistry.get(slotName);
+  return (override as React.ComponentType<SlotPropsMap[K]> | undefined) ?? defaultComponent;
 }
 
-/**
- * Declarative wrapper for rendering a storefront slot with automatic override resolution.
- */
-export function StoreSlot<P extends object>({
+/** Declarative, name-to-props typed wrapper for a storefront slot. */
+export function StoreSlot<K extends StorefrontSlotName>({
   name,
   fallback,
   slotProps,
 }: {
-  name: StorefrontSlotName;
-  fallback: React.ComponentType<P>;
-  slotProps: P;
+  name: K;
+  fallback: React.ComponentType<SlotPropsMap[K]>;
+  slotProps: SlotPropsMap[K];
 }) {
   const ResolvedComponent = getSlotComponent(name, fallback);
-  return React.createElement(ResolvedComponent as React.ComponentType<P>, slotProps);
+  return React.createElement(ResolvedComponent as React.ComponentType<SlotPropsMap[K]>, slotProps);
 }
