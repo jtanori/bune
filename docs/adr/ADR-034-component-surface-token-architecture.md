@@ -104,7 +104,7 @@ Adopt **one token contract, one component taxonomy, and one surface/region contr
 
 ### Neutral
 
-- `ThemeLayoutConfig` flags are either wired to surfaces or deleted; they cannot remain dead.
+- The legacy root `ThemePreset.layout` field and page-composition values were removed under ISS-200. The §3.3 layout token family is exposed as `ThemePreset.layoutTokens`; section visibility/order belongs to typed screen/slot overrides and must not return as preset booleans.
 - Breakpoints stay in `tailwind.config.ts` (Tailwind v3 has no variable breakpoints); they are the only non-token geometry allowed.
 
 ---

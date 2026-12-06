@@ -4,6 +4,7 @@ import type { StorefrontSlotName } from "./types";
 import { STOREFRONT_SLOT_NAMES } from "./types";
 import { registerSlotOverride } from "./slot-registry";
 import { registerThemePreset } from "./presets";
+import { validateThemePreset } from "./token-validation";
 
 export interface ThemePack {
   name: string;
@@ -39,12 +40,8 @@ export function validateThemePack(pack: unknown): PackValidationResult {
   }
 
   if (p.preset) {
-    if (typeof p.preset.id !== "string" || !p.preset.id.trim()) {
-      errors.push("ThemePack preset must have a valid 'id'");
-    }
-    if (!p.preset.tokens || typeof p.preset.tokens !== "object") {
-      errors.push("ThemePack preset must include a valid 'tokens' object");
-    }
+    const presetErrors = validateThemePreset(p.preset);
+    errors.push(...presetErrors.map((error) => `ThemePack preset: ${error}`));
   }
 
   if (p.slots) {

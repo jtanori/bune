@@ -3,65 +3,54 @@ import React from "react";
 import {
   THEME_PRESETS,
   getThemePreset,
-  generateThemeCssVariables,
   registerSlotOverride,
   getSlotComponent,
   clearSlotOverrides,
 } from "../../src/themes";
+import { REQUIRED_THEME_COLOR_TOKENS } from "../../src/themes/types";
 
 describe("Theming Engine & Slot Override Registry (Unit)", () => {
   beforeEach(() => {
     clearSlotOverrides();
   });
 
-  it("provides all 3 ready-to-use default theme presets with complete light and dark tokens", () => {
-    const presetIds = Object.keys(THEME_PRESETS);
-    expect(presetIds).toContain("minimal-mono");
-    expect(presetIds).toContain("warm-editorial");
-    expect(presetIds).toContain("cyber-modern");
+  it("provides three default presets with complete light and dark semantic colors", () => {
+    expect(Object.keys(THEME_PRESETS)).toEqual(["minimal-mono", "warm-editorial", "cyber-modern"]);
 
     for (const preset of Object.values(THEME_PRESETS)) {
-      expect(preset.light.surfacePage).toMatch(/^#[0-9a-fA-F]{6}$/);
-      expect(preset.dark.surfacePage).toMatch(/^#[0-9a-fA-F]{6}$/);
-      expect(preset.light.brandPrimary).toMatch(/^#[0-9a-fA-F]{6}$/);
-      expect(preset.dark.brandPrimary).toMatch(/^#[0-9a-fA-F]{6}$/);
+      for (const mode of ["light", "dark"] as const) {
+        const colors = preset.tokens.semantic.colors[mode];
+        for (const token of REQUIRED_THEME_COLOR_TOKENS) {
+          expect(colors[token], `${preset.id} ${mode} ${token}`).toMatch(/^#[\da-f]{6}$/i);
+        }
+      }
       expect(preset.typography.fontSans.length).toBeGreaterThan(0);
       expect(preset.shape.radiusLg.length).toBeGreaterThan(0);
     }
   });
 
+  it("keeps page composition flags out of presets and uses layout tokens instead", () => {
+    for (const preset of Object.values(THEME_PRESETS)) {
+      expect(preset).not.toHaveProperty("layout");
+      expect(preset.layoutTokens).toHaveProperty("containerWide");
+      expect(preset.density.comfortable.controlHeightMd).not.toBe("");
+      expect(preset.density.compact.controlHeightMd).not.toBe("");
+    }
+  });
+
   it("falls back to minimal-mono when an unknown theme ID is requested", () => {
-    const fallback = getThemePreset("non-existent-theme");
-    expect(fallback.id).toBe("minimal-mono");
+    expect(getThemePreset("non-existent-theme").id).toBe("minimal-mono");
   });
 
-  it("generates valid :root and .dark CSS custom properties for any preset", () => {
-    const warm = getThemePreset("warm-editorial");
-    const css = generateThemeCssVariables(warm);
-
-    expect(css).toContain(":root {");
-    expect(css).toContain(".dark {");
-    expect(css).toContain(`--surface-page: ${warm.light.surfacePage};`);
-    expect(css).toContain(`--brand-primary: ${warm.light.brandPrimary};`);
-    expect(css).toContain(`--surface-page: ${warm.dark.surfacePage};`);
-    expect(css).toContain(`--radius-lg: ${warm.shape.radiusLg};`);
-    expect(css).toContain(`--font-display: ${warm.typography.fontDisplay};`);
-  });
-
-  it("resolves default fallback component when no slot override is registered, and swaps when overridden", () => {
+  it("resolves a default fallback component and replaces it with a registered slot", () => {
     const DefaultHero: React.FC<{ title: string }> = ({ title }) =>
       React.createElement("div", null, `Default: ${title}`);
     const CustomHero: React.FC<{ title: string }> = ({ title }) =>
       React.createElement("section", null, `Custom: ${title}`);
 
-    // Initially returns fallback
     expect(getSlotComponent("HeroSection", DefaultHero)).toBe(DefaultHero);
-
-    // Register override
     registerSlotOverride("HeroSection", CustomHero);
     expect(getSlotComponent("HeroSection", DefaultHero)).toBe(CustomHero);
-
-    // Clear override restores fallback
     clearSlotOverrides("HeroSection");
     expect(getSlotComponent("HeroSection", DefaultHero)).toBe(DefaultHero);
   });

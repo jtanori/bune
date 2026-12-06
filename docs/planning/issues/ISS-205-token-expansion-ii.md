@@ -1,4 +1,4 @@
-# ISS-205 — Token expansion II: type, space, elevation, motion, layout, component, density
+# ISS-205 — Token adoption and density migration: type, space, elevation, motion, layout, component
 
 - **Epic:** EPIC-014
 - **Source:** DS-M04, DS-M05
@@ -6,7 +6,11 @@
 
 ## Problem
 
-Token families are incomplete: three font families, five radii, no spacing, type scale, elevation, motion, layout, component geometry, or density tokens. Visual values live in utilities instead: 52 `shadow-sm`, 32 `shadow-xs`, 110 `rounded-md`, 288 `text-xs`, 42 arbitrary values, 7 inline styles, 15 `max-w-7xl`.
+ISS-200 establishes the complete §3.3 token foundation: required families are typed, validated, emitted
+by the deterministic CSS generator, and mapped to Tailwind. Existing screens still rely on raw utilities
+and arbitrary values, so many tokens are not consumed and compact density is not yet applied through
+surface composition. This issue now owns adoption/migration, not a second implementation of the token
+model.
 
 ## References
 
@@ -18,13 +22,19 @@ Token families are incomplete: three font families, five radii, no spacing, type
 
 ## Scope
 
-- `types.ts`/`presets.ts`/generated CSS/Tailwind mapping: type scale + leadings, weights, spacing (primitive + semantic), radii/border widths/ring, elevation, motion, layout, component geometry, density.
-- Migrate `text-[10px]`, `text-[11px]`, `shadow-xs/sm/md`, `rounded-md/lg/xl`, `max-w-7xl`, `px-4 sm:px-6 lg:px-8`.
-- `prefers-reduced-motion` base rule.
-- Extend the completeness test to the new families.
+- Consume the existing semantic type, spacing, shape, elevation, motion, layout, component-geometry,
+  and density tokens through Tailwind utilities; do not duplicate their definitions in presets/types.
+- Migrate `text-[10px]`, `text-[11px]`, `shadow-xs/sm/md`, `rounded-md/lg/xl`, `max-w-7xl`, and
+  `px-4 sm:px-6 lg:px-8` where the matching contract token preserves the existing appearance.
+- Apply compact geometry through `[data-density="compact"]` without markup branching; coordinate the
+  admin density switch with ISS-203.
+- Keep `prefers-reduced-motion` behavior and `npm run theme:check` green.
+- Extend consumer/completeness evidence only when it identifies a missing mapping or a real value gap;
+  new tokens require a documented gap and review rather than a duplicate name.
 
 ## Out of scope
 
+- Re-defining token types, preset values, generator, generated CSS, or Tailwind foundations (ISS-200).
 - Visual redesign; values must map to the current look.
 - RTL pass (logical properties in new components only).
 
@@ -34,36 +44,38 @@ Token families are incomplete: three font families, five radii, no spacing, type
 
 ## Acceptance criteria
 
-- `AC-01`: Every family in spec §3.3 exists and is consumed.
+- `AC-01`: Every family in spec §3.3 is consumed by the appropriate Tailwind utility or a documented
+  surface-level token use; no duplicate token vocabulary is introduced.
 - `AC-02`: Arbitrary text values are zero in components (documented decorative exceptions only).
-- `AC-03`: No visual regression beyond intended token values (screenshot or manual evidence).
+- `AC-03`: No visual regression beyond intended token application (screenshot or manual evidence).
 - `AC-04`: Density overrides component geometry without markup changes.
-- `AC-05`: Completeness test covers the new families; `theme:css --check` passes.
+- `AC-05`: Completeness and consumer tests pass; `npm run theme:check` is current.
 
 ## Security considerations
 
-No new runtime input. Motion tokens respect `prefers-reduced-motion`; no essential information in animation.
+No new runtime input. Motion tokens respect `prefers-reduced-motion`; no essential information is
+communicated only through animation.
 
 ## Test requirements
 
-- Unit completeness/contrast tests extended.
-- Theme × density smoke.
+- Unit completeness/contrast tests remain green and are extended for any real mapping gaps.
+- Theme × density smoke; verify comfortable and compact geometry.
 - Manual visual spot-check at each sprint exit.
 
 ## Verification
 
 ```bash
 npm run test -- tests/unit/design-tokens.test.ts
-npm run theme:css -- --check
+npm run theme:check
 npm run typecheck
 npm run lint
 ```
 
 ## Required evidence
 
-- Token family list and completeness output.
+- Token family consumption list and completeness output.
 - Arbitrary-value count before/after.
-- Density screenshot/description.
+- Density screenshot/description and visual spot-check.
 
 ## Documentation updates (ADR-030)
 

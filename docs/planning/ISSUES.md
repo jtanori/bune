@@ -41,12 +41,12 @@
 | **ISS-165** | EPC-13 | Release-Evidence Hygiene | ANSI-free, provenance-headed, credential-URL-checked evidence; CI Gate 7 | CI gate + Doc |
 | **ISS-166** | EPC-13 | Issue-State Reconciliation | Dry-run/apply state sync; closes Done only, never Verification | Unit + Manual |
 | **ISS-167** | EPC-12 | Contact Inbox Persistence (ISS-127 C) | Persist-first contact inbox, real errors, honeypot, Reply-To | Integration + E2E |
-| **ISS-200** | EPC-014 | Token contract unification + generated CSS | One vocabulary; `-rgb` companions; build-time `themes.css`; `data-theme`/`data-mode`/`data-density`; no invalid utilities; completeness + contrast tests | Unit + Integration |
+| **ISS-200** | EPC-014 | Full §3.3 token foundation + generated CSS | Color plus type/spacing/shape/elevation/motion/layout/geometry/density tokens; light/dark + density rules; Tailwind mappings; validation/contrast; no composition flags | Unit + E2E |
 | **ISS-201** | EPC-014 | Primitive component library (atoms) | Button/Input/Textarea/Select/Field/Label/Card/Badge/Alert/Spinner/Skeleton/EmptyState/ErrorState; variants/states/a11y; manifest | Unit |
 | **ISS-202** | EPC-014 | Migrate auth, owner setup, admin forms to atoms | Zero palette classes in login/register/setup/admin product forms; correct labels/errors/focus; no regression | Unit + E2E |
 | **ISS-203** | EPC-014 | Admin surface contracts | `AdminShell`/`AdminTemplate`/`AdminPageHeader`/`DataTable`/`FilterBar`/`EmptyState`; all 28 pages migrate; density switch | Integration + E2E |
 | **ISS-204** | EPC-014 | Storefront templates, default screens, slot gaps | 10 default screens extracted; `PromoBar`/`CartDrawer` resolved; every declared slot used or `reserved`; surface contract tests | Unit + E2E |
-| **ISS-205** | EPC-014 | Token expansion II (type, space, elevation, motion, layout, component, density) | Every family exists; shadows/radii/containers/arbitrary text migrated; no visual regression | Unit |
+| **ISS-205** | EPC-014 | Token adoption + density migration (type, space, elevation, motion, layout, component) | Consume the ISS-200 token families; migrate arbitrary values; compact density without markup changes; no visual regression | Unit + Visual |
 | **ISS-206** | EPC-014 | Theming prompts + docs rewrite | Six prompts match the standard; `THEMING_SPEC`/`README`/ADR-030 match the code; component catalog | Doc + Static |
 | **ISS-207** | EPC-014 | Design-system governance gates | Palette/raw-element/inline-style/manifest/slot/contrast/freshness gates in `verify`; warn→error rollout evidence | CI |
 | **ISS-208** | EPC-014 | Config boundary split | `brand`/`policy`/`features`/`navigation` separated; free-shipping single source with F-C03; no behavioural change | Unit + Integration |

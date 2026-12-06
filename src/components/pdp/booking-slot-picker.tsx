@@ -81,15 +81,15 @@ export function BookingSlotPicker({ variantId, variantName, productTitle, priceI
   };
 
   return (
-    <div className="rounded-xl border border-border/60 bg-surface p-5 mt-6">
-      <h3 className="text-base font-semibold text-surface-foreground">Select Session Time</h3>
-      <p className="text-xs text-muted mt-1">Times displayed in UTC</p>
+    <div className="rounded-xl border border-border-default/60 bg-surface-card p-5 mt-6">
+      <h3 className="text-base font-semibold text-fg-default">Select Session Time</h3>
+      <p className="text-xs text-fg-muted mt-1">Times displayed in UTC</p>
 
-      {loading && <p className="text-sm text-muted py-6">Loading available slots...</p>}
-      {error && <p className="text-sm text-destructive py-2">{error}</p>}
+      {loading && <p className="text-sm text-fg-muted py-6">Loading available slots...</p>}
+      {error && <p className="text-sm text-status-error py-2">{error}</p>}
 
       {!loading && slots.length === 0 && (
-        <p className="text-sm text-muted py-4">No available sessions in the next 14 days.</p>
+        <p className="text-sm text-fg-muted py-4">No available sessions in the next 14 days.</p>
       )}
 
       {!loading && slots.length > 0 && (
@@ -107,8 +107,8 @@ export function BookingSlotPicker({ variantId, variantName, productTitle, priceI
                 onClick={() => handleSelectSlot(s)}
                 className={`flex flex-col items-center justify-center p-2.5 rounded-lg border text-xs transition-colors ${
                   isSelected
-                    ? "border-primary bg-primary/10 text-primary font-medium"
-                    : "border-border hover:bg-surface-muted/30 text-surface-foreground"
+                    ? "border-brand-primary bg-brand-primary/10 text-brand-primary font-medium"
+                    : "border-border-default hover:bg-surface-muted/30 text-fg-default"
                 }`}
               >
                 <span>{dateStr}</span>
@@ -123,7 +123,7 @@ export function BookingSlotPicker({ variantId, variantName, productTitle, priceI
         type="button"
         disabled={!selectedSlot || reserving}
         onClick={handleBookNow}
-        className="mt-5 w-full rounded-full bg-primary text-primary-foreground py-3 text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
+        className="mt-5 w-full rounded-full bg-brand-primary text-brand-primary-fg py-3 text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
       >
         {reserving ? "Holding Slot..." : "Reserve & Add to Cart"}
       </button>

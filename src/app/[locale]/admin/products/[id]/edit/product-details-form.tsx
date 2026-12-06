@@ -186,7 +186,7 @@ export function ProductDetailsForm({
   }
 
   const inputClass =
-    "mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm shadow-sm focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600";
+    "mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus";
   const labelClass = "block text-sm font-medium text-neutral-700";
 
   return (
@@ -413,7 +413,7 @@ export function ProductDetailsForm({
         type="submit"
         disabled={pending}
         data-testid="save-product"
-        className="w-full rounded-xl bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-60"
+        className="w-full rounded-xl bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary-hover disabled:opacity-60"
       >
         {pending ? labels.saving : labels.save}
       </button>

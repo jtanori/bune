@@ -251,6 +251,8 @@ Breakpoints remain in `tailwind.config.ts` (Tailwind v3 has no CSS-variable brea
 
 `[data-density="compact"]` overrides component-geometry tokens (control heights, card/table spacing) without changing markup. Default is `comfortable`. Admin may request compact; the storefront stays comfortable.
 
+**Preset representation:** semantic colors are stored in `ThemePreset.tokens.semantic.colors.light` and `.dark`. Typography, spacing, shape, elevation, motion, and layout token values are mode-independent; component geometry is complete for both `density.comfortable` and `density.compact`. The generated CSS emits the shared families in each theme block, and the color families in the light/dark selectors. ISS-200 removed the legacy root `ThemePreset.layout` composition field; the §3.3 container/gutter/header/z-index values live in `ThemePreset.layoutTokens`. Presets never hide or reorder surface regions; use slot/screen packs for composition.
+
 ### 3.4 Tailwind mapping (v3-compatible)
 
 The repository is on Tailwind 3.4.17. Tailwind 4’s `@theme` is a later migration (see §10); the token contract is designed to survive it.
@@ -299,6 +301,10 @@ export default {
           },
           accent: { DEFAULT: rgb("brand-accent"), fg: rgb("brand-accent-fg") },
         },
+        action: {
+          secondary: { DEFAULT: rgb("action-secondary"), fg: rgb("action-secondary-fg") },
+          ghost: { hover: rgb("action-ghost-hover") },
+        },
         status: {
           success: { DEFAULT: rgb("status-success"), bg: rgb("status-success-bg"), border: rgb("status-success-border"), fg: rgb("status-success-fg") },
           warning: { DEFAULT: rgb("status-warning"), bg: rgb("status-warning-bg"), border: rgb("status-warning-border"), fg: rgb("status-warning-fg") },
@@ -313,19 +319,45 @@ export default {
           disabled: rgb("border-disabled"),
           inverse: rgb("border-inverse"),
         },
+        focus: { DEFAULT: rgb("focus-ring"), ring: rgb("focus-ring"), offset: rgb("focus-ring-offset") },
         overlay: { backdrop: rgb("overlay-backdrop") },
         skeleton: { base: rgb("skeleton-base"), highlight: rgb("skeleton-highlight") },
         chart: { 1: rgb("chart-1"), 2: rgb("chart-2"), 3: rgb("chart-3"), 4: rgb("chart-4"), 5: rgb("chart-5") },
         selection: { bg: rgb("selection-bg"), fg: rgb("selection-fg") },
       },
       borderRadius: {
+        DEFAULT: "var(--radius-md)",
+        none: "var(--radius-none)",
+        xs: "var(--radius-xs)",
+        sm: "var(--radius-sm)",
+        md: "var(--radius-md)",
+        lg: "var(--radius-lg)",
+        xl: "var(--radius-xl)",
+        "2xl": "var(--radius-2xl)",
+        full: "var(--radius-full)",
         control: "var(--radius-control)",
         card: "var(--radius-card)",
         overlay: "var(--radius-overlay)",
         pill: "var(--radius-pill)",
+        skeleton: "var(--skeleton-radius)",
       },
-      borderWidth: { control: "var(--border-width-control)" },
+      borderWidth: {
+        DEFAULT: "var(--border-width-1)",
+        0: "var(--border-width-0)",
+        1: "var(--border-width-1)",
+        2: "var(--border-width-2)",
+        control: "var(--border-width-control)",
+      },
+      ringWidth: {
+        DEFAULT: "var(--ring-width)", 0: "var(--border-width-0)",
+        1: "var(--border-width-1)", 2: "var(--ring-width)",
+      },
+      ringOffsetWidth: {
+        DEFAULT: "var(--ring-offset)", 0: "var(--border-width-0)",
+        1: "var(--border-width-1)", 2: "var(--ring-offset)",
+      },
       boxShadow: {
+        DEFAULT: "var(--shadow-sm)",
         xs: "var(--shadow-xs)",
         sm: "var(--shadow-sm)",
         md: "var(--shadow-md)",
@@ -337,6 +369,7 @@ export default {
       fontFamily: {
         sans: ["var(--font-sans)"],
         display: ["var(--font-display)"],
+        serif: ["var(--font-display)"],
         mono: ["var(--font-mono)"],
       },
       fontSize: {
@@ -353,22 +386,87 @@ export default {
         "5xl": ["var(--text-5xl)", { lineHeight: "var(--text-5xl-leading)" }],
         "6xl": ["var(--text-6xl)", { lineHeight: "var(--text-6xl-leading)" }],
       },
+      fontWeight: {
+        regular: "var(--weight-regular)",
+        normal: "var(--weight-regular)",
+        medium: "var(--weight-medium)",
+        semibold: "var(--weight-semibold)",
+        bold: "var(--weight-bold)",
+        heading: "var(--heading-weight)",
+      },
+      letterSpacing: {
+        tight: "var(--tracking-tight)",
+        normal: "var(--tracking-normal)",
+        wide: "var(--tracking-wide)",
+        wider: "var(--tracking-wider)",
+        heading: "var(--heading-tracking)",
+      },
+      lineHeight: {
+        tight: "var(--leading-tight)",
+        snug: "var(--leading-snug)",
+        normal: "var(--leading-normal)",
+        relaxed: "var(--leading-relaxed)",
+      },
       spacing: {
-        gutter: "var(--space-page-x)",
+        gutter: "var(--gutter-x)",
+        "0": "var(--space-0)",
+        "1": "var(--space-1)",
+        "2": "var(--space-2)",
+        "3": "var(--space-3)",
+        "4": "var(--space-4)",
+        "5": "var(--space-5)",
+        "6": "var(--space-6)",
+        "8": "var(--space-8)",
+        "10": "var(--space-10)",
+        "12": "var(--space-12)",
+        "16": "var(--space-16)",
+        "20": "var(--space-20)",
+        "24": "var(--space-24)",
+        "page-x": "var(--space-page-x)",
+        "page-y": "var(--space-page-y)",
         section: "var(--space-section)",
         stack: "var(--space-stack)",
         inline: "var(--space-inline)",
         card: "var(--space-card)",
         field: "var(--space-field)",
         control: "var(--space-control-x)",
+        "control-x": "var(--space-control-x)",
+        "control-padding": "var(--control-padding-x)",
+        "card-padding": "var(--card-padding)",
+        "table-x": "var(--space-table-x)",
+        "table-y": "var(--space-table-y)",
       },
       maxWidth: {
+        narrow: "var(--container-narrow)",
+        default: "var(--container-default)",
+        wide: "var(--container-wide)",
+        full: "var(--container-full)",
         page: "var(--container-wide)",
         content: "var(--container-default)",
-        prose: "var(--container-narrow)",
+        prose: "var(--prose-max-width)",
+        "dialog-sm": "var(--dialog-width-sm)",
+        "dialog-md": "var(--dialog-width-md)",
+        "dialog-lg": "var(--dialog-width-lg)",
+      },
+      width: {
+        "icon-sm": "var(--icon-sm)", "icon-md": "var(--icon-md)", "icon-lg": "var(--icon-lg)",
+        "avatar-sm": "var(--avatar-sm)", "avatar-md": "var(--avatar-md)", "avatar-lg": "var(--avatar-lg)",
+      },
+      height: {
+        header: "var(--header-height)",
+        "control-sm": "var(--control-height-sm)", "control-md": "var(--control-height-md)", "control-lg": "var(--control-height-lg)",
+        "table-row": "var(--table-row-height)", badge: "var(--badge-height)",
+        "icon-sm": "var(--icon-sm)", "icon-md": "var(--icon-md)", "icon-lg": "var(--icon-lg)",
+        "avatar-sm": "var(--avatar-sm)", "avatar-md": "var(--avatar-md)", "avatar-lg": "var(--avatar-lg)",
       },
       zIndex: { sticky: "var(--z-sticky)", overlay: "var(--z-overlay)", modal: "var(--z-modal)", toast: "var(--z-toast)" },
-      transitionDuration: { fast: "var(--duration-fast)", base: "var(--duration-base)", slow: "var(--duration-slow)" },
+      transitionDuration: {
+        instant: "var(--duration-instant)", fast: "var(--duration-fast)",
+        base: "var(--duration-base)", slow: "var(--duration-slow)",
+      },
+      transitionTimingFunction: {
+        standard: "var(--ease-standard)", emphasized: "var(--ease-emphasized)", exit: "var(--ease-exit)",
+      },
     },
   },
 } satisfies Config;
@@ -450,7 +548,7 @@ It **must not** generate CSS, read `localStorage` during render, or hold the onl
 2. `src/themes/packs/*/tokens.ts` exports pack presets.
 3. `scripts/generate-theme-css.ts` validates every preset and writes `src/themes/generated/themes.css`.
 4. The root layout imports `globals.css` and `themes.css` once.
-5. `npm run theme:css -- --check` fails if the generated file is stale.
+5. `npm run theme:check` (equivalent to `npm run theme:css -- --check`) fails if the generated file is stale or exceeds its gzip budget.
 6. `npm run theme:import -- <pack>` validates, registers, and regenerates.
 
 **Budgets:** generated CSS ≤ 15 KB gzip for the 3 bundled themes; each additional pack ≤ 5 KB; no runtime theme CSS request.
@@ -461,7 +559,7 @@ Every preset/pack must satisfy:
 
 - all required tokens present in both `light` and `dark`;
 - no empty values;
-- text pairs ≥ 4.5:1 (`fg-default`/`surface-page`, `fg-muted`/`surface-page`, `fg-on-brand`/`brand-primary`, `*-fg`/`*-bg`);
+- text pairs ≥ 4.5:1 (`fg-default`/`surface-page`, `fg-muted`/`surface-page`, `fg-default`/`surface-card`, `fg-muted`/`surface-card`, `fg-on-brand`/`brand-primary`, `*-fg`/`*-bg`);
 - UI/large-text pairs ≥ 3:1 (`border-default`/`surface-page`, `focus-ring`/`surface-page`, `border-interactive`/`surface-page`);
 - status pairs validated for each status;
 - automated in `tests/unit/design-tokens.test.ts`; a failing pair blocks the build.
@@ -1081,7 +1179,7 @@ the spec wins and the code is the finding.
 2. **Freeze:** palette/raw-element lint starts as `warn`; new code must follow the standard.
 3. **Migrate atoms:** auth/admin forms first (they contain invalid utilities), then admin shell/lists, then storefront.
 4. **Migrate surfaces:** extract page-local fallbacks into `src/components/surfaces`; add contract tests.
-5. **Contract:** remove aliases and flip lint to `error`; delete dead `ThemeLayoutConfig` flags or wire them.
+5. **Contract:** remove legacy CSS aliases and flip lint to `error`; keep the legacy `ThemePreset.layout` field absent and `layoutTokens` visual-only (ISS-200 removed page composition from presets—composition belongs to screen/slot overrides).
 6. **Verify:** `npm run verify`, theme matrix e2e, audit addendum with evidence.
 
 **Rollback:** each step is a separate commit/PR; old classes and aliases remain until the step is verified. No big-bang rewrite, no mixed state that renders worse than today.
