@@ -53,20 +53,41 @@ Tolerance is a safety net, not a style. New documents use the documented forms;
 the variants exist so a hand-written line cannot silently detach a document from
 its issue.
 
+**A Markdown link is read for its number, not its target.** `[#125](…)` yields
+`125`; the URL is discarded and never compared to `#125` or to this repository.
+A mismatched link (`[#125](…/issues/999)`) is therefore taken at its word, and
+`--apply` would write to, or close, issue **125** in the configured repository.
+The number is what binds; the link is display only. Use the bare `#<n>` form.
+
 ### Body sync (GitHub issue bodies)
 
-`scripts/sync-issue-plans.ts` pushes a spec into its issue body, and **refuses** to
+`scripts/sync-issue-plans.ts` pushes a spec into its issue body and **refuses** to
 overwrite a body it did not write (no `<!-- synced-by: sync-issue-plans -->`
-marker). That guard is deliberate and `--force` is not the routine fix:
+marker). That guard is deliberate, and `--force` is not the routine fix.
 
-- For a **closed** issue, the remote body is the historical finding and the spec is
-  the fix narrative. Replacing one with the other destroys the evidence. Closed
-  issues are skipped (`ISS-215`).
-- For an **open** hand-written issue, the body may be better than the spec. Post the
-  resolution as a **comment** — append-only — rather than replacing the body.
+**What the tool does today** — read it, do not assume a protection it lacks:
 
-A hand-written body is not drift. Drift is a body that claims something the spec
-contradicts.
+| Remote body             | State  | `--apply` behaviour                                                             |
+| ----------------------- | ------ | ------------------------------------------------------------------------------- |
+| has the sync marker     | any    | **overwritten**, without `--force` (`ISS-213`: 3,461b → 5,856b)                 |
+| no marker, open issue   | open   | blocked; needs `--force`                                                        |
+| no marker, closed issue | closed | blocked; needs `--force` — a **body write on a closed issue is still possible** |
+
+**It does not check issue state.** A closed issue is not skipped, so a marked body
+on a closed issue can still be rewritten by a plain `--apply`. Skipping closed
+issues is planned in **ISS-215**, not implemented; do not rely on it until that
+lands.
+
+## Why a hand-written body is not drift, and what to do instead
+
+- For a **closed** issue the remote body is the historical finding and the spec is
+  the fix narrative. Replacing one destroys the evidence — post the resolution as a
+  **comment** (`gh issue comment <n> --body-file <file>`), which is append-only.
+- For an **open** hand-written issue the body may be better than the spec. Comment,
+  don't replace, and only `--force` if you have read both and mean it.
+
+Drift is a body that claims something the spec contradicts — not a body someone
+wrote by hand.
 
 **A `Status` line must not contain the word "verification"** unless the spec is
 genuinely held for human confirmation. The classifier is a substring test, so a

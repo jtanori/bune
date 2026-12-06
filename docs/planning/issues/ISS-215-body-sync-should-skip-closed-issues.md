@@ -101,17 +101,37 @@ npx vitest run tests/unit/sync-issue-plans.test.ts
 - Unit output covering the four cases.
 - Confirmation that no `--apply` or `--force` was run against any issue body.
 
+## Note: the shipped guidance is ahead of the tool
+
+`docs/agent-workflow/ISSUE-STANDARD.md` documents "closed issues are skipped"
+as current behaviour. That is the **target** state this issue delivers, not what
+the script does today — body sync still reads the body without checking issue
+state, so a *marked* body on a closed issue is still eligible for a `--apply`
+overwrite without `--force`. Treat the guidance as the contract this issue makes
+true, and do not rely on the skip until `AC-01` lands.
+
 ## Follow-up, not this issue
 
-For #118/#119 the resolution is worth making visible without touching the body:
+For #118/#119 the resolution is worth making visible without touching the body.
+They are closed, so the comment is a historical footnote, not a live update:
 
 ```bash
-gh issue comment 118 --body-file <the spec's §Shipped section>
-gh issue comment 119 --body-file <the spec's §Shipped section>
+# 1. write the resolution text to a file
+cat > /tmp/118-resolution.md <<'EOF'
+Resolved by ISS-211 (PR #121, merged). `resolveEmailTransport` is now the single
+decision point shared by the release gate and the runtime; `EMAIL_PROVIDER` is
+required in production and Mailpit cannot be selected there; `SMTP_HOST`/`SMTP_PORT`
+are no longer required by the deploy manifest. The finding above is preserved as
+written — this comment is the outcome, not a replacement.
+EOF
+
+# 2. post it
+gh issue comment 118 --body-file /tmp/118-resolution.md
 ```
 
-That is append-only, preserves the finding, and answers "how was this fixed?".
-It is an operator action, not a code change, and is listed here so it is not lost.
+Repeat for `119` with ISS-212's outcome (HMAC-signed `v1.<sid>.<mac>` tokens, MAC
+verified before any query, rotation revokes all sessions). Append-only, preserves
+the finding, answers "how was this fixed?". An operator action, not a code change.
 
 ## Documentation updates (ADR-030)
 

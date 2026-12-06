@@ -1,7 +1,7 @@
 # ISS-180: Checkout identity — the web action never passes `userId`
 
 - **Issue**: ISS-180
-- **Status**: Done (2026-12-06) — U-C01 fixed: the checkout buyer now comes from `getCurrentUser()`, so a signed-in customer's web order carries `user_id`. Shipped in PR #104 (merged 2026-12-06T08:27Z as `a9c62eb`); U-C02/U-C03 shipped in PR #105 as ISS-181. Guarded statically by `tests/unit/checkout-identity-source.test.ts`.
+- **Status**: Verification — the U-C01 fix is implemented and shipped in PR #104, but **ACCT-AC-01 is not covered as written**: `tests/unit/checkout-identity-source.test.ts` is a static source-grep test (it reads `actions/checkout.ts` and asserts the call shape), not an integration case that drives a real signed-in checkout and reads back `user_id` and `guest_email`. **ACCT-AC-04** (shared web/headless assertion) is likewise not covered. Both need an unmocked integration case; until then this stays in Verification.
 - **Epic**: `EPIC-011` / account remediation block
 - **Priority**: P0 — `orders`, `identity`, `data-integrity`
 - **Subsystem**: `src/app/actions/commerce.ts`, `src/modules/checkout/service.ts`
@@ -141,5 +141,12 @@ a form field, so `user_id` is written for signed-in checkouts and the order appe
 in the customer's account. `guestEmail` is still forwarded when present, because
 `customerEmail` is read from it and dropping it would silently stop receipts.
 
-`tests/unit/checkout-identity-source.test.ts` asserts both invariants statically —
-each is a one-line edit that a behaviour-only test would still pass.
+`tests/unit/checkout-identity-source.test.ts` asserts both invariants **statically** —
+it reads the action's source and checks the call shape, which is why it catches a
+one-line regression a behaviour-only test would miss.
+
+**What it does not do, and what is still owed:** it never drives a checkout. There
+is no integration case that signs in, runs the real `checkoutAction`, reads the
+persisted order, and asserts `user_id` **and** `guest_email` together; there is no
+shared web/headless assertion for ACCT-AC-04. A static grep can be satisfied while
+the runtime path is wrong, so ACCT-AC-01 is *supported*, not *covered*.

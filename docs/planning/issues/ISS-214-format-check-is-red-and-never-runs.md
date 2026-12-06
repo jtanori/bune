@@ -78,7 +78,14 @@ Three ways to land this, with a recommendation.
 |---|---|---|---|
 | **A1 (recommended)** | Code + prose; `.prettierignore` for `drizzle/`, `reports/`, `src/themes/generated/`, `docs/specs/COMPONENT-CATALOG.md`; pin prettier | ~343 | No breakage; gate becomes truthfully green |
 | **A2** | A1 **plus** regenerate `themes.css` and the catalog afterwards | ~343 | Works, but the regenerated artifacts then change for formatting reasons, which muddies ISS-202's documented baseline |
-| **A3** | Two PRs: (1) `.prettierignore` + pin + gate in **warn**; (2) the reformat | — | Safest to review |
+| **A3** | Two PRs: (1) `.prettierignore` + pin + gate in **warn**; (2) the reformat, then flip `warn`→`error` | — | Safest to review |
+
+A3 adds a gate while the tree is still red, which AC-07 forbids. It is a legitimate
+route only if AC-07 is read as "the gate must not **block** while red": under A3 the
+gate lands in `warn` (visible, non-blocking) and AC-07 is satisfied when it is
+flipped to `error` in the second PR. **The chosen rollout must be recorded here
+before work starts**, and AC-07 read accordingly — A1/A2 land the gate already
+green, which is the reading AC-07 was written for.
 
 Open question for the owner: prettier reformats markdown tables into padded
 columns (the `ISSUES.md` registry row becomes ~400 characters wide). If that is
@@ -91,7 +98,9 @@ stop table padding.
 - `AC-02`: `.prettierignore` names every generated and append-only path, with a
   comment tying each exclusion to the thing that compares it.
 - `AC-03`: `drizzle/`, `reports/`, and `src/themes/generated/` are byte-identical
-  to `3fd9963` after the reformat (`git diff --exit-code` for each).
+  to the reformat commit's **parent** (`git diff --exit-code <reformat>^ -- <path>`),
+  so the check detects only changes the reformat introduced. A fixed SHA would
+  start passing or failing for reasons unrelated to this work as `main` moves.
 - `AC-04`: `npm run test:unit`, `npm run catalog:check`, `npm run theme:check`, and
   the CI *Schema drift* job all pass — no test relaxed, none of the four blockers
   worked around by deleting an assertion.
@@ -118,7 +127,7 @@ as such, and treat any behavioural diff as a defect.
 
 ```bash
 npm run format:check          # AC-01
-git diff --exit-code 3fd9963 -- drizzle/ reports/ src/themes/generated/
+git diff --exit-code HEAD^ -- drizzle/ reports/ src/themes/generated/   # HEAD = the reformat commit
 npm run test:unit             # AC-04
 npm run catalog:check
 npm run theme:check
@@ -134,10 +143,16 @@ npm run db:generate -- --name drift-check && git diff --exit-code -- drizzle/
 
 ## Sequencing
 
-**This must land before ISS-202, not after.** A ~343-file reformat conflicts with
-every open branch, and ISS-202 rewrites five files that are in the reformat set.
-If an agent is mid-work, their branch should be cut after this merges. Publish the
-plan and the ignore list first so downstream agents can rebase once, knowingly.
+**This should land before ISS-202, not after** — and the dependency is recorded on
+both sides (here and in `ISS-202`'s §Dependencies as an ordering note).
+
+Reason: a ~343-file reformat conflicts with every open branch, and ISS-202 rewrites
+five files that are in the reformat set. If an agent is mid-work, their branch
+should be cut after this merges. Publish the plan and the ignore list first so
+downstream agents rebase once, knowingly.
+
+This is a *soft* ordering, not a hard block: ISS-202 can start, but its diff will
+need a rebase through the reformat if it lands second.
 
 ## Documentation updates (ADR-030)
 

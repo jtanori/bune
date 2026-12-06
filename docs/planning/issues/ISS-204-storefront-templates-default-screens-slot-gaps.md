@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-M03, DS-H02
 - **GitHub**: #110
-- **Status**: Ready (all dependencies met) — the atoms it composes landed in PR #123 (ISS-201) (set 2026-12-06; the line was missing, so the tracker read this as open work).
+- **Status**: Backlog (blocked) — depends on ISS-203 (template patterns) in addition to ISS-200/201. Storefront surfaces must match the admin template vocabulary rather than invent a second one. Released when ISS-203 merges.
 
 ## Problem
 

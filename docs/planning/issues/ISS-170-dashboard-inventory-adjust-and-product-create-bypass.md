@@ -210,6 +210,12 @@ they were never part of DSH-AC-01…08. `C-03`/`C-04` remain ISS-175.
 
 ### Tracker note
 
-This document now carries `- **GitHub**: #<n>` once an issue exists; it had none,
-which is why `sync-issue-state.ts` never reported it. A shipped spec with no issue
-is invisible work — write the line even when the number comes later.
+This document still carries no GitHub reference. A **placeholder is not a numbered
+reference**: `- **GitHub**: #<n>` is illustrative only, and the parser needs a real
+number (`- **GitHub**: #123`). Until one exists, the line stays absent and the spec
+stays unlinked.
+
+That absence is why `sync-issue-state.ts` never reported this spec while it said
+`Ready` after shipping. The script now names unlinked Done specs by ID rather than
+skipping them silently, so this state is visible instead of invisible — but the
+durable fix is a real issue number.

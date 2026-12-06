@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-H02, DS-M01 (page-local components)
 - **GitHub**: #109
-- **Status**: Ready (all dependencies met) — the atoms it composes landed in PR #123 (ISS-201) (set 2026-12-06; the line was missing, so the tracker read this as open work).
+- **Status**: Backlog (blocked) — depends on ISS-202, which is required and not started. The atoms from PR #123 are in place, but the admin pages this issue re-shells are the same five files ISS-202 migrates, so re-shelling them first means doing the work twice. Released when ISS-202 merges.
 
 ## Problem
 

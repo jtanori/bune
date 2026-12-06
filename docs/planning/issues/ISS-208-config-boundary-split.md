@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-L03
 - **GitHub**: #114
-- **Ordering**: shares `store.config.ts` with the F-C03 free-shipping fix — same PR or explicitly ordered; see `docs/planning/BATCH-EXECUTION.md` §5.1.2 parallel-safety.
+- **Ordering**: shares `store.config.ts` with the F-C03 free-shipping fix — same PR or explicitly ordered; see `docs/planning/BATCH-EXECUTION.md` §7 parallel-safety (`30-design-system`).
 - **Status**: Backlog (blocked) — it shares `store.config.ts` with the F-C03 free-shipping fix and must be ordered with it (set 2026-12-06; the line was missing, so the tracker read this as open work).
 
 ## Problem

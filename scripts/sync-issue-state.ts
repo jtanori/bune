@@ -173,23 +173,46 @@ function gh(args: string[]): { ok: boolean; output: string } {
   }
 }
 
-function fetchOpenIssues(): Map<number, string> {
+/**
+ * The open-issue set, plus whether it can be trusted as *complete*.
+ *
+ * `settleClosedIssues` and the write loop both use absence to mean "closed", and
+ * that inference is only sound when the listing is exhaustive. Two ways it is not:
+ * an unreachable `gh` (empty set), and the `--limit` cap — a repo with more than
+ * `OPEN_ISSUE_LIMIT` open issues would silently omit the tail, settle a Done spec
+ * whose issue is open, and skip a close that the base implementation would have
+ * attempted. Rather than truthiness on the set, the caller is told the difference.
+ */
+const OPEN_ISSUE_LIMIT = 500;
+
+export interface OpenIssueSet {
+  issues: Map<number, string>;
+  /** False when `gh` failed or the listing hit the cap: absence proves nothing. */
+  complete: boolean;
+}
+
+function fetchOpenIssues(): OpenIssueSet {
   const result = gh([
     "issue",
     "list",
     "--state",
     "open",
     "--limit",
-    "200",
+    String(OPEN_ISSUE_LIMIT),
     "--json",
     "number,title",
   ]);
-  if (!result.ok) return new Map();
+  if (!result.ok) return { issues: new Map(), complete: false };
   try {
     const rows = JSON.parse(result.output) as { number: number; title: string }[];
-    return new Map(rows.map((row) => [row.number, row.title]));
+    return {
+      issues: new Map(rows.map((row) => [row.number, row.title])),
+      // At the cap the listing is truncated, so a missing number may simply be
+      // past the cutoff. Treat it as unknowable rather than closed.
+      complete: rows.length < OPEN_ISSUE_LIMIT,
+    };
   } catch {
-    return new Map();
+    return { issues: new Map(), complete: false };
   }
 }
 
@@ -200,7 +223,13 @@ export function linkedIssueNumbers(plan: SpecState[]): Set<number> {
   );
 }
 
-/** Open issues that no spec claims, in issue order. */
+/**
+ * Open issues that no spec claims, in issue order.
+ *
+ * Callers must only pass a *complete* set; on a truncated listing this reports
+ * the issues it could see, which is still useful, but must not be read as "these
+ * are all the unclaimed issues".
+ */
 export function untrackedIssues(
   plan: SpecState[],
   openIssues: Map<number, string>,
@@ -221,15 +250,19 @@ export function untrackedIssues(
  * for each one, which is indistinguishable from a real write failure. Remote
  * state belongs in the plan, so the plan takes it.
  *
- * An empty `openIssues` means `gh` could not be reached (see
+ * An empty or incomplete `openIssues` means the remote state is unknown (see
  * `fetchOpenIssues`); the plan is returned untouched rather than reading
  * "nothing is open" as "everything is settled".
  */
 export function settleClosedIssues(
   plan: SpecState[],
   openIssues: Map<number, string>,
+  complete = openIssues.size > 0,
 ): SpecState[] {
-  if (openIssues.size === 0) return plan;
+  // Absence only means "closed" when the listing is exhaustive. An empty set or
+  // a capped listing proves nothing, so the plan is left exactly as the
+  // filesystem described it.
+  if (!complete || openIssues.size === 0) return plan;
   return plan.map((spec) =>
     spec.action === "close" &&
     spec.githubIssue !== null &&
@@ -241,7 +274,12 @@ export function settleClosedIssues(
 
 export function formatPlan(
   plan: SpecState[],
-  options: { apply: boolean; openIssues?: Map<number, string> },
+  options: {
+    apply: boolean;
+    openIssues?: Map<number, string>;
+    /** False when the listing was truncated or unavailable; absence proves nothing. */
+    openIssuesIncomplete?: boolean;
+  },
 ): string[] {
   const lines: string[] = [];
   const closes = plan.filter((spec) => spec.action === "close");
@@ -321,6 +359,13 @@ export function formatPlan(
         `${settled.map((spec) => `#${spec.githubIssue}`).join(", ")}. Nothing to write.`,
     );
   }
+  if (options.openIssues && options.openIssuesIncomplete) {
+    lines.push(
+      `[sync-state] WARNING: the open-issue listing is incomplete (gh failed or hit ` +
+        `the ${OPEN_ISSUE_LIMIT} cap), so "already closed" was NOT inferred from absence. ` +
+        `Any close below is a real attempt whose result is reported.`,
+    );
+  }
   if (!options.apply) {
     lines.push(`[sync-state] no writes. Re-run with --apply to close the Done issues.`);
   }
@@ -337,14 +382,18 @@ function main(): void {
   const strict = args.includes("--strict");
   // Fetch whenever gh is available: an unclaimed open issue is exactly the case
   // that used to be invisible, and it can only be seen from the remote side.
-  const openIssues = fetchOpenIssues();
-  const plan = settleClosedIssues(planFromSpecs(root, ids.length ? ids : undefined), openIssues);
+  const { issues: openIssues, complete: openIssuesComplete } = fetchOpenIssues();
+  const plan = settleClosedIssues(
+    planFromSpecs(root, ids.length ? ids : undefined),
+    openIssues,
+    openIssuesComplete,
+  );
   const untracked = untrackedIssues(plan, openIssues);
 
   if (json) {
-    console.log(JSON.stringify({ apply, strict, plan, untracked }, null, 2));
+    console.log(JSON.stringify({ apply, strict, openIssuesComplete, plan, untracked }, null, 2));
   } else {
-    for (const line of formatPlan(plan, { apply, openIssues })) console.log(line);
+    for (const line of formatPlan(plan, { apply, openIssues, openIssuesIncomplete: !openIssuesComplete })) console.log(line);
   }
 
   if (strict && untracked.length > 0) {
@@ -368,7 +417,10 @@ function main(): void {
     // The plan cannot know remote state on its own, so the skip lives here,
     // where the open set is in scope. An empty set means `gh` was unavailable
     // and must not be read as "everything is closed".
-    if (openIssues.size > 0 && !openIssues.has(spec.githubIssue)) {
+    // Only a complete listing may be used to skip a write: on an unknown set the
+    // close is attempted and its result reported, which is what the base
+    // implementation did and is the honest failure mode.
+    if (openIssuesComplete && openIssues.size > 0 && !openIssues.has(spec.githubIssue)) {
       console.log(`[sync-state] already closed #${spec.githubIssue} (${spec.id})`);
       continue;
     }

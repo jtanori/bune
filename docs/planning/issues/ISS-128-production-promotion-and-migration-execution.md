@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Done (2026-12-06) — first production release `v0.1.1` green; the implementation is complete and on `main`. The rollback and restore drills need a live preview target and are **not** part of this issue: they are tracked in ISS-159 (#80), which is still open. Owner confirmed the release evidence and closed #57 by hand (ADR-033).
+- **Status**: Verification — first production release `v0.1.1` is green and the implementation is complete on `main`. **The exit criteria are not met**: the rollback and restore drills (line ~525, and §Evidence ~405) are still unrecorded, and they were moved to ISS-159 (#80) rather than performed. Closing #57 on that basis is the owner's call, not an inference from this document — until a drill is recorded or a waiver is written down, this spec stays in Verification.
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new

@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M05
 - **GitHub**: #113
-- **Status**: Ready (all dependencies met) — the gates it wires into `verify` need the manifest and atoms, both on `main` (set 2026-12-06; the line was missing, so the tracker read this as open work).
+- **Status**: Backlog (blocked) — depends on ISS-200…ISS-206, of which ISS-202…ISS-206 are outstanding. Two of the declared gates already run locally (`catalog:check`, `theme:check`) but neither is wired into `verify.sh` or CI; the rest target artifacts ISS-205/ISS-206 must produce first. Released as those land; the wiring for the existing two can start earlier.
 
 ## Problem
 

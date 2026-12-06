@@ -1,7 +1,7 @@
 # ISS-211: the production email gate names a transport that delivers (G-S04)
 
 - **Issue**: ISS-211
-- **Status**: Done (2026-12-06) — transport selection unified between the release gate and runtime, proven against a real HTTP mail endpoint; unit green; no SMTP transport exists by design (see §Alternatives); owner confirmed and closed #118 by hand (ADR-033).
+- **Status**: Verification — transport selection is unified between the release gate and runtime, and unit + integration tests are green against a Mailpit-compatible stub. **Not proven against a real Mailpit container**: the checklist item is unchecked, and `reports/ISS-211-LOCAL-EVIDENCE.md` says so explicitly ("No real Mailpit"). The close was taken on that stub evidence, which does not satisfy the criterion as written.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: **High** — production could pass the deploy gate with transactional mail going nowhere
 - **Subsystem**: `src/modules/email/transport.ts` (new), `src/modules/email/service.ts`, `scripts/check-env-contract.ts`, `scripts/deploy/env-manifest.ts`, `scripts/check-settings-audit.ts`, `.env.example`, `.env.production.example`

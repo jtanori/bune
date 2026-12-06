@@ -1,7 +1,7 @@
 # ISS-182: Settings classification, runtime configuration, and secret boundaries
 
 - **Issue**: ISS-182
-- **Status**: Done (2026-12-06) — settings classification and admin-driven runtime configuration shipped in PR #104 (merged 2026-12-06T08:27Z as `a9c62eb`); every checklist item is checked. The three unread-variable findings it surfaced were filed as their own issues and are fixed: G-S04 as ISS-211 (#118), G-S05 as ISS-212 (#119). Postmark remains deferred, tracked separately.
+- **Status**: Done (2026-12-06) — settings classification and admin-driven runtime configuration shipped in PR #104 (merged 2026-12-06T08:27Z as `a9c62eb`); every checklist item is checked. The three unread-variable findings it surfaced were filed as their own issues and are fixed: G-S04 as ISS-211 (#118), G-S05 as ISS-212 (#119). The deferred Postmark adapter is **not owned by any issue** and remains open work.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES` in production
 - **Subsystem**: `src/modules/settings/*`, `src/modules/ai-deliverables/service.ts`, `src/app/[locale]/admin/settings/configuration/`, `src/modules/setup/wizard.ts`
@@ -135,14 +135,17 @@ standing procedure, and `GLOBAL-AUDIT.md` §18 owns the findings.
 - [ ] Postmark adapter (matrix §4) — deferred, tracked separately.
 - [x] `SMTP_HOST`/`SMTP_PORT` gate mismatch (G-S04) — filed as ISS-211 (#118), fixed.
 - [x] `BETTER_AUTH_SECRET` unread (G-S05) — filed as ISS-212 (#119), fixed.
-- [x] `SENTRY_DSN`/`ANALYTICS_ID`/`STRIPE_PUBLISHABLE_KEY` unread (G-O02 etc.),
-      recorded as findings rather than silently deleted.
+- [x] `SENTRY_DSN`/`ANALYTICS_ID`/`STRIPE_PUBLISHABLE_KEY` **recorded** as findings
+      rather than silently deleted. This criterion is about the recording, not the
+      wiring: all three remain **unread** in `src/`, and `SENTRY_DSN` is still
+      documented in `.env.example` with nothing consuming it. The error-monitoring
+      half is **ISS-158** (#79), Phase C.
 
 ## Shipped (2026-12-06)
 
 PR #104 shipped the classification registry, the admin configuration surface, and
 the runtime synthesis this spec defines (ADR-035). The checklist above is complete
-apart from the Postmark adapter, which is deferred and tracked separately.
+apart from the Postmark adapter, which is deferred and **not yet owned by an issue** — it is unchecked on purpose, and the checkbox stays open rather than claiming a deferral nobody tracks.
 
 The three unread-variable findings this issue recorded rather than deleted were
 each filed and then fixed: G-S04 as ISS-211 (#118), G-S05 as ISS-212 (#119). Both

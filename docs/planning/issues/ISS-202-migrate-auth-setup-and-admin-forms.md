@@ -33,7 +33,9 @@ The first screens an operator touches contain invalid utilities and copied input
 
 ## Dependencies
 
-- ISS-200, ISS-201. Coordinate with ISS-170 (same admin product files).
+- ISS-200, ISS-201 (both Done).
+- **ISS-170 is Done** (PR #102): the earlier "coordinate with ISS-170" note no longer applies, and `admin/products/new` and `product-details-form` are free to migrate.
+- **Ordering (soft):** ISS-214 (#129) reformats ~343 files, including the five this issue migrates. Landing ISS-214 first avoids a rebase through a 7,000-line diff; landing this first is fine but will need that rebase.
 
 ## Acceptance criteria
 

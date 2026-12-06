@@ -142,6 +142,18 @@ leaves an orphan product with no variant/inventory; (d) `currency` is unvalidate
 **Fix (M):** rewrite the action on top of `catalogService.createProduct` + Zod
 (`CreateProductSchema`), redirect to the new product's edit page.
 
+> **Status (2026-12-06).** The service bypass itself is **fixed**: `createProductAction`
+> now validates with `CreateProductSchema` and writes through
+> `catalogService.createProduct` in one transaction, so (b) duplicate slug/SKU is a
+> redirect, (c) partial failure cannot leave an orphan, and (d) `currency`/`initialStock`
+> are validated. **C-02a is fixed** — the insert that omitted `availableStock` is gone.
+> **What remains of C-02's scope:** the new-product *form* collects no `productType`,
+> `categoryId`, `metadata`, `images`, `options`, or booking configuration, so every
+> UI-created product is still `physical` (the schema default) and those inputs still
+> never reach `CreateProductSchema`. (a) is therefore open in a narrower place than
+> described above: the action honours the fields, the form does not offer them.
+> Tracked as the residual of ISS-170; see `docs/planning/issues/ISS-170-*` §Shipped.
+>
 > **C-02a (2026-12-05, found while writing ISS-170 — canonical here).** The
 > action's third insert omits `availableStock`, which the column defaults to
 > **0** while `totalStock` is written. Availability is read from
@@ -1015,10 +1027,15 @@ non-transactional inserts that omitted `availableStock` are gone, so C-02a's
 rows created before the fix.
 
 **Evidence.** PR #102 (merged 2026-12-06T03:36Z, `79aa8eb`);
-`tests/integration/dashboard-sprint0.test.ts` covers DSH-AC-01…08, including the
-create → cart regression and the duplicate-slug redirect.
+`tests/integration/dashboard-sprint0.test.ts` has 7 cases covering **DSH-AC-01**
+(post the field the dashboard renders), **DSH-AC-02** (floor at zero), **DSH-AC-03**
+(unauthenticated → redirect), **DSH-AC-04** (create → cart, the C-02a regression),
+**DSH-AC-06** (duplicate slug → redirect) and the price half of **DSH-AC-07**
+(non-numeric price rejected). It does **not** cover DSH-AC-05 (product fields),
+the negative/`NaN` *stock* half of DSH-AC-07, or DSH-AC-08 (mid-transaction
+failure) — those are open and belong with the C-02 residual above.
 
 **Still open, unchanged.** `F-C02` (inactive variants render on the PDP) and
-`F-C03` (free-shipping copy vs. flat `$500`) per §5.1; `C-03`/`C-04` remain
+`F-C03` (free-shipping copy vs. the actual flat **$5** charge — `CHECKOUT_SHIPPING_IN_CENTS = 500` cents, `src/modules/checkout/service.ts:38`) per §5.1; `C-03`/`C-04` remain
 ISS-175. Appendix A's spot-check list is historical and now partly describes the
 pre-fix code — read it as "what the audit found", not "what the code does".

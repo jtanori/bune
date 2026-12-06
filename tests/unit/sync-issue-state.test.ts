@@ -355,6 +355,26 @@ describe("ISS-166 follow-up: Done specs whose issue is already closed are settle
     expect(plan.filter((spec) => spec.action === "close")).toHaveLength(2);
   });
 
+  it("leaves the plan untouched when the listing was capped", () => {
+    // A truncated listing omits the tail, so a Done spec past the cutoff looks
+    // closed. Absence must not settle a write when completeness is unknown.
+    const plan = settleClosedIssues(settledPlan(), new Map([[11, "open"]]), false);
+    expect(plan.filter((spec) => spec.action === "close")).toHaveLength(2);
+    expect(plan.find((spec) => spec.id === "ISS-100")?.action).toBe("close");
+  });
+
+  it("warns instead of claiming a settled count when the listing is incomplete", () => {
+    // The summary must not let an operator read "N already closed" as fact when
+    // the set it was computed from is untrustworthy.
+    const lines = formatPlan(settledPlan(), {
+      apply: false,
+      openIssues: new Map([[11, "open"]]),
+      openIssuesIncomplete: true,
+    });
+    expect(lines.some((line) => line.includes("listing is incomplete"))).toBe(true);
+    expect(lines.some((line) => line.includes("NOT inferred from absence"))).toBe(true);
+  });
+
   it("never demotes a spec that has no issue number", () => {
     const plan = settleClosedIssues(
       [{ ...settledPlan()[0]!, githubIssue: null, action: "skip" }],

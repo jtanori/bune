@@ -1,7 +1,7 @@
 # ISS-167: Contact inbox persistence (ISS-127 Phase C, pre-audit batch)
 
 - **Issue**: ISS-167
-- **Status**: Done (2026-12-06) — persist-first contact inbox shipped on migration `0010_contact_inbox`; the Gate-6-with-Mailpit criterion was executed against the production build (47 passed / 1 skipped; `contact-admin.spec.ts` 2/2, `reports/ISS-167-CI-EVIDENCE.md`); owner confirmed and closed #88 by hand (ADR-033).
+- **Status**: Verification — persist-first contact inbox shipped on migration `0010_contact_inbox`; integration (7/7) and the two `contact-admin` E2E cases pass, and `reports/ISS-167-CI-EVIDENCE.md` records exit 0. **The Gate 6 criterion is not evidenced as written**: that bundle ran against a Mailpit-compatible stub built for the session (`LD_LIBRARY_PATH=/tmp/libs/lib`, `playwright.local.config.ts`), not against the real Mailpit container CI starts. Needs a cited CI run that exercises the full Gate 6 criterion, or the status stays here.
 - **Epic**: `EPIC-012`
 - **Priority**: P1 — `commerce`, `trust` (canonical F-S01/F-S02)
 - **Subsystem**: new `contact_messages` migration, `src/modules/contact/service.ts`, `src/app/actions/contact.ts`, `/admin/contact`, tests
