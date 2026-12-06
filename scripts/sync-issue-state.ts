@@ -294,11 +294,17 @@ export function formatPlan(
 
   for (const spec of plan) {
     const issue = spec.githubIssue === null ? "—" : `#${spec.githubIssue}`;
+    // Absence only means "closed" on a complete listing. When the fetch was
+    // truncated or failed, an unlisted issue is *unknown*, not closed — printing
+    // "closed" there would assert remote state the run never observed, which is
+    // the same mistake `settleClosedIssues` avoids for write decisions.
     const state =
       spec.githubIssue !== null && options.openIssues
         ? options.openIssues.has(spec.githubIssue)
           ? "open"
-          : "closed"
+          : options.openIssuesIncomplete
+            ? "unknown"
+            : "closed"
         : "";
     const flag =
       spec.action === "close"

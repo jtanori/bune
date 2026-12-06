@@ -204,9 +204,20 @@ sellable, not merely visible.
 
 ### Residual, deliberately out of scope
 
-`F-C02` (inactive variants still render on the PDP) and `F-C03` (free-shipping
-copy vs. flat `$500`) remain open in `docs/planning/BATCH-EXECUTION.md` §5.1;
-they were never part of DSH-AC-01…08. `C-03`/`C-04` remain ISS-175.
+**C-02's remaining scope — two gaps, tracked here in prose because no issue owns
+them yet:**
+
+1. `createProductAction` never reads `categoryId`, so a submitted value is dropped
+   before `CreateProductSchema`. `updateProductAction` reads it, so create and
+   update disagree (`actions/admin.ts:69-70` vs `:132,142`).
+2. The new-product form offers no `productType`, `categoryId`, `metadata`,
+   `images`, `options`, or booking configuration; every UI-created product is
+   `physical` by schema default.
+
+Also open: `F-C02` (inactive variants still render on the PDP) and `F-C03`
+(free-shipping copy vs. the actual flat **$5** charge —
+`CHECKOUT_SHIPPING_IN_CENTS = 500`), per `docs/planning/BATCH-EXECUTION.md` §7.
+Neither was part of DSH-AC-01…08. `C-03`/`C-04` remain ISS-175.
 
 ### Tracker note
 

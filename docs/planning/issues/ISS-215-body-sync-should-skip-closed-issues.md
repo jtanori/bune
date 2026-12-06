@@ -129,9 +129,15 @@ EOF
 gh issue comment 118 --body-file /tmp/118-resolution.md
 ```
 
-Repeat for `119` with ISS-212's outcome (HMAC-signed `v1.<sid>.<mac>` tokens, MAC
-verified before any query, rotation revokes all sessions). Append-only, preserves
-the finding, answers "how was this fixed?". An operator action, not a code change.
+Repeat for `119` with ISS-212's outcome, stated precisely: sessions are
+`v1.<sid>.<mac>`, the MAC is verified before any query, and rotation invalidates
+every **signed** token — but `SESSION_TOKEN_LEGACY_ACCEPT` defaults to **accepting**
+(`modules/auth/session-token.ts:121`; `verifySessionToken` returns
+`{ok: true, format: "legacy"}` for a bare `sid` with no MAC at all, `:141-144`), so
+a stolen legacy bare-hex token still authenticates after a rotation. Rotation only
+revokes everything once legacy acceptance is off (`SESSION_TOKEN_LEGACY_ACCEPT=false`)
+and the legacy rows are gone. Do not restate the stronger claim. Append-only,
+preserves the finding, answers "how was this fixed?". An operator action.
 
 ## Documentation updates (ADR-030)
 

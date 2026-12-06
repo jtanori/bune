@@ -375,6 +375,36 @@ describe("ISS-166 follow-up: Done specs whose issue is already closed are settle
     expect(lines.some((line) => line.includes("NOT inferred from absence"))).toBe(true);
   });
 
+  it("renders an unlisted issue as unknown, not closed, on an incomplete listing", () => {
+    // The row must not assert remote state the run never observed.
+    const plan = settledPlan();
+    const open = new Map([[11, "open"]]);
+    const unknownRow = formatPlan(plan, {
+      apply: false,
+      openIssues: open,
+      openIssuesIncomplete: true,
+    }).find((line) => line.includes("ISS-100"));
+    expect(unknownRow).toContain("unknown");
+    expect(unknownRow).not.toContain("closed");
+
+    // On a complete listing the same row is settled and may say closed.
+    const [head, ...rest] = formatPlan(settleClosedIssues(plan, open), {
+      apply: false,
+      openIssues: open,
+    });
+    expect(head).toBeDefined();
+    const closedRow = rest.concat(head!).find((line) => line.includes("ISS-100"));
+    expect(closedRow).toContain("closed");
+
+    // An observed open issue is open either way.
+    const openRow = formatPlan(plan, {
+      apply: false,
+      openIssues: open,
+      openIssuesIncomplete: true,
+    }).find((line) => line.includes("ISS-101"));
+    expect(openRow).toContain("open");
+  });
+
   it("never demotes a spec that has no issue number", () => {
     const plan = settleClosedIssues(
       [{ ...settledPlan()[0]!, githubIssue: null, action: "skip" }],

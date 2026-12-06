@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Verification — first production release `v0.1.1` is green and the implementation is complete on `main`. **The exit criteria are not met**: the rollback and restore drills (line ~525, and §Evidence ~405) are still unrecorded, and they were moved to ISS-159 (#80) rather than performed. Closing #57 on that basis is the owner's call, not an inference from this document — until a drill is recorded or a waiver is written down, this spec stays in Verification.
+- **Status**: Verification — first production release `v0.1.1` is green and the implementation is complete on `main`. **The exit criteria are not met.** Reaching Done requires evidence **or an explicit written waiver for every open item**, not one drill: the completion checklist still has eight unchecked entries (post-deploy smoke + cron GET, rollback guards + dry-run, seed/admin production guards, deployment evidence artifact, runbooks + ADR-030, negative fixtures + rollback drill + restore drill, `verify.sh` green, and this status flip). The rollback and restore drills were moved to ISS-159 (#80) rather than performed. Closing #57 was the owner's call and stands; what this document may not do is imply that one recorded drill is sufficient.
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new

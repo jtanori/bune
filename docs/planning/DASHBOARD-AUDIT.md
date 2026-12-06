@@ -147,12 +147,21 @@ leaves an orphan product with no variant/inventory; (d) `currency` is unvalidate
 > `catalogService.createProduct` in one transaction, so (b) duplicate slug/SKU is a
 > redirect, (c) partial failure cannot leave an orphan, and (d) `currency`/`initialStock`
 > are validated. **C-02a is fixed** — the insert that omitted `availableStock` is gone.
-> **What remains of C-02's scope:** the new-product *form* collects no `productType`,
-> `categoryId`, `metadata`, `images`, `options`, or booking configuration, so every
-> UI-created product is still `physical` (the schema default) and those inputs still
-> never reach `CreateProductSchema`. (a) is therefore open in a narrower place than
-> described above: the action honours the fields, the form does not offer them.
-> Tracked as the residual of ISS-170; see `docs/planning/issues/ISS-170-*` §Shipped.
+> **What remains of C-02's scope — two separate gaps, not one:**
+>
+> 1. **The action drops `categoryId`.** `createProductAction` forwards `productType`
+>    and `attributes` (`actions/admin.ts:69-70`) but never reads `categoryId`, so a
+>    submitted value is discarded before `CreateProductSchema` sees it.
+>    `updateProductAction` does read it (`:132,142`), so create and update disagree.
+> 2. **The form offers none of it.** The new-product page has no `productType`,
+>    `categoryId`, `metadata`, `images`, `options`, or booking configuration fields
+>    (`admin/products/new/page.tsx` — its only `name=` values are the title, slug,
+>    description, variant name, SKU, price, currency, and initial stock). Every
+>    UI-created product is therefore `physical` by schema default.
+>
+> So (a) is open in two places: the action for `categoryId`, the form for the rest.
+> This residual is **not yet owned by an issue** — ISS-170 tracks it in prose only,
+> which is not a tracker handle. Filed separately when the owner allocates a number.
 >
 > **C-02a (2026-12-05, found while writing ISS-170 — canonical here).** The
 > action's third insert omits `availableStock`, which the column defaults to
