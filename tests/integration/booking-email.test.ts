@@ -181,9 +181,13 @@ describe("Integration: Booking lifecycle emails via Mailpit (ISS-103)", () => {
   }, 30000);
 
   it("prefers the booking row's customer email over order/user lookups", async () => {
+    // Staff, not customer: `directBookingNumber` has no `userId` (it exists to
+    // carry a row-level customerEmail), so a customer could only reach it
+    // through the ownership hole ISS-181 closes. The property under test —
+    // row email wins over order/user lookups — is unaffected by who cancels.
     const cancelled = await cancelBooking({
       bookingNumber: directBookingNumber,
-      role: "customer",
+      role: "admin",
       userId: customerId,
     });
     expect(cancelled?.status).toBe("cancelled");
