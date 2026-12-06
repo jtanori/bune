@@ -18,7 +18,7 @@ async function readTokenStyles(page: Page) {
     fixture.id = "theme-token-contract-fixture";
     fixture.innerHTML = `
       <button id="theme-fixture-button" class="bg-brand-primary text-brand-primary-fg">Action</button>
-      <input id="theme-fixture-input" class="h-control-md border border-border-default bg-surface-card text-fg-default" />
+      <input id="theme-fixture-input" class="border border-border-default bg-surface-card text-fg-default" style="height: var(--control-height-md)" />
       <article id="theme-fixture-card" class="border border-border-default bg-surface-card text-fg-default">Card</article>
     `;
     document.body.append(fixture);

@@ -127,6 +127,9 @@ export default {
       executablePath: "/tmp/chromium",
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
     },
+    // @sparticuz/chromium does not provide Playwright's ffmpeg binary.
+    // Disable video artifact capture locally; browser assertions remain unchanged.
+    video: "off",
   },
 };
 ```

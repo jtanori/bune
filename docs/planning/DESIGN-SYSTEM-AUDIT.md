@@ -493,11 +493,21 @@ This addendum records the current ISS-200 work without rewriting the original au
   `npm run lint`, `npm run test:unit` (72 files / 868 tests), `npm run theme:check` (75,439 bytes;
   8,106 bytes gzip), and `npm run build` (22/22 static pages) pass. The settings audit and evidence
   hygiene checks also pass with their existing warnings.
-- The theme-token Playwright smoke is **blocked, not passed**. Its runner now probes `/api/health`, and
-  the test uses `/en/login` to avoid the catalog query; the server became ready, but Chromium was not
-  installed. `npx playwright install chromium` failed with `ECONNRESET` to `cdn.playwright.dev`, so
-  browser assertions did not execute. PostgreSQL on port 5433 is unavailable, and the full
-  `npm run verify` was not completed.
-- This is implementation evidence, not a completion declaration for ISS-200. Browser/runtime smoke
-  and full verification remain outstanding; do not mark the issue Done until both are green with
-  captured evidence in an environment that provides the required browser and local services.
+- Using `docs/guides/SANDBOX-TOOLCHAINS.md`, this sandbox now has Chromium 158.0.8127.0 from
+  `@sparticuz/chromium@158.0.0` and an isolated PostgreSQL 19.0 instance from
+  `@embedded-postgres/linux-x64@19.0.0-beta.20` on port 5433. Migrations plus the three documented
+  seed steps pass. These files/data live under `/tmp`; no production or remote database was used.
+- With a temporary sandbox Playwright config, `npx playwright test --config=playwright.local.config.ts
+  tests/e2e/theme-token-contract.spec.ts --retries=0` passes (2/2). The fixture now measures the
+  emitted `--control-height-md` variable directly; unit coverage separately compiles the Tailwind
+  `h-control-md` mapping. Full local E2E: 46 passed, 1 failed, 1 skipped. The remaining failure is
+  the storefront contact test expecting notification success while Mailpit is not running; the
+  persisted-contact fallback is correctly not reported as notification success. Separately,
+  `THEME_PACKS=atelier-sample npx playwright test --config=playwright.local.config.ts
+  tests/e2e/theme-override.spec.ts --retries=0` passes (1/1).
+- `npm run test:integration` is not green: 36/45 files and 196/207 tests pass. Failures include
+  Mailpit (`localhost:1026/8026`) and MinIO (`localhost:9002/9003`) connection failures; this local
+  PostgreSQL is also 19.0 beta, not the CI Postgres 16 service. `npm run verify` was not completed.
+- This is implementation evidence, not a completion declaration for ISS-200. The token-contract
+  browser smoke now passes, but full integration/runtime verification remains outstanding; do not
+  mark the issue Done until the required full gates are green with captured evidence.
