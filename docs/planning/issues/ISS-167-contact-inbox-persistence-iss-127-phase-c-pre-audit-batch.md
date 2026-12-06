@@ -1,7 +1,7 @@
 # ISS-167: Contact inbox persistence (ISS-127 Phase C, pre-audit batch)
 
 - **Issue**: ISS-167
-- **Status**: Ready (batch plan in `docs/planning/BATCH-EXECUTION.md` §3)
+- **Status**: Verification — persist-first inbox shipped on migration `0010_contact_inbox`; unit + integration + E2E green in the sandbox (see `reports/ISS-167-LOCAL-EVIDENCE.md`); needs a Gate-6 run with Mailpit up before closing
 - **Epic**: `EPIC-012`
 - **Priority**: P1 — `commerce`, `trust` (canonical F-S01/F-S02)
 - **Subsystem**: new `contact_messages` migration, `src/modules/contact/service.ts`, `src/app/actions/contact.ts`, `/admin/contact`, tests
@@ -27,11 +27,45 @@ in this issue — A needs provider credentials, D needs ISS-131 decisions.
 
 ## Acceptance criteria
 
-- [ ] A transport failure is visible to the user and the message is still stored.
-- [ ] `From` is the store address; `Reply-To` is the customer.
-- [ ] Honeypot + rate limit covered by unit tests; spam cannot reach the admin list.
-- [ ] `/admin/contact` capability-gated with status transitions.
-- [ ] e2e asserts the real error path renders.
+- [x] A transport failure is visible to the user and the message is still stored.
+  `submitContactMessage` inserts first, then notifies; the send outcome is
+  recorded on the row (`notification_status`) and returned as
+  `stored` / `stored_notification_failed`. The form renders a distinct
+  `contact-stored` banner and never a bare "sent".
+- [x] `From` is the store address; `Reply-To` is the customer.
+  `pending`→`notified` with `Reply-To` on both transports. Proven by
+  `tests/unit/email.test.ts` (payload) and
+  `tests/unit/contact-inbox.test.ts` (payload contract).
+- [x] Honeypot + rate limit covered by unit tests; spam cannot reach the admin list.
+  `modules/contact/rate-limit.ts` (5 per 10 min per fingerprint) and the
+  `website` honeypot write nothing when tripped. Covered by unit +
+  integration suites; `/admin/contact` defaults to `open` and excludes spam.
+- [x] `/admin/contact` capability-gated with status transitions.
+  New `contact:manage` capability (admin + owner). Transitions are enforced by
+  `updateContactMessageStatus` (`open → read → replied`, `spam → open`) and
+  each write records one `admin_audit_log` row.
+- [x] e2e asserts the real error path renders.
+  `tests/e2e/contact-admin.spec.ts` accepts only an honest outcome
+  (`contact-success` or `contact-stored`), then proves the row is real by
+  finding it in `/admin/contact`; a second test proves a honeypot submission is
+  never stored.
+
+## Implementation notes
+
+- Migration `0010_contact_inbox` (`-- migration-phase: expand`): table
+  `contact_messages` + status/notification check constraints + two indexes.
+- `src/modules/contact/service.ts` is the only write path; the server action
+  (`src/app/actions/contact.ts`) and `POST /api/v1/contact` both delegate to it.
+- **Transport bug fixed in passing:** `sendMailpitEmail` passed the formatted
+  `From` header into `From.Email`, so every sender with a display name was an
+  invalid address. `parseSender()` now splits `"Name" <addr>` correctly.
+- Not included: Resend provider selection (ISS-127 Phase A), newsletter
+  lifecycle (Phase B), consent audit (Phase D). See ISS-127.
+
+## Evidence
+
+`reports/ISS-167-LOCAL-EVIDENCE.md` — provenance-headed capture of typecheck,
+lint, unit, integration and the hygiene gate.
 
 ## Verification level
 

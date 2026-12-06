@@ -129,3 +129,22 @@ Operational drill (real Neon branch + preview deployment)
 3. `npx tsx scripts/sync-issue-plans.ts ISS-159 --apply` → the spec becomes the issue body.
 
 <!-- synced-by: sync-issue-plans -->
+
+## Reconciliation pass — 2026-12-06 (ISS-166)
+
+Re-read against the tree; the status line is **accurate and still open**, so it
+was not changed. Specifically:
+
+- `scripts/deploy/backup.ts`, `scripts/drills/*` and the rollback rehearsal
+  planner exist and are unit-tested (`tests/unit/deploy-iss159.test.ts`,
+  `drill-cli.test.ts`).
+- The executed evidence on file is the **branch** restore only
+  (`reports/drills/restore-branch.md`, pre-migration, 0/0 applied). That is not
+  evidence for a dump restore, an encrypted-dump recovery, a preview rollback or
+  runtime N-1 compatibility.
+- Those legs need a disposable scratch database, a production backup artifact,
+  and a preview deployment built from the previous release — operator inputs this
+  sandbox does not have. `reports/V0.1.2-RELEASE-PLAN.md` lists them.
+- No production readiness is claimed here.
+
+Not changed: issue state. Closing it requires the drill evidence, not a comment.

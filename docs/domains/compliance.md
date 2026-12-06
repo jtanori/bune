@@ -6,7 +6,8 @@ The database is the identity/content source of truth (ADR-032). Typed packs are
 **DRAFT — REQUIRES LEGAL REVIEW** seeds/fallbacks, not legal advice or a compliance
 certification. The domain owns public reads, insert-only initialization, owner
 editing/publication/audit, Mexico layering, checkout acceptance and release
-readiness. Contact/newsletter delivery and consent remain ISS-127. There is no
+readiness. Contact delivery/consent remain ISS-127 (Phase A/D); the contact **inbox** is
+implemented — see the section below. There is no
 public legal write API, rich-text CMS, RLS or CFDI/SAT invoicing implementation.
 
 Operator guide: [LEGAL-COMPLIANCE.md](../guides/LEGAL-COMPLIANCE.md).
@@ -176,6 +177,37 @@ Known-demo remains nonblocking under any runtime. **Production acceptance of
 unreviewed demo orders is an open owner/product/legal decision**, not implicitly
 approved by a passing gate or initial demo seed. No production settings/secrets
 are configured by this code.
+
+## Contact inbox (ISS-167)
+
+Closes STOREFRONT-AUDIT **F-S01** (the form reported success for mail that never
+left the box) and **F-S02** (the visitor's address became the `From` header, so
+the form was a relay for arbitrary sender identities).
+
+| Concern | Contract |
+|---|---|
+| Persistence | `contact_messages` (migration `0010`, expand phase). The row is written **before** the notification; a mail outage costs a notification, never the enquiry. |
+| Notification | From = `CONTACT_EMAIL` (or `storeConfig.brand.email`); **Reply-To = the visitor**. Both transports carry it (`Mailpit` `ReplyTo`, Resend `reply_to`). |
+| Delivery state | `notification_status` ∈ `pending / notified / failed / skipped`, with `notification_error` and `notified_at` on the row. Never silent. |
+| Anti-abuse | `website` honeypot (invisible to people and assistive tech) writes nothing; fixed-window limit of 5 submissions per 10 minutes per fingerprint (`modules/contact/rate-limit.ts`). |
+| Inbox | `/admin/contact`, capability `contact:manage` (admin + owner). Default view is `open` and **excludes spam**. |
+| State machine | `open → read → replied`, `* → spam`, `spam → open`. Enforced in `updateContactMessageStatus`, one `admin_audit_log` row per real transition (`contact.message.status`). |
+| PII | The visitor's address is stored only on the row it belongs to. It is never logged, and the rate-limiter key never touches the database. |
+
+Honesty rules that the implementation encodes:
+
+- The server action returns `sent | stored | invalid | limited | unavailable`;
+  the form renders a different banner for each. There is no unconditional
+  `success: true` path.
+- `POST /api/v1/contact` answers `202` when the row is stored (regardless of
+  notification outcome), `429` when rate limited, `422` when invalid, and `503`
+  only when the insert itself failed.
+- A honeypot submission is answered with the same success shape as a real one —
+  bots get no signal, and nothing is written.
+
+Not covered: outbound reply handling, spam scoring, attachment uploads, and any
+retry worker for `notification_status = 'failed'` (the row is visible in the
+inbox, which is the compensating control).
 
 ## Verification and safe fixtures
 

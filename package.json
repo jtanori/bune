@@ -50,7 +50,9 @@
     "issues:state": "npx tsx scripts/sync-issue-state.ts",
     "issues:state:apply": "npx tsx scripts/sync-issue-state.ts --apply",
     "catalog:build": "tsx scripts/generate-component-catalog.ts",
-    "catalog:check": "tsx scripts/generate-component-catalog.ts --check"
+    "catalog:check": "tsx scripts/generate-component-catalog.ts --check",
+    "evidence:capture": "tsx scripts/capture-evidence.ts",
+    "evidence:check": "tsx scripts/check-evidence-hygiene.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

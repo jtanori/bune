@@ -1,6 +1,14 @@
 # EPIC-011: Merchant Growth & Marketing Features
 
-- **Status**: Open
+> **Duplicate numbering notice (2026-12-06).** Two EPIC-011 documents exist, a
+> finding recorded in `docs/planning/BATCH-EXECUTION.md` §2 item 5. This file is
+> the **superseded** one: its children (ISS-113/114/115/116/117/118) were
+> delivered through [EPIC-011-storefront-polish-and-release.md](./EPIC-011-storefront-polish-and-release.md),
+> which owns the child table and the release-gate sequencing. Retained as a
+> historical record per ADR-033 §3 ("never delete an audit finding"); do not add
+> children here. GitHub issue #16 should be closed as superseded.
+
+- **Status**: Superseded by `EPIC-011-storefront-polish-and-release.md` (merged work; no further scope here)
 - **Prerequisite**: EPIC-010 hardening (ISS-104 theming must land first)
 
 ## Objective

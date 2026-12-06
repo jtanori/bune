@@ -1,6 +1,13 @@
 # EPIC-011 — Storefront Polish, Headless Readiness & Release Gate
 
-- **Status**: Open
+> **Numbering note (2026-12-06).** This is the canonical EPIC-011 document. The
+> older `EPIC-011-merchant-growth-features.md` is retained as a superseded
+> record (see `BATCH-EXECUTION.md` §2 item 5 and ADR-033 §3).
+
+- **Status**: Open — every child except the release gate is merged; ISS-118 (#20)
+  was superseded by the live release workflow (`.github/workflows/release.yml`
+  released `v0.1.1`; `reports/V0.1.2-RELEASE-PLAN.md` covers `v0.1.2`). Closing
+  this epic requires a decision on #20, not more code.
 - **Owner**: merchant team
 - **Baseline**: EPIC-010 closed out at `495a061` (main, 2026-12-03)
 - **Goal**: finish the marketing/SEO surface, add the headless API + agent contract, grow the

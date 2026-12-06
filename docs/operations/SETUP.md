@@ -105,3 +105,9 @@ Consequence: the spec files in `docs/planning/issues/` are the canonical
 record, and the GitHub issue bodies lag behind them until someone with a
 properly-scoped token runs the apply step. Do not read an issue body as more
 current than its spec file.
+
+Re-confirmed on 2026-12-06: `gh issue comment`, `gh issue close`, REST
+`POST /issues/{n}/comments`, GraphQL `addComment` **and**
+`sync-issue-plans.ts --apply` all return the same 403, while issue reads and PR
+creation succeed. The runbook for the pending writes (which issues, which
+command, expected result) is `docs/planning/PENDING-GITHUB-SYNC.md`.

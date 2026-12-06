@@ -13,6 +13,7 @@ export type Capability =
   | "inventory:manage"
   | "users:manage"
   | "jobs:manage"
+  | "contact:manage"
   | "legal:manage"
   | "settings:manage"
   | "owners:manage";
@@ -33,6 +34,8 @@ const ADMIN_CAPABILITIES: readonly Capability[] = [
   "users:manage",
   "jobs:manage",
   "settings:manage",
+  // Contact inbox is staff work, not owner-only governance (ISS-167).
+  "contact:manage",
 ];
 
 const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {

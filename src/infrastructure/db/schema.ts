@@ -738,6 +738,46 @@ export const bookings = pgTable("bookings", {
 // ---------------------------------------------------------------------------
 // 12. Marketing (ISS-114)
 // ---------------------------------------------------------------------------
+// Contact inbox (ISS-167). Persist-first: a submission is stored before the
+// store is notified, so a mail outage costs a notification and never the
+// enquiry itself (STOREFRONT-AUDIT F-S01). The row is the record of truth for
+// `/admin/contact`; delivery state is tracked separately because it is
+// best-effort and may be retried.
+export const contactMessages = pgTable(
+  "contact_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: varchar("name", { length: 200 }).notNull(),
+    email: varchar("email", { length: 255 }).notNull(),
+    subject: varchar("subject", { length: 200 }),
+    orderNumber: varchar("order_number", { length: 100 }),
+    body: text("body").notNull(),
+    // open -> read -> replied | spam. Only a staff member moves a row; spam is
+    // excluded from the default list and never notifies the store.
+    status: varchar("status", { length: 20 }).notNull().default("open"),
+    // notified | failed | skipped (spam / honeypot never notify).
+    notificationStatus: varchar("notification_status", { length: 20 }).notNull().default("pending"),
+    notificationError: text("notification_error"),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "contact_messages_status_check",
+      sql`${table.status} in ('open', 'read', 'replied', 'spam')`,
+    ),
+    check(
+      "contact_messages_notification_status_check",
+      sql`${table.notificationStatus} in ('pending', 'notified', 'failed', 'skipped')`,
+    ),
+    index("idx_contact_messages_status_created").on(table.status, table.createdAt),
+    index("idx_contact_messages_email").on(table.email),
+  ],
+);
+
 // Newsletter lead capture. Duplicate protection is enforced at the DB level via
 // a case-insensitive unique index on lower(email); the app normalizes to
 // lowercase before insert, so the index is a backstop rather than the sole guard.
