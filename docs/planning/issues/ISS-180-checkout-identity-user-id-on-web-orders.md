@@ -1,7 +1,7 @@
 # ISS-180: Checkout identity — the web action never passes `userId`
 
 - **Issue**: ISS-180
-- **Status**: Ready (spec complete; verified against `main@85af9c9`)
+- **Status**: **Implemented** — PR #104 (identity + cart-split findings below)
 - **Epic**: `EPIC-011` / account remediation block
 - **Priority**: P0 — `orders`, `identity`, `data-integrity`
 - **Subsystem**: `src/app/actions/commerce.ts`, `src/modules/checkout/service.ts`
@@ -92,3 +92,43 @@ unlinked.
 - `docs/planning/GLOBAL-AUDIT.md` **G-C06** (canonical addendum, 2026-12-05)
 - `src/app/api/v1/checkout/route.ts:28` — the correct call
 - `src/modules/checkout/service.ts:86` — the service contract
+
+## Implementation notes (2026-12-05)
+
+Added `userId: buyer?.id` and `const buyer = await getCurrentUser()` inside
+`checkoutAction`. Two things surfaced while doing it that the spec did not
+anticipate.
+
+### `guestEmail` must stay even when signed in
+
+The obvious reading of "identity comes from `userId`" is to stop sending
+`guestEmail` for signed-in buyers. That is wrong, and silently so:
+`customerEmail` for the payment provider is read from `order.guestEmail`
+(`checkout/service.ts:195`), so dropping it produces an order with the correct
+owner and **no receipt address**. Identity ("whose order") and contact ("where
+does the receipt go") are different questions, and the row carries both.
+
+Covered by a unit assertion (`guestEmail: email`, never `buyer ? …`) and an
+integration assertion that both columns survive.
+
+### Carts are session-scoped, and checkout is not the place to change that
+
+`addToCartAction`, `updateCartItemAction` and `removeCartItemAction` all resolve
+the cart from the cookie session via `getOrCreateGuestCart`. An earlier draft of
+this fix pointed *checkout* at `getOrCreateUserCart` for signed-in buyers, which
+would have emptied the basket at the last step — the cart they filled is the
+guest cart.
+
+Left as-is deliberately. Unifying carts on user identity is the right end state
+but it is a migration (existing guest carts, merge rules on sign-in, the
+`mergeGuestCart` path that already exists), not a line in a checkout action. Not
+filed as a separate issue yet; it belongs with the cart-merge work rather than
+sprinting a partial version of it.
+
+### ACCT-AC-03 restated
+
+The spec said "assert whichever behaviour the service contract defines". The
+contract is `userId || guestEmail` (`checkout/service.ts:126`), so a signed-in
+buyer needs no guest email — but the web action still collects one from the form
+and now always forwards it, for the receipt reason above. The two are
+compatible; the AC is met by the guest-email-is-for-contact framing.

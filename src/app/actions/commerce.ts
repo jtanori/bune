@@ -114,6 +114,22 @@ export async function checkoutAction(formData: FormData): Promise<CheckoutAction
     acceptPrivacy: formData.get("acceptPrivacy") === "on",
   });
   const sessionId = await getOrCreateSessionId();
+
+  // ISS-180 / ACCOUNT-AUDIT U-C01: this action never passed `userId`, so a
+  // signed-in buyer's web order was written with user_id = NULL. It never
+  // appeared in their account, and the ownership check ISS-181 adds would have
+  // classified them as a guest and hidden their own order from them.
+  //
+  // Identity is read from the session only. No `userId` form field is consulted
+  // anywhere below: accepting one would turn an identity fix into an
+  // impersonation hole (ACCT-AC-05).
+  //
+  // The cart stays session-scoped on purpose. Every cart action (add, update,
+  // remove) resolves the cart from the cookie session, so making checkout use
+  // the user cart alone would empty a signed-in buyer's basket at the last
+  // step. Unifying carts on user identity is a separate change with its own
+  // migration for existing guest carts.
+  const buyer = await getCurrentUser();
   const cartId = await cartService.getOrCreateGuestCart(sessionId);
 
   const email = String(formData.get("email") || "");
@@ -132,7 +148,14 @@ export async function checkoutAction(formData: FormData): Promise<CheckoutAction
   const result = await createCheckoutSession({
     ...consent,
     cartId,
+    // Keep guestEmail even when signed in: the payment provider and the
+    // confirmation email both read `customerEmail` from `order.guestEmail`
+    // (checkout/service.ts:195), so dropping it would send a receipt to
+    // `null`. Identity and contact address are different questions — `userId`
+    // answers "whose order is this", `guestEmail` answers "where does the
+    // receipt go".
     guestEmail: email,
+    userId: buyer?.id,
     shippingAddress: { fullName, line1, city, state, postalCode, country },
     billingAddress: { fullName, line1, city, state, postalCode, country },
     // Shipping/tax are server-side policy applied inside createCheckoutSession.
