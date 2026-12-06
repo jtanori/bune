@@ -4,6 +4,13 @@ Scope: the 15 non-`ISS-2XX` open issues, checked against the tree rather than
 their own status lines. `ISS-200`…`ISS-210` (#106–#115) are excluded — a
 parallel agent owns that block.
 
+**GitHub writes are blocked for this session's token** — `gh issue
+comment/close`, GraphQL `addComment`, and `sync-issue-plans.ts --apply` all
+return `403 Resource not accessible by integration`, the failure already recorded
+in `docs/operations/SETUP.md`. The prepared comment/close runbook is
+[`PENDING-GITHUB-SYNC.md`](./PENDING-GITHUB-SYNC.md); the spec files in
+`docs/planning/issues/` remain canonical, as ADR-033 requires.
+
 Method: `npx tsx scripts/sync-issue-state.ts` for tracker state, plus a direct
 read of the code each issue claims to describe. Baseline before any change:
 `typecheck` ✓, `lint` ✓, 493 unit tests ✓, hygiene gate ✓, and the sandbox
