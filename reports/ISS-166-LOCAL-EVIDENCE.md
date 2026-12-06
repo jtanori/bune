@@ -268,3 +268,9 @@ Evidence hygiene: passed
 [sync-state] 13 Done spec(s) already have their issue closed: #15, #18, #29, #50, #51, #52, #53, #57, #59, #86, #88, #118, #119. Nothing to write.
 [sync-state] no writes. Re-run with --apply to close the Done issues.
 ```
+
+## CI
+
+- **run**: 47711412125 (PR #128, head `84ca367`)
+- **result**: all checks pass — Full System Verification (static, unit, integration, production build, Playwright, themed E2E) 3m49s, schema drift, migration phase, migration rehearsal, dependency audit, secret scan, GitGuardian, Vercel.
+- **note**: the integration suite ran on CI with the compose stack. It cannot run in the authoring sandbox, which has no Postgres (`ECONNREFUSED` on 5433); that is why it is listed here rather than above.
