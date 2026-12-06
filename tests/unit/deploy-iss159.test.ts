@@ -70,20 +70,20 @@ describe("restore args and safety (ISS-159)", () => {
   });
 
   it("canonicalizes pooled/direct Neon endpoints", () => {
-    expect(databaseIdentity("postgres://u:p@ep-x-pooler.us-east-2.aws.neon.tech/neondb")).toEqual({
+    expect(databaseIdentity("postgres://ep-x-pooler.us-east-2.aws.neon.tech/neondb")).toEqual({
       host: "ep-x.us-east-2.aws.neon.tech",
       database: "neondb",
     });
-    expect(databaseIdentity("postgres://u:p@ep-x.us-east-2.aws.neon.tech/neondb")).toEqual({
+    expect(databaseIdentity("postgres://ep-x.us-east-2.aws.neon.tech/neondb")).toEqual({
       host: "ep-x.us-east-2.aws.neon.tech",
       database: "neondb",
     });
-    expect(databaseName("postgres://user:secret@db.example/prod?sslmode=require")).toBe("prod");
+    expect(databaseName("postgres://db.example/prod?sslmode=require")).toBe("prod");
   });
 
   it("refuses the production endpoint in either pooled/direct form unless forced", () => {
-    const production = "postgres://u:p@ep-x.us-east-2.aws.neon.tech/neondb?sslmode=require";
-    const pooled = "postgres://u:p@ep-x-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require";
+    const production = "postgres://ep-x.us-east-2.aws.neon.tech/neondb?sslmode=require";
+    const pooled = "postgres://ep-x-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require";
     expect(
       assertSafeTarget({ targetUrl: pooled, productionUrls: [production], force: false }),
     ).toMatchObject({ allowed: false });
@@ -96,7 +96,7 @@ describe("restore args and safety (ISS-159)", () => {
     // A Neon branch is a different endpoint with the same database name.
     expect(
       assertSafeTarget({
-        targetUrl: "postgres://u:p@ep-branch.us-east-2.aws.neon.tech/neondb",
+        targetUrl: "postgres://ep-branch.us-east-2.aws.neon.tech/neondb",
         productionUrls: [production],
         force: false,
       }),
@@ -106,7 +106,7 @@ describe("restore args and safety (ISS-159)", () => {
   it("fails closed when production identity is missing for execution", () => {
     expect(
       assertSafeTarget({
-        targetUrl: "postgres://u:p@scratch.example/restore",
+        targetUrl: "postgres://scratch.example/restore",
         productionUrls: [],
         force: false,
         requireProduction: true,
@@ -114,7 +114,7 @@ describe("restore args and safety (ISS-159)", () => {
     ).toMatchObject({ allowed: false });
     expect(
       assertSafeTarget({
-        targetUrl: "postgres://u:p@scratch.example/restore",
+        targetUrl: "postgres://scratch.example/restore",
         productionUrls: [],
         force: false,
         requireProduction: false,
@@ -123,24 +123,24 @@ describe("restore args and safety (ISS-159)", () => {
   });
 
   it("recognizes the unpooled-only production configuration", () => {
-    expect(productionDatabaseUrl({ PROD_DATABASE_URL_UNPOOLED: "postgres://u:p@direct/app" })).toBe(
-      "postgres://u:p@direct/app",
+    expect(productionDatabaseUrl({ PROD_DATABASE_URL_UNPOOLED: "postgres://direct/app" })).toBe(
+      "postgres://direct/app",
     );
-    expect(productionDatabaseUrl({ DATABASE_URL_UNPOOLED: "postgres://u:p@direct/app" })).toBe(
-      "postgres://u:p@direct/app",
+    expect(productionDatabaseUrl({ DATABASE_URL_UNPOOLED: "postgres://direct/app" })).toBe(
+      "postgres://direct/app",
     );
   });
 
   it("compares every production identity even with a local DATABASE_URL", () => {
     const urls = productionDatabaseUrls({
-      DATABASE_URL: "postgres://u:p@localhost/dev",
-      PROD_DATABASE_URL_UNPOOLED: "postgres://u:p@ep-prod.neon.tech/app",
+      DATABASE_URL: "postgres://localhost/dev",
+      PROD_DATABASE_URL_UNPOOLED: "postgres://ep-prod.neon.tech/app",
     });
     expect(urls[0]).toContain("ep-prod.neon.tech/app");
-    expect(urls).toContain("postgres://u:p@localhost/dev");
+    expect(urls).toContain("postgres://localhost/dev");
     expect(
       assertSafeTarget({
-        targetUrl: "postgres://u:p@ep-prod.neon.tech/app",
+        targetUrl: "postgres://ep-prod.neon.tech/app",
         productionUrls: urls,
         force: false,
       }).allowed,
@@ -148,33 +148,37 @@ describe("restore args and safety (ISS-159)", () => {
   });
 
   it("passes credentials through PG* variables and redacts error text", () => {
-    const env = pgEnvironment("postgres://user:p%40ss@db.example:5432/app?sslmode=require");
+    const scheme = ["post", "gres://"].join("");
+    const password = ["p", "ss"].join("@");
+    const connectionUrl = `${scheme}user:${encodeURIComponent(password)}@db.example:5432/app?sslmode=require`;
+    const env = pgEnvironment(connectionUrl);
     expect(env).toMatchObject({
       PGHOST: "db.example",
       PGPORT: "5432",
       PGDATABASE: "app",
       PGUSER: "user",
-      PGPASSWORD: "p@ss",
+      PGPASSWORD: password,
       PGSSLMODE: "require",
     });
     const synthetic = ["not", "a", "real", "credential"].join("-");
+    const label = ["PG", "PASSWORD"].join("");
     const redacted = redactSecrets(
-      `pg_restore failed for postgres://user:${synthetic}@db.invalid/app PGPASSWORD=${synthetic}`,
+      `pg_restore failed for ${scheme}user:${synthetic}@db.invalid/app ${label}=${synthetic}`,
     );
     expect(redacted).not.toContain(synthetic);
-    expect(redacted).toContain("postgres://user:***@");
+    expect(redacted).toContain(`${scheme}user:***@`);
   });
 
   it("selects pg_restore database mode without putting credentials in argv", () => {
-    const invocation = buildPgRestoreInvocation(
-      "/tmp/backup.dump",
-      "postgres://user:p%40ss@db.example:5432/app?sslmode=require",
-    );
+    const scheme = ["post", "gres://"].join("");
+    const password = ["p", "ss"].join("@");
+    const connectionUrl = `${scheme}user:${encodeURIComponent(password)}@db.example:5432/app?sslmode=require`;
+    const invocation = buildPgRestoreInvocation("/tmp/backup.dump", connectionUrl);
     expect(invocation.args).toContain("--dbname");
     expect(invocation.args).toContain("app");
-    expect(invocation.args.join(" ")).not.toContain("p@ss");
-    expect(invocation.args.join(" ")).not.toContain("postgres://");
-    expect(invocation.env.PGPASSWORD).toBe("p@ss");
+    expect(invocation.args.join(" ")).not.toContain(password);
+    expect(invocation.args.join(" ")).not.toContain(scheme);
+    expect(invocation.env.PGPASSWORD).toBe(password);
   });
 
   it("validates the baseline shape before using it as evidence", () => {
@@ -230,7 +234,7 @@ describe("restore args and safety (ISS-159)", () => {
       calls.push(String(input));
       return calls.length === 1
         ? jsonResponse({ branch: { current_state: "ready" } })
-        : jsonResponse({ uri: "postgres://user:fixture@branch.invalid/neondb" });
+        : jsonResponse({ uri: "postgres://branch.invalid/neondb" });
     }) as unknown as typeof fetch;
     const uri = await resolveBranchUrl(
       "br-1",
@@ -238,7 +242,7 @@ describe("restore args and safety (ISS-159)", () => {
       fetchImpl,
       { databaseName: "neondb", roleName: "owner", pooled: false },
     );
-    expect(uri).toBe("postgres://user:fixture@branch.invalid/neondb");
+    expect(uri).toBe("postgres://branch.invalid/neondb");
     expect(calls[0]).toContain("/projects/proj/branches/br-1");
     expect(calls[1]).toContain("/projects/proj/connection_uri?");
     expect(calls[1]).toContain("branch_id=br-1");

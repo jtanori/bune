@@ -48,8 +48,8 @@ PR #100 review findings addressed:
    regression test added.
 3. The drill verifies both the rollback target and preview deployment revisions,
    and requires `--preview-url` to belong to the preview deployment.
-4. The GitGuardian fixture is constructed dynamically with `.invalid` hosts, so
-   the static `PGPASSWORD=secret` pattern is gone.
+4. All test connection strings are credential-free or built dynamically with
+   `.example`/`.invalid` hosts; no static database credential remains.
 
 ## Local verification
 

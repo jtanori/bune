@@ -98,9 +98,9 @@ PR #100 review findings addressed:
 3. The drill verifies both the rollback target's and the preview deployment's
    Vercel metadata revision, and requires the supplied `--preview-url` to belong
    to the preview deployment (URL or alias).
-4. GitGuardian fixture disposition: the synthetic credential strings are built
-   dynamically and use `.invalid` hosts, removing the static `PGPASSWORD=secret`
-   pattern from the test source.
+4. All test connection strings are credential-free or built dynamically with
+   `.example`/`.invalid` hosts; the static `PGPASSWORD=secret` pattern and the
+   credential-bearing `postgres://u:p@…` fixtures are gone.
 
 ## Verification level
 
