@@ -187,13 +187,19 @@ export function scanSettingsAudit(root: string): AuditCheck[] {
   // These are the known, recorded findings; each is a deliberate decision, not
   // an oversight, and de-listing one requires fixing it.
   const KNOWN_UNREAD = new Map<string, string>([
-    ["SMTP_HOST", "G-S04: deploy gate with no runtime reader (mailer is HTTP-only)"],
-    ["SMTP_PORT", "G-S04: same as SMTP_HOST"],
+    // G-S04 (ISS-211) is fixed: `modules/email/transport.ts` reads SMTP_HOST and
+    // SMTP_PORT to decide whether the selected provider can deliver, and the
+    // release gate calls the same function. Their exemptions are gone, so the
+    // gate now fails if a transport stops reading them.
     ["SENTRY_DSN", "G-O02: promoted, observability not implemented"],
     ["ANALYTICS_ID", "G-O02: promoted, analytics not implemented"],
     ["STRIPE_PUBLISHABLE_KEY", "no Stripe Elements integration yet"],
-    ["BETTER_AUTH_SECRET", "G-SEC05: presented as the session secret, unread — highest risk"],
-    ["BETTER_AUTH_URL", "G-SEC05: same as BETTER_AUTH_SECRET"],
+    // G-SEC05 (ISS-212) is fixed: BETTER_AUTH_SECRET is now read by
+    // `modules/auth/session-token.ts`, so its exemption is gone and the gate
+    // would fail if that reader disappeared. BETTER_AUTH_URL remains listed:
+    // it is read only by deployment tooling, never at runtime, and removing it
+    // from the template needs a decision about absolute links (see ISS-212).
+    ["BETTER_AUTH_URL", "G-SEC05 remainder: canonical-origin link building, no runtime reader"],
     ["ALLOW_DEMO_SEED", "consumed by src/infrastructure/db/production-guard, not a runtime setting"],
     // Read by the pure LLM resolvers through an injected EnvMap, so a literal
     // `process.env.` grep cannot see them. Deliberate: extra headers are

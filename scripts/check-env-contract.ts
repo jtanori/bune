@@ -1,5 +1,6 @@
 import { isNeonDatabaseUrl, isPooledDatabaseUrl } from "../src/infrastructure/db/urls";
 import { finishChecker, type AuditCheck } from "./release-audit/types";
+import { resolveEmailTransport } from "../src/modules/email/transport";
 
 export type EnvMap = Record<string, string | undefined>;
 
@@ -283,15 +284,32 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
     );
   }
 
-  // --- SMTP ---------------------------------------------------------------
-  if (!present(env, "SMTP_HOST")) {
-    checks.push(check("smtp-host", "block", "fail", "SMTP_HOST is missing"));
-  } else if (isLocal(value(env, "SMTP_HOST"))) {
+  // --- Email transport (ISS-211 / G-S04) -----------------------------------
+  // This used to require SMTP_HOST and then ignore it: no runtime code read the
+  // variable, so the gate certified a host that could not affect delivery. The
+  // rule now comes from the same pure function the runtime uses, so the gate
+  // and the sender cannot disagree about what production does.
+  const transport = resolveEmailTransport({ ...env, NODE_ENV: "production" });
+  checks.push(
+    check(
+      "email-transport",
+      "block",
+      transport.blocked ? "fail" : "pass",
+      transport.blocked ? transport.detail : `production email transport: ${transport.reason}`,
+    ),
+  );
+  // SMTP_HOST is still allowed to be set (an operator may keep it while
+  // migrating), but a localhost value is now a warning rather than a fictional
+  // blocker: with EMAIL_PROVIDER=resend it is genuinely inert.
+  if (present(env, "SMTP_HOST") && isLocal(value(env, "SMTP_HOST"))) {
     checks.push(
-      check("smtp-host", "block", "fail", "SMTP_HOST points at localhost (Mailpit)")
+      check(
+        "smtp-host",
+        "warn",
+        "warn",
+        "SMTP_HOST points at localhost; no transport reads it, so this only matters if you intend to switch to SMTP"
+      )
     );
-  } else {
-    checks.push(check("smtp-host", "block", "pass", "SMTP_HOST is a production host"));
   }
 
   // --- Optional integrations (warn only) ---------------------------------

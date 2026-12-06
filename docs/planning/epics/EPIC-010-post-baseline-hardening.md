@@ -1,6 +1,7 @@
 # EPIC-010: Post-Baseline Production Hardening (FUNCTIONAL to FINISHED)
 
 - **Status**: Open
+- **GitHub**: #1
 - **Baseline Commit**: `bed0a78`
 - **Audit Reference**: Codebase Reality Audit (2026-12-02)
 
@@ -38,7 +39,9 @@ Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseli
   Done via [PR #73](https://github.com/jtanori/com/pull/73) (merged `451198a`);
   see
   `docs/planning/issues/ISS-129-deployment-setup-tooling-and-env-promotion.md`.
-- [ ] `ISS-130`: Starter distribution and downstream upgrade path (PR B) — Verification; docs,
-  `STARTER_VERSION`, and read-only `scripts/upgrade-check.sh` implemented; PR
-  [#76](https://github.com/jtanori/com/pull/76) pending CI; see
+- [ ] `ISS-130`: Starter distribution and downstream upgrade path (PR B) — **blocked on
+  owner**, not on code: docs, `STARTER_VERSION`, and the read-only
+  `scripts/upgrade-check.sh` merged in [PR #76](https://github.com/jtanori/com/pull/76)
+  (`451198a`) and all eight ACs are checked. The last criterion is one recorded run
+  against a real downstream repository, which this repo cannot supply. See
   `docs/planning/issues/ISS-130-starter-distribution-and-downstream-upgrades.md`.

@@ -1,8 +1,7 @@
 # ISS-130: Starter distribution and downstream upgrade path (PR B)
 
 - **Issue**: ISS-130
-- **Status**: Verification — docs, version anchor, and read-only preflight implemented and merged (PR #76, `451198a`); the remaining criterion is a human evidence confirmation, not code
-  pending
+- **Status**: VERIFICATION BLOCKED ON OWNER — docs, version anchor, and read-only preflight implemented and merged (PR #76, `451198a`); all eight acceptance criteria checked. The remaining criterion is not code and not a gate: it is one recorded run of `scripts/upgrade-check.sh` against an actual **downstream** repository, which does not exist in this repo. Nothing further can be produced from here.
 - **Epic**: `EPIC-010` (post-baseline production hardening; distribution track)
 - **Priority**: P2 — `documentation`, `operations`
 - **Subsystem**: new `docs/guides/STARTER-UPGRADES.md`, new `STARTER_VERSION`, optional

@@ -7,9 +7,14 @@
  * gap without weakening the drift guard:
  *
  *  - Dry-run by DEFAULT. `--apply` is required to write.
- *  - Reads `- **Status**:` from each `docs/planning/issues/*.md`.
+ *  - Reads `- **Status**:` from each `docs/planning/issues/*.md` (specs) and
+ *    `docs/planning/epics/*.md` (epics).
  *  - **Closes only `Done` specs.** `Verification` is reported and NEVER closed
- *    automatically — a human confirms the evidence first.
+ *    automatically — a human confirms the evidence first. Enforced twice: for
+ *    the classification and again at the write.
+ *  - Epics are tracked, never closed. An epic is a body of work, and GitHub has
+ *    no epic state to reconcile — writing `--apply` over one would be the
+ *    auto-close this script exists to prevent.
  *  - Never edits bodies. Use `sync-issue-plans.ts` for that.
  *
  * Usage:
@@ -23,9 +28,13 @@ import path from "node:path";
 
 type Action = "close" | "report" | "skip";
 
+/** A spec is a unit of shippable work; an epic is a container of specs. */
+export type SpecKind = "spec" | "epic";
+
 export interface SpecState {
   id: string;
   file: string;
+  kind: SpecKind;
   githubIssue: number | null;
   status: string;
   classification: "done" | "verification" | "open";
@@ -33,7 +42,29 @@ export interface SpecState {
   reason: string;
 }
 
+/**
+ * An open GitHub issue that no spec *or* epic claims.
+ *
+ * The gap this closes: `planFromSpecs` only ever walks the filesystem, so an
+ * issue opened without a spec (`#118`/`#119` were created that way) appeared in
+ * neither the plan nor the summary. The tracker said "57 specs" and looked
+ * complete while two high-severity findings were untracked. Silence is the
+ * wrong default, so an unclaimed open issue is now surfaced explicitly and the
+ * run reports it as work to do, not as a skip.
+ */
+export interface UntrackedIssue {
+  number: number;
+  title: string;
+}
+
 const ISSUES_DIR = "docs/planning/issues";
+/**
+ * Epics live beside the specs and are tracked in the same GitHub issue list.
+ * Omitting them made a documented epic (`EPIC-010`, #1) report as untracked for
+ * as long as it stayed open — an inventory that names work as missing while the
+ * work is documented is the same silence this script was extended to break.
+ */
+const EPICS_DIR = "docs/planning/epics";
 const STATUS_LINE = /^-\s+\*\*Status\*\*:\s*(.+)$/m;
 const GITHUB_LINE = /^-\s+\*\*GitHub\*\*:\s*#(\d+)/m;
 
@@ -49,18 +80,25 @@ export function classifyStatus(status: string): SpecState["classification"] {
   return "open";
 }
 
-export function planFromSpecs(root: string, only?: string[]): SpecState[] {
-  const dir = path.join(root, ISSUES_DIR);
+/** Parse one directory of tracker documents. Missing directories yield []. */
+function planFromDir(
+  root: string,
+  relDir: string,
+  kind: SpecKind,
+  fileName: RegExp,
+  idPattern: RegExp,
+): SpecState[] {
+  const dir = path.join(root, relDir);
   if (!fs.existsSync(dir)) return [];
 
   return fs
     .readdirSync(dir)
-    .filter((name) => /^ISS-\d+.*\.md$/.test(name))
+    .filter((name) => fileName.test(name))
     .sort()
     .map((name) => {
-      const file = path.join(ISSUES_DIR, name);
+      const file = path.join(relDir, name);
       const text = fs.readFileSync(path.join(root, file), "utf8");
-      const id = /^(ISS-\d+)/.exec(name)?.[1] ?? name.replace(/\.md$/, "");
+      const id = idPattern.exec(name)?.[0] ?? name.replace(/\.md$/, "");
       const status = STATUS_LINE.exec(text)?.[1]?.trim() ?? "(missing)";
       const githubIssue = GITHUB_LINE.exec(text)?.[1] ? Number(GITHUB_LINE.exec(text)![1]) : null;
       const classification = classifyStatus(status);
@@ -68,7 +106,11 @@ export function planFromSpecs(root: string, only?: string[]): SpecState[] {
       let action: Action = "skip";
       let reason = "";
       if (githubIssue === null) {
-        reason = "no GitHub issue linked";
+        reason = kind === "epic" ? "no GitHub issue linked" : "no GitHub issue linked";
+      } else if (kind === "epic") {
+        // An epic is never a close target: it tracks a body of work, and there
+        // is no per-epic evidence bundle for a human to confirm.
+        reason = "epic container — never auto-closed";
       } else if (classification === "done") {
         action = "close";
         reason = "spec is Done — safe to close";
@@ -79,9 +121,15 @@ export function planFromSpecs(root: string, only?: string[]): SpecState[] {
         reason = "still open work";
       }
 
-      return { id, file, githubIssue, status, classification, action, reason };
-    })
-    .filter((spec) => !only || only.some((id) => spec.id === id));
+      return { id, file, kind, githubIssue, status, classification, action, reason };
+    });
+}
+
+export function planFromSpecs(root: string, only?: string[]): SpecState[] {
+  return [
+    ...planFromDir(root, ISSUES_DIR, "spec", /^ISS-\d+.*\.md$/, /^ISS-\d+/),
+    ...planFromDir(root, EPICS_DIR, "epic", /^EPIC-\d+.*\.md$/, /^EPIC-\d+/),
+  ].filter((spec) => !only || only.some((id) => spec.id === id));
 }
 
 function gh(args: string[]): { ok: boolean; output: string } {
@@ -118,6 +166,25 @@ function fetchOpenIssues(): Map<number, string> {
   }
 }
 
+/** Issue numbers that some spec already links to. */
+export function linkedIssueNumbers(plan: SpecState[]): Set<number> {
+  return new Set(
+    plan.map((spec) => spec.githubIssue).filter((value): value is number => value !== null),
+  );
+}
+
+/** Open issues that no spec claims, in issue order. */
+export function untrackedIssues(
+  plan: SpecState[],
+  openIssues: Map<number, string>,
+): UntrackedIssue[] {
+  const linked = linkedIssueNumbers(plan);
+  return [...openIssues.entries()]
+    .filter(([number]) => !linked.has(number))
+    .map(([number, title]) => ({ number, title }))
+    .sort((a, b) => a.number - b.number);
+}
+
 export function formatPlan(
   plan: SpecState[],
   options: { apply: boolean; openIssues?: Map<number, string> },
@@ -140,8 +207,25 @@ export function formatPlan(
           : "closed"
         : "";
     const flag = spec.action === "close" ? "CLOSE" : spec.action === "report" ? "REVIEW" : "skip";
+    // Epics carry their filename: EPIC-011 legitimately has two documents (one
+    // superseded, retained per ADR-033 §3), and collapsing them into one row
+    // would hide a recorded finding instead of reporting it.
+    const idLabel = spec.kind === "epic" ? `${spec.id} (${path.basename(spec.file)})` : spec.id;
     lines.push(
-      `[sync-state]   ${flag.padEnd(6)} ${spec.id.padEnd(9)} ${issue.padEnd(5)} ${state.padEnd(7)} ${spec.reason}`,
+      `[sync-state]   ${flag.padEnd(6)} ${idLabel.padEnd(9)} ${issue.padEnd(5)} ${state.padEnd(7)} ${spec.reason}`,
+    );
+  }
+
+  const untracked = options.openIssues ? untrackedIssues(plan, options.openIssues) : [];
+  for (const issue of untracked) {
+    lines.push(`[sync-state]   UNTRACKED #${issue.number} ${issue.title}`);
+  }
+  if (untracked.length > 0) {
+    lines.push(
+      `[sync-state] ${untracked.length} open issue(s) have NO spec under ${ISSUES_DIR}/ ` +
+        `and NO epic under ${EPICS_DIR}/, so this script and sync-issue-plans cannot ` +
+        `see them. Write the spec or the epic (docs/agent-workflow/ISSUE-STANDARD.md) ` +
+        `and link it with "\`- **GitHub**: #<n>\`".`,
     );
   }
 
@@ -165,18 +249,35 @@ function main(): void {
   const root = process.cwd();
 
   const plan = planFromSpecs(root, ids.length ? ids : undefined);
-  const openIssues = plan.some((spec) => spec.githubIssue !== null) ? fetchOpenIssues() : new Map();
+  const strict = args.includes("--strict");
+  // Fetch whenever gh is available: an unclaimed open issue is exactly the case
+  // that used to be invisible, and it can only be seen from the remote side.
+  const openIssues = fetchOpenIssues();
+  const untracked = untrackedIssues(plan, openIssues);
 
   if (json) {
-    console.log(JSON.stringify({ apply, plan }, null, 2));
+    console.log(JSON.stringify({ apply, strict, plan, untracked }, null, 2));
   } else {
     for (const line of formatPlan(plan, { apply, openIssues })) console.log(line);
+  }
+
+  if (strict && untracked.length > 0) {
+    console.error(
+      `[sync-state] --strict: ${untracked.length} open issue(s) without a spec: ` +
+        untracked.map((issue) => `#${issue.number}`).join(", "),
+    );
+    process.exit(1);
   }
 
   if (!apply) return;
 
   for (const spec of plan) {
     if (spec.action !== "close" || spec.githubIssue === null) continue;
+    // Belt and braces: `planFromDir` already denies epics a close action, but
+    // this is the only irreversible write in the script, so it re-checks the
+    // two invariants rather than trusting an upstream branch to stay correct.
+    if (spec.kind === "epic") continue;
+    if (classifyStatus(spec.status) !== "done") continue;
     const comment = `Closed by \`scripts/sync-issue-state.ts\` — spec status: ${spec.status} (${spec.file}).`;
     const result = gh(["issue", "close", String(spec.githubIssue), "--comment", comment]);
     console.log(

@@ -233,6 +233,9 @@ describe("ISS-126 real CLI mode fixtures and release propagation", () => {
       S3_ACCESS_KEY_ID: randomUUID(),
       S3_SECRET_ACCESS_KEY: randomUUID(),
       S3_ENDPOINT: "https://storage.test",
+      // ISS-211: production email needs a transport that delivers.
+      EMAIL_PROVIDER: "resend",
+      RESEND_API_KEY: "re_fixture_key",
       SMTP_HOST: "smtp.test",
       RELEASE_AUDIT_SKIP_VERIFY: "1",
       RELEASE_AUDIT_SKIP_DB_CHECK: "1",

@@ -316,6 +316,18 @@ export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
       "var rather than a rendered field that would not take effect.",
   },
   {
+    // ISS-212: migration switch, not policy. It is read on every session
+    // verification and flipping it is a one-way deployment decision, so it
+    // belongs in the environment rather than an admin form an operator could
+    // toggle mid-session.
+    key: "auth.sessionLegacyAccept",
+    envVar: "SESSION_TOKEN_LEGACY_ACCEPT",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+  },
+  {
     key: "app.url",
     envVar: "APP_URL",
     home: "config-var",
@@ -452,6 +464,8 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
     sensitive: true,
   },
   {
+    // ISS-212 / G-S05: signs session tokens. This entry used to describe a
+    // variable nothing read; `modules/auth/session-token.ts` is the reader.
     key: "auth.secret",
     envVar: "BETTER_AUTH_SECRET",
     home: "secret",

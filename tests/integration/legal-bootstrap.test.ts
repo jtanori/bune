@@ -38,6 +38,9 @@ beforeAll(async () => {
     S3_ACCESS_KEY_ID: randomUUID(),
     S3_SECRET_ACCESS_KEY: randomUUID(),
     S3_ENDPOINT: "https://storage.test",
+    // ISS-211: production email needs a transport that delivers.
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_fixture_key",
     SMTP_HOST: "smtp.test",
   };
   directory = fs.mkdtempSync(path.join(os.tmpdir(), "iss126-bootstrap-report-"));

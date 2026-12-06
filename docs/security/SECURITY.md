@@ -8,8 +8,10 @@ Evidence lives in the referenced modules and their tests; this document records 
 - scrypt password hashing (`scrypt:salt:key`, 16-byte salt, 64-byte key), timing-safe comparison,
   legacy 2-part hash compatibility in `identity/auth-session.ts`.
 - Session cookie `commerce_session_user`: `httpOnly`, `sameSite=lax`, 30-day expiry
-  (`SESSION_TTL_MS`), `Secure` in production. The cookie contains an opaque token only — no
-  identity fields and no role.
+  (`SESSION_TTL_MS`), `Secure` in production. The cookie contains a **signed** token
+  (`v1.<sid>.<hmac>`, ISS-212) — no identity fields and no role. The `sessions` row holds
+  only the `sid`, so a database dump alone does not yield a usable cookie, and rotating
+  `BETTER_AUTH_SECRET` invalidates every issued session at once.
 - `getCurrentUser()` resolves the token through `sessions` joined to `users`, rejects expired
   rows, and rejects `users.is_active = false`. The admin layout calls `getCurrentUser()`; there
   is no trusted cookie JSON.
@@ -111,12 +113,27 @@ docs in `OPERATIONS.md`):
 
 ## Session tokens
 
-The `commerce_session_user` cookie contains an opaque random token (`sessions.token`),
-never user identity fields. Validation joins `sessions` to `users`, rejects expired
-rows, and rejects `users.is_active = false`. Login rotates the token; logout deletes
-the row. TTL is 30 days for both the row and the cookie; the cookie is HTTP-only,
-SameSite=Lax, and `Secure` in production. Authorization is always re-checked
+The `commerce_session_user` cookie contains a signed token, never user identity fields:
+
+```text
+token = "v1." + sid + "." + base64url(HMAC-SHA256(BETTER_AUTH_SECRET, "session.v1." + sid))
+sid   = 32 random bytes, hex — this, and only this, is stored in `sessions.token`
+```
+
+`modules/auth/session-token.ts` verifies the MAC with `timingSafeEqual` **before any
+database access**, so a tampered or foreign-signed token costs no query and is rejected
+even if its `sid` names a real row. Verification then joins `sessions` to `users`,
+rejects expired rows, and rejects `users.is_active = false`. Login rotates the token;
+logout deletes the row. TTL is 30 days for both the row and the cookie; the cookie is
+HTTP-only, SameSite=Lax, and `Secure` in production. Authorization is always re-checked
 server-side per page/action (`can(...)`), independent of layout guards.
+
+**Rotation.** Changing `BETTER_AUTH_SECRET` revokes every active session immediately and
+needs no database work — that is the control the templates previously implied and did
+not provide (finding G-S05 / ISS-212). Production fails closed if the secret is unset;
+it never signs with a built-in constant. Sessions issued before ISS-212 are bare
+64-hex values with no MAC; they are accepted only while `SESSION_TOKEN_LEGACY_ACCEPT`
+is not `false`, and that switch should be set to `false` after one TTL has elapsed.
 
 ## Commerce dashboard RBAC (ISS-117)
 

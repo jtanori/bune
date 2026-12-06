@@ -60,8 +60,11 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   { source: "S3_ACCESS_KEY_ID", targets: "both", required: true, secret: true },
   { source: "S3_SECRET_ACCESS_KEY", targets: "both", required: true, secret: true },
   { source: "S3_BUCKET_NAME", targets: "both", required: true },
-  { source: "SMTP_HOST", targets: "both", required: true },
-  { source: "SMTP_PORT", targets: "both", required: true },
+  // ISS-211 / G-S04: NOT required. No transport reads these (mail is HTTP), so
+  // requiring them made the promotion script demand a value that could not
+  // affect delivery. They stay promotable for the day an SMTP transport exists.
+  { source: "SMTP_HOST", targets: "both" },
+  { source: "SMTP_PORT", targets: "both" },
   {
     source: "STRIPE_SECRET_KEY",
     targets: "both",
@@ -188,11 +191,10 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
     targets: "never",
     note: "Must never be true in production",
   },
-  {
-    source: "EMAIL_PROVIDER",
-    targets: "never",
-    note: "Legacy/unused; provider selection is implicit until ISS-127 lands",
-  },
+  // Moved out of "never" by ISS-211: the selection is now read by
+  // `modules/email/transport.ts` and the release gate, so production must be
+  // able to state it rather than infer it from whether a key happens to exist.
+  { source: "EMAIL_PROVIDER", targets: "vercel", required: true },
 ];
 
 export function vercelName(entry: EnvEntry): string {
