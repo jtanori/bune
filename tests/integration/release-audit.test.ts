@@ -62,7 +62,10 @@ const validProdEnv: Record<string, string> = {
   S3_ACCESS_KEY_ID: "AKIAPRODUCTION",
   S3_SECRET_ACCESS_KEY: "production-secret",
   S3_ENDPOINT: "https://s3.amazonaws.com",
-  SMTP_HOST: "smtp.example.com",
+  // ISS-211 / G-S04: a production env must name a transport that delivers.
+  // `SMTP_HOST` alone was never enough — nothing read it.
+  EMAIL_PROVIDER: "resend",
+  RESEND_API_KEY: "re_production_key",
   LLM_API_KEY: "llm-key",
   LLM_MODEL: "gpt-4o",
   LLM_BASE_URL: "https://api.openai.com/v1",

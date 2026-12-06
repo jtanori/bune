@@ -20,6 +20,9 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
 
 - **Establish a baseline before starting.** Run `./scripts/setup.sh`, `npm run verify`, `npm run doctor`; record existing failures so they cannot be confused with (or hidden by) your changes. Baseline lives in `docs/planning/BASELINE.md`.
 - **Create or update the issue before substantial implementation.** Follow `docs/agent-workflow/ISSUE-STANDARD.md`.
+  An issue with no spec under `docs/planning/issues/` is invisible to the tracker tooling: run
+  `npm run issues:state` and check for `UNTRACKED` lines (or `--strict` to make them fatal).
+  Both tracker scripts report unclaimed open issues instead of skipping them silently.
 - **Never mark an issue Done without evidence.** See `docs/agent-workflow/VERIFICATION-STANDARD.md` and `docs/agent-workflow/EVIDENCE-STANDARD.md`.
 
 ## Non-negotiable rules

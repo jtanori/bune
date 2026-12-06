@@ -28,6 +28,10 @@ const BASE_VALUES: Record<string, string> = {
   S3_ACCESS_KEY_ID: "test-access-key-id",
   S3_SECRET_ACCESS_KEY: "test-secret-access-key",
   S3_BUCKET_NAME: "shop-prod",
+  // ISS-211 / G-S04: the transport is named, not inferred. SMTP_* stay in the
+  // fixture because an operator may still hold them, but they are no longer
+  // required by the manifest.
+  EMAIL_PROVIDER: "resend",
   SMTP_HOST: "smtp.resend.com",
   SMTP_PORT: "587",
   EMAIL_FROM: "Bretu <no-reply@bretu.dev>",

@@ -4,6 +4,7 @@ import { db } from "@/infrastructure/db/client";
 import { users, sessions } from "@/infrastructure/db/schema";
 import { type UserRole } from "@/modules/auth/permissions";
 import { hashPassword, verifyPassword } from "./password";
+import { signSessionToken, verifySessionToken } from "@/modules/auth/session-token";
 
 /**
  * Roles that may be created through registration.
@@ -105,18 +106,40 @@ export async function authenticateUser(
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+/**
+ * Issues a signed session token (ISS-212).
+ *
+ * The row keeps storing the bare 32-byte random `sid`; the browser receives
+ * `v1.<sid>.<hmac>`. Verification happens before the lookup, so the MAC is the
+ * only thing that has to be right for a token to be considered at all, and a
+ * `BETTER_AUTH_SECRET` rotation invalidates every issued token at once.
+ */
 export async function createSessionToken(userId: string): Promise<string> {
-  const token = randomBytes(32).toString("hex");
+  const sid = randomBytes(32).toString("hex");
+  const token = signSessionToken(sid);
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  await db.insert(sessions).values({ userId, token, expiresAt });
+  await db.insert(sessions).values({ userId, token: sid, expiresAt });
   return token;
+}
+
+/**
+ * Maps a presented token to the stored `sid`, or null when it cannot be
+ * trusted. Signed tokens must verify; legacy bare-hex tokens are accepted only
+ * while `SESSION_TOKEN_LEGACY_ACCEPT` is not `"false"`.
+ */
+export function sessionLookupKey(token: string): string | null {
+  const verification = verifySessionToken(token);
+  return verification.ok ? verification.sid : null;
 }
 
 export async function validateSessionToken(token: string): Promise<UserDTO | null> {
   if (!token) return null;
 
+  const sid = sessionLookupKey(token);
+  if (!sid) return null;
+
   const session = await db.query.sessions.findFirst({
-    where: eq(sessions.token, token),
+    where: eq(sessions.token, sid),
     with: { user: true },
   });
 
@@ -135,7 +158,10 @@ export async function validateSessionToken(token: string): Promise<UserDTO | nul
 }
 
 export async function invalidateSession(token: string): Promise<void> {
-  await db.delete(sessions).where(eq(sessions.token, token));
+  const sid = sessionLookupKey(token);
+  // An unverifiable token names no row we issued, so there is nothing to delete.
+  if (!sid) return;
+  await db.delete(sessions).where(eq(sessions.token, sid));
 }
 
 export const identityService = {

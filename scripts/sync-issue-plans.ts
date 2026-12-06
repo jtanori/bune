@@ -226,6 +226,57 @@ interface Plan {
   newBody: string;
 }
 
+/**
+ * Lists open issues and reports those with no spec in `docs/planning/issues/`.
+ * Returns the untracked numbers so callers can decide whether to proceed.
+ */
+async function reportUntrackedIssues(
+  slug: string,
+  token: string | undefined,
+  strict: boolean,
+): Promise<number[]> {
+  const res = await apiRequest(`/repos/${slug}/issues?state=open&per_page=100`, { token });
+  if (!res.ok) {
+    console.log(`[sync] could not list open issues (HTTP ${res.status}); untracked audit skipped.`);
+    return [];
+  }
+  const rows = (res.json as Array<{ number: number; title: string; pull_request?: unknown }> | null) ?? [];
+  const issues = rows.filter((row) => !row.pull_request);
+
+  const claimed = new Set<number>();
+  if (fs.existsSync(SPECS_DIR)) {
+    for (const file of fs.readdirSync(SPECS_DIR).filter((name) => name.endsWith(".md"))) {
+      const markdown = fs.readFileSync(path.join(SPECS_DIR, file), "utf8");
+      const issue = parseGitHubIssue(markdown);
+      if (issue) claimed.add(issue);
+    }
+  }
+
+  const untracked = issues
+    .filter((row) => !claimed.has(row.number))
+    .map((row) => row.number)
+    .sort((a, b) => a - b);
+
+  if (untracked.length > 0) {
+    const detail = issues
+      .filter((row) => untracked.includes(row.number))
+      .map((row) => `  #${row.number} ${row.title}`)
+      .join("\n");
+    console.log(
+      `[sync] ${untracked.length} open issue(s) have no spec and CANNOT be published by this tool:\n${detail}`,
+    );
+    if (strict) {
+      console.error(
+        `[sync] --strict: refusing to continue with ${untracked.length} untracked issue(s). ` +
+          "Write the spec first (docs/agent-workflow/ISSUE-STANDARD.md).",
+      );
+      process.exit(1);
+    }
+  }
+
+  return untracked;
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const apply = args.includes("--apply");
@@ -242,6 +293,7 @@ async function main(): Promise<void> {
         "  --apply       push synced bodies to GitHub",
         "  --force       overwrite remote bodies even when drift is detected",
         "  --all         every spec under docs/planning/issues with a GitHub number",
+        "  --strict      exit 1 when an open issue has no spec (never publishes blind)",
       ].join("\n"),
     );
     return;
@@ -262,6 +314,13 @@ async function main(): Promise<void> {
   console.log(
     `[sync] Repo: ${slug} | mode: ${apply ? "APPLY" : "DRY-RUN"}${force ? " (force)" : ""} | transport: ${hasGh() ? "gh api" : "fetch"}`,
   );
+
+  // Audit the remote for open issues that no spec claims, BEFORE deciding what
+  // to publish. `--all` walks the filesystem, so an issue opened without a spec
+  // is invisible to it: the body keeps whatever was typed at creation and no
+  // amount of re-running fixes that. Reporting it is the difference between
+  // "nothing to do" and "we cannot see it".
+  await reportUntrackedIssues(slug, token, args.includes("--strict"));
 
   // Collect targets.
   let specFiles: string[] = [];

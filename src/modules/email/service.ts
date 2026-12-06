@@ -4,6 +4,7 @@ import { orders, orderItems, orderAddresses, users } from "../../infrastructure/
 import { EmailSendResult, SendEmailOptions } from "./types";
 import { sendMailpitEmail } from "./mailpit";
 import { sendResendEmail } from "./resend";
+import { deliver, resolveEmailTransport } from "./transport";
 import { renderOrderConfirmationEmail } from "./templates/order-confirmation";
 import { getSetting } from "@/modules/settings/service";
 
@@ -17,15 +18,23 @@ export class EmailService {
    * back to the transport default rather than blocking mail.
    */
   async send(options: SendEmailOptions): Promise<EmailSendResult> {
-    const resendApiKey = process.env.RESEND_API_KEY;
     const from = options.from ?? (await this.resolveFromAddress());
     const resolved: SendEmailOptions = { ...options, from };
 
-    if (process.env.NODE_ENV === "production" && resendApiKey) {
-      return sendResendEmail(resolved, resendApiKey);
+    // ISS-211 / G-S04: selection is explicit and shared with the release gate.
+    // The old logic sent to Mailpit whenever production lacked a Resend key,
+    // while `check-env-contract` blocked such a deploy for an unrelated reason —
+    // so the gate and the runtime disagreed about what production does.
+    const decision = resolveEmailTransport();
+    if (!decision.transport) {
+      throw new Error(`Email cannot be delivered: ${decision.detail}`);
     }
 
-    return sendMailpitEmail(resolved);
+    return deliver(decision.transport, resolved, {
+      resendApiKey: process.env.RESEND_API_KEY,
+      sendMailpit: sendMailpitEmail,
+      sendResend: sendResendEmail,
+    });
   }
 
   private async resolveFromAddress(): Promise<string | undefined> {

@@ -33,9 +33,16 @@ Rules:
 - `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_API_KEY`,
   `NEON_PROJECT_ID`, and `BACKUP_PASSPHRASE` are **GitHub-only** and keep their
   unprefixed names.
-- `MAILPIT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ALLOW_DEMO_SEED`, and
-  the legacy `EMAIL_PROVIDER` are **never pushed** by the script. Provision auth
-  values manually in Vercel if your deployment uses them.
+- `MAILPIT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, and `ALLOW_DEMO_SEED`
+  are **never pushed** by the script. Provision the auth values manually in
+  Vercel.
+- `BETTER_AUTH_SECRET` is **required in production** (ISS-212): it signs session
+  tokens, the app fails closed without it, and rotating it revokes every active
+  session. Rotate by changing the value and redeploying; no database work is
+  needed.
+- `EMAIL_PROVIDER` **is** pushed (ISS-211) and is required in production. Set it
+  to `resend` and provide `RESEND_API_KEY`; `mailpit` and `smtp` both fail the
+  release gate because neither can deliver in production.
 - `RELEASE_GATE_ENABLED` and `LEGAL_ROUTES_ENABLED` are GitHub **repository
   variables**, not environment secrets.
 
@@ -89,7 +96,8 @@ personal all-projects token.
 | `S3_ENDPOINT`                                                                                                                                            | R      | R      | Managed S3-compatible endpoint, not MinIO                                            |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`                                                                                                              | R      | R      | Never `commerce` / `commerce-dev`                                                    |
 | `S3_BUCKET_NAME`                                                                                                                                         | R      | R      | Private deliverables bucket                                                          |
-| `SMTP_HOST` / `SMTP_PORT`                                                                                                                                | R      | R      | Production SMTP, not Mailpit                                                         |
+| `EMAIL_PROVIDER`                                                                                                                                         | R      | —      | Transport selector (ISS-211). Must be `resend` in production; `mailpit` and `smtp` fail the gate |
+| `SMTP_HOST` / `SMTP_PORT`                                                                                                                                | O      | O      | **Not required** (ISS-211): no transport reads them for delivery. Set only when preparing a future SMTP implementation |
 | `EMAIL_FROM`                                                                                                                                             | R      | —      | Sender identity, for example `Store <no-reply@your-domain.com>`                      |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`                                                                                                            | O      | O      | Empty disables Stripe; if enabled, the webhook secret must be a real endpoint secret |
 | `CONEKTA_PRIVATE_KEY` / `CONEKTA_WEBHOOK_SECRET`                                                                                                         | O      | O      | Empty disables Conekta                                                               |
@@ -109,7 +117,8 @@ personal all-projects token.
 | `LEGAL_ROUTES_ENABLED`                                                                                                                                   | —      | O      | Repository variable; `true` makes smoke exercise `/privacy` and `/terms`             |
 
 The local `scripts/check-env-contract.ts` severity matrix remains authoritative:
-missing database/public URL/cron/storage/SMTP values block; missing optional
+missing database/public URL/cron/storage values block, and so does a production
+email configuration that cannot deliver (ISS-211); missing optional
 LLM/monitoring values warn.
 
 ## 5. GitHub `production` environment
