@@ -377,6 +377,23 @@ migration must be `expand`; the release workflow records the result in the relea
 state/evidence. A non-expand migration makes N-1 unsafe: use the separate contract
 workflow instead.
 
+The runbook is scripted and reads `.env.production` without printing values:
+
+```bash
+npx tsx scripts/drills/drill.ts restore --branch br-orange-field-bd22aow5 \
+  --expected-migrations 7 [--scratch-url "$RESTORE_SCRATCH_URL"] [--execute]
+npx tsx scripts/drills/drill.ts rollback --tag v0.1.2 --previous v0.1.1 \
+  --previous-deployment-id <dpl_previous> --preview-deployment-id <dpl_preview> \
+  --preview-url https://<preview> [--execute]
+npx tsx scripts/drills/drill.ts n1 --current v0.1.2 --previous v0.1.1
+```
+
+The wrapper maps `DATABASE_URL`/`DATABASE_URL_UNPOOLED`/`APP_URL` to the `PROD_*`
+guard variables, refuses a git-tracked env file, and passes the scratch URL as
+`RESTORE_TARGET_URL` (never argv). Use `--env <file>` for a different file;
+`--execute` performs writes (restore/rollback default to dry-run). The dump half
+is skipped unless `--scratch-url` or `RESTORE_SCRATCH_URL` is set.
+
 ### First production release checklist
 
 1. Configure Neon, Vercel, and the GitHub `production` environment with the

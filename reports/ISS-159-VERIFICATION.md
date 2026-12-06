@@ -21,6 +21,7 @@ evidence required by the issue.
 | `docs/operations/OPERATIONS.md`                         | Quarterly cadence, restore/rollback commands, manual release-gate checklist                                                                                                             |
 | `docs/guides/DATABASE-MIGRATIONS.md`                    | N-1 and restore-drill notes                                                                                                                                                             |
 | `tests/unit/deploy-iss159.test.ts`                      | Restore args/guard/tolerance/report, credential redaction, Neon URI path, N-1 journal comparison, drill binding/revision/isolation                                                      |
+| `scripts/drills/drill.ts`                               | `.env.production`-aware wrapper for restore/rollback/N-1; maps `PROD_*`, passes the scratch URL via env, never prints values                                                            |
 
 ## Review fixes (2026-12-05)
 

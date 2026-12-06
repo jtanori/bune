@@ -60,6 +60,9 @@ An untested backup is a hope, not a backup.
   after the applied-count check.
 - Docs: `OPERATIONS.md` quarterly cadence + commands; `DATABASE-MIGRATIONS.md`
   N-1 and restore drill.
+- `scripts/drills/drill.ts` — scripted wrapper that reads `.env.production`,
+  maps `PROD_*`, refuses a tracked env file, passes the scratch URL via
+  `RESTORE_TARGET_URL`, and never prints values.
 
 The live drill (real Neon branch / preview deployment) is not executed here; it
 is the operator evidence for the second acceptance criterion.

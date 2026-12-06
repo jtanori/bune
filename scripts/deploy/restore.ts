@@ -402,6 +402,7 @@ export function renderRestoreReport(input: {
     "",
     `- **Mode**: ${input.args.mode}`,
     `- **Source**: ${input.args.source}`,
+    `- **Tag**: ${input.args.tag ?? "none"}`,
     `- **Target database**: ${input.target || "unknown"}`,
     `- **Started**: ${input.startedAt}`,
     `- **Result**: ${result}`,
@@ -421,7 +422,8 @@ export function renderRestoreReport(input: {
 function writeReport(args: RestoreArgs, target: string, startedAt: string, checks: RestoreCheck[]) {
   const dir = path.join(process.cwd(), "reports", "drills");
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `restore-${startedAt.slice(0, 10)}.md`);
+  const suffix = args.tag ? args.tag.replace(/[^A-Za-z0-9._-]/g, "_") : startedAt.slice(0, 10);
+  const file = path.join(dir, `restore-${suffix}.md`);
   fs.writeFileSync(file, renderRestoreReport({ args, target, startedAt, checks }), "utf8");
   console.log(`[restore] wrote ${file}`);
 }
@@ -472,10 +474,10 @@ async function main(): Promise<void> {
   const startedAt = new Date().toISOString();
   const productionUrls = productionDatabaseUrls();
 
-  let targetUrl = args.targetUrl;
+  let targetUrl = args.targetUrl ?? process.env.RESTORE_TARGET_URL;
   if (args.mode === "branch") {
     targetUrl = args.dryRun
-      ? (args.targetUrl ?? `neon-branch:${args.source}`)
+      ? (targetUrl ?? `neon-branch:${args.source}`)
       : await resolveBranchUrl(args.source, process.env, fetch, {
           databaseName: args.neonDatabase,
           roleName: args.neonRole,
@@ -484,7 +486,7 @@ async function main(): Promise<void> {
   }
   if (!targetUrl) {
     throw new Error(
-      "--target-url is required for --from-dump (scratch database must already exist)",
+      "--target-url or RESTORE_TARGET_URL is required for --from-dump (scratch database must already exist)",
     );
   }
 
