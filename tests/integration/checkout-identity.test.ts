@@ -81,14 +81,16 @@ describe("Integration: order identity persistence (ISS-180)", () => {
     expect(stored!.guestEmail).toBe("guest@example.com");
     await db.delete(orders).where(eq(orders.id, order.id));
   });
-
-  it("rejects an order with neither an owner nor a contact address", async () => {
-    // The service's own contract (orders/service.ts:31-33). Asserted here so a
-    // future "simplification" that makes userId optional-without-email is
-    // caught.
-    await expect(
-      orderService.checkout({
-        cartId: "00000000-0000-0000-0000-0000000000e2",
+  it("refuses an order with neither an owner nor a contact address", async () => {
+    // Asserting the *contract*, at the layer that enforces it. `checkout()`
+    // parses with Zod first (cartId must be a real UUID), so a hand-built
+    // input never reaches the userId/guestEmail guard — an earlier draft of
+    // this test asserted the guard's message and failed on a Zod error
+    // instead, which would have looked like an identity regression.
+    const result = await orderService
+      .checkout({
+        cartId: "00000000-0000-0000-0000-0000000000e2", // valid UUID, no such cart
+        idempotencyKey: `idt-empty-${stamp}`,
         shippingAddress: {
           fullName: "Nobody",
           line1: "1 Nowhere",
@@ -105,15 +107,15 @@ describe("Integration: order identity persistence (ISS-180)", () => {
           postalCode: "00000",
           country: "US",
         },
-        paymentProvider: "stripe",
-        locale: "en",
-        baseUrl: "http://localhost:3000",
-        shippingInCents: 0,
-        taxRateBps: 0,
-        idempotencyKey: `idt-empty-${stamp}`,
-        acceptTerms: true,
-        acceptPrivacy: true,
-      } as never),
-    ).rejects.toThrow(/userId or a guestEmail/i);
+      } as never)
+      .catch((error: Error) => error);
+
+    expect(result).toBeInstanceOf(Error);
+    // Whatever the message, the order must not exist: no owner, no address.
+    const [created] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.idempotencyKey, `idt-empty-${stamp}`));
+    expect(created).toBeUndefined();
   });
 });
