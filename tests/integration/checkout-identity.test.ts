@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/infrastructure/db/client";
-import { orders } from "@/infrastructure/db/schema";
+import { orders, users } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { orderService } from "@/modules/orders/service";
 
@@ -22,6 +22,21 @@ import { orderService } from "@/modules/orders/service";
  */
 describe("Integration: order identity persistence (ISS-180)", () => {
   const stamp = Date.now();
+  // A real row: `orders.user_id` is a foreign key, so a synthetic UUID fails
+  // the insert rather than proving anything about identity.
+  let buyerId: string;
+
+  beforeAll(async () => {
+    const [buyer] = await db
+      .insert(users)
+      .values({ email: `identity-buyer-${stamp}@example.com`, role: "customer" })
+      .returning({ id: users.id });
+    buyerId = buyer!.id;
+  });
+
+  afterAll(async () => {
+    await db.delete(users).where(eq(users.id, buyerId));
+  });
 
   async function createSettledOrder(overrides: { userId?: string; guestEmail?: string }) {
     return db.transaction(async (tx) => {
@@ -45,14 +60,13 @@ describe("Integration: order identity persistence (ISS-180)", () => {
   }
 
   it("stores user_id for a signed-in buyer while keeping the receipt address", async () => {
-    const userId = "00000000-0000-0000-0000-0000000000e1";
     const order = await createSettledOrder({
-      userId,
+      userId: buyerId,
       guestEmail: "buyer@example.com",
     });
 
     const [stored] = await db.select().from(orders).where(eq(orders.id, order.id));
-    expect(stored!.userId).toBe(userId);
+    expect(stored!.userId).toBe(buyerId);
     // Both, not either. The near-miss in review was dropping guestEmail once
     // userId was set, which silently un-addresses the receipt.
     expect(stored!.guestEmail).toBe("buyer@example.com");

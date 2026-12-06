@@ -2,7 +2,11 @@ import { db } from "@/infrastructure/db/client";
 import { orders, orderItems, deliverables } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
+import { getCurrentUser } from "@/modules/auth/service";
+import { canAccessOrder } from "@/modules/orders/authorization";
+import { ORDER_PROOF_COOKIE, hasValidStoredProof } from "@/modules/orders/order-proof";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import DeliverableDownloadButton from "./download-button";
@@ -26,7 +30,27 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
 
   const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
 
-  if (!order) {
+  // ISS-181 / ACCOUNT-AUDIT U-C02. This page rendered any order to anyone, and
+  // order numbers are guessable (`ORD-${Date.now().toString(36)}-${4 chars}`),
+  // so items, money and deliverable download buttons were enumerable.
+  //
+  // Authorization is delegated to the same module the API route uses, so the
+  // page and the route cannot drift again. A missing order and "not yours" are
+  // the same 404 — a distinguishable response would confirm existence, which
+  // is what makes enumeration worth attempting.
+  const [caller, cookieStore] = await Promise.all([getCurrentUser(), cookies()]);
+  const access = canAccessOrder(order ?? null, caller, {
+    // A guest proves possession of the confirmation link via the signed cookie
+    // set at checkout. No email form: the buyer just finished paying, and
+    // asking them to retype their address here is friction for no security.
+    email: null,
+  });
+
+  const hasProof =
+    Boolean(order) &&
+    hasValidStoredProof(cookieStore.get(ORDER_PROOF_COOKIE)?.value, order!.id);
+
+  if (!order || (!access.allowed && !hasProof)) {
     notFound();
   }
 

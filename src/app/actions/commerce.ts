@@ -18,6 +18,11 @@ import type { PaymentProviderName } from "@/modules/payments/types";
 import { siteUrl } from "@/modules/seo/site-url";
 import { createCheckoutSession } from "@/modules/checkout/service";
 import { requireCheckoutConsent } from "@/modules/compliance/consent";
+import {
+  ORDER_PROOF_COOKIE,
+  appendProofCookie,
+  issueOrderProof,
+} from "@/modules/orders/order-proof";
 
 const CART_COOKIE_NAME = "commerce_guest_session";
 
@@ -163,6 +168,23 @@ export async function checkoutAction(formData: FormData): Promise<CheckoutAction
     locale: await getLocale(),
     baseUrl: siteUrl(),
   });
+
+  // ISS-181: remember that *this browser* placed this order, so the
+  // confirmation page can be shown without asking the buyer to re-type their
+  // email, and without leaving the page readable by anyone who guesses an
+  // order number. Signed with a server secret and bound to the order id.
+  const cookieStore = await cookies();
+  cookieStore.set(
+    ORDER_PROOF_COOKIE,
+    appendProofCookie(cookieStore.get(ORDER_PROOF_COOKIE)?.value, issueOrderProof(result.orderId)),
+    {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      // Long enough for the link in a confirmation email to keep working.
+      maxAge: 60 * 60 * 24 * 180,
+    },
+  );
 
   revalidatePath("/[locale]/cart", "page");
   revalidatePath("/[locale]", "layout");

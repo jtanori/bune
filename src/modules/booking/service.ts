@@ -297,6 +297,29 @@ export async function confirmBookingForOrder(bookingNumber: string, orderId: str
   return updated;
 }
 
+/**
+ * ISS-181 / ACCOUNT-AUDIT U-C03 — a customer may only act on their own
+ * booking.
+ *
+ * This lives in the service, not in the calling actions, because the API
+ * routes call the same functions. Defending in the action would leave the API
+ * path protected only by accident, and the next caller would reopen the hole.
+ *
+ * Staff are exempt: they operate on bookings they are assigned, which is a
+ * different, explicit permission that the caller's role already carries.
+ * Denials reuse the same "Booking not found" message as a missing row so a
+ * caller cannot probe which booking numbers exist.
+ */
+function assertBookingOwnership(
+  booking: { userId: string | null },
+  params: { userId: string; role: string },
+): void {
+  if (params.role !== "customer") return;
+  if (booking.userId !== params.userId) {
+    throw new Error("Booking not found");
+  }
+}
+
 export async function rescheduleBooking(params: {
   bookingNumber: string;
   newStartAt: Date;
@@ -311,6 +334,7 @@ export async function rescheduleBooking(params: {
     .limit(1);
 
   if (!booking) throw new Error("Booking not found");
+  assertBookingOwnership(booking, params);
 
   const transition = validateBookingStatusTransition(booking.status as any, "confirmed", {
     role: params.role,
@@ -351,6 +375,7 @@ export async function cancelBooking(params: {
     .limit(1);
 
   if (!booking) throw new Error("Booking not found");
+  assertBookingOwnership(booking, params);
 
   const transition = validateBookingStatusTransition(booking.status as any, "cancelled", {
     role: params.role,
