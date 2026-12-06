@@ -8,7 +8,8 @@ It applies to AI agents and human engineers equally.
 1. Understand - Read AGENTS.md, PRODUCT-CONTRACT.md, ARCHITECTURE.md,
    DOMAIN-MAP.md, relevant ADRs, domain specs, and current issue state.
 2. Inspect - Inspect actual code, dependencies, env, tests, and integration
-   config. Never assume docs match code without checking.
+   config. Never assume docs match code without checking. For UI work, also
+   search `docs/specs/COMPONENT-CATALOG.md` before deciding to create anything.
 3. Plan - Analyze work, identify dependencies and risks, produce or update
    the milestone/epic/issue plan before implementation.
 4. Baseline - Run setup, verify, and doctor. Record existing failures in
@@ -55,6 +56,9 @@ Backlog or not-started is reported separately. There is no fifth state.
 - VERIFICATION-STANDARD.md - verification levels and real-integration rule
 - EVIDENCE-STANDARD.md - evidence record format
 - COMPLETION-STANDARD.md - epic, milestone, and project gates
+- `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` - start-here for any UI change (tokens, components, surfaces, catalog)
+- `docs/specs/DESIGN-SYSTEM_SPEC.md` - authoritative token/component/surface standard
+- `docs/specs/COMPONENT-CATALOG.md` - generated inventory of what already exists
 
 ## 5. Documentation Synchronization (ADR-030)
 
@@ -64,7 +68,9 @@ Matrix rows for every subsystem touched are updated in the same commit:
 - Database/migrations -> README.md, docs/architecture/DOMAIN-MAP.md, schema comments
 - Auth/RBAC -> docs/domains/identity-auth.md, docs/security/SECURITY.md, README.md
 - Booking/collaborators -> docs/domains/booking.md, docs/domains/collaborators.md, docs/specs/PAGES_SPEC.md
-- Theming/slots/screens -> docs/specs/THEMING_SPEC.md, docs/specs/PAGES_SPEC.md, docs/prompts/*
+- Theming/slots/screens/design system -> docs/specs/DESIGN-SYSTEM_SPEC.md,
+  docs/specs/COMPONENT-CATALOG.md, docs/specs/THEMING_SPEC.md,
+  docs/specs/PAGES_SPEC.md, docs/planning/DESIGN-SYSTEM-AUDIT.md, docs/prompts/*
 - Payments/checkout -> docs/domains/payments.md, docs/architecture/INTEGRATIONS.md
 - LLM/AI -> docs/guides/LLM-PROVIDERS.md, .env.example, docs/domains/ai-deliverables.md
 - Jobs/cron -> docs/guides/BACKGROUND-JOBS.md, docs/architecture/ARCHITECTURE.md

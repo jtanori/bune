@@ -22,7 +22,9 @@ component #1 is the P2 "correlated submission" the storefront audit filed as
 | 1 | `10-truth-and-preflight` | The audits handed issuers three contradictions (drift gate, `LEGAL_ROUTES_ENABLED`, `RELEASE_GATE_ENABLED`) plus a pre-existing audit finding. Fixing the *inputs* before filing 25 specs stops the specs being wrong on arrival. Small, mechanical, no user-visible risk. |
 | 2 | `20-iss127-inbox` | Closes F-S01/F-S02 (contact always-success, `From` spoofing) and unblocks ISS-127 Phases B–D. Includes a DB migration → the first batch that needs review by a second pair of eyes. |
 | 3 | Audit Sprint 0 (`ISS-165+`) | Correctness/security: inactive variants, free shipping, checkout identity, order-page auth, inventory adjust, product-create bypass. |
+| 3.5 | Design-system Sprint 0 (`ISS-200`–`ISS-202`) | Token contract + atoms + invalid-utility repair. **Must precede** the admin/surface migration and any new UI; doing components before tokens multiplies rework. No behaviour change, so it can run beside the audit Sprint 0 where files do not overlap. |
 | 4 | Audit Sprint 1/2 | Pagination, admin surfaces, SEO, features. |
+| 4.5 | Design-system Sprints 1–3 (`ISS-203`–`ISS-207`, `ISS-210`) | Admin/account/auth surfaces, storefront templates, token expansion, governance, catalog/guide. Runs with the surface work it touches; `ISS-208` (config split) pairs with F-C03. |
 | 5 | Verification batch (+ demo → live) | ISS-128 drills, ISS-118 enablement, `env:push` verification, and the legal-mode guard (ISS-131). |
 
 **Note on ISS-118/ISS-128 — verified 2026-12-05 against GitHub, not just docs.**
@@ -336,3 +338,35 @@ Two corrections to the audit text that do **not** replace the canonicals:
   *extend* it, not replace it.
 - **ISS-160 next16 → #94 vitest, #93 eslint-config-next.** #93 is superseded by
   `dc6517a`, and #94 touches `vitest.config.ts`, which `dc6517a` rewrites.
+
+---
+
+## 7. `30-design-system` — audit-derived UI contract
+
+**Source:** `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`), standard in
+`docs/specs/DESIGN-SYSTEM_SPEC.md`, decision in ADR-034.
+
+**Why it is its own batch:** the design system spans `src/components`, `src/app`, `src/themes`,
+`tailwind.config.ts`, and `globals.css`. It cannot be folded into a per-surface audit fix without
+re-migrating the same files twice, and it must land **tokens first**.
+
+| Step | Issues | Gate |
+|---|---|---|
+| 0 | `ISS-200` token contract + generated CSS | preset switch visibly changes the shell; no invalid utility; token/contrast tests |
+| 0 | `ISS-201` atoms | atoms exist, tested, manifest complete |
+| 0 | `ISS-202` auth/setup/admin-form migration | zero palette classes in those files; labels/focus/errors correct |
+| 1 | `ISS-203` admin surfaces | one shell across 28 files; density switch |
+| 2 | `ISS-204` storefront templates/screens/slots | all 10 defaults extracted; every slot used/reserved |
+| 2 | `ISS-205` token expansion II | type/space/elevation/motion/layout/component/density exist |
+| 3 | `ISS-206` prompts/docs | docs match code; six prompts |
+| 3 | `ISS-207` governance gates | palette/manifest/slot/contrast gates in `verify` |
+| 0→3 | `ISS-210` catalog + contributor guide | manifest/catalog exist from Sprint 0; AGENTS/WORKFLOW/templates point at them; duplicate preflight in review |
+| — | `ISS-208` config split | brand/policy/features/navigation separated; free-shipping single source (with F-C03) |
+
+**Parallel-safety:** `ISS-200` is serialized (it changes the Tailwind config and generated CSS that
+every other UI PR consumes). `ISS-201`/`ISS-202` touch disjoint files from the audit Sprint-0
+correctness fixes except admin product forms (coordinate with `ISS-170`). `ISS-208` touches
+`store.config.ts`, which the free-shipping fix (F-C03) also touches — same PR or ordered.
+
+**Rollout:** gates start `warn`; flip to `error` only after the migration step is verified
+(`ADR-034` §Governance). Never silence a gate to land a surface.

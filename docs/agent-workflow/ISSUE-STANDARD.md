@@ -7,6 +7,8 @@ Every implementation issue must include:
 - Title and unique identifier (for example AUTH-012)
 - Problem or requirement statement
 - Context and relevant spec or ADR references
+- For UI work: the closest existing component from `docs/specs/COMPONENT-CATALOG.md`, and whether the
+  issue reuses it, extends it, or creates a new one with a stated reason (design-system spec §4.10)
 - Scope and explicit out-of-scope items
 - Dependencies (issues, services, credentials, decisions)
 - Expected behavior

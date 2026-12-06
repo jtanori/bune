@@ -8,7 +8,11 @@
 | **M3**    | Catalog, Pricing & Inventory               | Products, variants, integer minor units calculation, concurrency-safe stock.                                                                        | Concurrency tests + snapshot tests                                |
 | **M4**    | Cart, Checkout & Orders                    | Guest/user cart merging, address validation, idempotent checkout, order snapshots.                                                                  | E2E checkout test + order immutability                            |
 | **M5**    | Payments & Webhook Infrastructure          | Stripe & Conekta adapters, signature verification, duplicate webhook ledger.                                                                        | Webhook integration + mock provider tests                         |
-| **M6**    | Storefront, Design System & i18n           | Responsive UI, WCAG 2.2 AA tokens, en & es-MX localization, SEO metadata.                                                                           | Accessibility audit + i18n key audit                              |
+| **M6**    | Storefront, Design System & i18n           | Responsive UI, contrast-checked token contract, atom/surface layer, en & es-MX localization, SEO metadata.                                            | Design-system audit (§1.7) + token/contrast tests + i18n key audit |
 | **M7**    | Administration & Email Notifications       | Protected admin dashboard, catalog/order management, transactional SMTP emails.                                                                     | Auth guards + Mailpit integration tests                           |
 | **M8**    | Hardening, Optional AI Module & Acceptance | Storage adapter, async job engine, AI deliverable contracts, final evidence report.                                                                 | Full verification suite + 0 failures                              |
 | **M9**    | Legal, Compliance & Communications         | DB-backed legal identity/documents, owner governance, Mexico pack, versioned consent, Resend email, newsletter lifecycle, persistent contact inbox. | Real DB integration + Mailpit + Neon branch smoke + release audit |
+
+**Design-system contract (EPIC-014):** token contract + atoms + surface contracts + governance gates
+(`ISS-200`–`ISS-207`, `ISS-210`), sequenced in `BATCH-EXECUTION.md` §7. Standard:
+`docs/specs/DESIGN-SYSTEM_SPEC.md`; audit: `docs/planning/DESIGN-SYSTEM-AUDIT.md`.

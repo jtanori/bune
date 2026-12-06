@@ -1,9 +1,10 @@
 # AUDIT-PROCEDURE — how to run these audits again
 
-**Purpose:** make the four audits in this directory (`DASHBOARD-AUDIT.md`,
-`ACCOUNT-AUDIT.md`, `STOREFRONT-AUDIT.md`, `GLOBAL-AUDIT.md`) reproducible
-instead of one-off documents. Anyone — human or agent — should be able to
-re-run a category, get comparable findings, and know when to stop.
+**Purpose:** make the five audits in this directory (`DASHBOARD-AUDIT.md`,
+`ACCOUNT-AUDIT.md`, `STOREFRONT-AUDIT.md`, `GLOBAL-AUDIT.md`,
+`DESIGN-SYSTEM-AUDIT.md`) reproducible instead of one-off documents. Anyone —
+human or agent — should be able to re-run a category, get comparable findings,
+and know when to stop.
 
 **Scope rule of thumb:** an audit verifies *claims the system makes about
 itself*. Specs, invariants, README promises, UI copy, and the product
@@ -114,6 +115,48 @@ Explicitly **do not**:
 - Duplicate a finding that exists in another audit doc (see §5).
 - Test production. Audits are static + local-fixture only.
 
+### 1.7 Design-system audit (tokens, components, surfaces)
+
+Use this when the deliverable is "does the shipped UI honour the theming/component contract the
+product promises". This audit measures the **contract**, not behaviour: authz, data, money, and
+flow findings stay with the three surface audits and the global audit.
+
+**Truth source:** `docs/specs/DESIGN-SYSTEM_SPEC.md` (normative) + `README.md`'s theming claims.
+**Prior findings:** `docs/planning/DESIGN-SYSTEM-AUDIT.md`; stable IDs are `DS-*`.
+If a behavioural finding already exists elsewhere, cross-reference it; do not re-file it (§5).
+
+**Inventory**
+
+```bash
+find src/components -name '*.tsx' | wc -l
+find "src/app/[locale]" -name 'page.tsx' | wc -l
+find "src/app/[locale]/admin" -name '*.tsx' | wc -l
+wc -l "src/app/[locale]/admin/layout.tsx"
+```
+
+**Measure — each row is mechanical; paste command + summary + file:line**
+
+| # | Check | Evidence | Pass looks like |
+|---|---|---|---|
+| 1 | Token vocabularies agree | variables in `tailwind.config.ts`, `src/app/globals.css`, `src/themes/presets.ts`, and `var(--…)` in TSX | one vocabulary; no component uses an undefined token |
+| 2 | Token adoption | palette-class count/files; `grep -rn "var(--" src --include='*.tsx'`; hardcoded `<html>` classes | zero palette classes in components; tokens drive the shell |
+| 3 | Modes are real | `data-theme`/`data-mode`/`data-density` applied; `dark:` count; inline `<style>`; `setThemeId` consumers | server attributes; no inline style; switcher has consumers |
+| 4 | Component layer | raw `button`/`input`/`select`/`textarea`/`table`/`dialog`; duplicated class strings; page-local components; files >250 lines | shared atoms; no duplicated control markup |
+| 5 | Surfaces and slots | declared screen contracts vs implementations vs page-local fallbacks; declared slot names vs `<StoreSlot>` usages | every contract has a real default; every slot has a usage or `reserved` |
+| 6 | Token families | shadows, radii, type sizes, arbitrary values, inline styles, containers; dead config | semantic tokens for every repeated value; no dead config |
+| 7 | Governance | token/contrast/palette tests; lint rules; manifest; `verify` wiring | gates exist and fail on drift |
+
+**Severity:** identical to §1.5. In this audit specifically, "H" means the headline theming promise
+is broken or shipped UI is broken/ inaccessible; "M" means a per-page correctness/operability gap;
+"L" means drift/docs/config boundary.
+
+**Stop rule:** identical to §1.6. Stop when you can name the consequence, the fix, and the effort.
+Do not screenshot-diff, do not measure production contrast, do not audit vendored code or the
+`src/themes` runtime internals (audit the contract instead).
+
+**Deliverable:** §4 format plus (a) a definitions table for token/component/surface, (b) a
+per-surface coverage table, (c) a token inventory (exists vs. missing). End with Strengths.
+
 ---
 
 ## 2. Global audit (12 categories)
@@ -179,7 +222,7 @@ Write a dated addendum section in the audit that owns the finding:
 
 ---
 
-## 4. Deliverable format (all four audits follow this)
+## 4. Deliverable format (all five audits follow this)
 
 ```text
 1. Header: revision, date, scope, method (static/local), status
@@ -232,6 +275,7 @@ needs design, say so and write the plan (that is what `ISS-15x`/`16x` are).
 |---|---|---|
 | Surface (dashboard/account/storefront) | after any merge touching that surface, and before a release | whoever changed the surface |
 | Global (12 categories) | before each production release, and quarterly | owner |
+| Design system (§1.7) | after any merge touching `src/components`, `src/app`, `src/themes`, `tailwind.config.ts`, or `globals.css`; and before a release | whoever changed the UI |
 | Post-merge delta (§3) | every merge to `main` | PR author |
 
 Keep a one-line log at the bottom of each audit: `date · revision · verdict`.
@@ -253,6 +297,7 @@ find "src/app/[locale]" -name page.tsx | xargs wc -l | sort -n | tail -30
 # 3. cross-cutting sweeps (§1.4 block)
 # 4. per-page checklist (§1.3), page→action→service→schema→test
 # 5. global category table (§2.1) if this is a global audit
-# 6. write the deliverable in the §4 format, ending with Strengths
-# 7. file specs for every C/H; list mechanical fixes for a quick-fix session
+# 6. if this touches UI: design-system sweep (§1.7), incl. token adoption + palette count
+# 7. write the deliverable in the §4 format, ending with Strengths
+# 8. file specs for every C/H; list mechanical fixes for a quick-fix session
 ```
