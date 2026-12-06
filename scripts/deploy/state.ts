@@ -32,7 +32,10 @@ export interface ReleaseState {
 }
 
 export function releaseDir(tag: string): string {
-  return path.join(process.cwd(), "reports", "releases", tag);
+  const root = process.env.RELEASE_STATE_DIR
+    ? path.resolve(process.env.RELEASE_STATE_DIR)
+    : path.join(process.cwd(), "reports", "releases");
+  return path.join(root, tag);
 }
 
 export function statePath(tag: string): string {

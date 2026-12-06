@@ -1,7 +1,7 @@
 # ISS-159: Backup restore drill and rollback rehearsal
 
 - **Issue**: ISS-159
-- **Status**: Verification — implementation complete; review-agent verification and the live operator drill pending
+- **Status**: Verification — review fixes applied (production guard, credential redaction, Neon API route, check gating, drill binding/isolation); re-review and live operator drill pending
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`, `database`
 - **Subsystem**: new `scripts/deploy/restore.ts`, `scripts/deploy/rollback-drill.ts`, `.github/workflows/rollback.yml`, `docs/operations/OPERATIONS.md`, `docs/guides/DATABASE-MIGRATIONS.md`
@@ -69,6 +69,23 @@ billing-blocked and local resources are constrained. A preliminary
 `npx tsc --noEmit` exited 0 before that direction; it is a signal, not the
 authoritative gate. The review agent should run the unit file, typecheck, lint,
 and Prettier on the changed files.
+
+## Review fixes (2026-12-05)
+
+PR #100 review findings addressed:
+
+1. The production guard fails closed when execution has no valid production
+   identity, and pooled/direct Neon endpoints canonicalize to the same endpoint.
+2. `pg_restore` receives credentials through `PG*` variables, never argv;
+   subprocess errors are redacted before logging.
+3. Neon's connection URI uses the project-scoped
+   `/projects/{project}/connection_uri?branch_id=...` endpoint.
+4. An executable restore requires at least one acceptance check; an empty check
+   set renders `FAIL`, and the baseline shape is validated.
+5. The drill binds `--previous-deployment-id` and verifies the preview
+   deployment's Vercel metadata commit against the previous tag before smoking it.
+6. Drill child state (rollback + smoke) is isolated under `reports/drills/state`,
+   so it cannot overwrite the real release's smoke evidence.
 
 ## Verification level
 

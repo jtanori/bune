@@ -1,6 +1,6 @@
 # ISS-159 — Backup restore drill and rollback rehearsal
 
-Status: **Implemented; review-agent verification and the live operator drill pending.**
+Status: **Review fixes applied; re-review and the live operator drill pending.**
 
 This change adds the restore entry point, the preview-only rollback rehearsal,
 the N-1 compatibility check, the `SEC-C-release-gate` preflight row, and the
@@ -16,11 +16,28 @@ evidence required by the issue.
 | `scripts/deploy/rollback-drill.ts`                      | Preview-only `rollback.ts --dry-run` + `smoke.ts` rehearsal, production-origin refusal, `reports/drills/rollback-<date>.md`                                                             |
 | `scripts/deploy/n1-check.ts`                            | Previous journal must be an exact prefix; added migrations must be `expand`; records `n1` in the release state/evidence                                                                 |
 | `scripts/deploy/preflight.ts`                           | `SEC-C-release-gate` row for `RELEASE_GATE_ENABLED`                                                                                                                                     |
-| `scripts/deploy/state.ts`, `scripts/deploy/evidence.ts` | Record and render the N-1 result                                                                                                                                                        |
+| `scripts/deploy/state.ts`, `scripts/deploy/evidence.ts` | Record/render the N-1 result; `RELEASE_STATE_DIR` isolates drill state                                                                                                                  |
 | `.github/workflows/release.yml`                         | Passes `RELEASE_GATE_ENABLED` to preflight; runs N-1 after the applied-count check                                                                                                      |
 | `docs/operations/OPERATIONS.md`                         | Quarterly cadence, restore/rollback commands, manual release-gate checklist                                                                                                             |
 | `docs/guides/DATABASE-MIGRATIONS.md`                    | N-1 and restore-drill notes                                                                                                                                                             |
-| `tests/unit/deploy-iss159.test.ts`                      | Restore args/guard/tolerance/report, N-1 journal comparison, drill planner                                                                                                              |
+| `tests/unit/deploy-iss159.test.ts`                      | Restore args/guard/tolerance/report, credential redaction, Neon URI path, N-1 journal comparison, drill binding/revision/isolation                                                      |
+
+## Review fixes (2026-12-05)
+
+PR #100 review findings addressed:
+
+1. Production guard fails closed for execution without a valid production
+   identity; pooled/direct Neon endpoints canonicalize to the same endpoint.
+2. `pg_restore` credentials travel via `PG*` env, not argv; subprocess errors are
+   redacted before logging.
+3. Neon connection URI uses the project-scoped
+   `/projects/{project}/connection_uri?branch_id=...` endpoint.
+4. An executable restore requires at least one acceptance check; an empty check
+   set renders `FAIL`; the baseline shape is validated.
+5. The drill binds `--previous-deployment-id` and verifies the preview
+   deployment's Vercel metadata commit against the previous tag before smoking it.
+6. Drill child state (rollback + smoke) is isolated under
+   `reports/drills/state`; real release smoke evidence is never overwritten.
 
 ## Local verification
 

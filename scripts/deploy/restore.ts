@@ -6,9 +6,10 @@
  *   --from-branch <neon-branch-id>  resolve a Neon branch and verify it
  *   --from-dump <path[.gpg]>        decrypt + pg_restore into a scratch DB
  *
- * Refuses to target the production database name unless --force. Never prints
- * credentials. Post-restore checks cover applied migrations, row counts against
- * a recorded baseline, and /api/ready when a preview URL is supplied.
+ * Refuses the production endpoint unless --force. The production identity is
+ * required for an executable restore and pooled/direct Neon endpoints are
+ * canonicalized before comparison. Credentials are passed through the PG*
+ * environment, never as command arguments, and subprocess errors are redacted.
  *
  * This is deliberately a drill/restore tool: it does not deploy code, and it
  * does not promote a Neon branch. Promotion stays an explicit operator action
@@ -29,6 +30,9 @@ export interface RestoreArgs {
   baselinePath?: string;
   tolerancePct: number;
   readyUrl?: string;
+  neonDatabase?: string;
+  neonRole?: string;
+  neonPooled: boolean;
   tag?: string;
   dryRun: boolean;
   force: boolean;
@@ -44,6 +48,15 @@ export interface BaselineCounts {
   orders?: number;
   bookings?: number;
   users?: number;
+}
+
+export interface PgEnvironment {
+  PGHOST: string;
+  PGPORT?: string;
+  PGDATABASE: string;
+  PGUSER: string;
+  PGPASSWORD?: string;
+  PGSSLMODE?: string;
 }
 
 function argValue(argv: string[], name: string): string | undefined {
@@ -80,47 +93,79 @@ export function parseRestoreArgs(argv: string[]): RestoreArgs {
     baselinePath: argValue(argv, "--baseline"),
     tolerancePct: tolerance,
     readyUrl: argValue(argv, "--ready-url"),
+    neonDatabase: argValue(argv, "--neon-database"),
+    neonRole: argValue(argv, "--neon-role"),
+    neonPooled: argv.includes("--neon-pooled"),
     tag: argValue(argv, "--tag"),
     dryRun: argv.includes("--dry-run"),
     force: argv.includes("--force"),
   };
 }
 
-export function databaseName(url: string): string {
+export interface DatabaseIdentity {
+  host: string;
+  database: string;
+}
+
+/** Canonicalize a Postgres URL. Neon's pooled and direct endpoints share the
+ * same database but differ by a `-pooler` hostname marker; strip it for the
+ * production-equivalence comparison. Ports are ignored (hostname only). */
+export function databaseIdentity(url: string): DatabaseIdentity {
   try {
-    return new URL(url).pathname.replace(/^\//, "");
+    const parsed = new URL(url);
+    return {
+      host: parsed.hostname.toLowerCase().replace(/-pooler(?=\.|$)/, ""),
+      database: parsed.pathname.replace(/^\//, ""),
+    };
   } catch {
-    return "";
+    return { host: "", database: "" };
   }
+}
+
+export function databaseName(url: string): string {
+  return databaseIdentity(url).database;
 }
 
 export function databaseHost(url: string): string {
-  try {
-    return new URL(url).host.toLowerCase();
-  } catch {
-    return "";
-  }
+  return databaseIdentity(url).host;
 }
 
-/** Pure safety decision so the production guard is unit-tested without a DB.
- * Compare the endpoint (host + database), not the database name alone: a Neon
- * branch is a different host with the same database name and is safe to verify. */
+/** Resolve the explicit production identity, including the unpooled-only form. */
+export function productionDatabaseUrl(
+  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
+): string | undefined {
+  return (
+    env.PROD_DATABASE_URL ??
+    env.DATABASE_URL ??
+    env.PROD_DATABASE_URL_UNPOOLED ??
+    env.DATABASE_URL_UNPOOLED
+  );
+}
+
+/** Pure safety decision so the production guard is unit-tested without a DB. */
 export function assertSafeTarget(input: {
   targetUrl: string;
   productionUrl?: string;
   force: boolean;
+  requireProduction?: boolean;
 }): { allowed: boolean; reason: string } {
-  const target = { host: databaseHost(input.targetUrl), database: databaseName(input.targetUrl) };
-  const production = {
-    host: input.productionUrl ? databaseHost(input.productionUrl) : "",
-    database: input.productionUrl ? databaseName(input.productionUrl) : "",
-  };
-  const sameEndpoint = Boolean(
-    target.host &&
-    production.host &&
-    target.host === production.host &&
-    target.database === production.database,
-  );
+  const target = databaseIdentity(input.targetUrl);
+  const production = input.productionUrl
+    ? databaseIdentity(input.productionUrl)
+    : { host: "", database: "" };
+  const knownProduction = Boolean(production.host && production.database);
+
+  if (!knownProduction) {
+    return input.requireProduction
+      ? {
+          allowed: false,
+          reason:
+            "production database identity is required for an executable restore; set PROD_DATABASE_URL or DATABASE_URL(_UNPOOLED)",
+        }
+      : { allowed: true, reason: "production database identity is unknown; dry-run only" };
+  }
+
+  const sameEndpoint = target.host === production.host && target.database === production.database;
   if (sameEndpoint) {
     return input.force
       ? {
@@ -145,30 +190,101 @@ export function withinTolerance(expected: number, actual: number, tolerancePct: 
   return Math.abs(actual - expected) <= allowed;
 }
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
+/** Validate a baseline before trusting it as acceptance evidence. */
+export function validateBaseline(input: unknown): BaselineCounts {
+  if (!input || typeof input !== "object") throw new Error("baseline must be a JSON object");
+  const source = input as Record<string, unknown>;
+  const result: BaselineCounts = {};
+  for (const key of ["orders", "bookings", "users"] as const) {
+    if (source[key] === undefined) continue;
+    const value = source[key];
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+      throw new Error(`baseline.${key} must be a non-negative integer`);
+    }
+    result[key] = value;
+  }
+  if (Object.keys(result).length === 0) {
+    throw new Error("baseline must include at least one of orders/bookings/users");
+  }
+  return result;
+}
+
+/** PG* variables keep credentials out of command arguments and process titles. */
+export function pgEnvironment(url: string): PgEnvironment {
+  const parsed = new URL(url);
+  const environment: PgEnvironment = {
+    PGHOST: parsed.hostname,
+    PGDATABASE: parsed.pathname.replace(/^\//, ""),
+    PGUSER: decodeURIComponent(parsed.username),
+  };
+  if (parsed.port) environment.PGPORT = parsed.port;
+  if (parsed.password) environment.PGPASSWORD = decodeURIComponent(parsed.password);
+  const sslmode = parsed.searchParams.get("sslmode");
+  if (sslmode) environment.PGSSLMODE = sslmode;
+  return environment;
+}
+
+/** Remove credentials from any error text before logging it. */
+export function redactSecrets(text: string): string {
+  return text
+    .replace(/(postgres(?:ql)?:\/\/[^:\s/@]+:)([^@\s]+)(@)/gi, "$1***$3")
+    .replace(/(PGPASSWORD=)([^\s]+)/gi, "$1***");
+}
+
+function requireEnv(name: string, env: Record<string, string | undefined> = process.env): string {
+  const value = env[name];
   if (!value) throw new Error(`${name} is required`);
   return value;
 }
 
-async function neon<T>(pathname: string, token: string): Promise<T> {
-  const response = await fetch(`https://console.neon.tech/api/v2${pathname}`, {
+async function neon<T>(
+  pathname: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<T> {
+  const response = await fetchImpl(`https://console.neon.tech/api/v2${pathname}`, {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   });
   if (!response.ok) throw new Error(`Neon API ${pathname} failed (${response.status})`);
   return (await response.json()) as T;
 }
 
-async function resolveBranchUrl(branchId: string): Promise<string> {
-  const token = requireEnv("NEON_API_KEY");
-  const projectId = requireEnv("NEON_PROJECT_ID");
-  const base = `/projects/${encodeURIComponent(projectId)}/branches/${encodeURIComponent(branchId)}`;
-  const branch = await neon<{ branch?: { current_state?: string } }>(base, token);
+/** Neon's connection URI endpoint is project-scoped; branch/database/role are
+ * query parameters. The branch-scoped path is not part of the API contract. */
+export function buildConnectionUriPath(
+  projectId: string,
+  branchId: string,
+  options: { databaseName?: string; roleName?: string; pooled?: boolean } = {},
+): string {
+  const params = new URLSearchParams({ branch_id: branchId });
+  if (options.databaseName) params.set("database_name", options.databaseName);
+  if (options.roleName) params.set("role_name", options.roleName);
+  params.set("pooled", String(options.pooled ?? false));
+  return `/projects/${encodeURIComponent(projectId)}/connection_uri?${params.toString()}`;
+}
+
+export async function resolveBranchUrl(
+  branchId: string,
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl: typeof fetch = fetch,
+  options: { databaseName?: string; roleName?: string; pooled?: boolean } = {},
+): Promise<string> {
+  const token = requireEnv("NEON_API_KEY", env);
+  const projectId = requireEnv("NEON_PROJECT_ID", env);
+  const branch = await neon<{ branch?: { current_state?: string } }>(
+    `/projects/${encodeURIComponent(projectId)}/branches/${encodeURIComponent(branchId)}`,
+    token,
+    fetchImpl,
+  );
   const state = branch.branch?.current_state;
   if (state && state !== "ready") {
     throw new Error(`Neon branch ${branchId} is ${state}, not ready`);
   }
-  const connection = await neon<{ uri?: string }>(`${base}/connection_uri`, token);
+  const connection = await neon<{ uri?: string }>(
+    buildConnectionUriPath(projectId, branchId, options),
+    token,
+    fetchImpl,
+  );
   if (!connection.uri) throw new Error(`Neon branch ${branchId} returned no connection URI`);
   return connection.uri;
 }
@@ -188,8 +304,8 @@ function decryptDump(source: string): { path: string; cleanup: boolean } {
 function restoreDump(dumpPath: string, targetUrl: string): void {
   execFileSync(
     "pg_restore",
-    ["--clean", "--if-exists", "--no-owner", "--no-privileges", "--dbname", targetUrl, dumpPath],
-    { stdio: "pipe" },
+    ["--clean", "--if-exists", "--no-owner", "--no-privileges", dumpPath],
+    { stdio: "pipe", env: { ...process.env, ...pgEnvironment(targetUrl) } },
   );
 }
 
@@ -245,7 +361,8 @@ export function renderRestoreReport(input: {
   startedAt: string;
   checks: RestoreCheck[];
 }): string {
-  const passed = input.checks.every((check) => check.ok);
+  const executed = input.checks.length > 0 && input.checks.every((check) => check.ok);
+  const result = input.args.dryRun ? (executed ? "PLAN" : "FAIL") : executed ? "PASS" : "FAIL";
   return [
     `# Restore drill — ${input.startedAt.slice(0, 10)}`,
     "",
@@ -253,7 +370,7 @@ export function renderRestoreReport(input: {
     `- **Source**: ${input.args.source}`,
     `- **Target database**: ${input.target || "unknown"}`,
     `- **Started**: ${input.startedAt}`,
-    `- **Result**: ${passed ? "PASS" : "FAIL"}`,
+    `- **Result**: ${result}`,
     `- **Dry run**: ${input.args.dryRun ? "yes" : "no"}`,
     "",
     "## Checks",
@@ -305,19 +422,31 @@ async function verify(
   }
 
   if (args.readyUrl) checks.push(await checkReady(args.readyUrl));
+
+  if (checks.length === 0) {
+    checks.push({
+      name: "acceptance-checks",
+      ok: false,
+      detail: "no verification checks were configured (expected-migrations, baseline or ready-url)",
+    });
+  }
   return checks;
 }
 
 async function main(): Promise<void> {
   const args = parseRestoreArgs(process.argv.slice(2));
   const startedAt = new Date().toISOString();
-  const productionUrl = process.env.PROD_DATABASE_URL ?? process.env.DATABASE_URL;
+  const productionUrl = productionDatabaseUrl();
 
   let targetUrl = args.targetUrl;
   if (args.mode === "branch") {
     targetUrl = args.dryRun
       ? (args.targetUrl ?? `neon-branch:${args.source}`)
-      : await resolveBranchUrl(args.source);
+      : await resolveBranchUrl(args.source, process.env, fetch, {
+          databaseName: args.neonDatabase,
+          roleName: args.neonRole,
+          pooled: args.neonPooled,
+        });
   }
   if (!targetUrl) {
     throw new Error(
@@ -329,6 +458,7 @@ async function main(): Promise<void> {
     targetUrl,
     productionUrl,
     force: args.force,
+    requireProduction: !args.dryRun,
   });
   if (!safety.allowed) throw new Error(safety.reason);
   if (safety.reason.includes("explicitly forced")) {
@@ -336,8 +466,13 @@ async function main(): Promise<void> {
   }
 
   const baseline = args.baselinePath
-    ? (JSON.parse(fs.readFileSync(args.baselinePath, "utf8")) as BaselineCounts)
+    ? validateBaseline(JSON.parse(fs.readFileSync(args.baselinePath, "utf8")))
     : null;
+  const knownProduction = Boolean(
+    productionUrl &&
+    databaseIdentity(productionUrl).host &&
+    databaseIdentity(productionUrl).database,
+  );
 
   if (args.dryRun) {
     const checks: RestoreCheck[] = [
@@ -351,14 +486,20 @@ async function main(): Promise<void> {
       },
       {
         name: "production-guard",
-        ok: true,
+        ok: knownProduction,
         detail: safety.reason,
       },
     ];
     for (const check of checks)
       console.log(`[restore] ${check.ok ? "PASS" : "FAIL"} ${check.name}: ${check.detail}`);
-    writeReport(args, databaseName(targetUrl), startedAt, checks);
+    writeReport(args, databaseName(targetUrl) || `branch:${args.source}`, startedAt, checks);
     return;
+  }
+
+  if (args.expectedMigrations === undefined && !baseline && !args.readyUrl) {
+    throw new Error(
+      "an executable restore requires --expected-migrations, --baseline or --ready-url",
+    );
   }
 
   let decrypted: { path: string; cleanup: boolean } | null = null;
@@ -383,7 +524,10 @@ async function main(): Promise<void> {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   main().catch((error) => {
-    console.error("[restore] error:", error instanceof Error ? error.message : error);
+    console.error(
+      "[restore] error:",
+      redactSecrets(error instanceof Error ? error.message : String(error)),
+    );
     process.exit(1);
   });
 }

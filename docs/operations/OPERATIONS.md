@@ -327,24 +327,38 @@ npx tsx scripts/deploy/restore.ts --from-branch <neon-branch-id> \
   --expected-migrations <n> --ready-url https://<preview>
 ```
 
-`restore.ts` refuses the production endpoint (host + database) unless `--force` is passed. The
-baseline is `{"orders":N,"bookings":N,"users":N}` with `--tolerance-pct` (default 5).
-A missing `BACKUP_PASSPHRASE`, unreachable branch, failed `pg_restore`, applied-count
-mismatch, row-count drift, or non-green `/api/ready` fails the drill.
+`restore.ts` refuses the production endpoint (host + database) unless `--force` is
+passed. A pooled Neon URL and its direct endpoint are treated as the same
+production endpoint, and an executable restore requires an explicit production
+identity (`PROD_DATABASE_URL`, `DATABASE_URL`, or the `_UNPOOLED` form); set
+`PROD_DATABASE_URL` to the production endpoint for a production drill or the
+restore fails closed. The
+baseline is `{"orders":N,"bookings":N,"users":N}` with `--tolerance-pct` (default 5) and must include at least one key. A missing `BACKUP_PASSPHRASE`, unreachable
+branch, failed `pg_restore`, applied-count mismatch, row-count drift, or non-green
+`/api/ready` fails the drill. An executable restore must configure at least one
+acceptance check; an empty check set is never reported as PASS.
 
-Rehearse rollback against a preview URL (the preview deployment and previous tag are
-operator inputs):
+Rehearse rollback against a preview URL (the preview deployment and previous
+deployment ID are operator inputs):
 
 ```bash
 npx tsx scripts/deploy/rollback-drill.ts --tag v0.1.1 --previous v0.1.0 \
+  --previous-deployment-id <dpl_previous> --preview-deployment-id <dpl_preview> \
   --preview-url https://<preview> --dry-run
 npx tsx scripts/deploy/rollback-drill.ts --tag v0.1.1 --previous v0.1.0 \
+  --previous-deployment-id <dpl_previous> --preview-deployment-id <dpl_preview> \
   --preview-url https://<preview> --execute
 ```
 
-The rehearsal refuses a preview that resolves to `PROD_APP_URL`/`APP_URL`, validates
-the rollback decision with `rollback.ts --dry-run`, and runs `smoke.ts` against the
-preview. It writes `reports/drills/rollback-<date>.md`; it never promotes production.
+The preview must be a deployment of `--previous`. The drill checks the preview
+deployment's Vercel metadata commit against the previous tag's commit and refuses
+to smoke a mismatch. It refuses a preview that resolves to
+`PROD_APP_URL`/`APP_URL`, validates the rollback decision with `rollback.ts
+--dry-run` against the bound previous deployment, and writes
+`reports/drills/rollback-<date>.md`. Rollback and smoke child state is isolated
+under `reports/drills/state` (the real release state is copied into the drill
+root first); it never overwrites the real release's
+`reports/releases/<tag>/smoke.json` or `state.json`.
 
 Record N-1 compatibility for the last two tags:
 
