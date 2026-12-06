@@ -1,7 +1,7 @@
 # ISS-212: `BETTER_AUTH_SECRET` actually signs sessions (G-S05)
 
 - **Issue**: ISS-212
-- **Status**: Verification — signing wired and proven against PostgreSQL; unit + integration green; E2E Gate 6 not re-run in this sandbox (see §Evidence)
+- **Status**: Verification — signing wired and proven against PostgreSQL; unit + integration green; E2E Gate 6 green on the production build (see §Evidence)
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: **P0** — the audit calls this the highest-risk finding: a documented security control that did nothing
 - **Subsystem**: `src/modules/auth/session-token.ts` (new), `src/modules/auth/service.ts`, `src/modules/identity/service.ts`, `src/modules/settings/registry.ts`, `scripts/check-settings-audit.ts`, `.env.example`, `.env.production.example`
@@ -117,9 +117,11 @@ decision about absolute links in email.
       fails `settings-no-dead-vars`. (`KNOWN_UNREAD`, one entry removed)
 - [x] `.env.example` and `.env.production.example` describe what the variable
       does and how to rotate it, instead of implying a control that was absent.
-- [ ] Gate 6 (Playwright) re-run on the signing change — **not run here**; the E2E
-      sandbox for this session had no browser toolkit installed. Login is covered
-      by `tests/e2e/auth.spec.ts` in CI.
+- [x] Gate 6 (Playwright) re-run on the signing change. Chromium 158 was
+      provisioned per `docs/guides/SANDBOX-TOOLCHAINS.md` and the suite ran
+      against the production build: **47 passed / 1 skipped**
+      (`theme-override`, `THEME_PACKS`-conditional). Login and the admin
+      journeys pass with the signed-token cookie.
 
 ## Test requirements
 
@@ -157,7 +159,7 @@ npm run typecheck && npm run lint && npm run audit:settings
 - [x] Unit + integration tests
 - [x] Docs updated in the same change
 - [x] Settings audit clean with exemptions removed
-- [ ] Gate 6 evidence attached
+- [x] Gate 6 evidence attached (see §Evidence)
 - [ ] Owner sign-off for closure (ADR-033: `Verification` never auto-closes)
 
 ## Evidence
@@ -168,7 +170,7 @@ npm run typecheck && npm run lint && npm run audit:settings
 |---|---|
 | `npm run typecheck` | pass |
 | `npm run lint` | pass, 0 warnings |
-| `npx vitest run tests/unit` | 614 passed (baseline 592) |
+| `npx vitest run tests/unit` | 898 passed / 74 files |
 | `tests/integration/session-signing.test.ts` on PG19 | 6/6 |
 | `npm run audit:settings` | pass; `KNOWN_UNREAD` 10 → 7 |
-| Gate 6 (Playwright) | **not run** — see AC list |
+| Gate 6 (Playwright, production build, Chromium 158) | **47 passed / 1 skipped** |
