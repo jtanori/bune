@@ -45,7 +45,7 @@ async function readTokenStyles(page: Page) {
 test.describe("Generated theme token runtime contract", () => {
   test("server cookies switch shell and controls across presets/modes and survive reload without style injection", async ({ page }) => {
     await setThemeCookies(page, "minimal-mono", "light");
-    await page.goto("/en", { waitUntil: "domcontentloaded" });
+    await page.goto("/en/login", { waitUntil: "domcontentloaded" });
 
     const minimalLight = await readTokenStyles(page);
     expect(minimalLight).toMatchObject({ theme: "minimal-mono", mode: "light", density: "comfortable" });
@@ -87,7 +87,7 @@ test.describe("Generated theme token runtime contract", () => {
 
   test("unknown cookies fall back to the configured preset and valid mode defaults", async ({ page }) => {
     await setThemeCookies(page, "../../untrusted", "sepia", "oversized");
-    await page.goto("/en", { waitUntil: "domcontentloaded" });
+    await page.goto("/en/login", { waitUntil: "domcontentloaded" });
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "minimal-mono");
     await expect(page.locator("html")).toHaveAttribute("data-mode", "system");

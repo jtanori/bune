@@ -489,10 +489,15 @@ This addendum records the current ISS-200 work without rewriting the original au
   as `ThemePreset.layoutTokens`. Presets are visual-only; screen/slot packs own composition overrides.
 - ISS-205 is narrowed to token adoption/migration and compact-density use. It must not redefine types,
   preset foundations, CSS generation, or Tailwind mappings.
-- Verification recorded in the current worktree: `npm run typecheck`, `npm run lint`, and
-  `npm run theme:check` pass; all 63 unit files / 769 tests pass. Generated CSS is 75,439 bytes
-  (8,106 bytes gzip), and `npm run build` passes. The theme-token Playwright test has not been run.
-- This is implementation evidence, not a completion declaration for ISS-200: required browser smoke
-  and full verification remain outstanding. The baseline integration suite failed to connect to
-  PostgreSQL on port 5433, and Docker/local services were unavailable during setup; Playwright remains
-  unattempted and requires the app test services.
+- Post-merge verification on `cd267d9` (including `origin/main` at `b6cd9cb`): `npm run typecheck`,
+  `npm run lint`, `npm run test:unit` (72 files / 868 tests), `npm run theme:check` (75,439 bytes;
+  8,106 bytes gzip), and `npm run build` (22/22 static pages) pass. The settings audit and evidence
+  hygiene checks also pass with their existing warnings.
+- The theme-token Playwright smoke is **blocked, not passed**. Its runner now probes `/api/health`, and
+  the test uses `/en/login` to avoid the catalog query; the server became ready, but Chromium was not
+  installed. `npx playwright install chromium` failed with `ECONNRESET` to `cdn.playwright.dev`, so
+  browser assertions did not execute. PostgreSQL on port 5433 is unavailable, and the full
+  `npm run verify` was not completed.
+- This is implementation evidence, not a completion declaration for ISS-200. Browser/runtime smoke
+  and full verification remain outstanding; do not mark the issue Done until both are green with
+  captured evidence in an environment that provides the required browser and local services.

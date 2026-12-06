@@ -101,7 +101,7 @@ cat << 'FOOTER' >> "$REPORT_FILE"
 
 ## Architecture & Infrastructure Compliance
 
-- **Database**: PostgreSQL 16 with Drizzle ORM 0.39, row-level locking (\`SELECT FOR UPDATE\`), and durable queue processing (\`SKIP LOCKED\`).
+- **Database**: PostgreSQL 16 with Drizzle ORM, row-level locking (\`SELECT FOR UPDATE\`), and durable queue processing (\`SKIP LOCKED\`).
 - **Object Storage**: S3-compatible MinIO adapter with presigned URL download support.
 - **Transactional Email**: Mailpit SMTP adapter with MIME parsing and verification test fixtures.
 - **Payment Providers**: Stripe & Conekta multi-provider adapter with webhook replay protection ledger (\`processed_webhook_events\`).
@@ -110,7 +110,7 @@ cat << 'FOOTER' >> "$REPORT_FILE"
 - **E2E Browser Coverage**: Storefront, Cart, Checkout, Auth, and Admin Backoffice journeys tested in headless Chromium.
 
 ~~~
-All 6 verification gates passed with zero mock substitution for real infrastructure claims.
+All 7 verification stages (Gates 1–6 and 6b) passed with zero mock substitution for real infrastructure claims.
 ~~~
 FOOTER
 
@@ -118,5 +118,5 @@ cp "$REPORT_FILE" reports/latest.md
 
 echo ""
 echo "=========================================================="
-echo "  🎉 ALL 6 GATES PASSED! Verification written to $REPORT_FILE (copied to reports/latest.md)"
+echo "  🎉 ALL 7 VERIFICATION STAGES PASSED! Verification written to $REPORT_FILE (copied to reports/latest.md)"
 echo "=========================================================="
