@@ -66,3 +66,56 @@ toolchain from `docs/guides/SANDBOX-TOOLCHAINS.md` (PostgreSQL 19 + Chromium
   and passes in isolation.
 - 360 files repo-wide are not Prettier-clean at `4f1e543`; formatting is not an
   enforced gate here, so only touched files were formatted.
+
+## Addendum (2026-12-06, later the same day — at `5dc98c6`)
+
+Three things in the table above have moved, and the tracker is now able to see
+one thing it could not.
+
+**1. `#1 EPIC-010` is no longer untracked.** The row above says "meta-epic; close
+when its children do" — correct in intent, but the document it points at was
+invisible to the tracker the whole time: `scripts/sync-issue-state.ts` only
+walked `docs/planning/issues/`, and epics live in `docs/planning/epics/`. The
+epic document existed; the tracker could not see it, so it reported `#1` as an
+issue nobody had written a spec for. The script now walks both directories, and
+`EPIC-010-post-baseline-hardening.md` carries `- **GitHub**: #1`.
+
+Epics are parsed but deliberately never close: an epic is a container, so there
+is no per-epic evidence bundle for a human to confirm, and writing `--apply`
+over one would be exactly the auto-close ADR-033 forbids. Enforced twice, in the
+planner and again at the only irreversible write.
+
+Parsing epics surfaced a second thing worth naming: **both EPIC-011 documents**
+are now reported. That duplicate is already recorded here (§Stale status lines,
+`#16`) and retained on purpose per ADR-033 §3, so the reconciler labels each row
+with its filename rather than collapsing them and quietly hiding a recorded
+finding.
+
+**2. The one issue still untracked is `#125 ISS-213`.** It is not a gap in this
+work: the issue body cites
+`docs/planning/issues/ISS-213-session-revocation-and-rejection-signal.md`, which
+has never been committed, on `main` or any remote branch. It has no assignee, no
+label and no comments. Flagging rather than inventing a spec: an agent cannot
+write one from an issue body without inventing acceptance criteria, and the
+reconciler exists to surface this, not to paper over it.
+
+**3. "Blocked" now says what it is blocked *on*.** The rows for `#60` and `#80`
+said "needs a human evidence check" / "still blocked". Both are now stated as
+**blocked on owner**, with the specific missing artefact named:
+
+| Issue | Precise blocker | Obtainable here? |
+|---|---|---|
+| `#60` ISS-130 | One recorded `scripts/upgrade-check.sh` run against a real **downstream** repo | No — no downstream repo exists |
+| `#80` ISS-159 | Rollback drill against a real **preview** environment; N-1 needs the `v0.1.2` tag | No — `v0.1.2` exists only as an unpublished draft release, so the tag is absent from the remote |
+
+`#86` ISS-165 and `#88` ISS-167 are the two where the outstanding criterion was
+merely *unrun*, not unobtainable, and both have now been run: fresh evidence in
+`reports/ISS-165-CI-EVIDENCE.md` and `reports/ISS-167-CI-EVIDENCE.md`, with
+ISS-167's "needs a Gate-6 run with Mailpit up" discharged by an actual Gate 6
+(47 passed / 1 skipped). Both specs are ready to close on owner sign-off.
+
+Local gates at `5dc98c6` for this re-verification: typecheck 0, lint 0 warnings,
+unit **903**, integration 210/213, Gate 6 **47 passed / 1 skipped**,
+`audit:settings` pass, hygiene pass. CI is running green again on `main`, so the
+"billing-blocked, delegate to the review agent" note in ISS-159 is superseded —
+recorded as a dated addendum there rather than deleted, per ADR-033 §3.

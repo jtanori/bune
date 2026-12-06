@@ -142,18 +142,89 @@ describe("ISS-166 follow-up: untracked open issues are reported, not skipped", (
   });
 
   it("returns nothing when every open issue has a spec", () => {
-    expect(untrackedIssues(plan, new Map([[87, "a"], [88, "b"]]))).toEqual([]);
+    expect(
+      untrackedIssues(
+        plan,
+        new Map([
+          [87, "a"],
+          [88, "b"],
+        ]),
+      ),
+    ).toEqual([]);
   });
 
   it("prints each untracked issue and explains why it is invisible", () => {
-    const open = new Map([[119, "ISS-212 — BETTER_AUTH_*"]])
+    const open = new Map([[119, "ISS-212 — BETTER_AUTH_*"]]);
     const lines = formatPlan(plan, { apply: false, openIssues: open });
     expect(lines.some((line) => line.includes("UNTRACKED #119"))).toBe(true);
     expect(lines.some((line) => line.includes("have NO spec"))).toBe(true);
   });
 
   it("stays quiet when nothing is untracked", () => {
-    const lines = formatPlan(plan, { apply: false, openIssues: new Map([[87, "a"], [88, "b"]]) });
+    const lines = formatPlan(plan, {
+      apply: false,
+      openIssues: new Map([
+        [87, "a"],
+        [88, "b"],
+      ]),
+    });
     expect(lines.some((line) => line.includes("UNTRACKED"))).toBe(false);
+  });
+});
+
+/**
+ * EPIC-010 (#1) reported as untracked, exclusively, for as long as it stayed
+ * open. The tracker only walked `docs/planning/issues/`, so a documented epic
+ * was indistinguishable from an issue nobody had written a document for — the
+ * same silence ISS-211/ISS-212 produced, one directory over.
+ */
+describe("epics are tracked, and never closed", () => {
+  const root = path.resolve(__dirname, "../..");
+
+  it("parses epics from docs/planning/epics with their GitHub handle", () => {
+    const epics = planFromSpecs(root).filter((entry) => entry.kind === "epic");
+    expect(epics.length).toBeGreaterThan(0);
+    const epic010 = epics.find((entry) => entry.id === "EPIC-010");
+    expect(epic010?.githubIssue).toBe(1);
+    expect(epic010?.file).toContain("docs/planning/epics/");
+  });
+
+  it("keeps both EPIC-011 documents distinguishable instead of collapsing them", () => {
+    // ADR-033 §3: a superseded document is retained as a visible record, so the
+    // duplicate numbering is a finding to report, not one to hide.
+    const epic011 = planFromSpecs(root).filter((entry) => entry.id === "EPIC-011");
+    expect(epic011).toHaveLength(2);
+    const lines = formatPlan(epic011, { apply: false });
+    expect(lines.some((line) => line.includes("EPIC-011-merchant-growth-features.md"))).toBe(true);
+    expect(lines.some((line) => line.includes("EPIC-011-storefront-polish-and-release.md"))).toBe(
+      true,
+    );
+  });
+
+  it("never produces a close action for an epic, even one whose status says Done", () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "sync-state-epic-"));
+    fs.mkdirSync(path.join(temp, "docs/planning/epics"), { recursive: true });
+    fs.writeFileSync(
+      path.join(temp, "docs/planning/epics/EPIC-999-finishable.md"),
+      "# EPIC-999: finishable\n\n- **Status**: Done\n- **GitHub**: #999\n",
+    );
+    const [epic] = planFromSpecs(temp).filter((entry) => entry.kind === "epic");
+    expect(epic?.classification).toBe("done");
+    expect(epic?.action).toBe("skip");
+    expect(epic?.reason).toBe("epic container — never auto-closed");
+  });
+
+  it("counts an epic as claiming its issue, so it is not reported untracked", () => {
+    const plan = planFromSpecs(root, ["EPIC-010"]);
+    const open = new Map([[1, "EPIC-010: Post-Baseline Production Hardening"]]);
+    expect(untrackedIssues(plan, open)).toEqual([]);
+  });
+
+  it("says both directories in the explanation, since either one answers it", () => {
+    const plan = planFromSpecs(root, ["ISS-166"]);
+    const lines = formatPlan(plan, { apply: false, openIssues: new Map([[118, "unclaimed"]]) });
+    const explanation = lines.find((line) => line.includes("have NO spec"));
+    expect(explanation).toContain("docs/planning/issues");
+    expect(explanation).toContain("docs/planning/epics");
   });
 });

@@ -1,7 +1,7 @@
 # ISS-165: Release-evidence hygiene standard and CI gate
 
 - **Issue**: ISS-165
-- **Status**: Verification — Gate 7, the standard, the provenance checker and `scripts/capture-evidence.ts` are implemented; the reviewer-commentary rule is decided and recorded; see `reports/ISS-165-LOCAL-EVIDENCE.md`
+- **Status**: Verification — Gate 7, the standard, the provenance checker and `scripts/capture-evidence.ts` are implemented; the reviewer-commentary rule is decided and recorded; every acceptance criterion is checked. Re-verified after `main` moved to `5dc98c6`: `reports/ISS-165-CI-EVIDENCE.md`. **Ready to close** — remaining step is the owner's confirmation (ADR-033).
 - **Epic**: `EPIC-013`
 - **Priority**: P2 — `operations`, `security`
 - **Subsystem**: `reports/**`, new `docs/operations/EVIDENCE.md`, new `scripts/check-evidence-hygiene.ts`, `.github/workflows/ci.yml`
@@ -64,6 +64,28 @@ by published release notes and cannot acquire a truthful header. Making it
 BLOCK would force retro-editing history (forbidden by the standard itself) or a
 permanently red gate. New bundles therefore warn, and the allowlist makes the
 exemption explicit rather than invisible.
+
+## Completion notes (2026-12-06, at `5dc98c6`)
+
+Re-verified rather than restated. Every AC above is checked and each one is
+backed by an executable gate, not prose:
+
+| Claim | Gate | Result |
+|---|---|---|
+| Zero ANSI escapes under `reports/` | `check-evidence-hygiene.ts` → `evidence-no-ansi` (block) | pass, 46 files clean |
+| Checker runs as CI Gate 7 | `.github/workflows/ci.yml` | green on `main` `5dc98c6` |
+| Provenance header on new bundles | `evidence-provenance-header` (warn) | pass |
+| Reviewer-commentary rule | `evidence-review-section` (warn) | pass, no empty sections |
+
+Fresh capture: `reports/ISS-165-CI-EVIDENCE.md` (28 tests across the hygiene and
+tracker scripts, exit 0).
+
+**One honest gap, and it is a limitation rather than unfinished work:** the
+header check is WARN, not BLOCK. The 25 pre-standard bundles cannot acquire a
+truthful header without retro-editing published history, which the standard
+itself forbids. That is a recorded decision (§Implementation), not a defect —
+but it means "zero warnings" (as opposed to "zero failures") is not this gate's
+guarantee.
 
 ## Verification level
 
