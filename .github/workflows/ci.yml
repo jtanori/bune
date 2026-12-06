@@ -28,6 +28,12 @@ env:
   # /orders/ORD- with an opaque 20s navigation timeout. This value is a CI
   # fixture only; it must never match a deployed environment.
   ORDER_PROOF_SECRET: ci-only-order-proof-secret-not-a-production-value
+  # Same shape as ORDER_PROOF_SECRET above, for the same reason (ISS-212).
+  # Gate 6 starts the production build, and session tokens are HMAC-signed with
+  # this key; without it the first login throws SessionSigningKeyMissingError
+  # and the auth/admin E2E journeys fail. Failing closed is the intended
+  # behaviour — the fix is to provision a CI fixture, never to add a fallback.
+  BETTER_AUTH_SECRET: ci-only-session-signing-secret-not-a-production-value
   NEXT_PUBLIC_APP_URL: http://localhost:3000
 
 jobs:
