@@ -196,28 +196,28 @@ that BLOCK; use an approved direct connection rather than bypassing legal reads.
 
 **BLOCK** (any failure exits 1):
 
-| Variable | Rule |
-|---|---|
-| `DATABASE_URL` | present; `postgres://` or `postgresql://`; not localhost/127.0.0.1 |
-| `NEXT_PUBLIC_APP_URL` / `APP_URL` | present; `https://`; not localhost |
-| `STRIPE_WEBHOOK_SECRET` | required when `STRIPE_SECRET_KEY` is set; no dev/CI default |
-| `CONEKTA_WEBHOOK_SECRET` | required when `CONEKTA_PRIVATE_KEY` is set; legacy `CONEKTA_SECRET_KEY` accepted; no dev default |
-| `CRON_SECRET` | present (fail-closed worker) |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | present; not `commerce`/`commerce-dev` |
-| `SMTP_HOST` | present; not localhost |
+| Variable                                    | Rule                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                              | present; `postgres://` or `postgresql://`; not localhost/127.0.0.1                               |
+| `NEXT_PUBLIC_APP_URL` / `APP_URL`           | present; `https://`; not localhost                                                               |
+| `STRIPE_WEBHOOK_SECRET`                     | required when `STRIPE_SECRET_KEY` is set; no dev/CI default                                      |
+| `CONEKTA_WEBHOOK_SECRET`                    | required when `CONEKTA_PRIVATE_KEY` is set; legacy `CONEKTA_SECRET_KEY` accepted; no dev default |
+| `CRON_SECRET`                               | present (fail-closed worker)                                                                     |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | present; not `commerce`/`commerce-dev`                                                           |
+| `SMTP_HOST`                                 | present; not localhost                                                                           |
 
 **WARN** (collected, non-fatal):
 
-| Check | Behavior |
-|---|---|
-| `LLM_API_KEY` absent | AI deliverables fall back to deterministic |
-| `LLM_API_KEY` set without `LLM_MODEL`/`LLM_BASE_URL` | half-configured warning |
-| `SENTRY_DSN` / `ANALYTICS_ID` absent | optional monitoring warning |
-| `S3_ENDPOINT` localhost | production storage endpoint warning |
-| `CRON_SECRET` shorter than 16 chars | weak-secret warning |
-| `MAINTENANCE_MODE` invalid | must be `true` or `false` |
+| Check                                                 | Behavior                                     |
+| ----------------------------------------------------- | -------------------------------------------- |
+| `LLM_API_KEY` absent                                  | AI deliverables fall back to deterministic   |
+| `LLM_API_KEY` set without `LLM_MODEL`/`LLM_BASE_URL`  | half-configured warning                      |
+| `SENTRY_DSN` / `ANALYTICS_ID` absent                  | optional monitoring warning                  |
+| `S3_ENDPOINT` localhost                               | production storage endpoint warning          |
+| `CRON_SECRET` shorter than 16 chars                   | weak-secret warning                          |
+| `MAINTENANCE_MODE` invalid                            | must be `true` or `false`                    |
 | `DATABASE_URL` pooled without `DATABASE_URL_UNPOOLED` | migrations/admin scripts will use the pooler |
-| Neon URL without `sslmode=require` | TLS should be explicit |
+| Neon URL without `sslmode=require`                    | TLS should be explicit                       |
 
 Other audit checks: log-hygiene/OPENAI-boundary/committed-credentials/localhost-config
 (`check-security-smoke.ts`), journal/file/snapshot consistency + applied migrations + destructive-op
@@ -259,16 +259,16 @@ Production deploys only from a published `v*` GitHub Release or a manual dispatc
 tag/SHA reachable from `main`. A plain push to `main` does not deploy. The release
 workflow is the sole production deploy path.
 
-| Stage | Command | Evidence |
-| --- | --- | --- |
-| Exact-SHA CI | `npx tsx scripts/deploy/ci-assert.ts` | `ci.json` |
-| Preflight | `npx tsx scripts/deploy/preflight.ts` | `preflight.json` |
-| Backup | `npx tsx scripts/deploy/backup.ts` | `state.json` backup id |
-| Expand migration | `npm run db:migrate` | applied count + journal hash |
+| Stage                  | Command                                                                  | Evidence                                          |
+| ---------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
+| Exact-SHA CI           | `npx tsx scripts/deploy/ci-assert.ts`                                    | `ci.json`                                         |
+| Preflight              | `npx tsx scripts/deploy/preflight.ts`                                    | `preflight.json`                                  |
+| Backup                 | `npx tsx scripts/deploy/backup.ts`                                       | `state.json` backup id                            |
+| Expand migration       | `npm run db:migrate`                                                     | applied count + journal hash                      |
 | Legal seed + readiness | `npm run db:seed:legal` then `npx tsx scripts/check-legal-compliance.ts` | `legal-compliance.md` (also checked in preflight) |
-| Exact-SHA deploy | `npx tsx scripts/deploy/vercel.ts` | deployment id/URL |
-| Smoke | `npx tsx scripts/deploy/smoke.ts` | `smoke.json` |
-| Evidence | `npx tsx scripts/deploy/evidence.ts` | `reports/releases/<tag>.json/.md` |
+| Exact-SHA deploy       | `npx tsx scripts/deploy/vercel.ts`                                       | deployment id/URL                                 |
+| Smoke                  | `npx tsx scripts/deploy/smoke.ts`                                        | `smoke.json`                                      |
+| Evidence               | `npx tsx scripts/deploy/evidence.ts`                                     | `reports/releases/<tag>.json/.md`                 |
 
 Release order is fixed: six gates → exact-SHA CI assertion → preflight → backup →
 expand migration → insert-only legal seed → applied-count check → legal compliance
@@ -302,6 +302,61 @@ and database outages. Auto-rollback in the release workflow is limited to schema
 (smoke-failed) releases; it promotes the previous READY deployment and re-runs smoke.
 Evidence records the rollback target and post-rollback smoke.
 
+### Backup restore and drills (ISS-159)
+
+An untested backup is a hope. Run the restore and rollback rehearsals **quarterly** and
+after any change to `backup.ts`, `restore.ts`, `rollback.ts`, or the Vercel/Neon
+providers. The owner is the drill operator until a second operator joins. Evidence is
+committed under `reports/drills/`.
+
+Restore into a **scratch** database, never production:
+
+```bash
+# Plan only (default): no restore, no writes.
+npx tsx scripts/deploy/restore.ts --from-dump reports/releases/<tag>/backup.dump.gpg \
+  --target-url "$RESTORE_SCRATCH_URL" --expected-migrations <n> \
+  --baseline reports/drills/baseline.json --dry-run
+
+# Execute into the scratch DB (it must already exist), then verify.
+npx tsx scripts/deploy/restore.ts --from-dump reports/releases/<tag>/backup.dump.gpg \
+  --target-url "$RESTORE_SCRATCH_URL" --expected-migrations <n> \
+  --baseline reports/drills/baseline.json --ready-url https://<preview>
+
+# A Neon branch is attached read-only for verification; promotion stays manual.
+npx tsx scripts/deploy/restore.ts --from-branch <neon-branch-id> \
+  --expected-migrations <n> --ready-url https://<preview>
+```
+
+`restore.ts` refuses the production endpoint (host + database) unless `--force` is passed. The
+baseline is `{"orders":N,"bookings":N,"users":N}` with `--tolerance-pct` (default 5).
+A missing `BACKUP_PASSPHRASE`, unreachable branch, failed `pg_restore`, applied-count
+mismatch, row-count drift, or non-green `/api/ready` fails the drill.
+
+Rehearse rollback against a preview URL (the preview deployment and previous tag are
+operator inputs):
+
+```bash
+npx tsx scripts/deploy/rollback-drill.ts --tag v0.1.1 --previous v0.1.0 \
+  --preview-url https://<preview> --dry-run
+npx tsx scripts/deploy/rollback-drill.ts --tag v0.1.1 --previous v0.1.0 \
+  --preview-url https://<preview> --execute
+```
+
+The rehearsal refuses a preview that resolves to `PROD_APP_URL`/`APP_URL`, validates
+the rollback decision with `rollback.ts --dry-run`, and runs `smoke.ts` against the
+preview. It writes `reports/drills/rollback-<date>.md`; it never promotes production.
+
+Record N-1 compatibility for the last two tags:
+
+```bash
+npx tsx scripts/deploy/n1-check.ts --current v0.1.1 --previous v0.1.0
+```
+
+The previous journal must be an exact prefix of the current journal and every added
+migration must be `expand`; the release workflow records the result in the release
+state/evidence. A non-expand migration makes N-1 unsafe: use the separate contract
+workflow instead.
+
 ### First production release checklist
 
 1. Configure Neon, Vercel, and the GitHub `production` environment with the
@@ -317,14 +372,18 @@ Evidence records the rollback target and post-rollback smoke.
    locales before commercial go-live. Known demo remains nonblocking even in a
    production runtime: whether unreviewed demo orders may be accepted there is
    an **open product/legal decision**, not approval conveyed by this checklist.
-3. Ensure the tag's CI run has the required Full System Verification (all six
+3. Confirm the release gate: repository variable `RELEASE_GATE_ENABLED=true`, the
+   `production` environment exists with its required secrets, and this manual
+   checklist is complete. Preflight records `SEC-C-release-gate`; an unset
+   variable is a warning, not an authorization.
+4. Ensure the tag's CI run has the required Full System Verification (all six
    gates), Schema drift, Migration phase and Migration rehearsal checks, and
    the pull request's GitGuardian result is green.
-4. Publish the `v*` GitHub Release or dispatch the tag only after approval.
-5. Approve the `production` environment.
-6. Confirm the preflight, backup id, migration plan, deployment id, and smoke result in
+5. Publish the `v*` GitHub Release or dispatch the tag only after approval.
+6. Approve the `production` environment.
+7. Confirm the preflight, backup id, migration plan, deployment id, and smoke result in
    the evidence artifact.
-7. Set `OWNER_SETUP_TOKEN`, claim the owner at `/[locale]/owner-setup`, remove the token,
+8. Set `OWNER_SETUP_TOKEN`, claim the owner at `/[locale]/owner-setup`, remove the token,
    and redeploy.
 
 ### Secret rotation
@@ -362,7 +421,6 @@ without an explicit development-environment guard.
   in-flight carts keep resolving. To fully retire a product use the archive toggle.
 - **Jobs KPI**: the dashboard counts `status = 'failed'` jobs; drain/retry via
   `/admin/jobs` (`drainJobsAction`) or the worker route.
-
 
 ## Legal release readiness (ISS-126)
 
@@ -415,11 +473,11 @@ Keep it short enough to read during an incident.
 
 ### Severity
 
-| Sev | Definition | Response | Comms |
-|---|---|---|---|
-| **SEV-1** | Checkout, payment webhooks, or auth broken; data loss or exposure | Drop everything, mitigate first | Status page + affected customers within 30 min |
-| **SEV-2** | Feature degraded, no data loss (e.g. newsletter, deliverables, admin slow) | Start within 1 business hour | Status page if customer-visible |
-| **SEV-3** | Cosmetic, single-customer, or internal-only | Next business day | None required |
+| Sev       | Definition                                                                 | Response                        | Comms                                          |
+| --------- | -------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------- |
+| **SEV-1** | Checkout, payment webhooks, or auth broken; data loss or exposure          | Drop everything, mitigate first | Status page + affected customers within 30 min |
+| **SEV-2** | Feature degraded, no data loss (e.g. newsletter, deliverables, admin slow) | Start within 1 business hour    | Status page if customer-visible                |
+| **SEV-3** | Cosmetic, single-customer, or internal-only                                | Next business day               | None required                                  |
 
 ### First 30 minutes (SEV-1)
 

@@ -49,6 +49,11 @@ function main(): void {
     `- **Previous deployment**: ${state.deployment?.previousId ?? "none"}`,
     `- **Smoke**: ${state.smoke ? (state.smoke.passed ? "passed" : "failed") : "not run"}`,
     `- **Rollback**: ${state.rollback ? `${state.rollback.status} ${state.rollback.target ?? ""}` : "none"}`,
+    `- **N-1**: ${
+      state.n1
+        ? `${state.n1.previous} -> ${state.n1.current}: ${state.n1.compatible ? "compatible" : "INCOMPATIBLE"}`
+        : "not recorded"
+    }`,
     "",
     "## Smoke checks",
     "",

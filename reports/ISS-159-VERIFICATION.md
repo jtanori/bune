@@ -1,0 +1,58 @@
+# ISS-159 — Backup restore drill and rollback rehearsal
+
+Status: **Implemented; review-agent verification and the live operator drill pending.**
+
+This change adds the restore entry point, the preview-only rollback rehearsal,
+the N-1 compatibility check, the `SEC-C-release-gate` preflight row, and the
+quarterly drill runbook. It does **not** execute a real Neon branch restore, a
+production dump restore, or a preview rollback; those remain the operator
+evidence required by the issue.
+
+## Delivered
+
+| File                                                    | Change                                                                                                                                                                                  |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/deploy/restore.ts`                             | `--from-branch` / `--from-dump`, encrypted-dump decrypt, production-endpoint guard, applied-count/row-count/`/api/ready` verification, dry-run plan, `reports/drills/restore-<date>.md` |
+| `scripts/deploy/rollback-drill.ts`                      | Preview-only `rollback.ts --dry-run` + `smoke.ts` rehearsal, production-origin refusal, `reports/drills/rollback-<date>.md`                                                             |
+| `scripts/deploy/n1-check.ts`                            | Previous journal must be an exact prefix; added migrations must be `expand`; records `n1` in the release state/evidence                                                                 |
+| `scripts/deploy/preflight.ts`                           | `SEC-C-release-gate` row for `RELEASE_GATE_ENABLED`                                                                                                                                     |
+| `scripts/deploy/state.ts`, `scripts/deploy/evidence.ts` | Record and render the N-1 result                                                                                                                                                        |
+| `.github/workflows/release.yml`                         | Passes `RELEASE_GATE_ENABLED` to preflight; runs N-1 after the applied-count check                                                                                                      |
+| `docs/operations/OPERATIONS.md`                         | Quarterly cadence, restore/rollback commands, manual release-gate checklist                                                                                                             |
+| `docs/guides/DATABASE-MIGRATIONS.md`                    | N-1 and restore-drill notes                                                                                                                                                             |
+| `tests/unit/deploy-iss159.test.ts`                      | Restore args/guard/tolerance/report, N-1 journal comparison, drill planner                                                                                                              |
+
+## Local verification
+
+Per the owner's direction, heavy local verification is delegated to the review
+agent because CI is billing-blocked and local resources are constrained. No full
+test/lint/build gate was run locally. A preliminary `npx tsc --noEmit` completed
+with exit 0 before that direction; treat it as a signal, not the authoritative
+gate.
+
+The review agent should run:
+
+```bash
+npx vitest run tests/unit/deploy-iss159.test.ts
+npx tsc --noEmit
+npx eslint scripts/deploy/restore.ts scripts/deploy/rollback-drill.ts \
+  scripts/deploy/n1-check.ts scripts/deploy/preflight.ts \
+  scripts/deploy/state.ts scripts/deploy/evidence.ts \
+  tests/unit/deploy-iss159.test.ts
+npx prettier --check scripts/deploy/restore.ts scripts/deploy/rollback-drill.ts \
+  scripts/deploy/n1-check.ts tests/unit/deploy-iss159.test.ts \
+  docs/operations/OPERATIONS.md docs/guides/DATABASE-MIGRATIONS.md \
+  docs/planning/issues/ISS-159-backup-restore-drill-and-rollback-rehearsal.md \
+  reports/ISS-159-VERIFICATION.md .github/workflows/release.yml
+git diff --check
+```
+
+## Not executed
+
+- Real Neon branch attach/restore and encrypted `pg_dump` restore into a scratch
+  database (needs production-scoped credentials and a scratch target).
+- Preview rollback drill (needs an operator-created preview deployment).
+- The live N-1 run against two real release tags (the workflow step is wired;
+  CI/operator evidence is pending).
+- No production database, secret, deployment, or release state was read or
+  changed by this local work.
