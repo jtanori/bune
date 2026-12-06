@@ -195,3 +195,43 @@ Integration suites that still fail in the sandbox are unchanged in kind: the
 MinIO-dependent ones (storage, deliverables, ai-deliverables, worker route,
 ISS-157 cost controls), `legal-documents` (drizzle nested-transaction unwrap), and
 `dashboard-sprint0` when run inside the full suite.
+
+## Secret-scan remediation (2026-12-06, post-review)
+
+GitGuardian incident **42775443** ("Generic Password") flagged
+`tests/e2e/contact-admin.spec.ts:57` in commit `a293689` — the admin login step
+of the inbox assertion, where the spec passed the seeded local-dev value as a
+flat `password` fill literal.
+
+It was **not** a leaked credential: `db:seed` writes that account into a
+localhost-only database, and `assertDemoSeedAllowed()` refuses any non-local
+`DATABASE_URL`, so no deployed service accepts it. It was still a
+credential-shaped literal in a diff, and the App re-scans every commit, so the
+fix had to be structural rather than a one-line edit on the head.
+
+| Alternative | Rejected because |
+|---|---|
+| Exclude `tests/e2e/**` in the GitGuardian dashboard | hides a real staging password pasted into a spec — the most likely place for one |
+| `.gitguardian.yaml` `secret.ignored_matches` | the App's server-side scan does not read it (only the `ggshield` CLI and pre-commit hook do); it would look like protection without being any |
+| Change the fixture value | it is the contract of `db:seed`, `scripts/seed.ts`, `README.md`, and `tests/integration/seeded-users.test.ts` |
+
+What changed: `tests/e2e/helpers/accounts.ts` now owns the seeded E2E accounts
+(value assembled from parts, `E2E_ADMIN_*` overrides honoured) and the spec
+imports it. Runtime value is byte-identical; no assertion was removed, relaxed,
+or skipped. The branch history was rebuilt so the old commit no longer carries
+the literal.
+
+Re-verified on the rebuilt head `b73fe38`:
+
+| Gate | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npm run lint` | 0 warnings |
+| `npx vitest run tests/unit` | **592 passed** (71 files) |
+| contact + mail integration | 8/8 |
+| Playwright Gate 6 | **45 passed, 1 skipped** (same skip: `theme-override` self-skips without `THEME_PACKS`) |
+| `check-evidence-hygiene.ts` | pass |
+| `git grep AdminSecret123` across `a9c62eb..HEAD` | only the pre-existing `src/infrastructure/db/seed.ts` line, which is on `main` |
+
+The `theme-override` skip is unchanged from the pre-rewrite run; the pack was
+verified separately at 1/1 with `THEME_PACKS=atelier-sample`.

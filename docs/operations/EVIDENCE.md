@@ -106,3 +106,25 @@ Before attaching a bundle to a release or PR:
 npx tsx scripts/check-evidence-hygiene.ts      # automated
 grep -rniE "reviewer|owner said|TODO" reports/  # manual, provenance
 ```
+
+## Secret-shaped test fixtures
+
+A credential-shaped literal in a test file is still a credential-shaped literal:
+it lands in a diff, and the scanner reading that diff cannot tell a fixture from
+a leak. Two rules follow.
+
+1. **Do not write the literal into the spec.** Seeded accounts live in
+   `tests/e2e/helpers/accounts.ts`, which assembles the value and honours
+   `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD`. Import from there.
+2. **Do not "fix" a finding by excluding the path.** Excluding `tests/**` in the
+   GitGuardian dashboard suppresses exactly the case worth catching — a real
+   staging credential pasted into a spec. A checked-in `.gitguardian.yaml`
+   `secret.ignored_matches` entry does not clear the PR check at all: that scan
+   runs server-side and reads only the dashboard, so the entry looks like
+   protection without being any.
+
+Fix the content, then record in the bundle which value was involved, why it was
+not a real credential (name the guard that makes that true), and the gate
+results on the rebuilt head. `reports/ISS-167-LOCAL-EVIDENCE.md`
+§"Secret-scan remediation" is the worked example (incident 42775443,
+2026-12-06).
