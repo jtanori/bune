@@ -1,7 +1,7 @@
 # ISS-159: Backup restore drill and rollback rehearsal
 
 - **Issue**: ISS-159
-- **Status**: Verification — review fixes applied (production guard, credential redaction, Neon API route, check gating, drill binding/isolation); re-review and live operator drill pending
+- **Status**: Verification — branch restore drill PASS (pre-migration, 0/0); dump/rollback/N-1 and re-review pending
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`, `database`
 - **Subsystem**: new `scripts/deploy/restore.ts`, `scripts/deploy/rollback-drill.ts`, `.github/workflows/rollback.yml`, `docs/operations/OPERATIONS.md`, `docs/guides/DATABASE-MIGRATIONS.md`
@@ -39,7 +39,7 @@ An untested backup is a hope, not a backup.
 
 ## Acceptance criteria
 
-- [x] `restore.ts` restores a Neon branch and a pg_dump into a scratch DB, verified by smoke + row-count checks (tooling + unit tests; the live Neon/dump drill is operator-run evidence).
+- [x] `restore.ts` restores a Neon branch and a pg_dump into a scratch DB, verified by smoke + row-count checks (branch half PASS 0/0 on the pre-migration v0.1.1 backup; dump half needs a scratch URL).
 - [ ] One rollback drill executed against a preview environment with evidence committed under `reports/drills/` (operator + preview target).
 - [x] N-1 compatibility recorded in release evidence for the last two tags (`n1-check.ts` + `release.yml` + `state/evidence`).
 - [x] `RELEASE_GATE_ENABLED` + environment + secrets verified and recorded in OPERATIONS.md (`SEC-C-release-gate` + manual checklist).
@@ -64,8 +64,21 @@ An untested backup is a hope, not a backup.
   maps `PROD_*`, refuses a tracked env file, passes the scratch URL via
   `RESTORE_TARGET_URL`, and never prints values.
 
-The live drill (real Neon branch / preview deployment) is not executed here; it
-is the operator evidence for the second acceptance criterion.
+The branch half of the restore drill passed on the pre-migration v0.1.1 backup
+(0/0 applied); the dump half needs a scratch URL, and rollback/N-1 need the next
+release tag (`v0.1.2`). Evidence:
+[`reports/drills/restore-branch.md`](../../../reports/drills/restore-branch.md).
+
+## Drill evidence (2026-12-06)
+
+- `br-orange-field-bd22aow5` exists and is ready; it is the pre-migration v0.1.1
+  snapshot (no `drizzle.__drizzle_migrations`). `restore.ts` treats a missing
+  journal as 0 applied; the branch verify passed 0/0.
+- The branch had no compute endpoint; Neon returned 404 for the connection URI.
+  A temporary read-only endpoint was created, the drill ran, and the endpoint was
+  deleted. `backup.ts` now creates a read-only endpoint with each Neon branch.
+- Dump/rollback/N-1 remain operator-run; the dump needs `RESTORE_SCRATCH_URL`,
+  and rollback/N-1 need `v0.1.2`.
 
 Heavy local verification is delegated to the review agent because CI is
 billing-blocked and local resources are constrained. A preliminary

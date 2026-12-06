@@ -343,6 +343,12 @@ function restoreDump(dumpPath: string, targetUrl: string): void {
   });
 }
 
+function isMissingMigrationsTable(error: unknown): boolean {
+  return Boolean(
+    error && typeof error === "object" && (error as { code?: string }).code === "42P01",
+  );
+}
+
 async function appliedCount(url: string): Promise<number> {
   const sql = postgres(url, { max: 1, connect_timeout: 10, onnotice: () => {} });
   try {
@@ -350,6 +356,11 @@ async function appliedCount(url: string): Promise<number> {
       select count(*)::int as count from drizzle.__drizzle_migrations
     `;
     return rows[0]?.count ?? 0;
+  } catch (error) {
+    // A first-release backup is a pre-migration snapshot: no journal table is
+    // expected. Treat it as zero applied, not as a failed restore.
+    if (isMissingMigrationsTable(error)) return 0;
+    throw error;
   } finally {
     await sql.end();
   }

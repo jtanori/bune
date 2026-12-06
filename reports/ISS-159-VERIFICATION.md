@@ -1,6 +1,6 @@
 # ISS-159 — Backup restore drill and rollback rehearsal
 
-Status: **Review fixes applied; re-review and the live operator drill pending.**
+Status: **Review fixes applied; branch restore drill PASS (pre-migration, 0/0); dump/rollback/N-1 pending.**
 
 This change adds the restore entry point, the preview-only rollback rehearsal,
 the N-1 compatibility check, the `SEC-C-release-gate` preflight row, and the
@@ -51,6 +51,21 @@ PR #100 review findings addressed:
    and requires `--preview-url` to belong to the preview deployment.
 4. All test connection strings are credential-free or built dynamically with
    `.example`/`.invalid` hosts; no static database credential remains.
+
+## Drill evidence (2026-12-06)
+
+- `br-orange-field-bd22aow5` (the v0.1.1 backup) exists and is ready.
+- It is a **pre-migration** snapshot: `drizzle.__drizzle_migrations` is absent.
+  `restore.ts` now treats a missing journal as 0 applied. The branch verify
+  passed **0/0**.
+- The branch had no compute endpoint (`endpoints: []`); Neon's project-scoped
+  connection URI returned 404. A temporary **read-only** endpoint was created,
+  the drill ran, and the endpoint was deleted (0 backup endpoints remain).
+  `backup.ts` now creates a read-only endpoint with each Neon branch, so future
+  backups are directly drillable.
+- The dump half was skipped (no `RESTORE_SCRATCH_URL`); the rollback and N-1
+  drills still need the next release tag (`v0.1.2`).
+- Evidence: [`reports/drills/restore-branch.md`](restore-branch.md).
 
 ## Local verification
 

@@ -394,6 +394,14 @@ guard variables, refuses a git-tracked env file, and passes the scratch URL as
 `--execute` performs writes (restore/rollback default to dry-run). The dump half
 is skipped unless `--scratch-url` or `RESTORE_SCRATCH_URL` is set.
 
+For the v0.1.1 first-release backup (pre-migration), use
+`--expected-migrations 0`; post-migration backups use their applied count.
+`backup.ts` now creates a read-only endpoint with each Neon branch, so the restore
+can connect directly. A branch created before that change (including
+`br-orange-field-bd22aow5`) needs a temporary read-only endpoint for the drill;
+create it, run the verify, then delete it. `restore.ts` treats a missing
+`drizzle.__drizzle_migrations` table as **0 applied**, not a failed restore.
+
 ### First production release checklist
 
 1. Configure Neon, Vercel, and the GitHub `production` environment with the

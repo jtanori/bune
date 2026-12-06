@@ -62,6 +62,10 @@ async function createNeonBranch(tag: string): Promise<{ id: string; method: stri
       method: "POST",
       body: JSON.stringify({
         branch: { name: `release-${tag}-${Date.now()}`, parent_id: parent.id },
+        // A read-only endpoint makes the backup directly drillable/restorable.
+        // Neon branches are data snapshots; without an endpoint the connection
+        // URI endpoint returns 404 and the backup cannot be verified.
+        endpoints: [{ type: "read_only" }],
       }),
     },
   );
