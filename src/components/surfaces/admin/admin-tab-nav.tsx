@@ -30,10 +30,19 @@ export interface AdminTabItem {
   current?: boolean;
   onClick?: () => void;
   testId?: string;
+  /**
+   * `id` of the panel this tab controls. Required for the `buttons`/`tabs`
+   * mode to be a valid ARIA tab pattern: without `aria-controls` on the tab and
+   * `aria-labelledby` on the panel, assistive technology cannot move between
+   * the two. Link mode ignores it.
+   */
+  controls?: string;
 }
 
 export interface AdminTabNavProps {
   items: readonly AdminTabItem[];
+  /** Prefix for generated tab/panel ids when `item.controls` is not given. */
+  idPrefix?: string;
   /** Accessible name for the nav landmark; required for a real list of tabs. */
   label: string;
   mode?: "links" | "buttons";
@@ -64,6 +73,7 @@ export function AdminTabNav({
   label,
   mode = "links",
   kind = "navigation",
+  idPrefix = "admin-tab",
   className,
   "data-testid": testId,
 }: AdminTabNavProps) {
@@ -85,9 +95,11 @@ export function AdminTabNav({
             {mode === "buttons" || !item.href ? (
               <button
                 type="button"
+                id={kind === "tabs" ? `${idPrefix}-${item.id}` : undefined}
                 role={kind === "tabs" ? "tab" : undefined}
                 onClick={item.onClick}
                 aria-selected={kind === "tabs" ? Boolean(item.current) : undefined}
+                aria-controls={kind === "tabs" ? item.controls : undefined}
                 data-testid={item.testId}
                 data-current={item.current ? "true" : undefined}
                 className={tabClass(item.current)}

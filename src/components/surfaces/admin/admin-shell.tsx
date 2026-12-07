@@ -261,14 +261,21 @@ export function AdminShell({
             </div>
           </header>
 
-          {/* Content region. `AdminTemplate` renders the page-header here. */}
-          <main
+          {/*
+            Content region. `AdminTemplate` renders the page-header here.
+            Deliberately a `<div>`, not a `<main>`: the locale layout already
+            renders the document's `<main>` around `children`, so a second one
+            nested inside it gives the page two landmarks and makes
+            `getByRole("main")` ambiguous. The route region is identified by
+            `data-region="content"` and `ADMIN_SHELL_IDS.content` instead.
+          */}
+          <div
             id={ADMIN_SHELL_IDS.content}
             data-region="content"
             className="flex-1 px-page-x py-page-y lg:px-0 lg:py-0"
           >
             {children}
-          </main>
+          </div>
         </div>
       </div>
     </div>

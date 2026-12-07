@@ -68,6 +68,10 @@ export function SettingsForm({
         return (
           <AdminFormSection
             key={field.key}
+            // The section heading names the row; the control below is labelled
+            // by a real `<label>` (the `Field` wrapper) because a heading is not
+            // an accessible name. `title` stays for the visual heading and
+            // `field.label` is repeated on the control on purpose.
             title={field.label}
             description={field.help}
             data-testid={`setting-row-${field.key}`}
@@ -82,7 +86,7 @@ export function SettingsForm({
               </span>
             }
           >
-            <div>
+            <Field label={field.label} htmlFor={id} required>
               {typeof field.value === "boolean" ? (
                 // A select, not a checkbox: an unchecked checkbox submits
                 // nothing and a paired hidden input would clobber a checked one,
@@ -118,7 +122,7 @@ export function SettingsForm({
                   {field.unit && <span className="text-xs text-fg-muted">{field.unit}</span>}
                 </div>
               )}
-            </div>
+            </Field>
 
             {field.safeDefaultOff && (
               <Alert tone="warning" live="off">

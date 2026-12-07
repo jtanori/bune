@@ -248,6 +248,24 @@ LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
   --config=playwright.local.config.ts
 ```
 
+**Port 3000 is the default for both configs.** `playwright.config.ts` and
+`playwright.local.config.ts` both take `baseURL` from
+`process.env.PLAYWRIGHT_TEST_BASE_URL`, falling back to `http://localhost:3000`,
+and both probe `http://localhost:3000/api/health` in `webServer`. So:
+
+- On port 3000 you need no base URL at all.
+- On any other port, pass **both** — otherwise `webServer` sits waiting on
+  3000 while the tests drive a different server:
+
+```bash
+npx next start -p 3004
+PLAYWRIGHT_TEST_BASE_URL=http://localhost:3004 \
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
+```
+
+The local config does not change the readiness probe; it only swaps the
+executable and disables video capture.
+
 The suite's `webServer` uses `reuseExistingServer: !process.env.CI`, so a
 server you started by hand is reused rather than fought with — **as long as
 `CI` is unset**. Setting `CI=true` flips that to `reuseExistingServer: false`,
@@ -258,9 +276,40 @@ Error: http://localhost:3000/api/health is already used, make sure that
        nothing is running on the port/url or set reuseExistingServer:true
 ```
 
-Locally, leave `CI` unset and pass the base URL to whichever port you started
-(`PLAYWRIGHT_TEST_BASE_URL=http://localhost:3004`). Reproduce `CI=true` only
-when you deliberately want the suite to own the server itself.
+Locally, leave `CI` unset and pass the base URL to whichever port you started.
+Reproduce `CI=true` only when you deliberately want the suite to own the server
+itself.
+
+### Put the CI env in one file you can re-source
+
+Every command below needs the `env:` block from `ci.yml`. Write it once to
+`/tmp/ci-env.sh`; because `/tmp` does not survive a reset (§0), recreate it at
+the start of any session where it is missing:
+
+```bash
+cat > /tmp/ci-env.sh <<'SH'
+export DATABASE_URL=postgres://commerce@localhost:5433/commerce
+export DATABASE_URL_UNPOOLED=$DATABASE_URL
+export S3_ENDPOINT=http://127.0.0.1:9002
+export S3_REGION=us-east-1
+export S3_ACCESS_KEY_ID=S3RVER            # s3rver's default; CI uses MinIO creds
+export S3_SECRET_ACCESS_KEY=S3RVER
+export S3_BUCKET_NAME=commerce-deliverables
+export SMTP_HOST=localhost
+export SMTP_PORT=1026
+export MAILPIT_URL=http://127.0.0.1:8026
+export EMAIL_PROVIDER=mailpit
+export STRIPE_WEBHOOK_SECRET=whsec_test_ci_secret
+export CONEKTA_WEBHOOK_SECRET=whsec_conekta_ci_secret
+export ORDER_PROOF_SECRET=ci-only-order-proof-secret-not-a-production-value
+export BETTER_AUTH_SECRET=ci-only-session-signing-secret-not-a-production-value
+export NEXT_PUBLIC_APP_URL=http://localhost:3000
+SH
+```
+
+Verify the file exists before sourcing it — `. /tmp/ci-env.sh` on a missing
+file fails the whole command chain and the build then runs with no env at all,
+which is the failure mode described below.
 
 ### Rebuild after every source change, with the same env
 
@@ -271,7 +320,7 @@ failures that look like regressions but are the environment:
 
 ```bash
 # every time, or the run lies to you
-. /tmp/ci-env.sh && npm run build && npx next start -p 3004
+test -f /tmp/ci-env.sh && . /tmp/ci-env.sh && npm run build && npx next start -p 3004
 ```
 
 If a suite that was passing suddenly fails broadly after a small source change,

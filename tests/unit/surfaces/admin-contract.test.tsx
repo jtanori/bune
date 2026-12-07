@@ -413,6 +413,26 @@ describe("AdminStateRegion (defaults are complete regions)", () => {
     },
   );
 
+  it("keeps the default copy when a label key is explicitly undefined", () => {
+    // `labels={{ empty: undefined }}` type-checks; a plain object spread would
+    // overwrite the default with `undefined` and render an Untitled region.
+    const html = render(
+      React.createElement(AdminStateRegion, { state: "empty", labels: { empty: undefined } }),
+    );
+    expect(html).not.toContain("undefined");
+    expect(html).toContain("Nothing to show yet.");
+  });
+
+  it("renders a caller-supplied recovery action for a terminal state", () => {
+    const html = render(
+      React.createElement(AdminStateRegion, {
+        state: "error",
+        action: React.createElement("a", { href: "/retry" }, "Try again"),
+      }),
+    );
+    expect(html).toContain('href="/retry"');
+  });
+
   it("announces loading with aria-busy and a labelled spinner", () => {
     const html = render(React.createElement(AdminStateRegion, { state: "loading" }));
     expect(html).toContain('aria-busy="true"');
@@ -492,6 +512,46 @@ describe("AccountSurface (regions, slots, states)", () => {
     );
     expect(html).toContain('data-testid="slot-orders"');
     expect(html).not.toContain('data-testid="orders-region"');
+  });
+
+  it("does not resolve a prototype key from ?tab=", () => {
+    // `activeTab` comes straight from the query string. A bare object lookup
+    // (`region[activeTab]`) returns `Object.prototype.__proto__`, a truthy
+    // value React then tries to render as a child — so /en/account?tab=__proto__
+    // threw during render. `constructor` and `toString` are the same shape.
+    for (const activeTab of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+      expect(() =>
+        render(React.createElement(AccountSurface, { ...base, activeTab })),
+      ).not.toThrow();
+    }
+  });
+
+  it("replaces the overview region outright when slots.overview is supplied", () => {
+    const html = render(
+      React.createElement(AccountSurface, {
+        ...base,
+        activeTab: "overview",
+        slots: {
+          overview: React.createElement("p", { "data-testid": "slot-overview" }, "replaced"),
+        },
+      }),
+    );
+    expect(html).toContain('data-testid="slot-overview"');
+    // The default metric grid must not survive the replacement.
+    expect(html).not.toContain('data-testid="account-metric-orders"');
+  });
+
+  it("applies slots.nav to the tab strip", () => {
+    const html = render(
+      React.createElement(AccountSurface, {
+        ...base,
+        slots: {
+          nav: React.createElement("nav", { "data-testid": "slot-nav" }, "custom nav"),
+        },
+      }),
+    );
+    expect(html).toContain('data-testid="slot-nav"');
+    expect(html).not.toContain('data-testid="account-tabs"');
   });
 
   it.each(["loading", "empty", "error", "unauthorized"] as const)(

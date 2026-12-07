@@ -53,8 +53,10 @@ export interface AdminDataTableProps<Row> {
 }
 
 const alignClass: Record<NonNullable<AdminDataTableColumn["align"]>, string> = {
-  start: "text-left",
-  end: "text-right",
+  // Logical, not physical: the admin UI ships an Arabic locale, and
+  // `text-left`/`text-right` would keep numeric columns on the wrong edge.
+  start: "text-start",
+  end: "text-end",
   center: "text-center",
 };
 

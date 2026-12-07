@@ -71,6 +71,7 @@ export function AdminStatCard({
         data-slot="admin-stat-card"
         data-tone={tone}
         data-testid={testId}
+        data-stat-tone={tone}
         className={cn(
           "flex flex-col gap-1 rounded-card border-control border-border-subtle bg-surface-card p-card text-fg-default",
           "transition-colors duration-fast ease-standard hover:border-border-interactive hover:bg-surface-hover",
@@ -86,7 +87,12 @@ export function AdminStatCard({
   return (
     <Card
       data-slot="admin-stat-card"
-      data-tone={tone}
+      // `Card` owns `data-tone` (it is one of the four surface tones and is
+      // never absent), so the card's semantic tone — warning/danger/success,
+      // a different axis — goes on its own attribute. The link branch above
+      // also sets `data-tone` for backward compatibility; this attribute is
+      // the one both branches agree on.
+      data-stat-tone={tone}
       data-testid={testId}
       padding="md"
       className={cn("flex flex-col gap-1", className)}

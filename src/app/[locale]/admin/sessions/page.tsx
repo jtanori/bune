@@ -111,7 +111,10 @@ export default async function AdminSessionsPage({ params, searchParams }: AdminS
           <AdminFilterBar
             data-testid="sessions-filter"
             submitLabel={t("filter")}
-            resetLabel={t("allSessions")}
+            // Not `t("allSessions")`: that is the tab label ("All") and would
+            // read as a third filter tab. This is a link that clears every
+            // filter, so it says so.
+            resetLabel={t("clearFilters")}
             resetHref={filterQuery({ when, collaborator: "", status: "", from: "", to: "" })}
             hiddenFields={{ when }}
             controls={[

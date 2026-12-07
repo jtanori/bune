@@ -40,6 +40,12 @@ export interface AdminStateRegionProps {
   labels?: AdminStateLabels;
   /** Replaces the whole default region for this state. */
   content?: React.ReactNode;
+  /**
+   * Recovery control for `error`/`unauthorized` (a retry `Button` or a support
+   * link). The surface cannot build one itself: it has no access to the route's
+   * retry function and no translations of its own.
+   */
+  action?: React.ReactNode;
   className?: string;
 }
 
@@ -53,7 +59,13 @@ export interface AdminStateRegionProps {
  * - `unauthorized` reuses `ErrorState` with the denial copy: the region is
  *   terminal, and the route has already decided no data may be shown.
  */
-export function AdminStateRegion({ state, labels, content, className }: AdminStateRegionProps) {
+export function AdminStateRegion({
+  state,
+  labels,
+  content,
+  action,
+  className,
+}: AdminStateRegionProps) {
   if (content !== undefined && content !== null) {
     return (
       <div data-slot="admin-state-content" data-state={state}>
@@ -62,7 +74,15 @@ export function AdminStateRegion({ state, labels, content, className }: AdminSta
     );
   }
 
-  const copy = { ...ADMIN_STATE_DEFAULT_LABELS, ...labels };
+  // Per-key `??` rather than a spread: `labels={{ empty: undefined }}` is
+  // allowed by the type and would otherwise overwrite the default with
+  // `undefined`, rendering an Untitled empty state.
+  const copy: Required<AdminStateLabels> = {
+    loading: labels?.loading ?? ADMIN_STATE_DEFAULT_LABELS.loading,
+    empty: labels?.empty ?? ADMIN_STATE_DEFAULT_LABELS.empty,
+    error: labels?.error ?? ADMIN_STATE_DEFAULT_LABELS.error,
+    unauthorized: labels?.unauthorized ?? ADMIN_STATE_DEFAULT_LABELS.unauthorized,
+  };
 
   if (state === "loading") {
     return (
@@ -98,6 +118,10 @@ export function AdminStateRegion({ state, labels, content, className }: AdminSta
         // The atom owns `role="alert"`; the requested state is what the route
         // asked for, so the marker above (not the atom) is the assertion target.
         className={state === "unauthorized" ? "border-border-subtle" : undefined}
+        // A terminal state still needs a way out. `ErrorState` only renders a
+        // control when given one, so the caller can supply a retry button or a
+        // support link; without it the region is a dead end.
+        action={action}
       />
     </div>
   );

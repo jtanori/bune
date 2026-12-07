@@ -54,16 +54,23 @@ export function AccountSurface({
 }: AccountSurfaceProps) {
   const nonReady = isNonReadyState(state) ? state : null;
 
-  const regionContent: Record<string, React.ReactNode> = {
-    overview: slots?.overview ?? overview,
-    sessions: slots?.sessions ?? sessions,
-    orders: slots?.orders ?? orders,
-    deliverables: slots?.deliverables ?? deliverables,
-    security: slots?.security ?? security,
-  };
+  // Own-property only: `activeTab` comes from `?tab=`, and a bare
+  // `regionContent[activeTab]` lookup resolves `__proto__`, `constructor`, and
+  // `toString` to `Object.prototype` members — truthy values that React then
+  // tries to render as a child, which throws. A `Map` has no prototype chain to
+  // fall through, so an unknown tab is simply absent.
+  const regionContent = new Map<string, React.ReactNode>([
+    ["overview", slots?.overview ?? overview],
+    ["sessions", slots?.sessions ?? sessions],
+    ["orders", slots?.orders ?? orders],
+    ["deliverables", slots?.deliverables ?? deliverables],
+    ["security", slots?.security ?? security],
+  ]);
 
+  // Same for `slots`: it is a plain object, so only take a value the caller
+  // actually defined for a concrete region.
   const activeLabel = tabs.find((tab) => tab.id === activeTab)?.label ?? activeTab;
-  const body = nonReady ? null : regionContent[activeTab];
+  const body = nonReady ? null : regionContent.get(activeTab);
 
   return (
     <section
@@ -91,7 +98,10 @@ export function AccountSurface({
       </header>
 
       <div data-region="nav" data-slot="account-nav">
-        <AdminTabNav label={navLabel} items={tabs} />
+        {/* `slots.nav` replaces the whole tab strip, which is what the prop
+            contract promises for every region. Falling back to the built-in
+            nav keeps every existing caller unchanged. */}
+        {slots?.nav ?? <AdminTabNav label={navLabel} items={tabs} />}
       </div>
 
       {nonReady ? (
@@ -108,7 +118,10 @@ export function AccountSurface({
           aria-label={typeof activeLabel === "string" ? activeLabel : undefined}
           role="region"
         >
-          {activeTab === "overview" && metrics?.length ? (
+          {/* A supplied `slots.overview` replaces the region outright; the
+              default metrics must not render alongside it, or the override is
+              additive rather than a replacement. */}
+          {activeTab === "overview" && !slots?.overview && metrics?.length ? (
             <div data-slot="account-overview" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {metrics.map((metric) => (
                 <AdminStatCard
