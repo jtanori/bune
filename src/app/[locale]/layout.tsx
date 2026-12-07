@@ -15,6 +15,7 @@ import { CartProvider } from "@/providers/cart-provider";
 import { CookieConsentProvider } from "@/providers/cookie-consent-provider";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { PromoBar } from "@/components/layout/promo-bar";
 import { StatutoryIdentity } from "@/components/compliance/statutory-identity";
 import { statutoryIdentityState } from "@/modules/compliance/identity";
 import { CartDrawer } from "@/components/cart/CartDrawer";
@@ -86,6 +87,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
           >
             <CookieConsentProvider>
               <CartProvider>
+                <StoreSlot name="PromoBar" fallback={PromoBar} slotProps={{}} />
                 <StoreSlot
                   name="Header"
                   fallback={HeaderFallback}
@@ -114,7 +116,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                     unavailableNotice={statutory.unavailable ? tLegal("identityUnavailable") : undefined}
                   />
                 )}
-                <CartDrawer />
+                <StoreSlot name="CartDrawer" fallback={CartDrawer} slotProps={{}} />
                 <CookieBanner />
                 <CookiePreferencesModal />
               </CartProvider>
