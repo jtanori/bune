@@ -65,7 +65,7 @@ the six verification gates.
 - `docs/adr/ADR-003-database-access-orm.md`
 - `docs/adr/ADR-029-database-migration-workflow.md`
 - `docs/adr/ADR-032-legal-data-model-owner-governance.md`
-- `docs/planning/issues/ISS-118-production-readiness-release-gate.md`
-- `docs/planning/issues/ISS-123-neon-vercel-database-and-migration-safety.md`
-- `docs/planning/issues/ISS-124-owner-role-governance-and-bootstrap.md`
-- `docs/planning/issues/ISS-128-production-promotion-and-migration-execution.md`
+
+The release work was planned as ISS-118/123/124/128; those spec files were retired
+with the spec tree on 2026-12-06 (ADR-037). The decisions they produced live in the
+ADRs above and in `.github/workflows/release.yml`.

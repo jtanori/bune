@@ -191,13 +191,13 @@ The `--report` parent directory is created if needed. Reports contain check IDs
 and field/token identifiers, not identity values,
 policy bodies, customer data or database credentials.
 
-| State | Result |
-|---|---|
-| Known demo with drafts/incomplete identity | WARN; exit 0; not live-ready |
-| Live with missing/invalid identity, placeholders, unresolved tokens, unregistered pack or unpublished/unreviewed active document | BLOCK; exit 1 |
-| Live publication without matching immutable reviewed snapshot | BLOCK; exit 1 |
-| Live with a new draft and a valid last published snapshot | Evaluate that active published snapshot, not the private draft |
-| No settings, unreadable tables/DB, or unknown mode | BLOCK; exit 1; never infer demo |
+| State                                                                                                                            | Result                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Known demo with drafts/incomplete identity                                                                                       | WARN; exit 0; not live-ready                                   |
+| Live with missing/invalid identity, placeholders, unresolved tokens, unregistered pack or unpublished/unreviewed active document | BLOCK; exit 1                                                  |
+| Live publication without matching immutable reviewed snapshot                                                                    | BLOCK; exit 1                                                  |
+| Live with a new draft and a valid last published snapshot                                                                        | Evaluate that active published snapshot, not the private draft |
+| No settings, unreadable tables/DB, or unknown mode                                                                               | BLOCK; exit 1; never infer demo                                |
 
 `release-audit.sh` appends a Legal compliance section and fails on a legal BLOCK,
 in addition to all ISS-118 checks. Its migration-only skip flag does **not** skip
@@ -249,8 +249,9 @@ any stronger production-only prohibition requires an approved policy change.
 
 After technical re-review, the owner authorized merging PR #72 with current demo
 behavior unchanged and asked to discuss the guard in a follow-up session.
-[ISS-131](../planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md)
-records the detailed risk, production-context and restricted owner-bootstrap
+ISS-131 (spec retired with the spec tree per ADR-037; the guard shipped in
+#57 and its reasoning now lives in ADR-032)
+recorded the detailed risk, production-context and restricted owner-bootstrap
 options, proposed acceptance/test plan and non-blocking residuals. Merge
 acceptance is not deployment authorization or approval of draft consent for real
 sales. The guard remains Backlog, not implemented.

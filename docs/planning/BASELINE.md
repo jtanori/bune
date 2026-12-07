@@ -14,7 +14,7 @@ not be silently absorbed by later work.
   `npm run doctor` exits 1 with seven expected Docker/database/Mailpit/MinIO/env
   connectivity failures. No production or remote database is configured.
 - `npm run verify` before dependency installation exits at Gate 1 (`tsc: not
-  found`). After `npm ci`, Gates 1–3 pass: typecheck, lint, **493 unit tests / 62
+found`). After `npm ci`, Gates 1–3 pass: typecheck, lint, **493 unit tests / 62
   files**. Gate 4 is blocked by PostgreSQL refusing connections on localhost:5433
   (`ECONNREFUSED`): **50 failed, 17 passed, 112 skipped / 40 failed and 2 passed
   integration files**. The verifier stops at Gate 4; build and browser gates were
@@ -29,8 +29,8 @@ not be silently absorbed by later work.
 
 - Documentation-only follow-up authorized by the owner after the posted technical
   re-review: merge PR #72, log production guard details, discuss in a later session.
-  Runtime/demo behavior is unchanged; [ISS-131](issues/ISS-131-production-legal-mode-guard-and-bootstrap.md)
-  is Backlog, not implemented. This does not enable or deploy production.
+  Runtime/demo behavior is unchanged; ISS-131 was Backlog at the time and later
+  merged into #57 (spec retired per ADR-037). This does not enable or deploy production.
 - Fresh setup/doctor/verify were run before editing: setup/doctor exit 1 (Docker
   unavailable; six existing doctor failures); typecheck/lint/**380 unit pass**,
   **157 integration pass / the same eight Mailpit/MinIO failures**. The universal
@@ -120,6 +120,7 @@ not be silently absorbed by later work.
   local infrastructure failures must not be hidden or mocked away.
 
 ## Environment
+
 - Recorded: 2026-12-01 06:10 UTC
 - Node: v22.23.1 / npm: 10.9.8
 - Host: Darwin 24.6.0 (x86_64)
@@ -130,6 +131,7 @@ not be silently absorbed by later work.
   container (evidence: reports/baseline/port-conflicts.txt)
 
 ## Known infrastructure caveats (recorded honestly)
+
 - MinIO image: upstream registries restricted availability (Docker Hub
   minio/minio pull-denied; quay.io requires auth; Bitnami moved current tags
   to a subscription). The working image is bitnamilegacy/minio pinned by tag -
@@ -141,6 +143,7 @@ not be silently absorbed by later work.
   triage and controlled remediation are issue SEC-001 in the development plan.
 
 ## Verification state at baseline
+
 - typecheck: PASS
 - lint: PASS (next lint prints a deprecation notice; migration to the ESLint
   CLI is tracked for the CI batch)
@@ -154,6 +157,7 @@ not be silently absorbed by later work.
   reports/baseline/env-after-01r8.txt
 
 ## Incident log (what went wrong and how it was caught)
+
 1. Batch 01R2 edited .env.local with a perl substitution whose pattern
    contained an unescaped @ (perl array interpolation). The pattern matched
    nothing, the file was silently left unchanged, and the script printed a
@@ -171,6 +175,7 @@ not be silently absorbed by later work.
    with the pinned bitnamilegacy image (see caveats above).
 
 ## Batch 02-03 gate results (recorded 2026-12-01 00:01 UTC)
+
 - db:migrate: initially FAILED - PostgresError 42601 "cannot insert multiple commands
   into a prepared statement". Cause: the 18 CREATE TABLE statements were sent as one
   prepared statement (postgres.js defaults to prepare=true). Fixed by executing the DDL
@@ -193,6 +198,7 @@ not be silently absorbed by later work.
   drizzle/0000_core_schema.sql is still a `SELECT 1;` placeholder.
 
 ## Batch 03-04 gate results (recorded 2026-12-01 00:47 UTC)
+
 - db:migrate: initially FAILED - PostgresError 42703 `column "guest_session_id" does not exist`
   (indexcmds.c, ComputeIndexAttrs). Cause: batch-03-04 rewrote `migrate.ts` with a redesigned
   schema (UUID PKs, renamed columns, `guest_session_id`, `jobs.queue`) behind
@@ -218,6 +224,7 @@ not be silently absorbed by later work.
   the volume for a pristine seed when needed.
 
 ## Open items (honest)
+
 - No migrations or seeds exist yet (Batch 02).
 - MinIO bucket existence unverified (arrives with the storage adapter batch).
 - The dev server must be restarted to load the corrected .env.local; then

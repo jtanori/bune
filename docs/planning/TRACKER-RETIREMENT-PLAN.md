@@ -99,7 +99,7 @@ deleted.** Retirement follows closure, not a calendar.
 
 Plan written, issue filed, nothing deleted. Ships with PR #128.
 
-### Phase 1 — stop creating new specs
+### Phase 1 — stop creating new specs ✅ done
 
 From the moment this is accepted:
 
@@ -112,7 +112,7 @@ From the moment this is accepted:
 
 Cost: one habit. Nothing is deleted, so nothing can break.
 
-### Phase 2 — retire the tooling
+### Phase 2 — retire the tooling ✅ done
 
 Delete:
 
@@ -131,11 +131,11 @@ Gate: safe as soon as phase 1 is accepted, because **no test, CI job or runtime
 path reads these scripts.** Verified. The only cost is that the open issues they
 were reconciling become a manual concern, which is the point.
 
-### Phase 3 — archive specs as their issues close
+### Phase 3 — delete specs whose issues are closed ✅ done
 
-For each spec whose issue is closed, move it to `docs/planning/archive/`.
-**Archived means kept, not deleted** — `ISS-128`'s release-gate reasoning is ADR
-material and is worth more than the ticket it came with.
+For each spec whose issue is closed, **delete it**. The owner chose deletion over
+archiving, so there is no `docs/planning/archive/`. Link repair happens first; a
+spec is not removed while a live document still points at it.
 
 Current state of the 66 specs:
 
@@ -203,13 +203,34 @@ Small, and they replace the machinery:
 
 ## 9. Open questions for the owner
 
-1. **Archive or delete the 41?** This plan says archive. `ISS-128`'s release
-   reasoning is ADR-grade; most of the other 40 are not.
+1. **Archive or delete the 41?** **Answered: delete** (owner, 2026-12-06). Executed:
+   41 specs removed plus the three epic files whose issues are closed or were never
+   created. Before removing them, every inbound link was repointed — ADR-021,
+   ADR-032, `DEPLOYMENT.md`, `LEGAL-COMPLIANCE.md`, `BASELINE.md`, `README.md`,
+   `EPIC-010` and one test comment. What was worth keeping from those specs already
+   lived in ADR-021 and ADR-032; `ISS-128`'s release reasoning **is** ADR-021's
+   subject, so deleting the spec lost no decision.
 2. **Do `ISS-214`/`ISS-215` get closed as won't-fix** at phase 2, or left to age?
-   This plan recommends closing them: both describe defects in code that phase 2
-   deletes.
-3. **Phase 4 (evidence tree) now or never?** It is independent; the cheapest answer
-   may be "never, until it hurts."
+   **Answered: close them.** Both describe defects in code phase 2 deletes. Blocked
+   on the owner — issue writes return 403 in this environment (see §9a).
+3. **Phase 4 (evidence tree) now or never?** It is independent; **deferred** until it
+   hurts.
+
+## 9a. Blocked on the owner: issue writes
+
+The token in this environment **creates** an issue but returns
+`403 Resource not accessible by integration` on any write to an existing one —
+`gh issue close`, `edit`, `comment`, and the REST/GraphQL equivalents. Reads work;
+PR create/edit works.
+
+Two recommended closures therefore need an owner run:
+
+```bash
+gh issue close 129 --reason "not planned" -c "Resolved by removal: the sync scripts were deleted (ADR-037). Nothing remains to reconcile."
+gh issue close 130 --reason "not planned" -c "Resolved by removal: sync-issue-plans.ts was deleted (ADR-037). The closed-issue defect is moot."
+```
+
+Both describe defects in code that no longer exists. The fix was deletion.
 
 ## 10. Sequence
 

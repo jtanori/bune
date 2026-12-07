@@ -886,7 +886,8 @@ export interface SurfaceContract<Data, Actions = Record<string, unknown>> {
   /** Replaceable regions; defaults come from the surface implementation. */
   slots?: Partial<Record<string, React.ReactNode>>;
   state?: SurfaceState;
-  density?: "comfortable" | "compact";
+  /** Route-authored content for the selected state; explicit null clears the region. */
+  stateContent?: Partial<Record<SurfaceState, React.ReactNode>>;
 }
 ```
 
@@ -894,8 +895,8 @@ export interface SurfaceContract<Data, Actions = Record<string, unknown>> {
 
 1. Props are serializable except explicitly typed server actions.
 2. The surface renders a stable region order; a slot may replace a region but not reorder the page.
-3. The surface renders a standard state for every non-`ready` value (or delegates to a state slot).
-4. The surface sets `data-surface="<name>"`, `data-state`, and `data-density`.
+3. State selection is route-authored. If `stateContent` contains the selected key, render that value (including explicit `null`); otherwise render the default children. Do not invent route states.
+4. The surface sets `data-surface="<name>"` and `data-surface-state`; loading state also exposes `aria-busy`. Density is inherited from the root `<html data-density>` contract and is never a per-surface prop.
 5. The surface must not import `@/modules/*`, `@/infrastructure/*`, `next/headers`, env, or the DB.
 6. A route passes only what the surface needs; no `select *` rows.
 7. A surface over 250 lines must extract organisms/regions.
@@ -903,9 +904,13 @@ export interface SurfaceContract<Data, Actions = Record<string, unknown>> {
 
 ### 5.3 Region maps
 
+The localized root layout owns shared chrome and overlays (`PromoBar`, `Header`, `Footer`, cookie consent,
+statutory identity, and `CartDrawer`). It also wraps account/admin routes, so `StorefrontTemplate` is a
+page-content surface and must not duplicate that global shell.
+
 | Surface | Regions (in order) |
 |---|---|
-| Storefront template | `promo`, `header`, `main`, `footer`, `overlay` |
+| Storefront template | `main` page-content region; route-owned state/content |
 | Landing | `hero`, `featured`, `categories`, `trust`, `story`, `faq`, `newsletter` |
 | Catalog | `header`, `toolbar`, `filters`, `grid`, `pagination`, `empty` |
 | Product detail | `media`, `buybox`, `details`, `booking`, `related` |
@@ -940,7 +945,7 @@ A **slot** is a named replaceable region with a typed props contract and a defau
 **Rules**
 
 1. Slot names are a closed union (`StorefrontSlotName` + future `PortalSlotName`); adding one requires updating this spec and the usage test.
-2. Every declared slot name must have at least one `<StoreSlot>` usage or an explicit `reserved` annotation; no orphan contracts (`PromoBar`, `CartDrawer` today).
+2. Every declared slot name must have at least one `<StoreSlot>` usage or an explicit `reserved` annotation; no orphan contracts. `PromoBar` and `CartDrawer` are registered, typed slots in the localized root layout.
 3. Default implementations are real components in `src/components/surfaces` or `src/components/blocks`, not inline page markup.
 4. Slot props are serializable; `on*` callbacks only for explicitly client slots.
 5. Slots must not fetch, read env/DB, or call route actions directly.

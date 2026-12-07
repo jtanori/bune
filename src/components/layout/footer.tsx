@@ -31,21 +31,21 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
   };
 
   return (
-    <footer className="border-t border-zinc-200 bg-white pt-12 pb-8">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <footer className="border-t border-border-subtle bg-surface-card pt-12 pb-8">
+      <div className="mx-auto max-w-page px-page-x">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           {/* Brand */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-900 text-sm font-bold text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-control bg-brand-primary text-sm font-bold text-fg-on-brand">
                 {storeConfig.brand.name.charAt(0)}
               </span>
-              <span className="text-lg font-bold tracking-tight text-zinc-900">
+              <span className="text-lg font-bold tracking-tight text-fg-default">
                 {storeConfig.brand.name}
               </span>
             </div>
-            <p className="text-sm text-zinc-500">{t("footerTagline")}</p>
-            <div data-testid="legal-identity" className="space-y-1 text-sm text-zinc-500">
+            <p className="text-sm text-fg-muted">{t("footerTagline")}</p>
+            <div data-testid="legal-identity" className="space-y-1 text-sm text-fg-muted">
               <p>{legalIdentity.legalName || t("legalIdentityPending")}</p>
               <p>{legalIdentity.address}</p>
               <p>{legalIdentity.contactEmail}</p>
@@ -55,11 +55,11 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
 
           {/* Shop Links */}
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">{t("footerShop")}</h3>
+            <h3 className="text-sm font-semibold text-fg-default">{t("footerShop")}</h3>
             <ul className="mt-4 space-y-3">
               {storeConfig.navigation.footerShopLinks.map((link) => (
                 <li key={link.href}>
-                  <Link href={`/${locale}${link.href}`} className="text-sm text-zinc-500 hover:text-zinc-900">
+                  <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
                     {footerLinkLabels[link.labelKey] ?? link.label}
                   </Link>
                 </li>
@@ -69,11 +69,11 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
 
           {/* Company Links */}
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">{t("footerCompany")}</h3>
+            <h3 className="text-sm font-semibold text-fg-default">{t("footerCompany")}</h3>
             <ul className="mt-4 space-y-3">
               {storeConfig.navigation.footerCompanyLinks.map((link) => (
                 <li key={link.href}>
-                  <Link href={`/${locale}${link.href}`} className="text-sm text-zinc-500 hover:text-zinc-900">
+                  <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
                     {footerLinkLabels[link.labelKey] ?? link.label}
                   </Link>
                 </li>
@@ -83,11 +83,11 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
 
           {/* Legal Links */}
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">{t("footerLegal")}</h3>
+            <h3 className="text-sm font-semibold text-fg-default">{t("footerLegal")}</h3>
             <ul className="mt-4 space-y-3">
               {storeConfig.navigation.footerLegalLinks.map((link) => (
                 <li key={link.href}>
-                  <Link href={`/${locale}${link.href}`} className="text-sm text-zinc-500 hover:text-zinc-900">
+                  <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
                     {footerLinkLabels[link.labelKey] ?? link.label}
                   </Link>
                 </li>
@@ -96,7 +96,7 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
                 <button
                   type="button"
                   onClick={openPreferences}
-                  className="text-sm font-medium text-zinc-500 hover:text-zinc-900"
+                  className="text-sm font-medium text-fg-muted hover:text-fg-default"
                 >
                   {t("manageCookies")}
                 </button>
@@ -105,8 +105,8 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between border-t border-zinc-200 pt-8 sm:flex-row">
-          <p className="text-xs text-zinc-500">
+        <div className="mt-12 flex flex-col items-center justify-between border-t border-border-subtle pt-8 sm:flex-row">
+          <p className="text-xs text-fg-muted">
             {t("footerCopyright", {
               year: new Date().getFullYear(),
               brand: storeConfig.brand.name,
@@ -114,7 +114,7 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
           </p>
           <div className="mt-4 flex space-x-4 sm:mt-0">
             {storeConfig.merch.supportedPaymentBadges.map((badge) => (
-              <span key={badge} className="text-xs font-medium text-zinc-400">
+              <span key={badge} className="text-xs font-medium text-fg-subtle">
                 {badge}
               </span>
             ))}

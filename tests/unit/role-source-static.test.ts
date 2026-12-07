@@ -5,7 +5,7 @@ import path from "path";
 /**
  * ISS-124 AC8 — automated static gate for the role source of truth.
  *
- * The spec (`docs/planning/issues/ISS-124-owner-role-governance-and-bootstrap.md`)
+ * The original spec (ISS-124, #51, since retired with the spec tree per ADR-037)
  * asks for a `grep` of `role === "admin"` across server authorization paths and
  * requires every remaining hit to be justified. A manual grep rots: the literal
  * comes back in the next PR and nothing fails. These checks pin that state.
