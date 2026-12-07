@@ -2,6 +2,12 @@ import { defineConfig } from "vitest/config";
 import path from "node:path";
 
 export default defineConfig({
+  // Component `.tsx` files rely on Next's automatic JSX runtime and do not
+  // import React for the classic transform. Vitest's esbuild default is
+  // `classic`, so rendering any of them from a unit test would throw
+  // "React is not defined". One setting here beats sprinkling `import React`
+  // into production components that never needed it.
+  esbuild: { jsx: "automatic" },
   test: {
     globals: true,
     environment: "node",
