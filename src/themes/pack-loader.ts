@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { ThemePreset } from "./types";
+import type { SlotPropsMap } from "./slot-contracts";
 import type { StorefrontSlotName } from "./types";
 import { STOREFRONT_SLOT_NAMES } from "./types";
 import { registerSlotOverride } from "./slot-registry";
@@ -12,7 +13,7 @@ export interface ThemePack {
   description?: string;
   author?: string;
   preset?: ThemePreset;
-  slots?: Record<string, ComponentType<any>>;
+  slots?: Partial<{ [K in StorefrontSlotName]: ComponentType<SlotPropsMap[K]> }>;
 }
 
 export interface PackValidationResult {
@@ -82,7 +83,10 @@ export function registerThemePack(pack: ThemePack): void {
 
   if (pack.slots) {
     for (const [slotName, component] of Object.entries(pack.slots)) {
-      registerSlotOverride(slotName as StorefrontSlotName, component);
+      registerSlotOverride(
+        slotName as StorefrontSlotName,
+        component as ComponentType<SlotPropsMap[StorefrontSlotName]>,
+      );
     }
   }
 }

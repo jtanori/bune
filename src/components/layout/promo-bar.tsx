@@ -8,7 +8,7 @@ export function PromoBar() {
   if (!storeConfig.features.enablePromoBar) return null;
 
   return (
-    <div className="bg-zinc-900 px-4 py-2 text-center text-xs font-medium text-white">
+    <div className="bg-surface-inverse px-page-x py-2 text-center text-xs font-medium text-fg-inverse">
       <p>{t("promoBar")}</p>
     </div>
   );

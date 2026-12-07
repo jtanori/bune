@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { ErrorTemplate } from "@/components/surfaces/error-template";
 
 /**
  * Route-level error boundary (audit G-E01). Without this file every thrown
@@ -27,29 +29,25 @@ export default function LocaleError({
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
-      <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900">{t("title")}</h1>
-      <p className="mt-3 text-sm text-zinc-600">{t("body")}</p>
+    <ErrorTemplate
+      title={t("title")}
+      description={t("body")}
+      actions={
+        <>
+          <Button type="button" onClick={reset}>
+            {t("retry")}
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/">{t("home")}</Link>
+          </Button>
+        </>
+      }
+    >
       {error.digest ? (
-        <p className="mt-2 font-mono text-xs text-zinc-400">
+        <p className="font-mono text-xs text-fg-muted">
           {t("reference")}: {error.digest}
         </p>
       ) : null}
-      <div className="mt-6 flex gap-3">
-        <button
-          type="button"
-          onClick={reset}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700"
-        >
-          {t("retry")}
-        </button>
-        <Link
-          href="/"
-          className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
-        >
-          {t("home")}
-        </Link>
-      </div>
-    </main>
+    </ErrorTemplate>
   );
 }

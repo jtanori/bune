@@ -1,4 +1,5 @@
 import React, { type ComponentType, type ReactNode } from "react";
+import { CommerceScreenDefault } from "@/components/surfaces/commerce-screen-defaults";
 import type { CommerceScreenName, CommerceScreenPropsMap } from "./screen-contracts";
 
 const screenRegistry = new Map<CommerceScreenName, ComponentType<any>>();
@@ -98,7 +99,7 @@ export function CommerceScreen<K extends CommerceScreenName>({
 }: CommerceScreenResolverProps<K>): React.JSX.Element {
   const ScreenComponent = getCommerceScreen(name);
   if (!ScreenComponent) {
-    return <>{fallback}</>;
+    return <CommerceScreenDefault name={name}>{fallback}</CommerceScreenDefault>;
   }
   return <ScreenComponent {...(props as any)} />;
 }

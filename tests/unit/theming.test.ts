@@ -8,6 +8,7 @@ import {
   clearSlotOverrides,
 } from "../../src/themes";
 import { REQUIRED_THEME_COLOR_TOKENS } from "../../src/themes/types";
+import type { HeroSlotProps } from "../../src/themes/slot-contracts";
 
 describe("Theming Engine & Slot Override Registry (Unit)", () => {
   beforeEach(() => {
@@ -43,10 +44,10 @@ describe("Theming Engine & Slot Override Registry (Unit)", () => {
   });
 
   it("resolves a default fallback component and replaces it with a registered slot", () => {
-    const DefaultHero: React.FC<{ title: string }> = ({ title }) =>
-      React.createElement("div", null, `Default: ${title}`);
-    const CustomHero: React.FC<{ title: string }> = ({ title }) =>
-      React.createElement("section", null, `Custom: ${title}`);
+    const DefaultHero: React.FC<HeroSlotProps> = ({ title }) =>
+      React.createElement("div", null, `Default: ${title ?? ""}`);
+    const CustomHero: React.FC<HeroSlotProps> = ({ title }) =>
+      React.createElement("section", null, `Custom: ${title ?? ""}`);
 
     expect(getSlotComponent("HeroSection", DefaultHero)).toBe(DefaultHero);
     registerSlotOverride("HeroSection", CustomHero);

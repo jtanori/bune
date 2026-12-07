@@ -28,7 +28,14 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
 
     const cartDrawer = page.getByTestId("cart-drawer");
     await expect(cartDrawer).toBeVisible({ timeout: 10000 });
+    await expect(cartDrawer).toHaveAttribute("open", "");
+    await expect(cartDrawer).toHaveAttribute("aria-modal", "true");
     await expect(cartDrawer).toContainText("Minimalist Wool Hoodie");
+    const closeDrawer = cartDrawer.getByRole("button", { name: "Close cart", exact: true });
+    await expect(closeDrawer).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(cartDrawer).not.toBeAttached();
+    await expect(addToCartBtn).toBeFocused();
 
     // 4. Navigate to full Cart page and verify checkout link
     await page.goto("/en/cart");
@@ -73,5 +80,11 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
     const success = page.getByTestId("contact-success");
     const stored = page.getByTestId("contact-stored");
     await expect(success.or(stored)).toBeVisible({ timeout: 10000 });
+  });
+
+  test("shows the localized recovery link for an unknown storefront route", async ({ page }) => {
+    await page.goto("/en/products/this-product-does-not-exist");
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to Home" })).toBeVisible();
   });
 });
