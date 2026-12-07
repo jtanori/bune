@@ -248,14 +248,30 @@ LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
   --config=playwright.local.config.ts
 ```
 
-**Port 3000 is the default for both configs.** `playwright.config.ts` and
-`playwright.local.config.ts` both take `baseURL` from
-`process.env.PLAYWRIGHT_TEST_BASE_URL`, falling back to `http://localhost:3000`,
-and both probe `http://localhost:3000/api/health` in `webServer`. So:
+**The local config starts no server.** `playwright.local.config.ts` has no
+`webServer` block — it only supplies `launchOptions` (the extracted Chromium)
+and turns off video/trace/screenshots. So with the local config you must start
+the app yourself, always, whether or not `CI` is set:
 
-- On port 3000 you need no base URL at all.
-- On any other port, pass **both** — otherwise `webServer` sits waiting on
-  3000 while the tests drive a different server:
+```bash
+npm run build
+npx next start -p 3000
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
+```
+
+`webServer` — and therefore `reuseExistingServer: !process.env.CI` — exists only
+in the repo's `playwright.config.ts`. If you run _that_ one against a server you
+started by hand, `CI` must be unset or the run aborts immediately:
+
+```
+Error: http://localhost:3000/api/health is already used, make sure that
+       nothing is running on the port/url or set reuseExistingServer:true
+```
+
+**`baseURL` defaults to port 3000 in both configs** (`PLAYWRIGHT_TEST_BASE_URL`
+overrides it). The local config hardcodes it, so on any other port pass the
+variable — there is no readiness probe to fight with, but the tests would
+otherwise drive the wrong server:
 
 ```bash
 npx next start -p 3004
@@ -263,22 +279,8 @@ PLAYWRIGHT_TEST_BASE_URL=http://localhost:3004 \
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
 ```
 
-The local config does not change the readiness probe; it only swaps the
-executable and disables video capture.
-
-The suite's `webServer` uses `reuseExistingServer: !process.env.CI`, so a
-server you started by hand is reused rather than fought with — **as long as
-`CI` is unset**. Setting `CI=true` flips that to `reuseExistingServer: false`,
-and the run aborts immediately with:
-
-```
-Error: http://localhost:3000/api/health is already used, make sure that
-       nothing is running on the port/url or set reuseExistingServer:true
-```
-
-Locally, leave `CI` unset and pass the base URL to whichever port you started.
-Reproduce `CI=true` only when you deliberately want the suite to own the server
-itself.
+If you move the app off 3000, `NEXT_PUBLIC_APP_URL` must move with it, and it
+has to be set **before `npm run build`** — it is inlined into the build.
 
 ### Put the CI env in one file you can re-source
 
@@ -320,7 +322,13 @@ failures that look like regressions but are the environment:
 
 ```bash
 # every time, or the run lies to you
-test -f /tmp/ci-env.sh && . /tmp/ci-env.sh && npm run build && npx next start -p 3004
+# PORT must match NEXT_PUBLIC_APP_URL (set in the script above) and the
+# PLAYWRIGHT_TEST_BASE_URL you pass to the tests.
+test -f /tmp/ci-env.sh || echo "MISSING /tmp/ci-env.sh — recreate it above"
+PORT=3000
+test -f /tmp/ci-env.sh && . /tmp/ci-env.sh \
+  && NEXT_PUBLIC_APP_URL="http://localhost:$PORT" npm run build \
+  && npx next start -p "$PORT"
 ```
 
 If a suite that was passing suddenly fails broadly after a small source change,
