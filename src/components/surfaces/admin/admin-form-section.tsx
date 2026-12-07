@@ -30,6 +30,14 @@ export interface AdminFormSectionProps {
   className?: string;
   children?: React.ReactNode;
   "data-testid"?: string;
+  /**
+   * Extra `data-*` passthrough (e.g. `data-source` on the settings rows, which
+   * tells the operator whether a value came from the environment or the DB).
+   * The card already owns `data-region` / `data-form-section`, so those two are
+   * not overridable.
+   */
+  "data-source"?: string;
+  [key: `data-${string}`]: string | undefined;
 }
 
 export function AdminFormSection({
@@ -43,10 +51,15 @@ export function AdminFormSection({
   className,
   children,
   "data-testid": testId,
+  ...rest
 }: AdminFormSectionProps) {
   const hasHeader = Boolean(title || description || actions);
+  const dataAttributes = Object.fromEntries(
+    Object.entries(rest).filter(([key]) => key.startsWith("data-")),
+  );
   return (
     <Card
+      {...dataAttributes}
       data-region="sections"
       data-form-section="true"
       data-testid={testId}

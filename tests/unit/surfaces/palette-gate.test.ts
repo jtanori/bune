@@ -1,6 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatGrid } from "@/components/surfaces/admin/admin-stat-card";
+import { Label } from "@/components/ui/label";
 
 /**
  * ISS-203 static gates (AC-06 palette, AC-07 size) and the surface import
@@ -272,6 +277,67 @@ describe("e2e selector contract (ISS-203 migration guard)", () => {
       missing,
       `e2e suites assert these test ids but no source renders them:\n${missing.join("\n")}`,
     ).toEqual([]);
+  });
+
+  it("renders data-testid on the surfaces that forward it", () => {
+    // A surface that forgets `...rest` accepts `data-testid` (TS does not check
+    // hyphenated JSX attributes) and silently drops it, so the page renders but
+    // the e2e locator misses. Asserted by rendering, not by grepping source:
+    // AdminStatGrid lost `llm-spend-windows` this way, and AdminFormSection lost
+    // `data-source` on every settings row.
+    const cases: Array<[string, React.ReactElement]> = [
+      [
+        "AdminStatGrid",
+        createElement(AdminStatGrid, {
+          "data-testid": "grid-probe",
+          children: createElement("span", null, "x"),
+        }),
+      ],
+      [
+        "AdminFormSection",
+        createElement(AdminFormSection, {
+          "data-testid": "section-probe",
+          "data-source": "env",
+          title: "T",
+          children: createElement("span", null, "x"),
+        }),
+      ],
+    ];
+
+    const missing: string[] = [];
+    for (const [name, element] of cases) {
+      const html = renderToStaticMarkup(element);
+      const expected = name === "AdminStatGrid" ? "grid-probe" : "section-probe";
+      if (!html.includes(`data-testid="${expected}"`)) {
+        missing.push(`${name}: data-testid not rendered`);
+      }
+    }
+    expect(missing, missing.join("\n")).toEqual([]);
+
+    // `data-source` specifically: the settings surface reports where a value came
+    // from, and `admin-configuration.spec.ts` asserts on it.
+    const section = renderToStaticMarkup(
+      createElement(AdminFormSection, {
+        "data-source": "database",
+        title: "T",
+        children: createElement("span", null, "x"),
+      }),
+    );
+    expect(section).toContain('data-source="database"');
+  });
+
+  it("keeps the required marker out of the accessible label text", () => {
+    // `getByLabel("Title", { exact: true })` matches on the label's textContent,
+    // and Playwright's accessible-name computation ignores `aria-hidden`. A
+    // literal "*" inside <label> therefore turned every exact-label lookup on a
+    // required field into zero matches (legal-owner.spec.ts timed out on the
+    // section title). The marker is CSS `::before` content instead.
+    const html = renderToStaticMarkup(
+      createElement(Label, { htmlFor: "x", required: true }, "Title"),
+    );
+    expect(html).not.toMatch(/>\s*\*\s*</);
+    expect(html.replace(/<[^>]*>/g, "").trim()).toBe("Title");
+    expect(html).toContain('data-slot="label-required"');
   });
 
   it("keeps the known migration regression fixed (legal-readiness)", () => {

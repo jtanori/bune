@@ -130,6 +130,53 @@ describe("Button", () => {
     expect(html).not.toContain("<button");
   });
 
+  it("asChild without onClick does not inject a function prop", () => {
+    // Regression: `button.tsx` has no "use client", so it renders on the server.
+    // An unconditional onClick (even a wrapper that does nothing) is a function
+    // prop handed to a Client Component via `asChild`'s cloned `next/link`, and
+    // React refuses to serialize it: "Event handlers cannot be passed to Client
+    // Component props". Every admin surface opening with `<Button asChild>` 500'd.
+    let captured: Record<string, unknown> | undefined;
+    const Probe = React.forwardRef<HTMLAnchorElement, Record<string, unknown>>(
+      function Probe(props, ref) {
+        captured = props;
+        return (
+          <a ref={ref} {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
+            Go
+          </a>
+        );
+      },
+    );
+    render(
+      <Button asChild>
+        <Probe href="/x" />
+      </Button>,
+    );
+    expect(captured).toBeDefined();
+    expect(captured && "onClick" in captured).toBe(false);
+  });
+
+  it("asChild still guards activation when the caller passes onClick", () => {
+    let captured: Record<string, unknown> | undefined;
+    const handler = vi.fn();
+    const Probe = React.forwardRef<HTMLAnchorElement, Record<string, unknown>>(
+      function Probe(props, ref) {
+        captured = props;
+        return (
+          <a ref={ref} {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
+            Go
+          </a>
+        );
+      },
+    );
+    render(
+      <Button asChild onClick={handler}>
+        <Probe href="/x" />
+      </Button>,
+    );
+    expect(typeof captured?.onClick).toBe("function");
+  });
+
   it("asChild keeps the child's own className and merges conflicts", () => {
     const html = render(
       <Button asChild className="bg-surface-card">

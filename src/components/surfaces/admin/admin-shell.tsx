@@ -49,16 +49,34 @@ function navLinkClass(current: boolean | undefined): string {
   );
 }
 
+/** Sidebar keeps the bare id; the rail gets its own so the two never collide. */
+function qualifyTestId(testId: string, surface: "sidebar" | "rail"): string {
+  return surface === "sidebar" ? testId : `${testId}-rail`;
+}
+
 function NavigationList({
   items,
   label,
   orientation,
   testId,
+  surface,
 }: {
   items: readonly AdminNavigationItem[];
   label: string;
   orientation: "vertical" | "horizontal";
   testId?: string;
+  /**
+   * Which copy of the nav this is. The shell renders each navigation twice — the
+   * desktop sidebar and the narrow-screen rail — and exactly one is visible at a
+   * time, but *both are in the DOM*, so they must not share a test id:
+   * `getByTestId("nav-legal")` would be a Playwright strict-mode violation
+   * ("resolved to 2 elements") even though one copy is `display:none`.
+   *
+   * The sidebar keeps the canonical `data-testid="nav-<x>"` that every e2e
+   * suite uses (the suite runs at the desktop viewport). The rail appends
+   * `-rail`, so mobile navigation keeps a locator of its own.
+   */
+  surface: "sidebar" | "rail";
 }) {
   if (items.length === 0) return null;
   return (
@@ -71,7 +89,8 @@ function NavigationList({
           <li key={`${item.href}-${item.label}`} className="min-w-0">
             <Link
               href={item.href}
-              data-testid={item.testId}
+              data-testid={item.testId ? qualifyTestId(item.testId, surface) : undefined}
+              data-nav-surface={surface}
               data-slot="admin-nav-link"
               data-current={item.current ? "true" : undefined}
               aria-current={item.current ? "page" : undefined}
@@ -129,6 +148,7 @@ export function AdminShell({
         <aside
           id={ADMIN_SHELL_IDS.sidebar}
           data-region="sidebar"
+          data-slot="admin-sidebar"
           className="hidden shrink-0 lg:sticky lg:top-6 lg:block lg:w-56"
         >
           <div className="flex flex-col gap-1">
@@ -147,6 +167,7 @@ export function AdminShell({
               label={brand}
               orientation="vertical"
               testId="admin-nav-primary"
+              surface="sidebar"
             />
             {secondaryNavigation.length > 0 ? (
               <>
@@ -156,6 +177,7 @@ export function AdminShell({
                   label={brand}
                   orientation="vertical"
                   testId="admin-nav-secondary"
+                  surface="sidebar"
                 />
               </>
             ) : null}
@@ -204,12 +226,26 @@ export function AdminShell({
                 ) : null}
               </div>
             </div>
-            <div className="mt-2 lg:hidden">
+            {/*
+              Below the breakpoint only. The sidebar (`lg:block`) is the single
+              rendered copy above it, so `nav-*` test ids exist exactly once at
+              any viewport — a duplicate would make `getByTestId("nav-legal")`
+              a Playwright strict-mode violation even though one copy is
+              CSS-hidden. Above the breakpoint this whole rail is `display:none`
+              (both `lg:hidden` and the sidebar-detection variant, so it stays
+              hidden even when the sidebar is collapsed by the user), so it must
+              not also render the links.
+            */}
+            <div
+              data-slot="admin-nav-rail"
+              className="mt-2 lg:hidden [@media(min-width:64rem)]:hidden supports-[height:100dvh]:lg:hidden"
+            >
               <NavigationList
                 items={navigation}
                 label={brand}
                 orientation="horizontal"
                 testId="admin-nav-primary-compact"
+                surface="rail"
               />
               {secondaryNavigation.length > 0 ? (
                 <div className="mt-1">
@@ -218,6 +254,7 @@ export function AdminShell({
                     label={brand}
                     orientation="horizontal"
                     testId="admin-nav-secondary-compact"
+                    surface="rail"
                   />
                 </div>
               ) : null}

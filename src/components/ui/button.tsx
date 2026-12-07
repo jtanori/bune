@@ -153,10 +153,21 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     // Loading must block activation without unmounting the element (focus is
     // lost when a control unmounts mid-request). `disabled` alone already blocks
     // native activation; this covers `asChild` links too.
-    onClick: guardActivationWhileLoading(
-      loading,
-      onClick as ((event: React.MouseEvent<HTMLElement>) => void) | undefined,
-    ),
+    //
+    // Only attach a handler when there is one. This module is not
+    // `"use client"`, so it can be rendered from a Server Component; an
+    // unconditional wrapper would be a function prop reaching a Client
+    // Component (`asChild` clones a `next/link`), and React refuses to
+    // serialize it: "Event handlers cannot be passed to Client Component
+    // props". Every `<Button asChild>` with no `onClick` hit that crash.
+    ...(onClick || loading
+      ? {
+          onClick: guardActivationWhileLoading(
+            loading,
+            onClick as ((event: React.MouseEvent<HTMLElement>) => void) | undefined,
+          ),
+        }
+      : {}),
     className: cn(buttonVariants({ variant, size }), loading && "cursor-progress", className),
   } as const;
 
