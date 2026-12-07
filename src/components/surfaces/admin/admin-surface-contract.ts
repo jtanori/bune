@@ -61,6 +61,31 @@ export interface AdminNavigationItem {
    * keep passing. It is presentation metadata, not a permission.
    */
   testId?: string;
+  /**
+   * Optional, additive: an at-a-glance status for this nav entry, rendered as a
+   * badge. The layout passes a value it already computed; the shell renders it
+   * and never derives, fetches, or authorizes it (contract rule 5).
+   *
+   * Three states, because "unfinished" and "we could not tell" are different
+   * answers and neither may masquerade as the other:
+   * - `incomplete` — attention needed (ISS-131's "dot until complete"), and the
+   *                  only state that sets `data-incomplete="true"` on the link
+   * - `complete`   — finished
+   * - `unknown`    — the read failed; the operator is told rather than shown a
+   *                  reassuring "nothing to do"
+   *
+   * `label` is required on purpose: a dot alone is not an accessible signal, so
+   * the badge carries both a machine-readable `data-state` and visible text.
+   */
+  badge?: AdminNavigationBadge;
+}
+
+export type AdminNavigationBadgeState = "incomplete" | "complete" | "unknown";
+
+export interface AdminNavigationBadge {
+  state: AdminNavigationBadgeState;
+  /** Short visible text, e.g. "Finish setup" or "Status unavailable". */
+  label: string;
 }
 
 export interface AdminShellProps {

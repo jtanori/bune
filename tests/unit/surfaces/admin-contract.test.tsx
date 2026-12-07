@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -21,6 +23,7 @@ import {
   type AccountSurfaceProps,
 } from "@/components/surfaces/account/account-surface-contract";
 import type {
+  AdminNavigationBadge,
   AdminNavigationItem,
   AdminTemplateProps,
 } from "@/components/surfaces/admin/admin-surface-contract";
@@ -56,6 +59,93 @@ const templateProps: AdminTemplateProps = {
   toolbar: React.createElement("div", { "data-testid": "fixture-toolbar" }, "filters"),
   children: React.createElement("p", { "data-testid": "fixture-body" }, "body"),
 };
+
+/** Renders the shell with a single nav item carrying `badge`, if given. */
+function renderShellWithBadge(badge?: AdminNavigationBadge): string {
+  return render(
+    React.createElement(AdminShell, {
+      locale: "en",
+      brand: "Commerce Starter",
+      navigation: [
+        { href: "/en/admin/setup", label: "Setup", testId: "nav-setup", badge },
+        { href: "/en/admin", label: "Dashboard" },
+      ],
+      roleLabel: React.createElement(AdminStatusBadge, { status: "owner" }),
+      skipLinkLabel: "Skip to content",
+      children: React.createElement("p", null, "page"),
+    }),
+  );
+}
+
+describe("AdminShell nav badge (ISS-216: route-supplied setup state)", () => {
+  it("renders no badge when the route passes none", () => {
+    const html = renderShellWithBadge(undefined);
+    expect(html).not.toContain('data-slot="admin-nav-badge"');
+    expect(html).not.toContain("admin-nav-badge");
+  });
+
+  it.each([
+    ["incomplete", "Finish setup", "warning"],
+    ["unknown", "Status unavailable", "neutral"],
+    ["complete", "Complete", "success"],
+  ] as const)("renders the %s state with its label and tone", (state, label, tone) => {
+    const html = renderShellWithBadge({ state, label });
+
+    // The machine-readable marker and the visible text both have to be present:
+    // a bare dot is not an accessible signal (ISS-216 acceptance criterion).
+    expect(html).toContain(`data-state="${state}"`);
+    expect(html).toContain(label);
+    expect(html).toContain(`data-tone="${tone}"`);
+  });
+
+  it("renders the badge inside the link, so the registered nav id scopes it", () => {
+    // The badge deliberately invents no test id of its own: `nav-setup` (and its
+    // `-rail` copy) are the ids the e2e suite already knows, and the badge is
+    // their child. One locator keeps working for both the link and its status.
+    const html = renderShellWithBadge({ state: "incomplete", label: "Finish setup" });
+    const link = /<a[^>]*data-testid="nav-setup"[^>]*>([\s\S]*?)<\/a>/.exec(html)?.[1] ?? "";
+    expect(link).toContain('data-slot="admin-nav-badge"');
+    expect(link).toContain("Finish setup");
+  });
+
+  it("renders the badge next to the link's own label, not instead of it", () => {
+    const html = renderShellWithBadge({ state: "incomplete", label: "Finish setup" });
+    expect(html).toContain("Setup");
+    expect(html).toContain("Finish setup");
+  });
+
+  it("keeps the original data-incomplete marker on the setup link", () => {
+    // ISS-131/SETUP-AC-01 promised `data-incomplete` on `nav-setup`. ISS-216
+    // restores it as a projection of the badge, so the attribute exists exactly
+    // while setup is unfinished and never for complete/unknown.
+    const link = (html: string) => {
+      const match = /<a[^>]*data-testid="nav-setup"[^>]*>/.exec(html);
+      expect(match, "nav-setup link missing").not.toBeNull();
+      return match![0];
+    };
+
+    expect(link(renderShellWithBadge({ state: "incomplete", label: "Finish setup" }))).toContain(
+      'data-incomplete="true"',
+    );
+    expect(link(renderShellWithBadge({ state: "complete", label: "Complete" }))).not.toContain(
+      "data-incomplete",
+    );
+    expect(link(renderShellWithBadge({ state: "unknown", label: "Unavailable" }))).not.toContain(
+      "data-incomplete",
+    );
+    expect(link(renderShellWithBadge(undefined))).not.toContain("data-incomplete");
+  });
+
+  it("does not let the shell derive the state: the contract has no setup reader", () => {
+    // Rule 5: a surface must not fetch or authorize. The badge is data in, so
+    // the shell's imports stay presentation-only.
+    const source = fs.readFileSync(
+      path.join(process.cwd(), "src/components/surfaces/admin/admin-shell.tsx"),
+      "utf8",
+    );
+    expect(source).not.toMatch(/modules\/setup|readSetupState|infrastructure/);
+  });
+});
 
 describe("AdminShell (AC-01: one chrome, nav from props)", () => {
   const html = render(

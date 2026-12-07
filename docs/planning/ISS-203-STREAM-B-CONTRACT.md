@@ -30,6 +30,10 @@ interface AdminNavigationItem {
   label: string; // translated by the layout, never in a surface
   current?: boolean;
   icon?: React.ReactNode;
+  testId?: string;
+  // Additive, presentation-only (ISS-216). The layout computes the state and
+  // the shell renders it; the shell never derives, fetches or authorizes it.
+  badge?: { state: "incomplete" | "complete" | "unknown"; label: string };
 }
 
 interface AdminShellProps {
@@ -353,10 +357,22 @@ components, so they are worth a careful look even though they are small:
 10. `Label`'s required marker is CSS `::before` content, not a text node. Same
     pixels, but the label's text is now exactly its text rather than
     `"Title *"`, so exact-label queries and the accessible name agree.
+11. The setup reminder is back (ISS-216), as data rather than a hard-coded
+    attribute: `AdminNavigationItem.badge` is optional and presentation-only, and
+    the admin layout passes the state it already read. Three states, because "no
+    badge" and "the read failed" are different answers — `incomplete` warns,
+    `complete` reports done, `unknown` says the status is unavailable. The
+    previous `.catch(() => false)` folded a failed read into "not incomplete",
+    which renders as reassurance at the moment the check could not run.
 
 ### 8.4 Test additions
 
-- `tests/unit/surfaces/admin-contract.test.tsx` — 44 tests, fixture props only.
+- `tests/unit/surfaces/admin-contract.test.tsx` — 56 tests, fixture props only.
+- `tests/unit/surfaces/setup-nav-badge.test.ts` — 5 tests covering the three
+  setup-read outcomes (incomplete / complete / failed) on the pure mapping.
+- `tests/e2e/admin-setup-reminder.spec.ts` — 4 tests: the owner sees a labelled
+  badge, a non-owner never sees the entry, the link still navigates, and the
+  badge never claims completion while setup is unfinished.
 - `tests/unit/surfaces/palette-gate.test.ts` — 15 tests: AC-06 palette, hex,
   `dark:`, AC-07 ceiling, surface import boundary, no density prop, one
   `"use client"`, route-owns-authorization, the e2e selector contract, surface

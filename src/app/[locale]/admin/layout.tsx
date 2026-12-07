@@ -10,6 +10,10 @@ import { AdminShell } from "@/components/surfaces/admin/admin-shell";
 import { DensitySwitch } from "@/components/surfaces/admin/density-switch";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
 import type { AdminNavigationItem } from "@/components/surfaces/admin/admin-surface-contract";
+import {
+  setupNavigationBadge,
+  type SetupReadOutcome,
+} from "@/components/surfaces/admin/setup-nav-badge";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -42,11 +46,18 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   const tAuth = await getTranslations({ locale, namespace: "Auth" });
   const isAdmin = isStaff(user.role);
 
-  // A setup-state read must never break the admin area itself; if it fails the
-  // nav entry simply renders without its "unfinished" marker.
-  const setupIncomplete = await readSetupState()
-    .then((state) => !state.complete)
-    .catch(() => false);
+  // A setup-state read must never break the admin area itself. It must also not
+  // be reported as "complete" when it failed: collapsing a failure into `false`
+  // tells the owner everything is fine at exactly the moment the check could not
+  // run. The layout resolves the three states; the shell only renders them.
+  const setupRead: SetupReadOutcome = await readSetupState()
+    .then((state) => ({ ok: true as const, complete: state.complete }))
+    .catch(() => ({ ok: false as const }));
+  const setupBadge = setupNavigationBadge(setupRead, {
+    incomplete: tAdmin("setupIncomplete"),
+    complete: tAdmin("setupComplete"),
+    unknown: tAdmin("setupUnknown"),
+  });
 
   const href = (path: string) => `/${locale}/admin${path}`;
 
@@ -87,7 +98,13 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   // pages and actions reject nonowners independently.
   const ownerNavigation: AdminNavigationItem[] = can(user.role, "legal:manage")
     ? [
-        { href: href("/setup"), label: tAdmin("setup"), testId: "nav-setup" },
+        {
+          href: href("/setup"),
+          label: tAdmin("setup"),
+          testId: "nav-setup",
+          // See `setupBadge`: computed here, rendered by the shell.
+          badge: setupBadge,
+        },
         {
           href: href("/settings/configuration"),
           label: tAdmin("configuration"),

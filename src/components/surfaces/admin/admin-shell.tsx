@@ -3,7 +3,12 @@ import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { Separator } from "@/components/ui/separator";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
-import { type AdminNavigationItem, type AdminShellProps } from "./admin-surface-contract";
+import { AdminStatusBadge, type AdminStatusTone } from "./admin-status-badge";
+import {
+  type AdminNavigationBadgeState,
+  type AdminNavigationItem,
+  type AdminShellProps,
+} from "./admin-surface-contract";
 
 /**
  * AdminShell — the single admin chrome for ISS-203.
@@ -49,6 +54,17 @@ function navLinkClass(current: boolean | undefined): string {
   );
 }
 
+/**
+ * Nav badge tone per status. `complete` renders no badge at all, so it has no
+ * entry here; `unknown` is a warning rather than a neutral grey because "the
+ * check failed" needs attention exactly like "unfinished" does.
+ */
+const NAV_BADGE_TONE: Record<AdminNavigationBadgeState, AdminStatusTone> = {
+  incomplete: "warning",
+  complete: "success",
+  unknown: "neutral",
+};
+
 /** Sidebar keeps the bare id; the rail gets its own so the two never collide. */
 function qualifyTestId(testId: string, surface: "sidebar" | "rail"): string {
   return surface === "sidebar" ? testId : `${testId}-rail`;
@@ -93,6 +109,10 @@ function NavigationList({
               data-nav-surface={surface}
               data-slot="admin-nav-link"
               data-current={item.current ? "true" : undefined}
+              // ISS-216 keeps the original machine-readable marker on the link
+              // itself (ISS-131/SETUP-AC-01) so existing assertions and any
+              // operator tooling that reads the attribute keep working.
+              data-incomplete={item.badge?.state === "incomplete" ? "true" : undefined}
               aria-current={item.current ? "page" : undefined}
               className={cn(
                 navLinkClass(item.current),
@@ -108,6 +128,22 @@ function NavigationList({
                 </span>
               ) : null}
               <span className="truncate">{item.label}</span>
+              {/* Route-supplied status. The shell renders it verbatim and never
+                  computes it; see `AdminNavigationItem.status`. */}
+              {item.badge ? (
+                <span
+                  data-slot="admin-nav-badge"
+                  data-state={item.badge.state}
+                  className="ml-auto shrink-0 pl-2"
+                >
+                  <AdminStatusBadge
+                    status={item.badge.state}
+                    tone={NAV_BADGE_TONE[item.badge.state]}
+                    label={item.badge.label}
+                    size="sm"
+                  />
+                </span>
+              ) : null}
             </Link>
           </li>
         ))}

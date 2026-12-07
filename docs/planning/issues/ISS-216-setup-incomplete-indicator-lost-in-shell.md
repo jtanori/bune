@@ -60,6 +60,31 @@ belongs in a follow-up with its own review, not in a review-fix commit.
 - A unit test in `tests/unit/surfaces/admin-contract.test.tsx` covers both states.
 - `docs/planning/ISS-203-STREAM-B-CONTRACT.md` §8.3 gains the contract change.
 
+## Resolution (PR #134)
+
+Shipped as _option 1_, the presentation-only shape this issue recommended:
+
+- `AdminNavigationItem` gained an optional `badge`
+  (`{ state: "incomplete" | "complete" | "unknown"; label: string }`). Nothing in
+  the shell derives it; the field is data the route supplies.
+- The admin layout computes the state once (`readSetupState`) and maps it through
+  `setupNavigationBadge`, a pure function. The shell still imports no module,
+  infrastructure, or app code, and makes no authorization decision — the
+  `legal:manage` gate on `nav-setup` is untouched.
+- A failed read is now its own state. The previous
+  `.catch(() => false)` collapsed a failure into "not incomplete", which renders
+  as "nothing to do" precisely when the check could not run. It now reports
+  `unknown` and says so.
+- The marker is never colour-only: the badge is labelled (`Finish setup`,
+  `Status unavailable`, `Complete`), translated in both locales.
+- `data-incomplete="true"` is back on `nav-setup`, projected from the badge, so
+  the original SETUP-AC-01 assertion keeps working.
+
+Coverage: 5 unit tests on the pure mapping (incomplete / complete / failed),
+6 rendering tests in `admin-contract.test.tsx`, and 5 e2e tests in
+`admin-setup-reminder.spec.ts`. Removing the badge fails 2 of the e2e tests;
+mapping a failed read to `complete` fails the unit test.
+
 ## References
 
 - PR #134 — where the regression was introduced and identified
