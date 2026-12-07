@@ -193,6 +193,22 @@ describe("atom inventory (AC-06/AC-07, manifest completeness)", () => {
     expect(uncovered).toEqual([]);
   });
 
+  it("never lists a component as planned once its file exists", () => {
+    // Stream C shipped the storefront templates but left them in
+    // `plannedComponents`, so the catalog advertised five built surfaces as
+    // "deliberately not built yet". A planned entry whose file is on disk is
+    // either a missing promotion or a stale entry; both are wrong.
+    const shipped = plannedComponents.filter((entry) => {
+      const candidates = [
+        `src/components/surfaces/${entry.name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}.tsx`,
+        `src/components/surfaces/storefront/${entry.name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}.tsx`,
+        `src/components/ui/${entry.name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}.tsx`,
+      ];
+      return candidates.some((file) => fs.existsSync(path.resolve(process.cwd(), file)));
+    });
+    expect(shipped.map((entry) => entry.name)).toEqual([]);
+  });
+
   it("points every manifest ui/ entry at a file that exists", () => {
     const missing = componentManifest
       .filter((entry) => entry.file.startsWith("src/components/ui/"))
