@@ -159,6 +159,18 @@ describe("surface import boundary (§5.2 rule 5)", () => {
     expect(violations).toEqual([]);
   });
 
+  it("never reads env directly, which the import check cannot see", () => {
+    // `FORBIDDEN` lists `process.env`, but the specifier check above only looks
+    // at `from`/`require()` targets, so `const x = process.env.FOO` inside a
+    // surface passed unnoticed. Checked on the comment-stripped source instead.
+    const envPattern = /process\s*\.\s*env\b/g;
+    const violations = [...walk(SURFACES_ADMIN), ...walk(SURFACES_ACCOUNT)].flatMap((file) => {
+      const source = stripComments(fs.readFileSync(file, "utf8"));
+      return [...source.matchAll(envPattern)].map(() => rel(file));
+    });
+    expect(violations).toEqual([]);
+  });
+
   it("declares no density prop on a surface (density is the root html attribute)", () => {
     const violations = [...walk(SURFACES_ADMIN), ...walk(SURFACES_ACCOUNT)].flatMap((file) => {
       const source = stripComments(fs.readFileSync(file, "utf8"));
