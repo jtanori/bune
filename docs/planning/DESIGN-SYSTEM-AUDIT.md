@@ -580,3 +580,95 @@ free) instead of collapsing both into one label.
 locally. Integration, build, and browser gates are CI's to produce; `ISS-200`'s tracker state also
 needs reconciling (its spec file carries no `Status` line, so `scripts/sync-issue-state.ts` treats it
 as open work).
+
+---
+
+## 14. Tracker reconciliation — 2026-12-06 (ISS-200/ISS-201 closed, EPIC-014 remainder statused)
+
+**Why this is here.** §12 and §13 both end by noting that `ISS-200`'s spec carried
+no `Status` line and that the tracker therefore read it as open work. That was
+true, and the same defect ran across the whole EPIC-014 remainder: nine specs
+(`ISS-202`…`ISS-208`, `ISS-210`) had no `Status` line at all, so every one of them
+was indistinguishable from unstarted work. This addendum records what shipped and
+what each remaining spec is now.
+
+### Shipped and closed
+
+| Spec | Issue | Evidence |
+|---|---|---|
+| `ISS-200` — token contract + generated CSS | #106 | PR #122; CI run 47673317562 (`783366e`); post-merge `main` run 47704502344 |
+| `ISS-201` — atoms, manifest, catalog | #107 | PR #123 → `3fd9963` (9/9 checks, run 47703379502); post-merge `main` run 47704502344 |
+
+### DS-H01 was already partly fixed before the migration issues started
+
+`ISS-202`'s body and this document's §2.1 both say the auth/admin screens "have no
+button background, no input border, and no visible focus ring". **That is no
+longer true, and it was not true when `ISS-202` was written.** Measured on
+`main@3fd9963`, the invalid utilities DS-H01 named are at zero repo-wide:
+
+| Utility | Occurrences |
+|---|---|
+| `bg-primary-600` | 0 |
+| `bg-surface` (bare — not in the Tailwind config) | 0 |
+| `text-primary-foreground` | 0 |
+| `bg-primary` (bare) | 0 |
+| `text-surface-foreground` | 0 |
+| `border-border` (bare) | 0 |
+
+ISS-200 removed them. `login/page.tsx` now renders `bg-brand-primary` with
+`focus-visible:outline-focus`, which is valid.
+
+**Consequence for the migration issues.** `ISS-202`'s AC-01 has two halves and its
+"invalid utilities" half is already satisfied. The work that remains is the
+palette → token migration: **121** hardcoded palette classes across the five files
+it names (89 neutral-toned, 32 status-toned; `product-details-form` 33,
+`admin/setup` 42, `admin/products/new` 23, `login` 13, `register` 10). §2.2
+(DS-H02) counted 1,240 palette classes in 68 files, so `ISS-202` moves ~10% of the
+palette debt and `ISS-203`/`ISS-204` own the rest. Do not read "auth screens
+migrated" as "the UI is themed".
+
+### Remaining EPIC-014 specs, now statused
+
+| Spec | Issue | Status | Why |
+|---|---|---|---|
+| `ISS-202` | #108 | Ready | Atoms landed in #123; both duplicate string targets present |
+| `ISS-203` | #109 | Ready | Composes the atoms from #123 |
+| `ISS-204` | #110 | Ready | Composes the atoms from #123 |
+| `ISS-205` | #111 | Backlog (blocked) | Consumes token families whose migration sites belong to #203/#204 |
+| `ISS-206` | #112 | Ready | Catalog/manifest/docs from #123 are what it must match |
+| `ISS-207` | #113 | Ready | Gates it wires into `verify` need the manifest and atoms |
+| `ISS-208` | #114 | Backlog (blocked) | Shares `store.config.ts` with the F-C03 free-shipping fix |
+| `ISS-210` | #115 | Ready (partially implemented) | Catalog, guide, and preflight shipped in Phase A; templates and dry-run review remain |
+
+### The tracker itself was wrong in three ways
+
+`scripts/sync-issue-state.ts` is the tool that is supposed to catch exactly this
+drift, and it had three defects that let it through:
+
+1. **The `GitHub` regex accepted only a bare `#<n>`.** `ISS-213` wrote
+   `[#125](https://…)` and parsed as "no issue linked" — reported `UNTRACKED`
+   while naming its issue on line 6.
+2. **The `Status` regex required the colon outside the bold.** `DB-001` wrote
+   `- **Status:** Done` and was read as `(missing)`, i.e. open work forever.
+3. **`--apply` proposed a close for every `Done` spec regardless of remote
+   state**, so the seven issues it had already closed came back as `FAILED #n`
+   lines on the next run — a write failure reported for a non-problem, which is
+   how an operator learns to ignore the word FAILED.
+
+All three are fixed, with regression tests, in the same change that flips these
+specs. A fourth gap surfaced while fixing them: a **Done spec with no issue link**
+was skipped silently, which is how `ISS-170` shipped and still said `Ready`. It is
+now reported by id.
+
+### Gate reality check
+
+`catalog:check`, `theme:check`, and `evidence:check` all pass locally but **none
+of them run in `ci.yml` or `scripts/verify.sh`** — Gate 7 covers evidence hygiene
+only. Until `ISS-207` lands, catalog freshness is a local habit, not a gate, and a
+hand-edited `COMPONENT-CATALOG.md` would merge. Do not cite CI green as proof the
+catalog is current.
+
+The same is true of `format:check`, which is red on 386 files and has never run
+anywhere — filed as **`ISS-214`**. It matters here because the four paths a blind
+reformat breaks include `COMPONENT-CATALOG.md` and `src/themes/generated/themes.css`;
+a fix must exclude them, not regenerate around them.

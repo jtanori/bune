@@ -1,7 +1,7 @@
 # ISS-170: Dashboard Sprint 0 — inventory adjust and product-create bypass
 
 - **Issue**: ISS-170
-- **Status**: Ready (specs complete; fixes verified against `main@85af9c9`)
+- **Status**: Verification (2026-12-06) — C-01 and C-02a shipped in PR #102 (merged 2026-12-06T03:36Z as `79aa8eb`), and the admin-page zero-stock and adjustment bugs are fixed and covered. **Reopened from Done on 2026-12-06:** DSH-AC-05 is materially unmet — `createProductAction` reads `productType` and `attributes` but never `categoryId`, `metadata`, `images` or `options`, so a submitted value for those is dropped before `CreateProductSchema` ever sees it (`src/app/actions/admin.ts:66-71`). The status was Done because §Residual described the gap; describing a gap is not meeting the criterion, and it left an unmet acceptance criterion under a Done spec. See §Acceptance criteria gap for what remains and why no issue owns it.
 - **Epic**: `EPIC-011` (parallel execution) / dashboard remediation block
 - **Priority**: P0 — `catalog`, `inventory`, `dashboard`
 - **Subsystem**: `src/app/[locale]/admin/page.tsx`, `src/app/actions/commerce.ts`, `src/app/actions/admin.ts`, `src/modules/catalog/service.ts`
@@ -172,3 +172,97 @@ attempted together.
 - `docs/planning/ACCOUNT-AUDIT.md` U-C01 (checkout identity, ISS-180)
 - `src/modules/catalog/service.ts:169-230` — the correct write path
 - `src/modules/inventory/service.ts:52,149` — why `available_stock` matters
+
+## Shipped (2026-12-06)
+
+Both defects this spec was written for are fixed and on `main`. The section exists
+because the spec said `Ready` while the fix was already merged, and nothing in the
+tracker compared the two.
+
+### C-01 — dashboard inventory adjust
+
+`admin/page.tsx:187` now submits `name="adjustment"`, matching
+`adjustInventoryAction` (`actions/commerce.ts:218`). The dedicated inventory page
+already used the right name, so this was always the dashboard-only bug the audit
+described.
+
+### C-02 / C-02a — product create honours the service contract
+
+`actions/admin.ts` parses the form into `CreateProductSchema`, calls
+`catalogService.createProduct` in one transaction, and redirects to the new
+product's edit page with `?success=created`. The three non-transactional inserts
+that omitted `availableStock` are gone, so a dashboard-created product is
+sellable, not merely visible.
+
+### Evidence
+
+- PR #102 — `fix(dashboard): inventory adjust + product-create bypass, and the unsellable-stock P0`.
+- `tests/integration/dashboard-sprint0.test.ts` — 7 cases across DSH-AC-01…08,
+  including the C-02a regression (create → cart) and the duplicate-slug redirect.
+- `scripts/audit/unsellable-stock.ts` — read-only backfill report for products
+  created through the old action, per the spec's operator-decides rule.
+
+### Acceptance criteria gap — DSH-AC-05 (2026-12-06)
+
+Reopened from `Done` the same day it was set, for one reason: the spec said Done while
+DSH-AC-05 was not met. Recording a gap in prose does not discharge the criterion it belongs
+to, and a Done spec is what the tracker reads when deciding an issue can close.
+
+**What AC-05 asks for:** creating a product honours `productType`, `categoryId`,
+`attributes`, `metadata`, `images`, and `options`.
+
+**What `createProductAction` actually reads** (`src/app/actions/admin.ts:66-71`):
+
+| Field         | Read from the form?            | Reaches `CreateProductSchema`?             |
+| ------------- | ------------------------------ | ------------------------------------------ |
+| `productType` | yes — defaults to `"physical"` | yes                                        |
+| `attributes`  | yes — `parseJsonObject`        | yes                                        |
+| `categoryId`  | **no**                         | no — a submitted value is silently dropped |
+| `metadata`    | **no**                         | no                                         |
+| `images`      | **no**                         | no                                         |
+| `options`     | **no**                         | no                                         |
+
+`updateProductAction` does read `categoryId` (`:132,142`), so create and update disagree on
+the same field — which is how this survived: the edit form works, so the gap looks like a
+missing input rather than a missing read.
+
+**Two separate defects, and only one is a UI problem.** The new-product form has no
+`productType`/`categoryId`/`metadata`/`images`/`options` inputs, so every UI-created product
+is `physical` by schema default. But even with those inputs added, the action above would
+still drop four of the six fields. Fixing the form alone would produce a control that writes
+nothing — the exact shape of C-02's original bug.
+
+**Why it sits here rather than in an issue.** ISS-170 was never given a GitHub issue; its
+`GitHub` line is a `sync-issue-plans` placeholder. There is no issue to reopen, so the
+status lives in this document until one exists. **Action for the owner:** create the issue
+(or decide the gap is deferred), then either close it against the fixed action or record a
+waiver here. Until then this spec is `Verification`, not `Done`.
+
+**What is not in question.** C-01 (the adjustment field rename, `admin/page.tsx:182`) and
+C-02a (the zero-stock regression) are fixed and test-covered; `dashboard-sprint0.test.ts`
+covers DSH-AC-01…08 minus AC-05, which it cannot cover because the action discards the
+input.
+
+### Residual, deliberately out of scope
+
+**C-02's remaining scope is DSH-AC-05 — see §Acceptance criteria gap above.** It was
+listed here as two prose bullets while the spec said `Done`, which is what made the
+contradiction easy to miss. It is no longer residual: it is the reason the status is
+`Verification`.
+
+Also open: `F-C02` (inactive variants still render on the PDP) and `F-C03`
+(free-shipping copy vs. the actual flat **$5** charge —
+`CHECKOUT_SHIPPING_IN_CENTS = 500`), per `docs/planning/BATCH-EXECUTION.md` §7.
+Neither was part of DSH-AC-01…08. `C-03`/`C-04` remain ISS-175.
+
+### Tracker note
+
+This document still carries no GitHub reference. A **placeholder is not a numbered
+reference**: `- **GitHub**: #<n>` is illustrative only, and the parser needs a real
+number (`- **GitHub**: #123`). Until one exists, the line stays absent and the spec
+stays unlinked.
+
+That absence is why `sync-issue-state.ts` never reported this spec while it said
+`Ready` after shipping. The script now names unlinked Done specs by ID rather than
+skipping them silently, so this state is visible instead of invisible — but the
+durable fix is a real issue number.

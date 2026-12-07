@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M05
 - **GitHub**: #113
+- **Status**: Backlog (blocked) — depends on ISS-200…ISS-206, of which ISS-202…ISS-206 are outstanding. Two of the declared gates already run locally (`catalog:check`, `theme:check`) but neither is wired into `verify.sh` or CI; the rest target artifacts ISS-205/ISS-206 must produce first. Released as those land; the wiring for the existing two can start earlier.
 
 ## Problem
 

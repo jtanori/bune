@@ -1,7 +1,7 @@
 # ISS-181: Order and booking authorization hardening
 
 - **Issue**: ISS-181
-- **Status**: **Implemented** — PR #106
+- **Status**: Done (2026-12-06) — U-C02/U-C03 fixed: order pages assert ownership and order numbers are no longer enumerable. Shipped in PR #105 (merged 2026-12-06T07:00Z as `d677a6a`), which also carried ISS-180; the companion identity fix landed in PR #104.
 - **Epic**: `EPIC-011` / account remediation block
 - **Priority**: P0 — `security`, `orders`, `bookings`
 - **Subsystem**: `src/app/[locale]/orders/[orderNumber]/page.tsx`, `src/modules/orders/service.ts`, `src/app/actions/booking.ts`, `src/modules/booking/service.ts`
@@ -192,3 +192,12 @@ stranger — but it should not be mistaken for more.
 Order status vocabulary and the missing state machine (C-03/C-04) remain
 ISS-175, deliberately: they rewrite `updateOrderStatus`, which this issue's
 authorization logic sits adjacent to.
+
+## Shipped (2026-12-06)
+
+PR #105 (`fix: order identity, authorization, and order numbers`) closed U-C02 and
+U-C03 from `docs/planning/ACCOUNT-AUDIT.md`. Order pages now assert ownership
+server-side, and order numbers are no longer sequential/enumerable.
+
+The `C-03`/`C-04` order lifecycle work named in §Not done here is untouched and
+remains ISS-175, as this spec required.

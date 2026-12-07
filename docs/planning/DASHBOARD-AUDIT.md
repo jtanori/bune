@@ -142,6 +142,27 @@ leaves an orphan product with no variant/inventory; (d) `currency` is unvalidate
 **Fix (M):** rewrite the action on top of `catalogService.createProduct` + Zod
 (`CreateProductSchema`), redirect to the new product's edit page.
 
+> **Status (2026-12-06).** The service bypass itself is **fixed**: `createProductAction`
+> now validates with `CreateProductSchema` and writes through
+> `catalogService.createProduct` in one transaction, so (b) duplicate slug/SKU is a
+> redirect, (c) partial failure cannot leave an orphan, and (d) `currency`/`initialStock`
+> are validated. **C-02a is fixed** — the insert that omitted `availableStock` is gone.
+> **What remains of C-02's scope — two separate gaps, not one:**
+>
+> 1. **The action drops `categoryId`.** `createProductAction` forwards `productType`
+>    and `attributes` (`actions/admin.ts:69-70`) but never reads `categoryId`, so a
+>    submitted value is discarded before `CreateProductSchema` sees it.
+>    `updateProductAction` does read it (`:132,142`), so create and update disagree.
+> 2. **The form offers none of it.** The new-product page has no `productType`,
+>    `categoryId`, `metadata`, `images`, `options`, or booking configuration fields
+>    (`admin/products/new/page.tsx` — its only `name=` values are the title, slug,
+>    description, variant name, SKU, price, currency, and initial stock). Every
+>    UI-created product is therefore `physical` by schema default.
+>
+> So (a) is open in two places: the action for `categoryId`, the form for the rest.
+> This residual is **not yet owned by an issue** — ISS-170 tracks it in prose only,
+> which is not a tracker handle. Filed separately when the owner allocates a number.
+>
 > **C-02a (2026-12-05, found while writing ISS-170 — canonical here).** The
 > action's third insert omits `availableStock`, which the column defaults to
 > **0** while `totalStock` is written. Availability is read from
@@ -991,3 +1012,39 @@ order-status vocabulary is fixed in one shared module both layers import.
 - i18n key parity + scanner + ICU validation; integer minor units end-to-end.
 - Spec discipline (ADMIN_SPEC / PAGES_SPEC / ISS-117 evidence) — this audit
   exists because the specs are honest about scope. Keep writing them.
+
+---
+
+## 14. Implementation addendum — 2026-12-06 (Sprint 0 shipped)
+
+§2.1 **C-01**, **C-02**, and the **C-02a** addendum are fixed on `main`. This
+section exists because the audit text above still reads as open, and the spec
+that tracked the fixes (`ISS-170`) carried no `Status` line — so for a day after
+the merge, both the audit and the tracker described shipped work as pending.
+
+**C-01 — dashboard inventory adjust.** `admin/page.tsx` now submits
+`name="adjustment"`, matching `adjustInventoryAction`. The dashboard-only field
+mismatch described in §2.1 is gone; the dedicated inventory page was always
+correct.
+
+**C-02 / C-02a — product creation.** `createProductAction` parses through
+`CreateProductSchema`, writes via `catalogService.createProduct` in one
+transaction, and redirects to the new product's edit page. The three
+non-transactional inserts that omitted `availableStock` are gone, so C-02a's
+"every dashboard-created product has zero sellable stock" no longer reproduces.
+`scripts/audit/unsellable-stock.ts` remains the read-only backfill report for
+rows created before the fix.
+
+**Evidence.** PR #102 (merged 2026-12-06T03:36Z, `79aa8eb`);
+`tests/integration/dashboard-sprint0.test.ts` has 7 cases covering **DSH-AC-01**
+(post the field the dashboard renders), **DSH-AC-02** (floor at zero), **DSH-AC-03**
+(unauthenticated → redirect), **DSH-AC-04** (create → cart, the C-02a regression),
+**DSH-AC-06** (duplicate slug → redirect) and the price half of **DSH-AC-07**
+(non-numeric price rejected). It does **not** cover DSH-AC-05 (product fields),
+the negative/`NaN` *stock* half of DSH-AC-07, or DSH-AC-08 (mid-transaction
+failure) — those are open and belong with the C-02 residual above.
+
+**Still open, unchanged.** `F-C02` (inactive variants render on the PDP) and
+`F-C03` (free-shipping copy vs. the actual flat **$5** charge — `CHECKOUT_SHIPPING_IN_CENTS = 500` cents, `src/modules/checkout/service.ts:38`) per §5.1; `C-03`/`C-04` remain
+ISS-175. Appendix A's spot-check list is historical and now partly describes the
+pre-fix code — read it as "what the audit found", not "what the code does".

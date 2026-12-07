@@ -1,7 +1,7 @@
 # ISS-165: Release-evidence hygiene standard and CI gate
 
 - **Issue**: ISS-165
-- **Status**: Verification — Gate 7, the standard, the provenance checker and `scripts/capture-evidence.ts` are implemented; the reviewer-commentary rule is decided and recorded; every acceptance criterion is checked. Re-verified after `main` moved to `5dc98c6`: `reports/ISS-165-CI-EVIDENCE.md`. **Ready to close** — remaining step is the owner's confirmation (ADR-033).
+- **Status**: Done (2026-12-06) — Gate 7, the standard, the provenance checker and `scripts/capture-evidence.ts` shipped; reviewer-commentary rule decided and recorded; every acceptance criterion checked; owner confirmed `reports/ISS-165-CI-EVIDENCE.md` and closed #86 by hand (ADR-033).
 - **Epic**: `EPIC-013`
 - **Priority**: P2 — `operations`, `security`
 - **Subsystem**: `reports/**`, new `docs/operations/EVIDENCE.md`, new `scripts/check-evidence-hygiene.ts`, `.github/workflows/ci.yml`

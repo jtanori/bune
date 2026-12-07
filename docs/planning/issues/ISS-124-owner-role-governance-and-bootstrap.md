@@ -1,7 +1,7 @@
 # ISS-124: Owner role, owner-only governance, and Vercel-safe owner bootstrap
 
 - **Issue**: ISS-124
-- **Status**: Verification — owner role/governance/bootstrap implemented; CI green
+- **Status**: Done — owner role, owner-only governance, and the Vercel-safe bootstrap shipped; CI green (PR [#64](https://github.com/jtanori/com/pull/64)). Two evidence items were waived by the owner on 2026-12-06 — see §Owner waiver below.
 - **Epic**: `EPIC-012`
 - **Priority**: P0 (Critical) — `security`, `authorization`, `operations`
 - **Subsystem**: `src/modules/auth/permissions.ts`, `src/modules/authorization/guards.ts`,
@@ -82,6 +82,7 @@ This issue makes the following invariant explicit and testable:
    Note: `src/components/layout/header.tsx` and
    `src/components/account/account-popover.tsx` both contain a redundant duplicate
    `|| user.role === "collaborator"` clause; collapse it while replacing the checks.
+
 6. Keep collaborator revenue opacity: `can(role, "orders:view_all")` is true for
    admin/owner, false for collaborator. Do not replace it with `isStaff`.
 7. Add a `users.role` check constraint for the four allowed values.
@@ -292,15 +293,15 @@ bash scripts/verify.sh
 
 ## Documentation updates (ADR-030)
 
-| File                                                    | Change                                                                |
-| ------------------------------------------------------- | --------------------------------------------------------------------- |
+| File                                                    | Change                                                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `docs/security/SECURITY.md`                             | owner role, auth-authority invariant, correct cookie claim, session-TTL correction, bootstrap |
-| `docs/domains/identity-auth.md`                         | roles, capabilities, owner governance                                 |
-| `README.md`                                             | owner bootstrap and role model                                        |
-| `.env.example`                                          | `OWNER_SETUP_TOKEN`, `OWNER_SETUP_EMAIL`                              |
-| `docs/operations/OPERATIONS.md`                         | claim flow, CLI, break-glass SQL                                      |
-| `docs/adr/ADR-005-authorization-rbac.md`                | owner role + role-source-of-truth                                     |
-| `docs/adr/ADR-032-legal-data-model-owner-governance.md` | cross-reference                                                       |
+| `docs/domains/identity-auth.md`                         | roles, capabilities, owner governance                                                         |
+| `README.md`                                             | owner bootstrap and role model                                                                |
+| `.env.example`                                          | `OWNER_SETUP_TOKEN`, `OWNER_SETUP_EMAIL`                                                      |
+| `docs/operations/OPERATIONS.md`                         | claim flow, CLI, break-glass SQL                                                              |
+| `docs/adr/ADR-005-authorization-rbac.md`                | owner role + role-source-of-truth                                                             |
+| `docs/adr/ADR-032-legal-data-model-owner-governance.md` | cross-reference                                                                               |
 
 ## Execution isolation (ISS-112)
 
@@ -345,6 +346,47 @@ Still pending before Done:
 - Claim-route screenshots/HTTP traces for the success and rejection paths (integration tests
   cover the service, but the spec asks for a recorded route trace).
 - Optional E2E coverage for the owner claim page.
+
+## Owner waiver (2026-12-06)
+
+The completion checklist above has eleven unticked boxes. This section does not tick them:
+it records that the owner closed #51 knowing two evidence items from §Required evidence were
+never captured.
+
+**What is waived.** Exactly two items:
+
+1. _Claim-route screenshots or HTTP traces for the success and rejection paths._
+2. _Optional E2E coverage for the owner claim page._
+
+Everything else in §Required evidence is attached. Located here so it can be checked
+without hunting:
+
+| Required evidence                      | Where it is                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Forged-role attempt, no escalation     | `tests/integration/admin-rbac.test.ts` — "forged role cannot escalate (OWN-AC-02)"                                                                           |
+| Concurrent last-owner demotion         | `tests/integration/owner-governance.test.ts` — "refuses to demote the last active owner" and "serializes concurrent demotions so at least one owner remains" |
+| Audit rows (actor/action/before/after) | `tests/integration/owner-bootstrap.test.ts:133-134` reads `admin_audit_log` by `entityId`; same table asserted in `owner-governance.test.ts`                 |
+| Unit/integration pass counts           | §Progress, 2026-12-04 record                                                                                                                                 |
+| CI run URL                             | PR [#64](https://github.com/jtanori/com/pull/64) — run 47385299957                                                                                           |
+
+**What stands in for the traces — corrected 2026-12-06.** An earlier revision of this
+section said the tests cover the claim _route handler_. They do not, and that claim is
+withdrawn:
+
+- `tests/unit/owner-claim.test.ts` calls `claimOwnership` **directly**, as a function.
+- `tests/integration/owner-bootstrap.test.ts` also calls `claimOwnership` **directly**,
+  against real Postgres — token comparison, email match, zero-owner re-check, audit row.
+
+Neither goes through `/owner-setup`'s route handler and neither makes an HTTP request. So
+the waived coverage is **service-level, with no route-level coverage at all**. Anyone
+changing the route, the form action, the rate limiter's wiring or the redirect must not
+assume these tests would catch it — they would only catch a change to the service beneath.
+
+**What the waiver does not do.** It does not claim the route was traced, and it does not
+claim route-level coverage exists. If the claim route is later changed, the missing trace is
+a real gap and this waiver no longer covers it.
+
+**Why the boxes stay unticked.** Ticking them would assert a recording nobody made.
 
 ## Completion checklist
 

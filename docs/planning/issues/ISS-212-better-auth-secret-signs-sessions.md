@@ -1,7 +1,7 @@
 # ISS-212: `BETTER_AUTH_SECRET` actually signs sessions (G-S05)
 
 - **Issue**: ISS-212
-- **Status**: Verification — signing wired and proven against PostgreSQL; unit + integration green; E2E Gate 6 green on the production build (see §Evidence)
+- **Status**: Done (2026-12-06) — `BETTER_AUTH_SECRET` HMAC signing wired and proven against PostgreSQL; unit + integration green; E2E Gate 6 green on the production build (see §Evidence); owner confirmed and closed #119 by hand (ADR-033).
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: **P0** — the audit calls this the highest-risk finding: a documented security control that did nothing
 - **Subsystem**: `src/modules/auth/session-token.ts` (new), `src/modules/auth/service.ts`, `src/modules/identity/service.ts`, `src/modules/settings/registry.ts`, `scripts/check-settings-audit.ts`, `.env.example`, `.env.production.example`

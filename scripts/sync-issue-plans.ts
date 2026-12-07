@@ -47,15 +47,34 @@ export interface SpecMeta {
   status: string;
 }
 
-/** Extract the GitHub issue number from a spec's "- **GitHub**: #N" line (first hit). */
+/**
+ * Extract the GitHub issue number from a spec's "- **GitHub**: ..." line.
+ *
+ * Accepted spellings, all of which exist in `docs/planning/issues/`:
+ *   - **GitHub**: #125
+ *   - **GitHub**: [#125](https://github.com/jtanori/com/issues/125)
+ *   - **GitHub**: #118 — https://github.com/jtanori/com/issues/118
+ *
+ * The `[#125](...)` form used to parse as `null`, so the spec named its issue
+ * on line 6 and both tracker scripts still reported it as unlinked. A tracker
+ * that loses a link is worse than one that fails: it reports confidently.
+ */
 export function parseGitHubIssue(body: string): number | null {
-  const match = body.match(/^- \*\*GitHub\*\*: #(\d+)\b/m);
-  return match?.[1] ? Number(match[1]) : null;
+  const match = body.match(/^- \*\*GitHub\*\*:\s*(?:\[#(\d+)\]\([^)]*\)|#(\d+)\b)/m);
+  const value = match?.[1] ?? match?.[2];
+  return value ? Number(value) : null;
 }
 
-/** Extract "- **Status**: <value>" from a spec body. */
+/**
+ * Extract "- **Status**: <value>" from a spec body.
+ *
+ * `- **Status:** <value>` (colon inside the bold) is the same field written by
+ * hand; `ISSUE-STANDARD.md` documents the colon-outside form and one live
+ * document does not follow it. Reading that as `unknown` turned a finished bug
+ * into permanent open work.
+ */
 export function parseStatus(body: string): string {
-  const match = body.match(/^- \*\*Status\*\*: (.+)$/m);
+  const match = body.match(/^- \*\*Status:?\*\*\s*:?\s*(.+)$/m);
   return match?.[1]?.trim() ?? "unknown";
 }
 
@@ -185,13 +204,23 @@ async function apiRequest(
       const text = (e.stderr || e.stdout || String(err)).trim();
       // gh surfaces the HTTP status in its error text ("HTTP 404: ...").
       const statusMatch = text.match(/HTTP (\d{3})/);
-      return { ok: false, status: statusMatch ? Number(statusMatch[1]) : (e.status ?? 0), json: null, text };
+      return {
+        ok: false,
+        status: statusMatch ? Number(statusMatch[1]) : (e.status ?? 0),
+        json: null,
+        text,
+      };
     }
   }
 
   // Fallback: raw fetch with a bearer token.
   if (!opts.token) {
-    return { ok: false, status: 0, json: null, text: "gh CLI not available and no GITHUB_TOKEN/GH_TOKEN set." };
+    return {
+      ok: false,
+      status: 0,
+      json: null,
+      text: "gh CLI not available and no GITHUB_TOKEN/GH_TOKEN set.",
+    };
   }
   const res = await fetch(`https://api.github.com${apiPath}`, {
     method,
@@ -240,7 +269,8 @@ async function reportUntrackedIssues(
     console.log(`[sync] could not list open issues (HTTP ${res.status}); untracked audit skipped.`);
     return [];
   }
-  const rows = (res.json as Array<{ number: number; title: string; pull_request?: unknown }> | null) ?? [];
+  const rows =
+    (res.json as Array<{ number: number; title: string; pull_request?: unknown }> | null) ?? [];
   const issues = rows.filter((row) => !row.pull_request);
 
   const claimed = new Set<number>();
@@ -302,7 +332,9 @@ async function main(): Promise<void> {
   // Token is only required for the raw-fetch fallback; the gh CLI provides its own auth.
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   if (!hasGh() && !token) {
-    console.error("[sync] Error: gh CLI not available — set GITHUB_TOKEN or GH_TOKEN for the fetch fallback.");
+    console.error(
+      "[sync] Error: gh CLI not available — set GITHUB_TOKEN or GH_TOKEN for the fetch fallback.",
+    );
     process.exit(1);
   }
   if (!fs.existsSync(SPECS_DIR)) {
@@ -344,6 +376,7 @@ async function main(): Promise<void> {
   }
 
   const plans: Plan[] = [];
+  const failures: Array<{ specId: string; issue: number; status: number; text: string }> = [];
   let skipped = 0;
   for (const file of specFiles) {
     const markdown = fs.readFileSync(file, "utf8");
@@ -356,8 +389,17 @@ async function main(): Promise<void> {
     }
     const res = await apiRequest(`/repos/${slug}/issues/${issue}`, { token });
     if (!res.ok) {
-      console.error(`[sync] ERROR fetching issue #${issue}: HTTP ${res.status} ${res.text.slice(0, 200)}`);
-      process.exit(1);
+      // One unreadable target must not block the rest of a bulk run. Before this
+      // existed, a markdown-link GitHub reference to a deleted or unreadable
+      // issue exited here — before the write loop — so `--all` did nothing at all
+      // until the operator found and excluded that one spec. The failure is still
+      // fatal to the *run's* exit code below; it just no longer discards the work
+      // that could be planned and verified.
+      console.error(
+        `[sync] ERROR fetching issue #${issue} (${specId}): HTTP ${res.status} ${res.text.slice(0, 200)}`,
+      );
+      failures.push({ specId, issue, status: res.status, text: res.text.slice(0, 200) });
+      continue;
     }
     const remoteBody = String((res.json as { body?: unknown } | null)?.body ?? "");
     const drift = hasDrift(remoteBody);
@@ -413,12 +455,16 @@ async function main(): Promise<void> {
 
   if (!apply) {
     console.log(
-      `\n[sync] Dry-run complete: ${plans.length} spec(s) reviewed, ${blocked} drift-blocked, ${skipped} skipped.`,
+      `\n[sync] Dry-run complete: ${plans.length} spec(s) reviewed, ${blocked} drift-blocked, ${skipped} skipped` +
+        (failures.length > 0 ? `, ${failures.length} unreadable.` : "."),
     );
     if (driftIssues.length > 0) {
       const ids = driftIssues.map((n) => String(n)).join(" ");
-      console.log(`[sync] To force-sync the drift-blocked issue(s): npx tsx scripts/sync-issue-plans.ts ${ids} --apply --force`);
+      console.log(
+        `[sync] To force-sync the drift-blocked issue(s): npx tsx scripts/sync-issue-plans.ts ${ids} --apply --force`,
+      );
     }
+    reportFailures(failures);
     return;
   }
 
@@ -434,13 +480,37 @@ async function main(): Promise<void> {
       token,
     });
     if (!res.ok) {
-      console.error(`[sync] ERROR updating #${p.spec.githubIssue}: HTTP ${res.status} ${res.text.slice(0, 300)}`);
+      console.error(
+        `[sync] ERROR updating #${p.spec.githubIssue}: HTTP ${res.status} ${res.text.slice(0, 300)}`,
+      );
       process.exit(1);
     }
     pushed++;
     console.log(`[sync] #${p.spec.githubIssue}: body synced (${p.newBody.length}b)`);
   }
-  console.log(`\n[sync] Done: ${pushed} pushed, ${blocked} drift-blocked, ${skipped} skipped.`);
+  console.log(
+    `\n[sync] Done: ${pushed} pushed, ${blocked} drift-blocked, ${skipped} skipped` +
+      (failures.length > 0 ? `, ${failures.length} unreadable.` : "."),
+  );
+  reportFailures(failures);
+}
+
+/**
+ * A failed read is reported after the writes, and fails the run, but it no longer
+ * prevents them. Bulk sync stops being all-or-nothing: one bad reference is named,
+ * everything verifiable is still pushed, and the non-zero exit tells a scripted
+ * caller that the run was incomplete.
+ */
+function reportFailures(failures: Array<{ specId: string; issue: number; status: number }>): void {
+  if (failures.length === 0) return;
+  console.error(
+    `\n[sync] ${failures.length} spec(s) could not be read and were NOT synced: ` +
+      failures.map((f) => `${f.specId} (#${f.issue}, HTTP ${f.status})`).join(", "),
+  );
+  console.error(
+    "[sync] Everything above still happened. Fix or exclude the reference(s) and re-run.",
+  );
+  process.exitCode = 1;
 }
 
 // Run the CLI only when executed directly. When vitest imports this module for unit

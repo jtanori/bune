@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-H01, DS-H03, DS-M04, DS-M05
 - **GitHub**: #106
-- **Status**: Verification — implementation merged in PR #122; all CI gates green on `783366e` (run 47673317562, incl. integration and build). Needs a human to confirm evidence and close #106.
+- **Status**: Done (2026-12-06) — token contract unified and generated CSS in place; implementation merged in PR #122 (all CI gates green, run 47673317562 on `783366e`), and the post-merge `main` CI run 47704502344 is green. Owner confirmed the evidence and closed #106, per ADR-033.
 
 ## Problem
 

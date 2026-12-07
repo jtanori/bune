@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M04, DS-M05
 - **GitHub**: #111
+- **Status**: Backlog (blocked) — it consumes token families ISS-200 defined but the migration sites are surface work owned by ISS-203/204 (set 2026-12-06; the line was missing, so the tracker read this as open work).
 
 ## Problem
 
