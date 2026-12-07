@@ -12,7 +12,7 @@ sandbox, where `npx playwright install` and Docker are not available.
 > rediscovering it.
 >
 > **The rule this file encodes:** a failed `playwright install` or a missing
-> `psql` is an *environment setup problem*, not a reason to weaken a test, skip
+> `psql` is an _environment setup problem_, not a reason to weaken a test, skip
 > a gate, or accept that a failure "only happens in CI". Install the binary.
 
 ## 0. What the sandbox actually allows
@@ -20,12 +20,12 @@ sandbox, where `npx playwright install` and Docker are not available.
 Outbound access is limited to `github.com`, `codeload.github.com`,
 `api.github.com`, `registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org`.
 
-| Need | Blocked? | Working route |
-|---|---|---|
-| Chromium for Playwright | `cdn.playwright.dev` → `ECONNRESET` | `@sparticuz/chromium` from npm |
-| PostgreSQL server | Docker unavailable | `@embedded-postgres/linux-x64` from npm |
-| `psql` / `createdb` | **not shipped** by embedded-postgres | `postgres` (the JS client) |
-| `gh run view --log`, artifact downloads | `*.blob.core.windows.net` TLS-closed | read the run page in a browser |
+| Need                                    | Blocked?                             | Working route                           |
+| --------------------------------------- | ------------------------------------ | --------------------------------------- |
+| Chromium for Playwright                 | `cdn.playwright.dev` → `ECONNRESET`  | `@sparticuz/chromium` from npm          |
+| PostgreSQL server                       | Docker unavailable                   | `@embedded-postgres/linux-x64` from npm |
+| `psql` / `createdb`                     | **not shipped** by embedded-postgres | `postgres` (the JS client)              |
+| `gh run view --log`, artifact downloads | `*.blob.core.windows.net` TLS-closed | read the run page in a browser          |
 
 Two consequences worth internalising:
 
@@ -249,7 +249,33 @@ LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
 ```
 
 The suite's `webServer` uses `reuseExistingServer: !process.env.CI`, so a
-server you started by hand is reused rather than fought with.
+server you started by hand is reused rather than fought with — **as long as
+`CI` is unset**. Setting `CI=true` flips that to `reuseExistingServer: false`,
+and the run aborts immediately with:
+
+```
+Error: http://localhost:3000/api/health is already used, make sure that
+       nothing is running on the port/url or set reuseExistingServer:true
+```
+
+Locally, leave `CI` unset and pass the base URL to whichever port you started
+(`PLAYWRIGHT_TEST_BASE_URL=http://localhost:3004`). Reproduce `CI=true` only
+when you deliberately want the suite to own the server itself.
+
+### Rebuild after every source change, with the same env
+
+`next start` serves the **compiled** `.next` output, so an edit to `src/` is
+invisible until `npm run build` runs again. Worse, a build made **without** the
+`env:` block from `ci.yml` bakes in missing secrets and produces a wave of
+failures that look like regressions but are the environment:
+
+```bash
+# every time, or the run lies to you
+. /tmp/ci-env.sh && npm run build && npx next start -p 3004
+```
+
+If a suite that was passing suddenly fails broadly after a small source change,
+check the build env before reading a single assertion.
 
 ### Reproduce CI's environment literally
 

@@ -173,7 +173,7 @@ translatable at the call site.
 | Test                                                 | Covers                                                                                                                                                                                                  |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/unit/surfaces/admin-contract.test.tsx`        | fixture-props render of shell, template (all five states), data table (empty + footer), form section slots, tab nav (links + tabs), status badge, stat card, account surface (each tab + slot override) |
-| `tests/unit/surfaces/palette-gate.test.ts`           | AC-06 for every file this stream owns, plus AC-07 (250-line ceiling)                                                                                                                                    |
+| `tests/unit/surfaces/palette-gate.test.ts`           | AC-06 for every file this stream owns; AC-07 (250-line ceiling); e2e selector contract (every `getByTestId` target still rendered); surface `data-testid`/`data-source` passthrough; label text         |
 | `tests/unit/component-boundaries.test.ts` (existing) | atom import boundary                                                                                                                                                                                    |
 | `tests/unit/i18n.test.ts` (existing)                 | parity + static key resolution for all new `Admin.*`, `Collaborator.*`, `Account.*` keys                                                                                                                |
 
@@ -181,19 +181,51 @@ Latest run (branch `arena/16aaee3d-com`, 2026-12-06):
 
 ```
 tests/unit/surfaces/admin-contract.test.tsx   44 passed
-tests/unit/surfaces/palette-gate.test.ts      10 passed
-tests/unit                                   1138 passed (82 files)
+tests/unit/surfaces/palette-gate.test.ts      15 passed
+tests/unit                                   1145 passed (82 files)
 npx tsc --noEmit                              clean
 npx next lint --dir src --max-warnings=0      no warnings
 npx next build                                succeeds (all admin + account routes compiled)
 npx prettier --check (branch diff)            clean
 ```
 
-**Scope delta:** 59 files (23 added, 36 modified), +6,376 / −2,760.
-Stream A's five ISS-202 files are byte-identical to `main`.
+**Scope delta:** 59 files (23 added, 36 modified), +6,376 / −2,760, plus the
+follow-up fix commit. Stream A's five ISS-202 files are byte-identical to
+`main`.
 
-Integration and e2e suites need Postgres on `:5433` (not available in this
-sandbox); they are unrun here, not skipped.
+### Integration and e2e — run locally, not deferred
+
+These were originally reported as "unrun, need Postgres". They now run here:
+`docs/guides/SANDBOX-TOOLCHAINS.md` supplies a real Chromium
+(`@sparticuz/chromium`) and a real PostgreSQL (`@embedded-postgres/linux-x64`)
+without Docker or a CDN, and the Mailpit/S3 stubs cover the notification and
+deliverable paths.
+
+```
+tests/integration                213 passed (46 files)
+E2E, production build            47 passed, 1 skipped (theme-override needs THEME_PACKS)
+E2E, THEME_PACKS=atelier-sample  1 passed (Gate 6b)
+```
+
+**Running Gate 6 locally is what found the four defects it was hiding.** All
+four passed unit tests and typecheck; three needed a browser to observe:
+
+1. `Button asChild` rendered from a server component crashed the response —
+   the atom attached an `onClick` closure unconditionally and `asChild` clones
+   a `next/link` (a client component), so React refused to serialize the
+   function prop. Every admin page 500'd. 13 of the 16 E2E failures.
+2. The shell rendered each `nav-*` test id twice (desktop sidebar + narrow
+   rail, both in the DOM), a Playwright strict-mode violation.
+3. `AdminStatGrid` dropped `data-testid`; `AdminFormSection` dropped
+   `data-source` on every settings row.
+4. `Label`'s required `*` was a text node, so `getByLabel(name, {exact:true})`
+   returned zero matches for every required field.
+
+Each now has a unit guard in `palette-gate.test.ts` / `button.test.tsx`,
+verified by reverting the fix and watching the test fail.
+
+**Still not a CI-parity claim.** This sandbox runs PostgreSQL 19.0 beta, CI
+runs 16; the stubs are not real Mailpit/MinIO. CI remains the release gate.
 
 ```bash
 npx vitest run tests/unit/surfaces
@@ -304,12 +336,34 @@ composes.
    `AdminFormSection` carries `data-region="sections"`, so region assertions do
    not depend on a child atom's internals.
 
+Four atom-level fixes came out of running Gate 6 locally. They change shared
+components, so they are worth a careful look even though they are small:
+
+7. `Button` attaches `onClick` only when it has a handler or a loading state to
+   guard. It previously attached a wrapper unconditionally, which made
+   `<Button asChild>` unrenderable from any server component: `asChild` clones
+   a `next/link` (client), and React will not serialize a function prop. This
+   is a pre-existing atom bug that no code hit until Stream B.
+8. The shell's narrow-screen nav rail qualifies its ids with `-rail`
+   (`nav-legal-rail`). The desktop sidebar keeps the bare `nav-legal`. Both
+   copies are always in the DOM, so sharing an id made the locator ambiguous.
+9. `AdminStatGrid` forwards rest props (it was dropping `data-testid`), and
+   `AdminFormSection` forwards `data-*` (it was dropping `data-source`).
+10. `Label`'s required marker is CSS `::before` content, not a text node. Same
+    pixels, but the label's text is now exactly its text rather than
+    `"Title *"`, so exact-label queries and the accessible name agree.
+
 ### 8.4 Test additions
 
 - `tests/unit/surfaces/admin-contract.test.tsx` — 44 tests, fixture props only.
-- `tests/unit/surfaces/palette-gate.test.ts` — 10 tests: AC-06 palette, hex,
+- `tests/unit/surfaces/palette-gate.test.ts` — 15 tests: AC-06 palette, hex,
   `dark:`, AC-07 ceiling, surface import boundary, no density prop, one
-  `"use client"`, and route-owns-authorization.
+  `"use client"`, route-owns-authorization, the e2e selector contract, surface
+  `data-testid`/`data-source` rendering, and the label text. The last three
+  exist because the defects they now cover were only visible in a browser;
+  each was verified by reverting its fix and watching the test fail.
+- `tests/unit/components/button.test.tsx` — 2 added: `asChild` without
+  `onClick` injects no function prop, `asChild` with one still guards it.
 
 ### 8.5 Not done here (by design)
 
