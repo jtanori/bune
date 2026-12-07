@@ -136,14 +136,29 @@ function Control({ control }: { control: AdminFilterControl }) {
   if (control.kind === "date") {
     return (
       <Field label={control.label} className={cn("w-full sm:w-auto", control.className)}>
-        <DateField name={control.name} defaultValue={control.defaultValue} />
+        {/* Same uncontrolled-input reason as the select below: key it by the
+            applied value so a navigation that changes the filter remounts it. */}
+        <DateField
+          key={`${control.name}:${control.defaultValue ?? ""}`}
+          name={control.name}
+          defaultValue={control.defaultValue}
+        />
       </Field>
     );
   }
 
   return (
     <Field label={control.label} className={cn("w-full sm:w-auto", control.className)}>
+      {/*
+        Keyed by the applied value on purpose. A `<select defaultValue>` is
+        uncontrolled: React sets it on mount and never again, so when the route
+        changes the filter by navigation (the reset link clears `?status=`) the
+        browser keeps the old selection. The bar then shows a filter that is not
+        applied, and pressing Filter silently reapplies it. Keying by the value
+        remounts the select when — and only when — the applied value changes.
+      */}
       <Select
+        key={`${control.name}:${control.defaultValue ?? ""}`}
         name={control.name}
         size="sm"
         defaultValue={control.defaultValue ?? ""}

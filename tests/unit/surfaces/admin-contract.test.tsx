@@ -148,6 +148,59 @@ describe("AdminShell nav badge (ISS-216: route-supplied setup state)", () => {
   });
 });
 
+describe("AdminFilterBar (filters follow the route, not the browser)", () => {
+  const bar = (status: string, from = "") =>
+    render(
+      React.createElement(AdminFilterBar, {
+        submitLabel: "Filter",
+        resetLabel: "Clear",
+        resetHref: "/en/admin/sessions",
+        controls: [
+          {
+            kind: "select",
+            name: "status",
+            label: "Status",
+            defaultValue: status,
+            options: [
+              { value: "", label: "All" },
+              { value: "confirmed", label: "Confirmed" },
+            ],
+          },
+          { kind: "date", name: "from", label: "From", defaultValue: from },
+        ],
+      }),
+    );
+
+  it("keys an uncontrolled control by its applied value so it remounts", () => {
+    // `<select defaultValue>` is uncontrolled: React sets it on mount and never
+    // again, so a navigation that clears the filter leaves the browser showing
+    // — and then resubmitting — the stale value. That is how "Clear filters"
+    // silently reapplied `status=confirmed` in the browser.
+    //
+    // Rendered markup cannot show a React key, so this asserts the contract
+    // that the key is derived from: the source must key by the applied value.
+    const source = fs.readFileSync(
+      path.join(process.cwd(), "src/components/surfaces/admin/admin-filter-bar.tsx"),
+      "utf8",
+    );
+    const keyed = [
+      ...source.matchAll(/key=\{`\$\{control\.name\}:\$\{control\.defaultValue[^`]*`\}/g),
+    ];
+    expect(keyed.length).toBe(2); // one for the select, one for the date field
+  });
+
+  it("renders the applied value as the selected option", () => {
+    expect(bar("confirmed")).toContain('value="confirmed" selected=""');
+    expect(bar("")).not.toContain('value="confirmed" selected=""');
+  });
+
+  it("reflects a different applied value in the markup", () => {
+    // The change must be visible to React as a prop change; otherwise even a
+    // key would not remount anything.
+    expect(bar("confirmed")).not.toEqual(bar(""));
+  });
+});
+
 describe("AdminTabNav (tabs wire both ARIA directions)", () => {
   it("gives each tab an id and points it at its panel", () => {
     // Review follow-up (PR #134): the `kind="tabs"` branch was reported as
