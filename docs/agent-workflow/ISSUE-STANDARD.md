@@ -23,6 +23,15 @@ Every implementation issue must include:
 Issues must be small enough to implement and verify independently
 where practical.
 
+**This standard is satisfied by the issue body.** A file under
+`docs/planning/issues/` is optional and is scratch — a place to draft before
+filing — not a second record. See
+[ADR-034](../adr/ADR-034-tracker-is-an-authoring-tool.md): GitHub is the single
+copy of record, so there is no `Status` line to reconcile and no reason to keep
+a document in sync with its issue. Anything that must outlive the ticket (a
+release decision, a security rationale) belongs in an ADR or `docs/operations/`,
+not in a planning document that outlives nobody's attention.
+
 ### Tracking line
 
 Every document that corresponds to a GitHub issue — a spec under
