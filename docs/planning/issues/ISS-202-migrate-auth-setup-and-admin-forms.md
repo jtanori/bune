@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-H01 (invalid utilities), DS-M01
 - **GitHub**: #108
+- **Status**: Ready (all dependencies met) — atoms landed in PR #123 and the design-system tracker defects are fixed (set 2026-12-06; the line was missing, so the tracker read this as open work).
 
 ## Problem
 
@@ -32,7 +33,9 @@ The first screens an operator touches contain invalid utilities and copied input
 
 ## Dependencies
 
-- ISS-200, ISS-201. Coordinate with ISS-170 (same admin product files).
+- ISS-200, ISS-201 (both Done).
+- **ISS-170 is Done** (PR #102): the earlier "coordinate with ISS-170" note no longer applies, and `admin/products/new` and `product-details-form` are free to migrate.
+- **Ordering (soft):** ISS-214 (#129) reformats ~343 files, including the five this issue migrates. Landing ISS-214 first avoids a rebase through a 7,000-line diff; landing this first is fine but will need that rebase.
 
 ## Acceptance criteria
 

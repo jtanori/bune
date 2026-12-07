@@ -3,6 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-M03, DS-H02
 - **GitHub**: #110
+- **Status**: Backlog (blocked) — depends on ISS-203 (template patterns) in addition to ISS-200/201. Storefront surfaces must match the admin template vocabulary rather than invent a second one. Released when ISS-203 merges.
 
 ## Problem
 

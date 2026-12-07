@@ -6,12 +6,12 @@ deployments because it is derived from the database, not from a cookie.
 
 ## The four steps
 
-| Step | Complete when | Where it writes |
-|---|---|---|
-| 1. Take ownership | an active owner exists | `users` (existing owner-setup flow) |
-| 2. Read our disclaimer | an acceptance exists for the **current** disclaimer version | `admin_audit_log`, action `setup.disclaimer_accepted` |
-| 3. Review legal documents | the operator marked the editors reviewed | `admin_audit_log`, action `setup.legal_editors_reviewed` |
-| 4. Go live | mode is `live`, or `setup.went_live` exists | `legal_settings.compliance_mode` + `admin_audit_log` |
+| Step                      | Complete when                                               | Where it writes                                          |
+| ------------------------- | ----------------------------------------------------------- | -------------------------------------------------------- |
+| 1. Take ownership         | an active owner exists                                      | `users` (existing owner-setup flow)                      |
+| 2. Read our disclaimer    | an acceptance exists for the **current** disclaimer version | `admin_audit_log`, action `setup.disclaimer_accepted`    |
+| 3. Review legal documents | the operator marked the editors reviewed                    | `admin_audit_log`, action `setup.legal_editors_reviewed` |
+| 4. Go live                | mode is `live`, or `setup.went_live` exists                 | `legal_settings.compliance_mode` + `admin_audit_log`     |
 
 The admin nav marks the wizard with a dot until all four are complete.
 
@@ -92,22 +92,20 @@ worse than asking again.
 - A disclaimer edit that changes the version will make previously "complete"
   installs show the wizard as incomplete again. That is intended.
 
-## Status of the docs-to-issues sync
+## Docs-to-issues sync — retired (ADR-037)
 
-`scripts/sync-issue-plans.ts` and `scripts/sync-issue-state.ts` are the two
-halves of ADR-033. As of 2026-12-05 the **push direction is broken for this
-environment**: `gh api PATCH /issues/{n}` returns
-`403 Resource not accessible by integration`. Reads still work, and
-`--dry-run` correctly reports the diff, so the failure is visible rather than
-silent.
+`scripts/sync-issue-plans.ts` and `scripts/sync-issue-state.ts` were retired on
+2026-12-06. GitHub Issues are the single copy of record; there is no spec mirror to
+keep in step and no status line for a script to reconcile.
 
-Consequence: the spec files in `docs/planning/issues/` are the canonical
-record, and the GitHub issue bodies lag behind them until someone with a
-properly-scoped token runs the apply step. Do not read an issue body as more
-current than its spec file.
+**Consequence for older notes:** anything in this repository that says the spec files
+are the canonical record, or that tells you to run `issues:sync` / `issues:state`,
+predates the retirement and is wrong. Planning documents under
+`docs/planning/issues/` are kept only while their issue is open — as context, not as
+a record — and are archived once it closes. See
+`docs/planning/TRACKER-RETIREMENT-PLAN.md` for the phases.
 
-Re-confirmed on 2026-12-06: `gh issue comment`, `gh issue close`, REST
-`POST /issues/{n}/comments`, GraphQL `addComment` **and**
-`sync-issue-plans.ts --apply` all return the same 403, while issue reads and PR
-creation succeed. The runbook for the pending writes (which issues, which
-command, expected result) is `docs/planning/PENDING-GITHUB-SYNC.md`.
+The 403 recorded in earlier revisions of this section is historical:
+`gh api PATCH /issues/{n}` was blocked for the token this environment used, which is
+part of why the sync never stayed current. `docs/planning/PENDING-GITHUB-SYNC.md` is
+a historical runbook, not an outstanding task list.

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation standards
+    url: https://github.com/jtanori/com/blob/main/docs/agent-workflow/ISSUE-STANDARD.md
+    about: Required fields for any issue, and how evidence attaches to it.

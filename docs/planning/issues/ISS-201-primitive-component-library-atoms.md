@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M01, DS-M05
 - **GitHub**: #107
-- **Status**: Verification — atoms, manifest entries, catalog, and unit gates green locally; every CI check green on PR #123 at `4c52b64` (run 47702863502, after merging `main` @083b5dc), covering typecheck, lint, unit, settings audit, integration, production build, Playwright, migration, and secret scan. Needs a human to confirm evidence and close #107.
+- **Status**: Done (2026-12-06) — 22 atoms, manifest entries, generated catalog, and unit gates green; PR #123 merged as `3fd9963` (branch head `5c2e2ec`, run 47703379502, 9/9 checks) and the post-merge `main` run 47704502344 is green, including integration, build, Playwright, evidence hygiene, and themed E2E. Owner confirmed the evidence and closed #107 (ADR-033).
 
 ## Problem
 

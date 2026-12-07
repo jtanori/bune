@@ -3,7 +3,7 @@
 - **Status**: Proposed
 - **Severity**: Medium
 - **Findings**: (new — surfaced while implementing ISS-212)
-- **GitHub**: [#125](https://github.com/jtanori/com/issues/125)
+- **GitHub**: #125
 
 ## Problem
 
