@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatGrid } from "@/components/surfaces/admin/admin-stat-card";
 import { Label } from "@/components/ui/label";
+import { componentManifest, plannedComponents } from "@/components/ui/manifest";
 
 /**
  * ISS-203 static gates (AC-06 palette, AC-07 size) and the surface import
@@ -186,6 +187,32 @@ describe("surface import boundary (§5.2 rule 5)", () => {
       .filter((file) => /^["']use client["'];?/m.test(fs.readFileSync(file, "utf8")))
       .map(rel);
     expect(clientFiles).toEqual(["src/components/surfaces/admin/density-switch.tsx"]);
+  });
+});
+
+describe("catalog integration (ISS-203 §6 handoff)", () => {
+  it("keeps every surface entry reachable from the generated catalog", () => {
+    // The §6 handoff only counts as done when the entry is in the manifest AND
+    // the catalog has been regenerated from it. Checking the manifest alone
+    // would pass on a stale catalog.
+    const catalog = fs.readFileSync(path.join(ROOT, "docs/specs/COMPONENT-CATALOG.md"), "utf8");
+    const names = componentManifest
+      .filter((entry) => entry.file.startsWith("src/components/surfaces/"))
+      .map((entry) => entry.name);
+
+    expect(names.length).toBeGreaterThanOrEqual(17);
+    const absent = names.filter((name) => !catalog.includes(`**${name}**`));
+    expect(absent, `manifest entries missing from the catalog: ${absent.join(", ")}`).toEqual([]);
+  });
+
+  it("keeps the advertised planned list honest", () => {
+    // A planned component whose file exists is either a missing promotion or a
+    // stale entry. Stream C shipped five templates and left them planned.
+    const catalog = fs.readFileSync(path.join(ROOT, "docs/specs/COMPONENT-CATALOG.md"), "utf8");
+    const plannedSection = catalog.slice(catalog.indexOf("## Planned / not yet built"));
+    for (const entry of plannedComponents) {
+      expect(plannedSection).toContain(entry.name);
+    }
   });
 });
 

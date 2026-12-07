@@ -242,6 +242,12 @@ npx next lint --dir src --max-warnings=0
 
 ## 6. Manifest handoff (integration owner)
 
+> **Completed.** The branch owner of `arena/16aaee3d-com` was assigned sole
+> integration ownership for this update and applied it: manifest entries,
+> `AccountPopover` correction, and the regenerated catalog are in commits
+> `74ddc8c` and `e625ba0`, with `catalog:check` passing. The §6 text below is
+> kept as the record of what was handed over.
+
 `src/components/ui/manifest.ts` and `docs/specs/COMPONENT-CATALOG.md` are
 reserved. Submit these entries; do not edit the files from this branch:
 
