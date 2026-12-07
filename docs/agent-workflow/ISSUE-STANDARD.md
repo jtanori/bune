@@ -95,6 +95,20 @@ genuinely held for human confirmation. The classifier is a substring test, so a
 a hold. That is the intended trade — a false hold costs one glance, a false close
 buries unconfirmed evidence — but word the line accordingly.
 
+This collides with a naming convention, so write it the same way every time:
+
+- **In the status line**, cite the run and the PR — `Done — shipped on `main`;
+CI green on PR [#104](…) run [47605030803](…)`. Name no evidence file.
+- **In the body**, open a `## Evidence` section and put the bundle path there:
+  _"The evidence bundle is `reports/ISS-157-VERIFICATION.md`…"_. The classifier
+  reads only the status line, so the path is safe one paragraph down.
+- If a spec has no such section, add one. A `Done` spec whose evidence is not
+  reachable from the body is a spec that cannot be checked.
+
+Renaming the report to dodge the word is not a fix — `docs/operations/EVIDENCE.md`
+sanctions the `-VERIFICATION` suffix, and the convention outranks the classifier.
+ISS-157 (#78) was the last spec in the tree to violate this; it now complies.
+
 ## 2. Acceptance Criteria Rules
 
 - Each criterion has a stable ID so evidence can trace to it.
