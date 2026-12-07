@@ -45,9 +45,7 @@ Next steps (in order):
   3. npx drizzle-kit generate   # expect no changes; 0008 is hand-written
   4. npm run db:migrate && npx tsx scripts/check-migration-safety.ts
   5. npm run verify             # all gates must stay green
-  6. Update docs/planning/ISSUES.md rows for: ISS-156..164 (this audit),
-     ISS-131..155 (page audits) — then:
-        npx tsx scripts/sync-issue-plans.ts --all --dry-run
-        npx tsx scripts/sync-issue-plans.ts --all --apply
+  6. File or update a GitHub issue for: ISS-156..164 (this audit),
+     ISS-131..155 (page audits) — the issue is the record; see ADR-034.
 NEXT
 fi

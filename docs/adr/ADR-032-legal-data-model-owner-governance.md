@@ -263,7 +263,6 @@ Guide: [LEGAL-COMPLIANCE](../guides/LEGAL-COMPLIANCE.md).
 Evidence: [ISS-126 verification](../../reports/ISS-126-VERIFICATION.md).
 Communications/newsletter/contact remain ISS-127.
 
-
 ### PR #72 review hardening
 
 Live rendering verifies immutable content/version/reviewer/date, not just a row's
@@ -280,10 +279,10 @@ are unchanged. Whether production may accept unreviewed demo orders still requir
 explicit owner/product/legal approval; a seeded demo row is not that approval.
 Owner-authorized sequencing is to merge PR #72 with current semantics, log the
 full guard/bootstrap follow-up in
-[ISS-131](../planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md),
+ISS-131 (the guard/bootstrap follow-up, merged into #57 and now closed; its
+spec was retired with the spec tree per ADR-037),
 and discuss its design later. This deferral does not approve a new architecture,
 production deployment or merchant legal policy.
-
 
 ## References
 
