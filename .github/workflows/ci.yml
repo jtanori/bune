@@ -344,3 +344,66 @@ jobs:
             npm-audit.json
             reports/audit/dependency-audit.md
           if-no-files-found: ignore
+
+  # ADR-037: issues close via a GitHub closing keyword, not a reconciling script.
+  # `Closes #123` in a PR body closes #123 on merge to main -- zero machinery.
+  # This job is the backstop for the one case the keyword cannot cover: a PR that
+  # ships an issue's work and forgets to say so.
+  #
+  # Warn-only on purpose. ADR-033 already established that a stale issue is a
+  # hygiene problem, not a release blocker, and a gate that blocks good code for
+  # bookkeeping teaches people to route around CI. It annotates instead.
+  issue-link:
+    name: Issue linkage (PR only)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check the PR body for a closing keyword
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # GitHub's closing keywords, case-insensitive, followed by an issue ref.
+          # Leading [^a-z] guard so prose like "not closed #99" does not count as a
+          # closing keyword. Warn-only, so a false positive costs one wasted glance.
+          KEYWORD='(^|[^a-z])(close[sd]?|fix(e[sd])?|resolve[sd]?)[[:space:]]*:?[[:space:]]*#[0-9]+'
+
+          if printf '%s' "$PR_BODY" | grep -qiE "$KEYWORD"; then
+            echo "Closing keyword found. GitHub will close the referenced issue(s) on merge:"
+            printf '%s' "$PR_BODY" | grep -oiE "$KEYWORD" | sed 's/^/  /'
+            exit 0
+          fi
+
+          echo "::warning title=No closing keyword::This PR has no 'Closes #N' line, so merging it will not close any issue. If it finishes an issue, add one."
+
+          # A PR that touches an area an open issue is about, with no closing
+          # keyword, is the exact shape of the drift this replaces. Name the
+          # candidates rather than leaving the author to guess.
+          gh issue list --repo "$REPO" --state open --limit 100 --json number,title \
+            | python3 -c '
+          import json, os, re, sys
+
+          body = os.environ.get("PR_BODY") or ""
+          hits = [
+              iss
+              for iss in json.load(sys.stdin)
+              if re.search(r"(?<![0-9])#%d(?![0-9])" % iss["number"], body)
+          ]
+          for iss in hits:
+              print("::notice title=Possible missing keyword::#%d %s" % (iss["number"], iss["title"]))
+          if hits:
+              print("%d open issue(s) referenced without a closing keyword." % len(hits))
+              print("If one is finished by this PR, add a line: Closes #N")
+          '
+          exit 0

@@ -67,10 +67,32 @@ happened. **Prefer a comment over a rewrite.**
 There is no drift guard anymore, which is exactly why this is a convention rather
 than a script: nothing will stop you, so the only protection is the habit.
 
+## How an issue closes
+
+**Write `Closes #N` in the PR description.** GitHub closes #N the moment that PR
+merges to `main`. There is no script, no scheduled job and no reconciliation step;
+that keyword is the entire mechanism (ADR-037).
+
+- One issue per line: `Closes #108`, `Closes #109`. A PR may close several.
+- `Fixes` and `Resolves` work identically. GitHub accepts `close/closed`,
+  `fix/fixed`, `resolve/resolved`.
+- Use `Refs #N` for work that relates but does not finish — it links without
+  closing anything.
+- **Do not** write it inside an HTML comment, blockquote, or code fence. GitHub
+  ignores keywords there. This is the single most common way an issue silently
+  stays open after its work ships.
+
+A CI job named `Issue linkage (PR only)` warns when a PR description contains no
+closing keyword, and names any open issue the body references, so the omission is
+visible before review rather than after the merge. It warns rather than blocks:
+ADR-033 already settled that a stale issue is a hygiene problem, not a reason to
+fail good code.
+
 ## Status and "Done"
 
 An issue closes when its acceptance criteria are met and its evidence is attached.
-Nothing infers that from a document, and nothing closes it automatically.
+Nothing infers that from a document, and nothing closes it automatically — the
+merge does, through the keyword above.
 
 **Do not close an issue whose evidence you cannot point at.** See
 `VERIFICATION-STANDARD.md` for what counts and `EVIDENCE-STANDARD.md` for where it
