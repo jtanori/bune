@@ -6,7 +6,7 @@
 - **Priority**: P2 — `ui`, `accessibility`
 - **Subsystem**: `src/components/surfaces/admin/admin-shell.tsx`, `src/app/[locale]/admin/layout.tsx`, `src/app/[locale]/admin/setup/page.tsx`
 - **Source**: found 2026-12-07 by review of PR #134 (ISS-203 Stream B), and flagged independently by CodeRabbit on the same PR
-- **GitHub**: _to be filed_
+- **GitHub**: not filed separately — fixed on PR #134 before merge (see _Resolution_ below)
 
 ## Problem
 

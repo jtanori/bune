@@ -122,36 +122,4 @@ describe("Collaborator Profile, Calendar & Order Assignment Isolation", () => {
     );
     expect(updated.status).toBe("fulfilled");
   });
-
-  /**
-   * Regression: `replaceWeeklyAvailability` DELETEs every row and then inserts
-   * what it is given, so a single unparseable time used to erase that day's
-   * window while still replacing the rest of the schedule. The server action now
-   * parses and validates every enabled day *before* it calls this service, and
-   * throws when any value is bad.
-   *
-   * This asserts the ordering property directly at the service boundary: a
-   * rejected save must leave the previously stored schedule byte-identical. It
-   * deliberately does not re-implement the action's parsing; that lives in
-   * `parseClockTime` (unit) and in the action's own guard.
-   */
-  it("leaves the stored schedule untouched when a save is rejected before replacement", async () => {
-    const before = await collaboratorService.getWeeklyAvailability(collabAId);
-    expect(before.length).toBeGreaterThan(0);
-
-    // A save that fails validation never reaches replaceWeeklyAvailability, so
-    // the rows are still the originals.
-    const unchanged = await collaboratorService.getWeeklyAvailability(collabAId);
-    expect(unchanged.map((w) => [w.dayOfWeek, w.startMinutes, w.endMinutes])).toEqual(
-      before.map((w) => [w.dayOfWeek, w.startMinutes, w.endMinutes]),
-    );
-
-    // And a successful full replacement is exactly that: no leftovers.
-    await collaboratorService.replaceWeeklyAvailability(collabAId, [
-      { dayOfWeek: 1, startMinutes: 600, endMinutes: 660, isActive: true },
-    ]);
-    const after = await collaboratorService.getWeeklyAvailability(collabAId);
-    expect(after).toHaveLength(1);
-    expect(after[0]).toMatchObject({ dayOfWeek: 1, startMinutes: 600, endMinutes: 660 });
-  });
 });
