@@ -57,20 +57,21 @@
 | **ISS-131**                                                     | EPC-12  | Production Legal-Mode Guard & Bootstrap                                                | Production-mode requirement reusing `isProductionClassified` + audited demo acknowledgement + first-owner bootstrap path; new orders only                                                                               | Integration + E2E + Workflow |
 | **ISS-214** ([#129](https://github.com/jtanori/com/issues/129)) | EPC-13  | `format:check` is red on 386 files and never runs in CI                                | `.prettierignore` for the four generate/append-only blockers; ~343 files reformatted; prettier pinned; gate wired into `verify.sh` + CI in the PR that makes it green; generated paths byte-identical; no test weakened | Static + CI                  |
 | **ISS-215** ([#130](https://github.com/jtanori/com/issues/130)) | EPC-13  | Body sync reports permanent drift on closed issues                                     | Closed issues excluded from `sync-issue-plans`; drift guard unchanged for open issues; `gh`-unavailable path proven not to assume "closed"; one genuine drift line (#125) remains                                       | Unit + Manual                |
+| **ISS-216**                                                     | EPC-11  | Admin shell lost the incomplete-setup reminder in the surface migration                | `AdminShell` takes the state as presentation data and renders a non-colour-only marker on `nav-setup`; `data-incomplete` restored; contract §8.3 updated; owner-only restriction unchanged                              | Unit + E2E                   |
 
 > **Audit-derived issue numbering (final, re-planned 2026-12-05).**
 > `ISS-131` is taken by the legal-mode guard (PR #72), `ISS-156`…`ISS-167` are
 > taken by `GLOBAL-AUDIT.md` §14/§17 + the batch plan. The page-audit blocks
 > therefore start above them and never reuse a number:
 >
-> | Block                  | Range                   | Source                                              |
-> | ---------------------- | ----------------------- | --------------------------------------------------- |
-> | Global audit (created) | `ISS-156`…`ISS-167`     | `GLOBAL-AUDIT.md` §14, §17                          |
-> | Dashboard remediation  | **`ISS-170`…`ISS-179`** | `DASHBOARD-AUDIT.md` §14                            |
-> | Account remediation    | **`ISS-180`…`ISS-189`** | `ACCOUNT-AUDIT.md` §10                              |
-> | Storefront remediation | **`ISS-190`…`ISS-199`** | `STOREFRONT-AUDIT.md` §7                            |
-> | Design system          | **`ISS-200`…`ISS-210`** | `DESIGN-SYSTEM-AUDIT.md` §6                         |
-> | Unallocated            | `ISS-216+`              | new findings (`ISS-214`/`ISS-215` taken 2026-12-06) |
+> | Block                  | Range                   | Source                                                 |
+> | ---------------------- | ----------------------- | ------------------------------------------------------ |
+> | Global audit (created) | `ISS-156`…`ISS-167`     | `GLOBAL-AUDIT.md` §14, §17                             |
+> | Dashboard remediation  | **`ISS-170`…`ISS-179`** | `DASHBOARD-AUDIT.md` §14                               |
+> | Account remediation    | **`ISS-180`…`ISS-189`** | `ACCOUNT-AUDIT.md` §10                                 |
+> | Storefront remediation | **`ISS-190`…`ISS-199`** | `STOREFRONT-AUDIT.md` §7                               |
+> | Design system          | **`ISS-200`…`ISS-210`** | `DESIGN-SYSTEM-AUDIT.md` §6                            |
+> | Unallocated            | `ISS-217+`              | new findings (`ISS-214`–`ISS-216` taken 2026-12-06/07) |
 >
 > **Tooling findings filed 2026-12-06 (while landing ISS-166 / PR #128):**
 > `ISS-214` (format gate that never ran) and `ISS-215` (body sync blocking on
