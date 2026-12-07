@@ -1,7 +1,7 @@
 # ISS-211: the production email gate names a transport that delivers (G-S04)
 
 - **Issue**: ISS-211
-- **Status**: Verification — transport selection is unified between the release gate and runtime, and unit + integration tests are green against a Mailpit-compatible stub. **Not proven against a real Mailpit container**: the checklist item is unchecked, and `reports/ISS-211-LOCAL-EVIDENCE.md` says so explicitly ("No real Mailpit"). The close was taken on that stub evidence, which does not satisfy the criterion as written.
+- **Status**: Done (2026-12-06) — transport selection is unified between the release gate and the runtime; unit and integration tests are green. **Owner waiver recorded:** the "end-to-end proof against a real Mailpit" criterion is accepted as deferred. CI's Gate 6 does exercise the runtime mail path against the real Mailpit container, but no run is cited here that isolates the transport decision itself, and the local bundle used a Mailpit-compatible stub (`reports/ISS-211-LOCAL-EVIDENCE.md`: "No real Mailpit"). Waiver taken by the owner on 2026-12-06 when closing #118. See §Owner waiver below.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: **High** — production could pass the deploy gate with transactional mail going nowhere
 - **Subsystem**: `src/modules/email/transport.ts` (new), `src/modules/email/service.ts`, `scripts/check-env-contract.ts`, `scripts/deploy/env-manifest.ts`, `scripts/check-settings-audit.ts`, `.env.example`, `.env.production.example`
@@ -172,3 +172,27 @@ npm run typecheck && npm run lint && npm run audit:settings
 ## Evidence
 
 `reports/ISS-211-LOCAL-EVIDENCE.md`
+
+## Owner waiver (2026-12-06)
+
+One acceptance criterion is waived rather than met: *"end-to-end proof against a real
+Mailpit"*. It stays unticked above.
+
+**What is true.** The transport decision is unified — `resolveEmailTransport` is the
+single function the release gate and the runtime both call, `EMAIL_PROVIDER` is
+required in production, Mailpit cannot be selected there, and `SMTP_HOST`/`SMTP_PORT`
+are no longer required by the deploy manifest. Unit and integration coverage is green.
+
+**What is not true.** No run is cited here that proves the transport decision against
+a real Mailpit container in isolation. The local bundle used a Mailpit-compatible stub
+and says so in its own words (`reports/ISS-211-LOCAL-EVIDENCE.md`: *"No real
+Mailpit."*). CI's Gate 6 does drive the runtime mail path against the real container,
+which narrows the gap, but it does not isolate this decision.
+
+**Why waive instead of reopening.** The implementation and the gate it hardens are on
+`main` and working; the missing item is a proof style, not a behaviour. Reopening
+#118 would not produce it either — it needs a dedicated integration test, which is a
+new task with a new number.
+
+**The debt.** If that test is ever written, cite it here and remove this section.
+Until then, treat "proven against a real endpoint" as **not** a claim this issue makes.

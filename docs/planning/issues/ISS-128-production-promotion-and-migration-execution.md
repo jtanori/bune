@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Verification — first production release `v0.1.1` is green and the implementation is complete on `main`. **The exit criteria are not met.** Reaching Done requires evidence **or an explicit written waiver for every open item**, not one drill: the completion checklist still has eight unchecked entries (post-deploy smoke + cron GET, rollback guards + dry-run, seed/admin production guards, deployment evidence artifact, runbooks + ADR-030, negative fixtures + rollback drill + restore drill, `verify.sh` green, and this status flip). The rollback and restore drills were moved to ISS-159 (#80) rather than performed. Closing #57 was the owner's call and stands; what this document may not do is imply that one recorded drill is sufficient.
+- **Status**: Done (2026-12-06) — release `v0.1.1` shipped and the implementation is complete on `main`. **Owner waiver recorded:** the eight unchecked completion items are accepted as deferred, not as met. The rollback and restore drills moved to ISS-159 (#80) with an explicit "recorded when a preview target exists" decision; post-deploy smoke/cron, rollback guards, seed/admin guards, the Deployment evidence artifact, and the runbooks all shipped in PR #73/#100 while their checkboxes were never ticked. Waiver taken by the owner on 2026-12-06 when closing #57, with full knowledge that the checklist reads open. See §Owner waiver below.
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new
@@ -571,3 +571,28 @@ procedure, only the *check* is automated; the *flip* stays a human action.
 - `docs/planning/issues/ISS-124-owner-role-governance-and-bootstrap.md`
 - `docs/planning/issues/ISS-125-db-backed-legal-model-and-base-pack.md`
 - `docs/planning/issues/ISS-126-owner-legal-dashboard-mx-pack-and-release-gate.md`
+
+## Owner waiver (2026-12-06)
+
+The completion checklist above has eight unticked boxes. They were not ticked, and
+this section does not tick them: it records that the owner closed #57 knowing they
+are open.
+
+**What is waived.** The full list — post-deploy smoke and cron GET, rollback guards
+and dry-run, seed/admin production guards, the Deployment evidence artifact, runbooks
+and the ADR-030 matrix, negative fixtures + rollback drill + restore drill,
+`bash scripts/verify.sh` green, and the status flip.
+
+**Why it is defensible rather than merely convenient.** Most of those items shipped
+in PR #73 and PR #100 and simply never had their boxes ticked; the checkboxes are
+stale, not evidence of missing work. The two that are genuinely unperformed are the
+rollback and restore drills, and those need a live preview target that does not exist
+yet — which is precisely why they were moved to **ISS-159 (#80)** rather than quietly
+dropped.
+
+**What the waiver does not do.** It does not make the drills done. ISS-159 remains
+open and is the only place they are tracked. If ISS-159 is ever closed without a
+recorded drill, that is a new decision and needs its own waiver.
+
+**Why the boxes stay unticked.** Ticking them would assert work nobody performed or
+checked. The honest record is: shipped work, unticked boxes, one written waiver.
