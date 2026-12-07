@@ -1,7 +1,8 @@
 # ISS-203 — Stream B contract (admin + account surfaces)
 
-**Status:** in flight. Contract frozen 2026-12-06; migration + tests landing on
-`arena/16aaee3d-com`.
+**Status:** Stream B complete, awaiting review. Contract frozen 2026-12-06;
+migration + tests landed on `arena/16aaee3d-com` (`b5f63cd`), rebased onto
+`main` @ `8f13a66`.
 **Issue:** [`ISS-203-admin-surface-contracts.md`](./issues/ISS-203-admin-surface-contracts.md) (GitHub #109)
 **Standard:** [`DESIGN-SYSTEM-SPEC.md`](../specs/DESIGN-SYSTEM_SPEC.md) §5.2, §5.3, §5.4, §5.6
 **Sibling streams:** `ISS-202` (Stream A: `login`, `register`, `admin/setup`,
@@ -181,12 +182,15 @@ Latest run (branch `arena/16aaee3d-com`, 2026-12-06):
 ```
 tests/unit/surfaces/admin-contract.test.tsx   44 passed
 tests/unit/surfaces/palette-gate.test.ts      10 passed
-tests/unit                                   1122 passed (82 files)
+tests/unit                                   1138 passed (82 files)
 npx tsc --noEmit                              clean
 npx next lint --dir src --max-warnings=0      no warnings
 npx next build                                succeeds (all admin + account routes compiled)
-npx prettier --check (touched files)          clean
+npx prettier --check (branch diff)            clean
 ```
+
+**Scope delta:** 59 files (23 added, 36 modified), +6,376 / −2,760.
+Stream A's five ISS-202 files are byte-identical to `main`.
 
 Integration and e2e suites need Postgres on `:5433` (not available in this
 sandbox); they are unrun here, not skipped.
@@ -242,23 +246,101 @@ Each entry needs `file`, `purpose`, `whenToUse`, `whenNotToUse`, `a11y`, and
 
 ## 7. ISS-203 acceptance-criteria status
 
-| AC                                                                 | Status                      | Evidence / blocker                                                                                                                                            |
-| ------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-01 one admin shell, role-aware nav from props                   | **done**                    | `admin/layout.tsx` builds the filtered arrays; `AdminShell` has no role prop.                                                                                 |
-| AC-02 empty/loading/error, pagination, stable table contract       | **done for migrated lists** | `AdminDataTable` + `AdminStateRegion` + `footer`; pagination control is route-supplied where a list paginates.                                                |
-| AC-03 collaborators never receive `totalInCents`/`subtotalInCents` | **done by construction**    | No surface declares a money prop; `Money` receives formatted rows inside route-built markup. Needs Stream A's integrated review to confirm combined coverage. |
-| AC-04 density switch (`data-density="compact"`)                    | **done**                    | `DensitySwitch` in the admin topbar writes the root attribute; tokens switch geometry.                                                                        |
-| AC-05 contract tests with fixture props + slot overrides           | **done**                    | `tests/unit/surfaces/admin-contract.test.tsx`.                                                                                                                |
-| AC-06 zero palette classes in admin/account/auth                   | **partial**                 | 0 in every Stream B file; 3 Stream A files remain (`setup`, `products/new`, `product-details-form`).                                                          |
-| AC-07 no admin page > 250 lines without extraction                 | **done**                    | Every owned `page.tsx` is ≤ 250 lines (largest: order detail 241, dashboard 216, legal 197, account 194). `palette-gate.test.ts` asserts the ceiling.         |
+| AC                                                                 | Status                      | Evidence / blocker                                                                                                                                                |
+| ------------------------------------------------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-01 one admin shell, role-aware nav from props                   | **done**                    | `admin/layout.tsx` builds the filtered arrays; `AdminShell` has no role prop.                                                                                     |
+| AC-02 empty/loading/error, pagination, stable table contract       | **done for migrated lists** | `AdminDataTable` + `AdminStateRegion` + `footer`; pagination control is route-supplied where a list paginates.                                                    |
+| AC-03 collaborators never receive `totalInCents`/`subtotalInCents` | **done by construction**    | No surface declares a money prop; `Money` receives formatted rows inside route-built markup. Needs Stream A's integrated review to confirm combined coverage.     |
+| AC-04 density switch (`data-density="compact"`)                    | **done**                    | `DensitySwitch` in the admin topbar writes the root attribute; tokens switch geometry.                                                                            |
+| AC-05 contract tests with fixture props + slot overrides           | **done**                    | `tests/unit/surfaces/admin-contract.test.tsx`.                                                                                                                    |
+| AC-06 zero palette classes in admin/account/auth                   | **partial**                 | 0 in executable code across every Stream B file; 5 Stream A files remain (see §9).                                                                                |
+| AC-07 no admin page > 250 lines without extraction                 | **done**                    | Every owned `page.tsx` is ≤ 250 lines (largest: order detail 240, dashboard 220, contact 218, jobs 217, account 207). `palette-gate.test.ts` asserts the ceiling. |
 
-**Waiting on Stream A (ISS-202):** AC-06 final count, and the four files listed
-above for a combined palette gate. `AuthTemplate` is used from its frozen
+**Waiting on Stream A (ISS-202):** AC-06 final count, and the five files listed
+in §9 for a combined palette gate. `AuthTemplate` is used from its frozen
 contract (ISS-204) and is not edited here.
 
 ---
 
-## 8. Missing token mappings (for review, not fixed here)
+## 8. Handoff to the integration owner
+
+### 8.1 Palette count (AC-06 evidence, measured on `b5f63cd`)
+
+Executable-code hits only; the gate in `palette-gate.test.ts` strips comments
+first (the surfaces name old classes in their doc comments to explain what they
+replaced).
+
+| Scope                                                                                    | Before                                                   | After                 |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------- |
+| Stream B admin pages, account page, surfaces, compliance, settings form, account popover | 60/264 (dashboard) down to 5 (presigned button) per file | **0**                 |
+| Stream A (ISS-202) — untouched, still counts toward combined AC-06                       | —                                                        | **86** across 5 files |
+
+### 8.2 Files renamed/extracted on this branch
+
+Four files were added next to the pages they serve, so an import path may have
+moved for a reviewer diffing against `main`:
+
+- `admin/dashboard-tables.tsx` — dashboard inventory + recent-orders tables
+- `admin/sessions/sessions-table.tsx` — sessions table (also exports `SESSION_STATUSES`)
+- `admin/orders/[orderNumber]/order-detail-regions.tsx` — addresses, payments, bookings, line items, totals
+- `admin/settings/legal/legal-sections.tsx` — identity, jurisdiction, documents tabs
+- `src/components/surfaces/account/account-{surface,sections,surface-contract}.tsx`
+
+Nothing was deleted; every extraction is a move of markup that the page still
+composes.
+
+### 8.3 Behaviour changes a reviewer should know about
+
+1. `ReadinessPanel` gained `heading?: boolean` (default `true`). The compliance
+   page passes `heading={false}` so the page keeps a single `h1` now that it
+   renders inside `AdminTemplate`.
+2. `AdminFormSection` gained `tone?: "default" | "muted"`.
+3. `AdminTabNav` gained `kind?: "navigation" | "tabs"`; the product-edit
+   container is now a real `role="tablist"`.
+4. `AdminStatusBadge` gained `title?: string` for the LLM fallback reason.
+5. Admin sign-out is now wired to `logoutAction` in the shell's session control
+   (it was previously unwired).
+6. `AdminTemplate` now wraps its header in `data-region="page-header"` and
+   `AdminFormSection` carries `data-region="sections"`, so region assertions do
+   not depend on a child atom's internals.
+
+### 8.4 Test additions
+
+- `tests/unit/surfaces/admin-contract.test.tsx` — 44 tests, fixture props only.
+- `tests/unit/surfaces/palette-gate.test.ts` — 10 tests: AC-06 palette, hex,
+  `dark:`, AC-07 ceiling, surface import boundary, no density prop, one
+  `"use client"`, and route-owns-authorization.
+
+### 8.5 Not done here (by design)
+
+- `src/components/ui/manifest.ts` and `docs/specs/COMPONENT-CATALOG.md` are
+  reserved — §6 holds the entries to paste.
+- `AuthTemplate` (ISS-204) is used from its frozen contract, not edited.
+- No route handler, server action, authz rule, or service boundary changed.
+
+---
+
+## 9. Stream A remainder (blocks the combined AC-06)
+
+Five ISS-202 files still carry palette classes and were deliberately left
+byte-identical to `main`:
+
+| File                                                                 | Hits   |
+| -------------------------------------------------------------------- | ------ |
+| `src/app/[locale]/admin/setup/page.tsx`                              | 30     |
+| `src/app/[locale]/admin/products/new/page.tsx`                       | 21     |
+| `src/app/[locale]/login/page.tsx`                                    | 13     |
+| `src/app/[locale]/admin/products/[id]/edit/product-details-form.tsx` | 12     |
+| `src/app/[locale]/register/page.tsx`                                 | 10     |
+| **Total**                                                            | **86** |
+
+When Stream A lands, drop the five entries from `STREAM_A_FILES` in
+`tests/unit/surfaces/palette-gate.test.ts` and the gate becomes the full
+admin/account/auth assertion for AC-06.
+
+---
+
+## 10. Missing token mappings (for review, not fixed here)
 
 - Account and admin "muted panel" backgrounds use `bg-surface-muted`; there is
   no distinct `surface-inset` token, so a shaded sub-panel and a disabled field
