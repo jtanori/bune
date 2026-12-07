@@ -182,7 +182,8 @@ Latest run (branch `arena/16aaee3d-com`, 2026-12-06):
 ```
 tests/unit/surfaces/admin-contract.test.tsx   44 passed
 tests/unit/surfaces/palette-gate.test.ts      15 passed
-tests/unit                                   1145 passed (82 files)
+tests/unit/surfaces/admin-contract.test.tsx   49 passed
+tests/unit                                   1151 passed (82 files)
 npx tsc --noEmit                              clean
 npx next lint --dir src --max-warnings=0      no warnings
 npx next build                                succeeds (all admin + account routes compiled)
