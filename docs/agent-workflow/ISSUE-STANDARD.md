@@ -78,6 +78,15 @@ on a closed issue can still be rewritten by a plain `--apply`. Skipping closed
 issues is planned in **ISS-215**, not implemented; do not rely on it until that
 lands.
 
+**A failed read no longer aborts the run, but it still fails it.** Targets are read
+one at a time; if an issue cannot be fetched (deleted, transferred, no access), that
+spec is named in a summary after the write loop — `N spec(s) could not be read and
+were NOT synced` — the other targets are still pushed, and the process exits `1`.
+Before this, one bad reference exited before any write, so `--all` silently did
+nothing until the operator found and excluded it by hand. A non-zero exit now means
+"incomplete", not necessarily "nothing happened": **read the summary before assuming
+a re-run is safe.**
+
 ## Why a hand-written body is not drift, and what to do instead
 
 - For a **closed** issue the remote body is the historical finding and the spec is

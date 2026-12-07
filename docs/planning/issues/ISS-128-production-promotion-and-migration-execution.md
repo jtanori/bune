@@ -1,7 +1,7 @@
 # ISS-128: Reliable production promotion and migration execution (single-environment)
 
 - **Issue**: ISS-128
-- **Status**: Done (2026-12-06) — release `v0.1.1` shipped and the implementation is complete on `main`. **Owner waiver recorded:** the eight unchecked completion items are accepted as deferred, not as met. The rollback and restore drills moved to ISS-159 (#80) with an explicit "recorded when a preview target exists" decision; post-deploy smoke/cron, rollback guards, seed/admin guards, the Deployment evidence artifact, and the runbooks all shipped in PR #73/#100 while their checkboxes were never ticked. Waiver taken by the owner on 2026-12-06 when closing #57, with full knowledge that the checklist reads open. See §Owner waiver below.
+- **Status**: Done (2026-12-06) — `v0.1.1` is the latest release and the machinery shipped and ran: run [47469111497](https://github.com/jtanori/com/actions/runs/47469111497) executed the full `release.yml` path green off the `v0.1.1` tag. **Owner waiver recorded.** This document has **29 unchecked boxes — 14 of 14 acceptance criteria (REL2-AC-01…14) and 15 of 15 completion-checklist items** — so the waiver covers all of them, not "eight completion items" as earlier wording said. Most are stale rather than unmet: AC-01, 02, 03, 06, 07 and 08 describe steps that ran in 47469111497, and AC-04/05/11/12/14 are covered by `release-audit-checks.test.ts` (26 cases) and `deploy-preflight.test.ts` (4). Two are genuinely unperformed: the rollback drill (AC-09) and the backup/restore drill (AC-13), which moved to ISS-159 (#80). One has never run at all: `contract-migration.yml` has zero recorded runs, so AC-10's workflow is written and reviewed but unexercised. Waiver taken by the owner on 2026-12-06 when closing #57. See §Owner waiver below.
 - **Epic**: `EPIC-010` (post-baseline production hardening)
 - **Priority**: P0 (Critical) — `release`, `database`, `security`, `operations`
 - **Subsystem**: `.github/workflows/release.yml`, new
@@ -28,7 +28,7 @@ itself has to supply the safety that a soak environment would normally provide.
 | `release.yml` deploy step                          | Prints that no provider is configured                                                                                       | The sole production environment is never exercised                                                                                                              |
 | `scripts/release-audit.sh`                         | Runs `verify.sh`, env, security, migration safety, debt                                                                     | The applied-migration check runs before any migration, so a pending migration fails the audit                                                                   |
 | `scripts/check-migration-safety.ts`                | Reads applied migrations through `DATABASE_URL`                                                                             | With a pooled runtime URL, the audit queries through PgBouncer instead of the direct endpoint (ISS-123 corrects the runner; this issue corrects the audit path) |
-| `src/infrastructure/db/migrate.ts`                 | Uses `DATABASE_URL`; no advisory lock                                                                                       | ISS-123 fixes the URL; this issue adds the advisory lock + timeouts, release sequencing, backup, and phase-aware execution                                                               |
+| `src/infrastructure/db/migrate.ts`                 | Uses `DATABASE_URL`; no advisory lock                                                                                       | ISS-123 fixes the URL; this issue adds the advisory lock + timeouts, release sequencing, backup, and phase-aware execution                                      |
 | No backup step                                     | A migration runs without a recovery point                                                                                   | A bad expand migration or a data backfill has no restore path                                                                                                   |
 | No contract workflow                               | Contract DDL would run inline with a code deploy                                                                            | Old code can break against the new schema; rollback becomes unsafe                                                                                              |
 | No post-deploy smoke                               | A release is never checked after deployment                                                                                 | Environment, routing, auth, legal, and header regressions ship silently                                                                                         |
@@ -93,6 +93,7 @@ that uses them.
 
    Before ISS-126 merges, the legal checker does not exist: the legal step reports
    `skipped — ISS-126 not merged` and does not block.
+
 4. In `demo` compliance mode, legal readiness is reported as a warning; it does not block the
    first production deploy. Before ISS-125/126 merge there is no `legal_settings` or
    checker: the legal step reports `not applicable — skipped`.
@@ -532,18 +533,18 @@ The checklist above was written before implementation and was never updated, so
 it reads as though the work is unstarted. It is not. Every build item is on
 `main`:
 
-| Checklist line | Where it lives |
-|---|---|
-| Drift, phase, N-1 gates | `scripts/deploy/preflight.ts`, `ci-assert.ts` |
-| Backup guard | `scripts/deploy/backup.ts` (Neon branch, else verified `pg_dump`) |
-| Expand migration execution | `scripts/migrations/plan.ts`, `src/infrastructure/db/migrate.ts` |
-| Contract migration workflow | `.github/workflows/contract-migration.yml` |
-| Exact-SHA Vercel deploy | `scripts/deploy/vercel.ts`, `release.ts` |
-| Post-deploy smoke + cron GET | `scripts/deploy/smoke.ts` (read-only) |
-| Rollback guards and dry-run | `scripts/deploy/rollback.ts`, `rollback-policy.ts`, `.github/workflows/rollback.yml` |
-| Seed/admin production guards | `scripts/deploy/ci-assert.ts`, `preflight.ts` |
-| Evidence artifact + Deployment | `scripts/deploy/evidence.ts`, `release.yml` |
-| Runbooks and ADR-030 matrix | `docs/operations/OPERATIONS.md`, `docs/adr/ADR-030-*` |
+| Checklist line                 | Where it lives                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| Drift, phase, N-1 gates        | `scripts/deploy/preflight.ts`, `ci-assert.ts`                                        |
+| Backup guard                   | `scripts/deploy/backup.ts` (Neon branch, else verified `pg_dump`)                    |
+| Expand migration execution     | `scripts/migrations/plan.ts`, `src/infrastructure/db/migrate.ts`                     |
+| Contract migration workflow    | `.github/workflows/contract-migration.yml`                                           |
+| Exact-SHA Vercel deploy        | `scripts/deploy/vercel.ts`, `release.ts`                                             |
+| Post-deploy smoke + cron GET   | `scripts/deploy/smoke.ts` (read-only)                                                |
+| Rollback guards and dry-run    | `scripts/deploy/rollback.ts`, `rollback-policy.ts`, `.github/workflows/rollback.yml` |
+| Seed/admin production guards   | `scripts/deploy/ci-assert.ts`, `preflight.ts`                                        |
+| Evidence artifact + Deployment | `scripts/deploy/evidence.ts`, `release.yml`                                          |
+| Runbooks and ADR-030 matrix    | `docs/operations/OPERATIONS.md`, `docs/adr/ADR-030-*`                                |
 
 What is genuinely open is the last three lines: **the rollback drill, the
 restore drill, and the resulting evidence artifact**. Those require a live
@@ -559,7 +560,7 @@ without an evidence link would claim exactly the proof this issue exists to
 require.
 
 **Deliberately not automated:** flipping a release variable. Per the audit
-procedure, only the *check* is automated; the *flip* stays a human action.
+procedure, only the _check_ is automated; the _flip_ stays a human action.
 
 ## References
 
@@ -574,14 +575,21 @@ procedure, only the *check* is automated; the *flip* stays a human action.
 
 ## Owner waiver (2026-12-06)
 
-The completion checklist above has eight unticked boxes. They were not ticked, and
-this section does not tick them: it records that the owner closed #57 knowing they
-are open.
+This document has **29 unticked boxes** — all 14 acceptance criteria and all 15
+completion-checklist items. Earlier wording said "eight unchecked completion items",
+which counted one section and understated the rest; the owner's waiver is on the
+record as covering the whole document, so the count is restated accurately here.
+The boxes stay unticked: this section records that the owner closed #57 knowing
+they read open, not that the work is done.
 
-**What is waived.** The full list — post-deploy smoke and cron GET, rollback guards
-and dry-run, seed/admin production guards, the Deployment evidence artifact, runbooks
-and the ADR-030 matrix, negative fixtures + rollback drill + restore drill,
-`bash scripts/verify.sh` green, and the status flip.
+**What is waived.** Every box. In practice they fall into three groups:
+
+| Group                 | Which                                                                                | Reality                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Stale                 | AC-01, 02, 03, 06, 07, 08 and the smoke/cron/guards/artifact/runbook checklist items | Ran green in release run [47469111497](https://github.com/jtanori/com/actions/runs/47469111497); never ticked |
+| Test-covered          | AC-04, 05, 11, 12, 14                                                                | `release-audit-checks.test.ts` (26 cases), `deploy-preflight.test.ts` (4)                                     |
+| Genuinely unperformed | AC-09 rollback drill, AC-13 backup/restore drill                                     | Moved to **ISS-159 (#80)**                                                                                    |
+| Never exercised       | AC-10 contract-migration workflow                                                    | `contract-migration.yml` has zero recorded runs                                                               |
 
 **Why it is defensible rather than merely convenient.** Most of those items shipped
 in PR #73 and PR #100 and simply never had their boxes ticked; the checkboxes are

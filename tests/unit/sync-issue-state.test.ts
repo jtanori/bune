@@ -281,6 +281,36 @@ describe("ISS-166 follow-up: metadata spelling variants", () => {
     expect(spec?.classification).toBe("done");
   });
 
+  it("rejects a status line with no delimiter, so malformed metadata cannot authorise a close", () => {
+    // The revision that added the colon-inside-bold form also dropped both
+    // required colons, so `- **Status** Done` parsed as Done. A parsed Done is
+    // what closes a linked issue, so a typo was a close authorisation.
+    // No document in this repository has ever used that spelling.
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "sync-state-nodelim-"));
+    fs.mkdirSync(path.join(temp, "docs/planning/issues"), { recursive: true });
+    fs.writeFileSync(
+      path.join(temp, "docs/planning/issues/ISS-998-nodelim.md"),
+      "# ISS-998\n\n- **Status** Done — shipped\n- **GitHub**: #998\n",
+    );
+    const [spec] = planFromSpecs(temp);
+    expect(spec?.status).toBe("(missing)");
+    expect(spec?.classification).toBe("open");
+  });
+
+  it("still accepts both documented delimiters", () => {
+    for (const line of ["- **Status**: Done", "- **Status:** Done"]) {
+      const temp = fs.mkdtempSync(path.join(os.tmpdir(), "sync-state-delim-"));
+      fs.mkdirSync(path.join(temp, "docs/planning/issues"), { recursive: true });
+      fs.writeFileSync(
+        path.join(temp, "docs/planning/issues/ISS-997-delim.md"),
+        `# ISS-997\n\n${line}\n`,
+      );
+      const [spec] = planFromSpecs(temp);
+      expect(spec?.status, line).toBe("Done");
+      expect(spec?.classification, line).toBe("done");
+    }
+  });
+
   it("claims the issue of every spec that names one, so nothing real is UNTRACKED", () => {
     // The regression: #125 sat in "1 open issue(s) have NO spec" while
     // docs/planning/issues/ISS-213-*.md linked it on line 6.

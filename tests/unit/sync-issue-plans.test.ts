@@ -81,17 +81,29 @@ describe("sync-issue-plans: spec resolution", () => {
   }
 
   it("resolves by spec-id prefix on the filename", () => {
-    withSpecs({ "ISS-114-marketing-and-seo-features.md": "# ISS-114: X\n- **GitHub**: #15" }, (dir) => {
-      expect(findSpecFile(dir, "ISS-114")).toBe(path.join(dir, "ISS-114-marketing-and-seo-features.md"));
-      expect(findSpecFile(dir, "iss-114")).toBe(path.join(dir, "ISS-114-marketing-and-seo-features.md"));
-    });
+    withSpecs(
+      { "ISS-114-marketing-and-seo-features.md": "# ISS-114: X\n- **GitHub**: #15" },
+      (dir) => {
+        expect(findSpecFile(dir, "ISS-114")).toBe(
+          path.join(dir, "ISS-114-marketing-and-seo-features.md"),
+        );
+        expect(findSpecFile(dir, "iss-114")).toBe(
+          path.join(dir, "ISS-114-marketing-and-seo-features.md"),
+        );
+      },
+    );
   });
 
   it("resolves by GitHub issue number", () => {
-    withSpecs({ "ISS-114-marketing-and-seo-features.md": "# ISS-114: X\n- **GitHub**: #15" }, (dir) => {
-      expect(findSpecFile(dir, "15")).toBe(path.join(dir, "ISS-114-marketing-and-seo-features.md"));
-      expect(findSpecFile(dir, "16")).toBeNull();
-    });
+    withSpecs(
+      { "ISS-114-marketing-and-seo-features.md": "# ISS-114: X\n- **GitHub**: #15" },
+      (dir) => {
+        expect(findSpecFile(dir, "15")).toBe(
+          path.join(dir, "ISS-114-marketing-and-seo-features.md"),
+        );
+        expect(findSpecFile(dir, "16")).toBeNull();
+      },
+    );
   });
 
   it("returns null for unknown identifiers", () => {
@@ -99,4 +111,74 @@ describe("sync-issue-plans: spec resolution", () => {
       expect(findSpecFile(dir, "ISS-999")).toBeNull();
     });
   });
+});
+
+/**
+ * Bulk sync used to be all-or-nothing: the read for every target happened before
+ * the write loop, and one `process.exit(1)` on a bad read discarded the plans that
+ * had already been verified. A markdown-link reference to a deleted issue was
+ * enough to make `--all` a no-op.
+ *
+ * The CLI is exercised as a subprocess with a `gh` shim on PATH, because the exit
+ * code and the "other targets still synced" property are the behaviour under test,
+ * and neither is observable from a unit call.
+ */
+describe("sync-issue-plans: one unreadable target does not stop the run", () => {
+  it("still syncs the readable targets and exits non-zero", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const repoRoot = path.resolve(__dirname, "../..");
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "sync-plans-bulk-"));
+    const bin = path.join(temp, "bin");
+    // SPECS_DIR is the repo-relative `docs/planning/issues`, so the fixture runs
+    // in its own cwd rather than overriding a constant for the test's sake.
+    const specs = path.join(temp, "docs/planning/issues");
+    fs.mkdirSync(bin, { recursive: true });
+    fs.mkdirSync(specs, { recursive: true });
+
+    // 901 is unreadable (404), 902 is fine. Both are real spec files.
+    for (const [id, issue] of [
+      ["ISS-901", 901],
+      ["ISS-902", 902],
+    ] as const) {
+      fs.writeFileSync(
+        path.join(specs, `${id}-fixture.md`),
+        `# ${id}: fixture\n\n- **Issue**: ${id}\n- **Status**: Open\n- **GitHub**: #${issue}\n`,
+      );
+    }
+
+    // gh shim: `gh api .../issues/901` fails, everything else succeeds.
+    const shim = `#!/bin/sh
+case "$*" in
+  *"issues?state=open"*) echo '[]' ;;
+  *"/issues/901"*) echo "HTTP 404: Not Found" >&2; exit 1 ;;
+  *"/issues/902"*) echo '{"body":"- **Status**: Open"}' ;;
+  *) echo '{}' ;;
+esac
+`;
+    fs.writeFileSync(path.join(bin, "gh"), shim, { mode: 0o755 });
+
+    const result = spawnSync(
+      path.join(repoRoot, "node_modules/.bin/tsx"),
+      [
+        path.join(repoRoot, "scripts/sync-issue-plans.ts"),
+        "ISS-901",
+        "ISS-902",
+        "--apply",
+        "--force",
+      ],
+      {
+        cwd: temp,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` },
+      },
+    );
+    const out = `${result.stdout}${result.stderr}`;
+
+    // The readable target was still pushed...
+    expect(out).toMatch(/#902: body synced/);
+    // ...the unreadable one was named rather than silently dropped...
+    expect(out).toMatch(/ISS-901\S* \(#901, HTTP 404\)/);
+    // ...and the run reports that it was incomplete.
+    expect(result.status).not.toBe(0);
+  }, 60000);
 });

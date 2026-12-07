@@ -75,10 +75,16 @@ const EPICS_DIR = "docs/planning/epics";
  * `- **Status**: <value>` is the documented form (`ISSUE-STANDARD.md` §1). One
  * live document writes the colon inside the bold (`- **Status:** Done`), which
  * the strict pattern read as `(missing)` — so a finished bug was reported as
- * open work forever. Both spellings are accepted; the parser must not depend on
- * a document having been normalised.
+ * open work forever.
+ *
+ * The delimiter is required in one of those two positions. An earlier revision
+ * made both colons optional, which also accepted `- **Status** Done` — a line
+ * that is not valid metadata anywhere in the repo. That mattered because a
+ * parsed `Done` is what authorises an issue close: a typo'd status line could
+ * have closed a linked issue. Tolerating the known spellings is the goal;
+ * tolerating spellings that were never used is not.
  */
-const STATUS_LINE = /^-\s+\*\*Status:?\*\*\s*:?\s*(.+)$/m;
+const STATUS_LINE = /^-\s+\*\*Status(?::\*\*|\*\*:)\s*(.+)$/m;
 /**
  * The documented form is a bare `#<n>`. Two live documents instead wrote a
  * markdown link (`[#125](https://…)`), which parsed as "no issue linked" and
@@ -264,9 +270,7 @@ export function settleClosedIssues(
   // filesystem described it.
   if (!complete || openIssues.size === 0) return plan;
   return plan.map((spec) =>
-    spec.action === "close" &&
-    spec.githubIssue !== null &&
-    !openIssues.has(spec.githubIssue)
+    spec.action === "close" && spec.githubIssue !== null && !openIssues.has(spec.githubIssue)
       ? { ...spec, action: "synced" as const, reason: "Done, and the issue is already closed" }
       : spec,
   );
@@ -399,7 +403,12 @@ function main(): void {
   if (json) {
     console.log(JSON.stringify({ apply, strict, openIssuesComplete, plan, untracked }, null, 2));
   } else {
-    for (const line of formatPlan(plan, { apply, openIssues, openIssuesIncomplete: !openIssuesComplete })) console.log(line);
+    for (const line of formatPlan(plan, {
+      apply,
+      openIssues,
+      openIssuesIncomplete: !openIssuesComplete,
+    }))
+      console.log(line);
   }
 
   if (strict && untracked.length > 0) {
