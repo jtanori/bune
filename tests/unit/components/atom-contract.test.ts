@@ -209,9 +209,12 @@ describe("atom inventory (AC-06/AC-07, manifest completeness)", () => {
     expect(shipped.map((entry) => entry.name)).toEqual([]);
   });
 
-  it("points every manifest ui/ entry at a file that exists", () => {
+  it("points every manifest entry at a file that exists", () => {
+    // Not just `ui/`: the surfaces added by ISS-203/204 live elsewhere, and an
+    // entry naming a file that is not in the tree is an inventory of something
+    // that does not exist. Widening this caught five Stream C entries whose
+    // files were only present on `main`.
     const missing = componentManifest
-      .filter((entry) => entry.file.startsWith("src/components/ui/"))
       .filter((entry) => !fs.existsSync(path.resolve(process.cwd(), entry.file)))
       .map((entry) => entry.file);
     expect(missing).toEqual([]);
