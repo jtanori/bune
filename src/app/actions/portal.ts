@@ -17,6 +17,7 @@ import {
   type BookingStatus,
 } from "@/modules/booking/state-machine";
 import { collaboratorService, WeeklyWindowInput } from "@/modules/collaborators/service";
+import { parseAvailabilityForm } from "@/modules/collaborators/availability-windows";
 import { defaultWorker } from "@/modules/jobs/worker";
 import "@/modules/jobs/register-handlers";
 import { jobService } from "@/modules/jobs/service";
@@ -149,26 +150,21 @@ export async function saveCollaboratorAvailabilityAction(formData: FormData): Pr
   assertCan(actor, "bookings:manage_own_schedule");
   if (!actor) return;
 
-  const windows: WeeklyWindowInput[] = [];
+  // Parse and validate EVERY enabled day before touching storage.
+  //
+  // `replaceWeeklyAvailability` deletes all of a collaborator's rows and then
+  // inserts what it is given, so a single bad value used to erase that day's
+  // availability silently (the old code only pushed a window when
+  // `end > start`, and dropped the day otherwise). A malformed entry is a
+  // correctable input error, not a reason to delete a schedule.
+  const { windows, invalidDays } = parseAvailabilityForm(formData);
 
-  for (let day = 0; day <= 6; day++) {
-    const enabled = formData.get(`day_${day}_enabled`) === "on";
-    const startStr = String(formData.get(`day_${day}_start`) || "09:00");
-    const endStr = String(formData.get(`day_${day}_end`) || "17:00");
-
-    const [sh = 9, sm = 0] = startStr.split(":").map(Number);
-    const [eh = 17, em = 0] = endStr.split(":").map(Number);
-    const startMinutes = sh * 60 + sm;
-    const endMinutes = eh * 60 + em;
-
-    if (enabled && endMinutes > startMinutes) {
-      windows.push({
-        dayOfWeek: day,
-        startMinutes,
-        endMinutes,
-        isActive: true,
-      });
-    }
+  if (invalidDays.length > 0) {
+    // Nothing has been written. Leave the saved schedule exactly as it was and
+    // surface which days need fixing.
+    throw new Error(
+      `Invalid availability for ${invalidDays.join(", ")}: use HH:MM with the end after the start`,
+    );
   }
 
   await collaboratorService.replaceWeeklyAvailability(actor.id, windows);
@@ -339,7 +335,7 @@ export async function retryJobAction(formData: FormData): Promise<void> {
   // bypass the spend cap; the operator must raise the budget instead.
   if (job.lastError?.startsWith(SKIPPED_BUDGET_ERROR)) {
     throw new Error(
-      `Job ${job.id} was skipped for LLM budget reasons and must not be retried; raise LLM_DAILY_TOKEN_BUDGET or LLM_MAX_TOKENS_PER_ORDER instead.`
+      `Job ${job.id} was skipped for LLM budget reasons and must not be retried; raise LLM_DAILY_TOKEN_BUDGET or LLM_MAX_TOKENS_PER_ORDER instead.`,
     );
   }
 

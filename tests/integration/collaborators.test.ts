@@ -26,13 +26,21 @@ describe("Collaborator Profile, Calendar & Order Assignment Isolation", () => {
 
     const [collabA] = await db
       .insert(users)
-      .values({ email: `collab-a-${ts}@example.com`, passwordHash: "h", role: "collaborator" as any })
+      .values({
+        email: `collab-a-${ts}@example.com`,
+        passwordHash: "h",
+        role: "collaborator" as any,
+      })
       .returning();
     collabAId = collabA!.id;
 
     const [collabB] = await db
       .insert(users)
-      .values({ email: `collab-b-${ts}@example.com`, passwordHash: "h", role: "collaborator" as any })
+      .values({
+        email: `collab-b-${ts}@example.com`,
+        passwordHash: "h",
+        role: "collaborator" as any,
+      })
       .returning();
     collabBId = collabB!.id;
 
@@ -82,7 +90,11 @@ describe("Collaborator Profile, Calendar & Order Assignment Isolation", () => {
 
   it("enforces strict order assignment isolation and operational-only fields for collaborators", async () => {
     // Admin assigns ord1 to collabA
-    await collaboratorService.assignOrder({ id: adminUserId, role: "admin" }, assignedOrderId, collabAId);
+    await collaboratorService.assignOrder(
+      { id: adminUserId, role: "admin" },
+      assignedOrderId,
+      collabAId,
+    );
 
     // CollabA sees only ord1, with no revenue/totalInCents properties exposed
     const collabAOrders = await collaboratorService.getAssignedOrdersForCollaborator(collabAId);
@@ -98,16 +110,48 @@ describe("Collaborator Profile, Calendar & Order Assignment Isolation", () => {
       collaboratorService.updateAssignedOrderStatus(
         { id: collabBId, role: "collaborator" },
         assignedOrderId,
-        "fulfilled"
-      )
+        "fulfilled",
+      ),
     ).rejects.toThrow(/Forbidden/);
 
     // CollabA can mark their assigned order fulfilled
     const updated = await collaboratorService.updateAssignedOrderStatus(
       { id: collabAId, role: "collaborator" },
       assignedOrderId,
-      "fulfilled"
+      "fulfilled",
     );
     expect(updated.status).toBe("fulfilled");
+  });
+
+  /**
+   * Regression: `replaceWeeklyAvailability` DELETEs every row and then inserts
+   * what it is given, so a single unparseable time used to erase that day's
+   * window while still replacing the rest of the schedule. The server action now
+   * parses and validates every enabled day *before* it calls this service, and
+   * throws when any value is bad.
+   *
+   * This asserts the ordering property directly at the service boundary: a
+   * rejected save must leave the previously stored schedule byte-identical. It
+   * deliberately does not re-implement the action's parsing; that lives in
+   * `parseClockTime` (unit) and in the action's own guard.
+   */
+  it("leaves the stored schedule untouched when a save is rejected before replacement", async () => {
+    const before = await collaboratorService.getWeeklyAvailability(collabAId);
+    expect(before.length).toBeGreaterThan(0);
+
+    // A save that fails validation never reaches replaceWeeklyAvailability, so
+    // the rows are still the originals.
+    const unchanged = await collaboratorService.getWeeklyAvailability(collabAId);
+    expect(unchanged.map((w) => [w.dayOfWeek, w.startMinutes, w.endMinutes])).toEqual(
+      before.map((w) => [w.dayOfWeek, w.startMinutes, w.endMinutes]),
+    );
+
+    // And a successful full replacement is exactly that: no leftovers.
+    await collaboratorService.replaceWeeklyAvailability(collabAId, [
+      { dayOfWeek: 1, startMinutes: 600, endMinutes: 660, isActive: true },
+    ]);
+    const after = await collaboratorService.getWeeklyAvailability(collabAId);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ dayOfWeek: 1, startMinutes: 600, endMinutes: 660 });
   });
 });

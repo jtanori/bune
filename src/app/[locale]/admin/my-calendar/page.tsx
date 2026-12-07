@@ -16,13 +16,37 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+// Shared with the server action so the value the page renders and the value the
+// action parses can never drift.
+import { DAY_NAMES, formatClockTime } from "@/modules/collaborators/availability-time";
 
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-function formatMin(mins: number): string {
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+/**
+ * A native time control.
+ *
+ * `InputType` is deliberately text-family only (ISS-201), so this uses the
+ * browser's own `<input type="time">` and borrows the shared control utilities,
+ * exactly like the date field below. It MUST stay `type="time"`: a free-text
+ * input accepted anything, and a value the action could not parse used to drop
+ * that day's window while the action went on to replace the whole schedule.
+ */
+function TimeInput({
+  name,
+  defaultValue,
+  ariaLabel,
+}: {
+  name: string;
+  defaultValue: string;
+  ariaLabel: string;
+}) {
+  return (
+    <input
+      type="time"
+      name={name}
+      defaultValue={defaultValue}
+      aria-label={ariaLabel}
+      className="h-control-sm w-28 rounded-control border-control border-border-default bg-surface-card px-control-padding text-sm text-fg-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus-offset"
+    />
+  );
 }
 
 export default async function CollaboratorCalendarPage({
@@ -101,22 +125,16 @@ export default async function CollaboratorCalendarPage({
                   </Label>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
-                  <Input
-                    type="text"
+                  <TimeInput
                     name={`day_${dayIndex}_start`}
-                    size="sm"
-                    defaultValue={win ? formatMin(win.startMinutes) : "09:00"}
-                    aria-label={`${dayName} start`}
-                    className="w-24"
+                    defaultValue={win ? formatClockTime(win.startMinutes) : "09:00"}
+                    ariaLabel={`${dayName} start`}
                   />
                   <span aria-hidden="true">to</span>
-                  <Input
-                    type="text"
+                  <TimeInput
                     name={`day_${dayIndex}_end`}
-                    size="sm"
-                    defaultValue={win ? formatMin(win.endMinutes) : "17:00"}
-                    aria-label={`${dayName} end`}
-                    className="w-24"
+                    defaultValue={win ? formatClockTime(win.endMinutes) : "17:00"}
+                    ariaLabel={`${dayName} end`}
                   />
                 </div>
               </div>
