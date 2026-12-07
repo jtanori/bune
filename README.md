@@ -265,8 +265,9 @@ of unreviewed **known-demo** orders is an open product/legal decision; existing
 nonblocking demo semantics have not silently changed. See the
 [operator guide](docs/guides/LEGAL-COMPLIANCE.md) for review and bootstrap rules.
 The owner authorized merging PR #72 unchanged and deferred the production guard
-to [ISS-131](docs/planning/issues/ISS-131-production-legal-mode-guard-and-bootstrap.md);
-this is not production launch approval or a claim that the guard exists.
+to ISS-131, which later merged into #57 and shipped in `v0.1.1` (its spec was
+retired with the spec tree per ADR-037); the reasoning is in
+[ADR-032](docs/adr/ADR-032-legal-data-model-owner-governance.md).
 
 Details: [compliance domain](docs/domains/compliance.md),
 [foundation evidence](reports/ISS-125-VERIFICATION.md),
@@ -349,31 +350,31 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 
 ## 🛠 Everyday Commands
 
-| Command                                         | Purpose                                                                  |
-| ----------------------------------------------- | ------------------------------------------------------------------------ |
-| `npm run dev`                                   | Start the Next.js development server                                     |
-| `npm run build`                                 | Run production build                                                     |
-| `npm run verify`                                | Run full verification suite; writes an evidence report to `reports/`     |
-| `npm run doctor`                                | Diagnose local environment & container readiness                         |
-| `npm run env:check`                             | Validate `.env.production` against the deployment manifest (names only)  |
-| `npm run env:push:all`                          | Dry-run promotion to Vercel + GitHub; add `-- --apply` to write          |
-| `npm run env:push:vercel`                       | Promote only the Vercel runtime values                                   |
-| `npm run env:push:github`                       | Promote only the GitHub `production` values                              |
-| `npm run typecheck`                             | Static TypeScript gate (`tsc --noEmit`)                                  |
-| `npm run lint`                                  | ESLint gate                                                              |
-| `npm run test:unit`                             | Unit tests (pricing, booking slots, state machine, theming, i18n parity) |
-| `npm run test:integration`                      | Integration tests against live PostgreSQL, MinIO & Mailpit containers    |
-| `npm run test:e2e`                              | Playwright E2E suite (headless Chromium)                                 |
-| `npm run db:generate`                           | Generate a Drizzle SQL migration from `src/infrastructure/db/schema.ts`  |
-| `npm run db:migrate`                            | Apply pending database migrations                                        |
-| `npm run db:seed`                               | Apply idempotent development seeds                                       |
-| `npm run db:seed:clean`                         | Truncate and re-seed database cleanly (`scripts/seed.ts --clean`)        |
-| `npm run db:studio`                             | Open Drizzle Studio                                                      |
-| `npm run admin:create -- <email> [pass] [role]` | Create or promote an `admin` or `collaborator` user via CLI              |
+| Command                                         | Purpose                                                                      |
+| ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| `npm run dev`                                   | Start the Next.js development server                                         |
+| `npm run build`                                 | Run production build                                                         |
+| `npm run verify`                                | Run full verification suite; writes an evidence report to `reports/`         |
+| `npm run doctor`                                | Diagnose local environment & container readiness                             |
+| `npm run env:check`                             | Validate `.env.production` against the deployment manifest (names only)      |
+| `npm run env:push:all`                          | Dry-run promotion to Vercel + GitHub; add `-- --apply` to write              |
+| `npm run env:push:vercel`                       | Promote only the Vercel runtime values                                       |
+| `npm run env:push:github`                       | Promote only the GitHub `production` values                                  |
+| `npm run typecheck`                             | Static TypeScript gate (`tsc --noEmit`)                                      |
+| `npm run lint`                                  | ESLint gate                                                                  |
+| `npm run test:unit`                             | Unit tests (pricing, booking slots, state machine, theming, i18n parity)     |
+| `npm run test:integration`                      | Integration tests against live PostgreSQL, MinIO & Mailpit containers        |
+| `npm run test:e2e`                              | Playwright E2E suite (headless Chromium)                                     |
+| `npm run db:generate`                           | Generate a Drizzle SQL migration from `src/infrastructure/db/schema.ts`      |
+| `npm run db:migrate`                            | Apply pending database migrations                                            |
+| `npm run db:seed`                               | Apply idempotent development seeds                                           |
+| `npm run db:seed:clean`                         | Truncate and re-seed database cleanly (`scripts/seed.ts --clean`)            |
+| `npm run db:studio`                             | Open Drizzle Studio                                                          |
+| `npm run admin:create -- <email> [pass] [role]` | Create or promote an `admin` or `collaborator` user via CLI                  |
 | `npm run theme:import -- <path>`                | Validate a `ThemePack` (tokens + slot overrides); does not add CSS by itself |
-| `npm run theme:css`                             | Regenerate the checked-in allowlisted theme CSS                          |
-| `npm run theme:check`                           | Check that generated theme CSS matches presets and size budget            |
-| `npm run screens:import -- <path>`              | Validate a custom `CommerceScreensPack` (full-screen overrides)          |
+| `npm run theme:css`                             | Regenerate the checked-in allowlisted theme CSS                              |
+| `npm run theme:check`                           | Check that generated theme CSS matches presets and size budget               |
+| `npm run screens:import -- <path>`              | Validate a custom `CommerceScreensPack` (full-screen overrides)              |
 
 ---
 
@@ -393,33 +394,33 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 
 ## 📚 Documentation & AI Prompt Map
 
-| Path | Contents |
-| --- | --- |
-| `docs/product/` | Product contract: scope, invariants, exclusions |
-| `docs/architecture/` | Architecture, domain map, integration registry |
-| `docs/adr/` | Architecture Decision Records (including ADR-003 & ADR-029 schema rules) |
-| `docs/domains/` | Per-domain specifications |
-| `docs/specs/DESIGN-SYSTEM_SPEC.md` | Authoritative token/component/surface standard and governance gates |
-| `docs/specs/THEMING_SPEC.md` | 3-Layer Theming, CSS tokens, Slot & Screen override specifications |
-| `docs/specs/PAGES_SPEC.md` | Storefront, Catalog, PDP, Portal & Institutional page contracts |
-| `docs/specs/ADMIN_SPEC.md` | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab) |
-| `docs/specs/COMPONENT-CATALOG.md` | Generated inventory of existing components by layer (atom/molecule/organism/surface) |
-| `docs/guides/INTEGRATION_GUIDE.md` | Step-by-step guide for rebranding or embedding Commerce Starter |
-| `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` | Start here for any UI change: architecture, component catalog, recipes, no-duplicate protocol |
-| `docs/guides/STARTER-UPGRADES.md` | Downstream upgrade workflow: upstream remote, tagged merges, migration caveat, rollback |
-| `docs/guides/HEADLESS-API.md` | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode |
-| `docs/guides/DATABASE-MIGRATIONS.md` | Pooled/direct URLs, expand/contract, phase annotations, maintenance mode |
-| `docs/guides/LLM-PROVIDERS.md` | OpenAI-compatible provider presets, fallback chain, ISS-157 cost caps and prompt-injection guards |
-| `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md` | Agent Prompt #1: Extract style & generate compatible screens inside an existing project |
-| `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter |
-| `docs/prompts/THEME_EXTRACTION_PROMPT.md` | Agent Prompt: Extract a token + slot `ThemePack` from any codebase |
-| `docs/prompts/THEME_IMPORT_PROMPT.md` | Agent Prompt: Import & activate a `ThemePack` in Commerce Starter |
-| `docs/prompts/COMPONENT_BUILD_PROMPT.md` | Agent Prompt: Add/change a UI component under the design-system contract |
-| `docs/prompts/DESIGN_SYSTEM_AUDIT_PROMPT.md` | Agent Prompt: Re-run the design-system audit (§1.7) |
-| `docs/planning/` | Development plan, milestones, epics, issues, baseline |
-| `docs/agent-workflow/` | Agent operating procedure and verification standards |
-| `docs/security/`, `docs/testing/`, `docs/operations/` | Security, testing, and operations guides |
-| `reports/` | Machine-generated verification evidence reports |
+| Path                                                            | Contents                                                                                          |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `docs/product/`                                                 | Product contract: scope, invariants, exclusions                                                   |
+| `docs/architecture/`                                            | Architecture, domain map, integration registry                                                    |
+| `docs/adr/`                                                     | Architecture Decision Records (including ADR-003 & ADR-029 schema rules)                          |
+| `docs/domains/`                                                 | Per-domain specifications                                                                         |
+| `docs/specs/DESIGN-SYSTEM_SPEC.md`                              | Authoritative token/component/surface standard and governance gates                               |
+| `docs/specs/THEMING_SPEC.md`                                    | 3-Layer Theming, CSS tokens, Slot & Screen override specifications                                |
+| `docs/specs/PAGES_SPEC.md`                                      | Storefront, Catalog, PDP, Portal & Institutional page contracts                                   |
+| `docs/specs/ADMIN_SPEC.md`                                      | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab)             |
+| `docs/specs/COMPONENT-CATALOG.md`                               | Generated inventory of existing components by layer (atom/molecule/organism/surface)              |
+| `docs/guides/INTEGRATION_GUIDE.md`                              | Step-by-step guide for rebranding or embedding Commerce Starter                                   |
+| `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`                     | Start here for any UI change: architecture, component catalog, recipes, no-duplicate protocol     |
+| `docs/guides/STARTER-UPGRADES.md`                               | Downstream upgrade workflow: upstream remote, tagged merges, migration caveat, rollback           |
+| `docs/guides/HEADLESS-API.md`                                   | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode                   |
+| `docs/guides/DATABASE-MIGRATIONS.md`                            | Pooled/direct URLs, expand/contract, phase annotations, maintenance mode                          |
+| `docs/guides/LLM-PROVIDERS.md`                                  | OpenAI-compatible provider presets, fallback chain, ISS-157 cost caps and prompt-injection guards |
+| `docs/prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md`       | Agent Prompt #1: Extract style & generate compatible screens inside an existing project           |
+| `docs/prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md` | Agent Prompt #2: Wire generated screens into Commerce Starter                                     |
+| `docs/prompts/THEME_EXTRACTION_PROMPT.md`                       | Agent Prompt: Extract a token + slot `ThemePack` from any codebase                                |
+| `docs/prompts/THEME_IMPORT_PROMPT.md`                           | Agent Prompt: Import & activate a `ThemePack` in Commerce Starter                                 |
+| `docs/prompts/COMPONENT_BUILD_PROMPT.md`                        | Agent Prompt: Add/change a UI component under the design-system contract                          |
+| `docs/prompts/DESIGN_SYSTEM_AUDIT_PROMPT.md`                    | Agent Prompt: Re-run the design-system audit (§1.7)                                               |
+| `docs/planning/`                                                | Development plan, milestones, epics, issues, baseline                                             |
+| `docs/agent-workflow/`                                          | Agent operating procedure and verification standards                                              |
+| `docs/security/`, `docs/testing/`, `docs/operations/`           | Security, testing, and operations guides                                                          |
+| `reports/`                                                      | Machine-generated verification evidence reports                                                   |
 
 ---
 
