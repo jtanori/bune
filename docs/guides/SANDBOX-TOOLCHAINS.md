@@ -113,26 +113,36 @@ LD_LIBRARY_PATH=/tmp/libs/lib /tmp/chromium --version
 ### Point Playwright at it
 
 Do not edit `playwright.config.ts` for a sandbox. Use a local, uncommitted
-config that extends the real one:
+config. Make it **standalone**, not a spread of the real one:
 
 ```ts
 // playwright.local.config.ts  — GITIGNORED, never commit
-import base from "./playwright.config";
+import { defineConfig, devices } from "@playwright/test";
 
-export default {
-  ...base,
+export default defineConfig({
+  testDir: "./tests/e2e",
+  timeout: 60_000,
+  fullyParallel: false,
+  retries: 0,
+  workers: 1,
+  reporter: [["list"]],
   use: {
-    ...base.use,
+    baseURL: "http://localhost:3000",
+    trace: "off",
+    screenshot: "off",
+    video: "off", // @sparticuz/chromium ships no ffmpeg binary
     launchOptions: {
       executablePath: "/tmp/chromium",
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
     },
-    // @sparticuz/chromium does not provide Playwright's ffmpeg binary.
-    // Disable video artifact capture locally; browser assertions remain unchanged.
-    video: "off",
   },
-};
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+});
 ```
+
+Spreading `playwright.config.ts` (`{ ...base, use: { ...base.use, … } }`) also
+inherits its `webServer` block, and that changes what the config does — see
+§4 for why. The standalone form above is the one this guide's recipes assume.
 
 ```bash
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
@@ -250,8 +260,8 @@ LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
 
 **The local config starts no server.** `playwright.local.config.ts` has no
 `webServer` block — it only supplies `launchOptions` (the extracted Chromium)
-and turns off video/trace/screenshots. So with the local config you must start
-the app yourself, always, whether or not `CI` is set:
+and turns off video/trace/screenshots. So with the standalone config you must
+start the app yourself, always, regardless of `CI`:
 
 ```bash
 npm run build
@@ -259,9 +269,13 @@ npx next start -p 3000
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
 ```
 
-`webServer` — and therefore `reuseExistingServer: !process.env.CI` — exists only
-in the repo's `playwright.config.ts`. If you run _that_ one against a server you
-started by hand, `CI` must be unset or the run aborts immediately:
+This is the difference between the two configs, and it is why the recipe above
+is standalone. `webServer` — and therefore `reuseExistingServer: !process.env.CI`
+— exists only in the repo's `playwright.config.ts`. A spread of it inherits
+`webServer`, so a config built that way behaves like the base one: if `CI=true`
+and your hand-started app answers the health URL, Playwright rejects it. If you
+run the base config against a server you started by hand, `CI` must be unset or
+the run aborts immediately:
 
 ```
 Error: http://localhost:3000/api/health is already used, make sure that
