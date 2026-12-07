@@ -172,6 +172,119 @@ describe("surface import boundary (§5.2 rule 5)", () => {
   });
 });
 
+describe("e2e selector contract (ISS-203 migration guard)", () => {
+  /**
+   * Every `data-testid` / `testId` the Playwright suites assert on must still
+   * exist in `src`. This exists because the migration silently dropped
+   * `legal-readiness` (the `<section>` wrapper became `AdminFormSection`), which
+   * only CI's Docker-backed e2e job could catch. Catching it here costs a grep.
+   *
+   * Both spellings are scanned: plain `data-testid="x"` in JSX and `testId: "x"`
+   * in the surface props (`AdminTabNav`, `AdminFilterBar`, `AdminStatCard`).
+   * Template-generated ids (`sessions-tab-${id}`, `config-tier-${tier}`) are
+   * matched by their static prefix.
+   */
+  const SRC_FILES = walk(path.join(ROOT, "src"));
+
+  /**
+   * Returns `{ exact, prefixes }` for every selector the source renders.
+   * `prefixes` holds the static part of a template id (`sessions-tab-` from
+   * `sessions-tab-${tab.id}`), so an e2e literal like `sessions-tab-upcoming`
+   * is satisfied without pretending the whole string appears in the source.
+   */
+  function selectorsInSource(files: string[]): { exact: Set<string>; prefixes: string[] } {
+    // `data-testid="x"` (JSX attribute) or `testId="x"` / `testId: "x"` (surface prop).
+    const pattern = /(?:data-testid|testId)[=:]\s*\{?\s*([\s\S]*?)(?:\}\s*\n|\n|$)/g;
+    const exact = new Set<string>();
+    const prefixes: string[] = [];
+    for (const file of files) {
+      for (const match of fs.readFileSync(file, "utf8").matchAll(pattern)) {
+        const raw = (match[1] ?? "").trim().replace(/\s+/g, " ");
+        if (!raw || raw.startsWith("{")) continue;
+        const literal = raw.match(/^["']([^"'`]+)["']/);
+        if (literal?.[1]) {
+          exact.add(literal[1]);
+          continue;
+        }
+        const template = raw.match(/^`([^`]*)`/);
+        if (template?.[1] !== undefined) {
+          const body = template[1];
+          if (body.includes("${")) {
+            const head = body.slice(0, body.indexOf("${"));
+            if (head) prefixes.push(head);
+            else prefixes.push(""); // fully dynamic id: no static prefix to match
+          } else if (body) {
+            exact.add(body);
+          }
+        }
+      }
+    }
+    return { exact, prefixes };
+  }
+
+  function selectorsInE2E(): string[] {
+    const dir = path.join(ROOT, "tests/e2e");
+    const found = new Set<string>();
+    const files: string[] = [];
+    const walkE2E = (d: string) => {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        const full = path.join(d, entry.name);
+        if (entry.isDirectory()) walkE2E(full);
+        else if (entry.name.endsWith(".ts")) files.push(full);
+      }
+    };
+    walkE2E(dir);
+    for (const file of files) {
+      const source = fs.readFileSync(file, "utf8");
+      for (const match of source.matchAll(/getByTestId\(\s*["'`]([^"'`]+)["'`]/g)) {
+        if (match[1]) found.add(match[1]);
+      }
+      for (const match of source.matchAll(/data-testid="([^"]+)"/g)) {
+        if (match[1]) found.add(match[1]);
+      }
+      for (const match of source.matchAll(/data-testid=\\(["'])([^"']+)\\1/g)) {
+        if (match[2]) found.add(match[2]);
+      }
+    }
+    return [...found].sort();
+  }
+
+  it("still renders every test id the e2e suites assert on", () => {
+    const { exact, prefixes } = selectorsInSource(SRC_FILES);
+    const missing = selectorsInE2E().filter((id) => {
+      if (exact.has(id)) return false;
+      // A fully dynamic id (`` `item-${x}` `` with no static head) can't be checked.
+      if (prefixes.some((prefix) => prefix === "" || id.startsWith(prefix))) return false;
+      return true;
+    });
+    expect(
+      missing,
+      `e2e suites assert these test ids but no source renders them:\n${missing.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("still renders every test id the e2e suites assert on", () => {
+    const { exact, prefixes } = selectorsInSource(SRC_FILES);
+    const missing = selectorsInE2E().filter(
+      (id) => !exact.has(id) && !prefixes.some((prefix) => id.startsWith(prefix)),
+    );
+    expect(
+      missing,
+      `e2e suites assert these test ids but no source renders them:\n${missing.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("keeps the known migration regression fixed (legal-readiness)", () => {
+    // The specific id this migration dropped: the `<section>` wrapper around the
+    // readiness panel became `AdminFormSection`, and the id nearly went with it.
+    const source = fs.readFileSync(
+      path.join(ROOT, "src/components/compliance/readiness-panel.tsx"),
+      "utf8",
+    );
+    expect(source).toContain('data-testid="legal-readiness"');
+  });
+});
+
 describe("route responsibilities stay in the route (§5.7)", () => {
   const PAGE_FILES = walk(ADMIN_APP).filter(
     (file) => file.endsWith("page.tsx") && !STREAM_A_FILES.has(rel(file)),

@@ -37,7 +37,11 @@ export async function ReadinessPanel({
   };
   const base = `/${locale}/admin/settings/legal`;
   return (
-    <AdminFormSection title={heading ? t("readiness") : undefined} description={t("readinessHint")}>
+    <AdminFormSection
+      title={heading ? t("readiness") : undefined}
+      description={t("readinessHint")}
+      data-testid="legal-readiness"
+    >
       <span className="block" data-testid="legal-release-status">
         <Alert
           tone={report.ready ? "success" : report.canRelease ? "warning" : "danger"}
