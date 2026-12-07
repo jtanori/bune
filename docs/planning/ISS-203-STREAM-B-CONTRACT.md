@@ -279,6 +279,27 @@ reserved. Submit these entries; do not edit the files from this branch:
 Each entry needs `file`, `purpose`, `whenToUse`, `whenNotToUse`, `a11y`, and
 `since: "ISS-203"` filled in the manifest's own shape.
 
+**One existing entry also needs a correction.** `AccountPopover`
+(`src/components/account/account-popover.tsx`) moved from raw palette classes to
+design tokens in this PR — `bg-zinc-900` → `bg-surface-inverse`,
+`text-zinc-700` → `text-fg-muted`, `border-zinc-200` → `border-border-subtle`,
+`rounded-full` → `rounded-pill`, `h-8 w-8` → `h-avatar-sm w-avatar-sm` — and its
+signed-out branch now renders `Button` instead of a hand-styled `<Link>`. Its
+manifest entry still declares `tokens: []`. Suggested replacement:
+
+```ts
+{ name: "AccountPopover", layer: "molecule",
+  file: "src/components/account/account-popover.tsx",
+  // …purpose/whenToUse/whenNotToUse unchanged…
+  tokens: ["surface-inverse", "fg-inverse", "fg-muted", "fg-default",
+           "surface-card", "surface-hover", "border-subtle", "rounded-pill",
+           "avatar-sm", "duration-fast"] }
+```
+
+This is exactly the handoff this section exists for: the change is described and
+tested here, and the reserved files are updated once, by the integration owner,
+rather than from two branches at the same time.
+
 ---
 
 ## 7. ISS-203 acceptance-criteria status
