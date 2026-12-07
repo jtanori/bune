@@ -1,6 +1,6 @@
 # ADR-033: Issue Lifecycle, Tracker Scope, and Audit Provenance
 
-- **Status**: Accepted — **§1 (Issue lifecycle) and §2 (Tracker scope) are superseded by [ADR-034](./ADR-034-tracker-is-an-authoring-tool.md)**, which retires the script-driven reconciliation in favour of GitHub as the single copy of record. §3–4 (audit provenance, and what an audit may not claim) remain in force and are unaffected.
+- **Status**: Accepted — **§1 (Issue lifecycle) and §2 (Tracker scope) are superseded by [ADR-037](./ADR-037-tracker-is-an-authoring-tool.md)**, which retires the script-driven reconciliation in favour of GitHub as the single copy of record. §3–4 (audit provenance, and what an audit may not claim) remain in force and are unaffected.
 - **Date**: 2026-12-05
 - **Issues**: ISS-166, ISS-111, ISS-166 (tracker), `AUDIT-PROCEDURE.md`
 - **Updates**: ADR-027 (agent planning/issue management), ADR-030 (documentation

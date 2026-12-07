@@ -1,4 +1,9 @@
-# Issue Registry & Acceptance Criteria
+# Issue Registry & Acceptance Criteria — HISTORICAL
+
+> **Frozen 2026-12-06 (ADR-037).** This registry mirrored spec files to GitHub. The
+> scripts that consumed it are deleted and the spec files are being archived as their
+> issues close, so this table no longer tracks anything. It is kept as a record of how
+> the work was planned. **The open-issue list in GitHub is the tracker.**
 
 | Issue ID                                                        | Epic    | Title                                                                                  | Acceptance Criteria                                                                                                                                                                                                     | Verification Level           |
 | --------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |

@@ -26,106 +26,61 @@ where practical.
 **This standard is satisfied by the issue body.** A file under
 `docs/planning/issues/` is optional and is scratch — a place to draft before
 filing — not a second record. See
-[ADR-034](../adr/ADR-034-tracker-is-an-authoring-tool.md): GitHub is the single
+[ADR-037](../adr/ADR-037-tracker-is-an-authoring-tool.md): GitHub is the single
 copy of record, so there is no `Status` line to reconcile and no reason to keep
 a document in sync with its issue. Anything that must outlive the ticket (a
 release decision, a security rationale) belongs in an ADR or `docs/operations/`,
 not in a planning document that outlives nobody's attention.
 
-### Tracking line
+### Linking and status
 
-Every document that corresponds to a GitHub issue — a spec under
-`docs/planning/issues/` **or** an epic under `docs/planning/epics/` — must carry
-`- **GitHub**: #<n>`. `scripts/sync-issue-state.ts` walks both directories; an
-open issue claimed by neither is reported as `UNTRACKED`, because a tracker that
-stays silent about work it cannot see is how #118/#119 sat outside the plan, and
-how #1 (EPIC-010) did too while its document existed one directory over.
+**There is no tracking line and no status line.** An issue's state is the issue's
+state; a document does not mirror it. `- **GitHub**: #<n>` and `- **Status**: …`
+existed to let two scripts reconcile a spec file with its issue, and both scripts
+were retired on 2026-12-06 (ADR-037). If you are drafting a spec and feel you need
+these lines, you are re-creating the retired system — put the content in the issue.
 
-Epics are tracked but **never auto-closed**: they contain work rather than being
-a unit of shippable, verifiable work, so there is no evidence bundle for a human
-to confirm. `sync-issue-state.ts` accepts their state but refuses to write it.
+An epic is a parent issue whose body lists child issues as a checklist. It closes
+when its children close, and it is never auto-closed by anything.
 
-**Write the metadata line exactly as shown above.** The parsers in
-`scripts/sync-issue-state.ts` and `scripts/sync-issue-plans.ts` accept three
-tolerated variants, because live documents used them and were then misread for
-days:
+File issues with the templates in `.github/ISSUE_TEMPLATE/`:
 
-| Form                              | Accepted | Why it is tolerated                                                                                                   |
-| --------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `- **Status**: Done`              | yes      | the documented form                                                                                                   |
-| `- **Status:** Done`              | yes      | colon inside the bold; `DB-001` wrote this and was read as `(missing)` — open work forever                            |
-| `- **GitHub**: #125`              | yes      | the documented form                                                                                                   |
-| `- **GitHub**: [#125](https://…)` | yes      | a markdown link; `ISS-213` wrote this and parsed as _unlinked_, so it was reported `UNTRACKED` while naming its issue |
-| `- **GitHub**: #118 — https://…`  | yes      | a bare number with the URL appended                                                                                   |
+| Template     | Use it for                                                           |
+| ------------ | -------------------------------------------------------------------- |
+| `feature.md` | a new capability; carries numbered acceptance criteria and scope     |
+| `bug.md`     | a defect; carries reproduction and the command that verifies the fix |
+| `epic.md`    | a delivery objective containing child issues                         |
+| `plan.md`    | an analysis, audit result, or decision to be broken into issues      |
 
-Tolerance is a safety net, not a style. New documents use the documented forms;
-the variants exist so a hand-written line cannot silently detach a document from
-its issue.
+## Editing someone else's issue
 
-**A Markdown link is read for its number, not its target.** `[#125](…)` yields
-`125`; the URL is discarded and never compared to `#125` or to this repository.
-A mismatched link (`[#125](…/issues/999)`) is therefore taken at its word, and
-`--apply` would write to, or close, issue **125** in the configured repository.
-The number is what binds; the link is display only. Use the bare `#<n>` form.
+An issue body accumulates history: the original finding, the decision, and what
+happened. **Prefer a comment over a rewrite.**
 
-### Body sync (GitHub issue bodies)
+- **When an issue closes**, post the resolution as a comment — it is append-only and
+  leaves the finding intact. Replacing the body loses why the issue was opened.
+- **When you disagree with an open issue's body**, comment with the disagreement and
+  its evidence. A body edit is for the author or the owner, not for a reviewer.
+- **When rewriting is genuinely right** (the issue describes the wrong problem), say
+  in the new body what you replaced and why.
 
-`scripts/sync-issue-plans.ts` pushes a spec into its issue body and **refuses** to
-overwrite a body it did not write (no `<!-- synced-by: sync-issue-plans -->`
-marker). That guard is deliberate, and `--force` is not the routine fix.
+There is no drift guard anymore, which is exactly why this is a convention rather
+than a script: nothing will stop you, so the only protection is the habit.
 
-**What the tool does today** — read it, do not assume a protection it lacks:
+## Status and "Done"
 
-| Remote body             | State  | `--apply` behaviour                                                             |
-| ----------------------- | ------ | ------------------------------------------------------------------------------- |
-| has the sync marker     | any    | **overwritten**, without `--force` (`ISS-213`: 3,461b → 5,856b)                 |
-| no marker, open issue   | open   | blocked; needs `--force`                                                        |
-| no marker, closed issue | closed | blocked; needs `--force` — a **body write on a closed issue is still possible** |
+An issue closes when its acceptance criteria are met and its evidence is attached.
+Nothing infers that from a document, and nothing closes it automatically.
 
-**It does not check issue state.** A closed issue is not skipped, so a marked body
-on a closed issue can still be rewritten by a plain `--apply`. Skipping closed
-issues is planned in **ISS-215**, not implemented; do not rely on it until that
-lands.
+**Do not close an issue whose evidence you cannot point at.** See
+`VERIFICATION-STANDARD.md` for what counts and `EVIDENCE-STANDARD.md` for where it
+lives. If a criterion was waived, the waiver is written in the issue — dated and
+signed — and the issue says what is not covered.
 
-**A failed read no longer aborts the run, but it still fails it.** Targets are read
-one at a time; if an issue cannot be fetched (deleted, transferred, no access), that
-spec is named in a summary after the write loop — `N spec(s) could not be read and
-were NOT synced` — the other targets are still pushed, and the process exits `1`.
-Before this, one bad reference exited before any write, so `--all` silently did
-nothing until the operator found and excluded it by hand. A non-zero exit now means
-"incomplete", not necessarily "nothing happened": **read the summary before assuming
-a re-run is safe.**
-
-## Why a hand-written body is not drift, and what to do instead
-
-- For a **closed** issue the remote body is the historical finding and the spec is
-  the fix narrative. Replacing one destroys the evidence — post the resolution as a
-  **comment** (`gh issue comment <n> --body-file <file>`), which is append-only.
-- For an **open** hand-written issue the body may be better than the spec. Comment,
-  don't replace, and only `--force` if you have read both and mean it.
-
-Drift is a body that claims something the spec contradicts — not a body someone
-wrote by hand.
-
-**A `Status` line must not contain the word "verification"** unless the spec is
-genuinely held for human confirmation. The classifier is a substring test, so a
-`Done` line that merely cites an evidence file named `…-VERIFICATION.md` reads as
-a hold. That is the intended trade — a false hold costs one glance, a false close
-buries unconfirmed evidence — but word the line accordingly.
-
-This collides with a naming convention, so write it the same way every time:
-
-- **In the status line**, cite the run and the PR — `Done — shipped on `main`;
-CI green on PR [#104](…) run [47605030803](…)`. Name no evidence file.
-- **In the body**, open a `## Evidence` section and put the bundle path there:
-  _"The evidence bundle is `reports/ISS-157-VERIFICATION.md`…"_. The classifier
-  reads only the status line, so the path is safe one paragraph down.
-- If a spec has no such section, add one. A `Done` spec whose evidence is not
-  reachable from the body is a spec that cannot be checked.
-
-Renaming the report to dodge the word is not a fix — `docs/operations/EVIDENCE.md`
-sanctions the `-VERIFICATION` suffix, and the convention outranks the classifier.
-ISS-157 (#78) was the last spec in the tree to violate this; it now complies.
+Two failures this rule exists to catch, both from 2026-12-06: an issue marked done
+with an unmet acceptance criterion, and one closed while its verification level
+named a smoke test nobody had run. Neither was caught by tooling; both were caught
+by reading the document against the evidence.
 
 ## 2. Acceptance Criteria Rules
 

@@ -1,6 +1,7 @@
-# ADR-034: The Tracker Is an Authoring Tool
+# ADR-037: The Tracker Is an Authoring Tool
 
-- **Status**: Proposed (2026-12-06) — accepted when the retirement plan is accepted
+- **Status**: **Accepted** (2026-12-06) — phases 1–2 executed the same day; specs are
+  archived per-issue-closure (phase 3)
 - **Date**: 2026-12-06
 - **Issues**: #131 — tracker retirement (see `docs/planning/TRACKER-RETIREMENT-PLAN.md`)
 - **Updates**: ADR-033 §1–2 (supersedes them), ADR-027 (confirms it)

@@ -99,7 +99,7 @@ deleted.** Retirement follows closure, not a calendar.
 
 Plan written, issue filed, nothing deleted. Ships with PR #128.
 
-### Phase 1 — stop creating new specs
+### Phase 1 — stop creating new specs  ✅ done
 
 From the moment this is accepted:
 
@@ -112,7 +112,7 @@ From the moment this is accepted:
 
 Cost: one habit. Nothing is deleted, so nothing can break.
 
-### Phase 2 — retire the tooling
+### Phase 2 — retire the tooling  ✅ done
 
 Delete:
 
