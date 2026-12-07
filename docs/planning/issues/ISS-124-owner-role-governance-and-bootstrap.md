@@ -358,17 +358,33 @@ never captured.
 1. _Claim-route screenshots or HTTP traces for the success and rejection paths._
 2. _Optional E2E coverage for the owner claim page._
 
-Everything else in §Required evidence is attached, and the §Progress record above names it:
-unit/integration pass counts, the forged-role and concurrent-demotion records, audit-row
-queries, the promote CLI sequence, and PR #64 CI.
+Everything else in §Required evidence is attached. Located here so it can be checked
+without hunting:
 
-**What stands in for the traces.** `tests/unit/owner-claim.test.ts` and
-`tests/integration/owner-bootstrap.test.ts` cover the claim service end to end — token
-comparison, email match, rate limiting, zero-owner re-check and audit — against the real
-route handler. What is missing is a _recorded_ trace of that over HTTP, not the coverage.
+| Required evidence                      | Where it is                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Forged-role attempt, no escalation     | `tests/integration/admin-rbac.test.ts` — "forged role cannot escalate (OWN-AC-02)"                                                                           |
+| Concurrent last-owner demotion         | `tests/integration/owner-governance.test.ts` — "refuses to demote the last active owner" and "serializes concurrent demotions so at least one owner remains" |
+| Audit rows (actor/action/before/after) | `tests/integration/owner-bootstrap.test.ts:133-134` reads `admin_audit_log` by `entityId`; same table asserted in `owner-governance.test.ts`                 |
+| Unit/integration pass counts           | §Progress, 2026-12-04 record                                                                                                                                 |
+| CI run URL                             | PR [#64](https://github.com/jtanori/com/pull/64) — run 47385299957                                                                                           |
 
-**What the waiver does not do.** It does not claim the route was traced. If the claim route
-is later changed, the missing trace becomes a real gap and this waiver no longer covers it.
+**What stands in for the traces — corrected 2026-12-06.** An earlier revision of this
+section said the tests cover the claim _route handler_. They do not, and that claim is
+withdrawn:
+
+- `tests/unit/owner-claim.test.ts` calls `claimOwnership` **directly**, as a function.
+- `tests/integration/owner-bootstrap.test.ts` also calls `claimOwnership` **directly**,
+  against real Postgres — token comparison, email match, zero-owner re-check, audit row.
+
+Neither goes through `/owner-setup`'s route handler and neither makes an HTTP request. So
+the waived coverage is **service-level, with no route-level coverage at all**. Anyone
+changing the route, the form action, the rate limiter's wiring or the redirect must not
+assume these tests would catch it — they would only catch a change to the service beneath.
+
+**What the waiver does not do.** It does not claim the route was traced, and it does not
+claim route-level coverage exists. If the claim route is later changed, the missing trace is
+a real gap and this waiver no longer covers it.
 
 **Why the boxes stay unticked.** Ticking them would assert a recording nobody made.
 

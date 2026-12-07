@@ -1,7 +1,7 @@
 # ISS-157: LLM cost controls and prompt-injection hardening
 
 - **Issue**: ISS-157
-- **Status**: Done — implemented on `arena/8f62b134-com` (rebased onto `main` at `79aa8eb`), CI green on PR [#104](https://github.com/jtanori/com/pull/104) run [47605030803](https://github.com/jtanori/com/actions/runs/47605030803) (Gates 1–7 + 6b). Evidence bundle and per-criterion mapping in §Evidence below.
+- **Status**: Verification (2026-12-06) — all seven acceptance criteria are met and covered by unit, integration and manual-rendering evidence; CI green on PR [#104](https://github.com/jtanori/com/pull/104) run [47605030803](https://github.com/jtanori/com/actions/runs/47605030803). **Reverted from Done the same day it was set** for one reason: this spec's §Verification level names _manual provider smoke_ as part of the level, and no real-provider run is recorded. Every provider interaction in the evidence bundle is against a stub, which proves the fallback path, the cost arithmetic and `max_tokens` placement, but never that a real provider accepts the request. See §Evidence. Owner action: run the smoke against a real key, or narrow the verification level explicitly.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 before enabling `MODULE_GENERATED_DELIVERABLES`
 - **Subsystem**: `src/modules/ai-deliverables/{llm-config,service,prompts}.ts`, `adapters/openai.ts`, `actions/deliverables.ts`, new admin cost view
@@ -76,14 +76,51 @@ cited by kind and date below. It is not linked from the status line on purpose: 
 repository's tracker treats the word "verification" in a status line as "held for review"
 (a `Verification` classification), and the required evidence filename
 `reports/<ISSUE>-VERIFICATION.md` (see `docs/operations/EVIDENCE.md`) contains that word for
-every issue. Keeping the path in this section lets a correctly-evidenced spec classify as
-`Done`.
+every issue. Keeping the path in this section keeps the status line readable by the
+classifier regardless of which status it carries.
 
 | Artifact                                                                   | What it records                                                                           |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `reports/ISS-157-VERIFICATION.md`                                          | every acceptance criterion above, mapped to the commit, test or manual run that proves it |
 | PR [#104](https://github.com/jtanori/com/pull/104)                         | the change under review                                                                   |
 | Run [47605030803](https://github.com/jtanori/com/actions/runs/47605030803) | Gates 1–7 + 6b green on that commit                                                       |
+
+### The gap: no real-provider smoke (2026-12-06)
+
+The bundle's provider rows are all stub-backed. Read literally (`:94-95`, `:131-132`):
+
+| Row in the bundle                          | What backed it                             |
+| ------------------------------------------ | ------------------------------------------ |
+| Provider 503 → deterministic fallback      | a stub returning 503                       |
+| Provider 200, `usage 1200/800` → `costUsd` | a stub returning that usage                |
+| `max_tokens:2000` on every call            | a live **stub** request body + unit assert |
+| Over-budget job never calls the provider   | integration test; no provider involved     |
+
+So the deterministic adapter path, the budget arithmetic and the request shape are proven.
+What is not proven: that a real provider accepts the request — auth, model name, the
+response shape a real endpoint actually returns, and whether `max_tokens` is honoured rather
+than merely sent. None of the seven acceptance criteria depend on that, which is why they are
+all ticked; the **verification level** does, which is why the status is `Verification`.
+
+**To close this**, one of:
+
+- run one real generation with a real key and append the result to the bundle, or
+- narrow §Verification level to "Unit + Integration (stubbed adapter)" and record the
+  decision here. That is a scope reduction, so it is the owner's call — not an edit made to
+  make a status true.
+
+### Closed-issue contradiction, knowingly left in place
+
+**#78 is closed and this spec says `Verification`.** That mismatch is the honest
+state, not an oversight: the issue was closed while the spec read `Done`, and the
+`Done` was wrong for the reason above. Reopening the issue would be a GitHub action
+this branch does not take on the owner's behalf, and silently restoring `Done` to
+match the closed issue is exactly the failure this revert exists to correct.
+
+`scripts/sync-issue-state.ts` reports it as `REVIEW ISS-157 #78 closed`, so it is
+visible rather than silent. It resolves one of two ways: the owner runs the smoke
+(or narrows the level) and the spec returns to `Done`, or the owner reopens #78 to
+carry the remaining work.
 
 ## Tracker
 
