@@ -1,6 +1,7 @@
 # Plan: retire the issue tracker as a system of record
 
 - **Status**: Proposed — awaiting the owner's go-ahead on phases 1–4
+- **Issue**: #131 — https://github.com/jtanori/com/issues/131
 - **Date**: 2026-12-06
 - **Supersedes (on acceptance)**: ADR-033 §2 ("Tracker scope") and §1's
   script-driven lifecycle

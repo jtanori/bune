@@ -2,7 +2,7 @@
 
 - **Status**: Proposed (2026-12-06) — accepted when the retirement plan is accepted
 - **Date**: 2026-12-06
-- **Issues**: tracker retirement (see `docs/planning/TRACKER-RETIREMENT-PLAN.md`)
+- **Issues**: #131 — tracker retirement (see `docs/planning/TRACKER-RETIREMENT-PLAN.md`)
 - **Updates**: ADR-033 §1–2 (supersedes them), ADR-027 (confirms it)
 - **Supersedes**: ADR-033 §1 "Issue lifecycle" and §2 "Tracker scope"
 
