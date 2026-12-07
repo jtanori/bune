@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
@@ -14,7 +14,34 @@ export function CartDrawer() {
   const t = useTranslations("Cart");
   const params = useParams();
   const locale = (params?.locale as string) || "en";
-  const { isCartDrawerOpen, closeCartDrawer, items, subtotalInCents, updateItem, removeItem } = useCart();
+  const {
+    isCartDrawerOpen,
+    closeCartDrawer,
+    items,
+    subtotalInCents,
+    updateItem,
+    removeItem,
+    drawerReturnFocusRef,
+  } = useCart();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (!isCartDrawerOpen) return;
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+
+    const activeElement = document.activeElement;
+    const previouslyFocused =
+      drawerReturnFocusRef.current ?? (activeElement instanceof HTMLElement ? activeElement : null);
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>("[data-cart-drawer-close]")?.focus();
+
+    return () => {
+      if (dialog.open) dialog.close();
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+      drawerReturnFocusRef.current = null;
+    };
+  }, [isCartDrawerOpen, drawerReturnFocusRef]);
 
   const freeShippingThreshold = storeConfig.merch.freeShippingThresholdInCents;
   const progressPercent = Math.min((subtotalInCents / freeShippingThreshold) * 100, 100);
@@ -23,12 +50,22 @@ export function CartDrawer() {
   if (!isCartDrawerOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden" data-testid="cart-drawer">
+    <dialog
+      ref={dialogRef}
+      className="fixed inset-0 z-50 m-0 h-dvh w-screen max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0"
+      data-testid="cart-drawer"
+      aria-modal="true"
+      aria-labelledby="cart-drawer-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        closeCartDrawer();
+      }}
+    >
       <button
         type="button"
-        className="fixed inset-0 border-0 bg-overlay-backdrop/50 p-0 backdrop-blur-xs transition-opacity"
+        className="absolute inset-0 border-0 bg-overlay-backdrop/50 p-0 backdrop-blur-xs transition-opacity"
         onClick={closeCartDrawer}
-        aria-label={t("close")}
+        aria-label={t("closeBackdrop")}
         tabIndex={-1}
       />
 
@@ -42,7 +79,7 @@ export function CartDrawer() {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
             <h2 id="cart-drawer-title" className="text-lg font-bold text-fg-default">{t("title")}</h2>
-            <IconButton type="button" onClick={closeCartDrawer} aria-label={t("close")}>
+            <IconButton type="button" onClick={closeCartDrawer} aria-label={t("close")} data-cart-drawer-close>
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -181,6 +218,6 @@ export function CartDrawer() {
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

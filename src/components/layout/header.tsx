@@ -157,10 +157,11 @@ export function Header({ user }: { user: HeaderUser | null }) {
           <form onSubmit={handleSearchSubmit} className="mx-auto flex max-w-3xl gap-2">
             <input
               type="search"
+              name="q"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("searchPlaceholder")}
-              className="flex-1 rounded-control border border-border-default bg-surface-card px-3.5 py-2 text-sm text-fg-default focus:border-brand-primary focus:outline-none"
+              className="flex-1 rounded-control border border-border-default bg-surface-card px-3.5 py-2 text-base text-fg-default focus:border-brand-primary focus:outline-none sm:text-sm"
               autoFocus
             />
             <button

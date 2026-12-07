@@ -18,8 +18,10 @@ authorization, commerce behavior, the screen registry's key set, or the ISS-200 
    export type SurfaceState = "ready" | "loading" | "empty" | "error" | "unauthorized";
    ```
 
-   A surface may accept route-rendered content for the active state. It must not invent an empty or
-   error state that contradicts what the route knows.
+   A surface may accept route-rendered content for the active state. An explicitly present
+   `stateContent[state]` entry takes precedence even when its value is `null`; only an absent entry
+   falls back to `children`. It must not invent an empty or error state that contradicts what the route
+   knows. Error regions use `aria-labelledby` to reference the localized heading when rendered.
 3. **Density is global.** `data-density="comfortable|compact"` on `<html>` is authoritative. Do not
    add a competing `density` prop to individual shells or templates. Components use existing density
    tokens; they do not branch on density in markup.
@@ -226,9 +228,9 @@ CSS/Tailwind foundation. If a mapping is missing, report the gap rather than def
 
 ## Shared-file ownership and handback
 
-- **Integration owner:** Stream C agent for this branch owns `src/components/ui/manifest.ts` and runs
-  `npm run catalog:build`; the generated catalog is never hand-edited. Streams A/B submit manifest
-  metadata for their components instead of editing these files concurrently.
+- **Integration owner:** the user owns `src/components/ui/manifest.ts` integration and runs
+  `npm run catalog:build`; the generated catalog is never hand-edited. Streams A/B/C submit component
+  metadata instead of editing these files concurrently.
 - Every stream owns its tests for its components/routes. Do not edit the same test file from multiple
   streams; send an additive test request to the file owner if shared coverage is needed.
 - Handoff includes changed-file inventory, acceptance-criterion mapping, tests/evidence, token-consumer

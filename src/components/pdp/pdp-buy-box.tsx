@@ -150,18 +150,20 @@ export function PdpBuyBox({
                     {option.type === "text" ? (
                       <Input
                         id={`pdp-option-${option.id}`}
+                        name={`customOptions[${option.id}]`}
                         type="text"
                         maxLength={200}
                         value={selections[option.id]?.text ?? ""}
                         onChange={(event) => onSelectionChange(option.id, { text: event.target.value })}
                         placeholder={t("textPlaceholder")}
-                        className="mt-2 w-full"
+                        className="mt-2 w-full text-base sm:text-sm"
                       />
                     ) : null}
                     {option.type === "checkbox" && firstValue ? (
                       <label className="mt-2 flex items-center gap-2 text-sm text-fg-default">
                         <input
                           id={`pdp-option-${option.id}`}
+                          name={`customOptions[${option.id}]`}
                           type="checkbox"
                           checked={selections[option.id]?.valueId === firstValue.id}
                           onChange={(event) => onSelectionChange(option.id, event.target.checked ? { valueId: firstValue.id } : null)}
@@ -180,9 +182,10 @@ export function PdpBuyBox({
                     {option.type === "select" ? (
                       <select
                         id={`pdp-option-${option.id}`}
+                        name={`customOptions[${option.id}]`}
                         value={selections[option.id]?.valueId ?? ""}
                         onChange={(event) => onSelectionChange(option.id, event.target.value ? { valueId: event.target.value } : null)}
-                        className="mt-2 h-control-md w-full rounded-control border border-border-default bg-surface-card px-control text-sm text-fg-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                        className="mt-2 h-control-md w-full rounded-control border border-border-default bg-surface-card px-control text-base text-fg-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm"
                       >
                         <option value="">{t("choosePlaceholder")}</option>
                         {option.values.map((value) => (

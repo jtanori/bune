@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { ErrorTemplate } from "@/components/surfaces/error-template";
 
 export default function NotFound() {
@@ -12,9 +12,9 @@ export default function NotFound() {
       title={t("notFoundTitle")}
       description={t("notFoundBody")}
       actions={
-        <Button asChild variant="outline">
-          <Link href="/">{c("backToHome")}</Link>
-        </Button>
+        <Link href="/" className={buttonVariants({ variant: "outline" })}>
+          {c("backToHome")}
+        </Link>
       }
     />
   );

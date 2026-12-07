@@ -163,20 +163,21 @@ persists only validated values. No token values are fetched or injected at runti
 packs do not implicitly add a token preset.
 
 Current wiring: `HeroSection`, `FeaturedGrid`, `FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, and
-`NewsletterSection` on the landing page; `ProductCard` in the catalog grid; plus `Header` and `Footer` in the locale
-layout. All ten `<CommerceScreen>` routes are wired (landing, catalog, product detail, checkout, order confirmation,
-about, contact, FAQ, terms, privacy). Only `LandingScreen` and `CatalogScreen` have bundled pack implementations;
-the other eight use page-local fallbacks until `ISS-204` extracts them into contracted surface defaults.
+`NewsletterSection` on the landing page; `ProductCard` in the catalog grid; plus `PromoBar`, `Header`, `Footer`, and
+`CartDrawer` in the locale layout. All ten `<CommerceScreen>` routes are wired (landing, catalog, product detail,
+checkout, order confirmation, about, contact, FAQ, terms, privacy). `LandingScreen` and `CatalogScreen` have bundled
+pack overrides; all ten screens have built-in defaults in `src/components/surfaces/commerce-screen-defaults.tsx`,
+composed from the storefront, checkout, or legal templates. The route remains the owner of its content and state.
 `SlotPropsMap` is keyed by `StorefrontSlotName`.
 `FooterSlotProps.policyLinks` entries carry an optional `labelKey` that resolves through the `Navigation` catalog
 (`footerLinks.*`); `label` remains the untranslated fallback for consumers that do not resolve i18n.
 
-All ISS-104 slot targets render through `<StoreSlot>` (`Header`, `Footer`, `HeroSection`, `FeaturedGrid`,
-`FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, `NewsletterSection`, `ProductCard`,
-`PdpMediaGallery`, `BookingSlotPicker`), and all 10 `<CommerceScreen>` routes are wired. Two slot-contract
-gaps are tracked in `DESIGN-SYSTEM-AUDIT.md` (DS-M03): `PromoBar` renders inside `Header` rather than through
-its own slot, and `CartDrawerSlotProps` has no matching `StorefrontSlotName`. `ISS-204` resolves both (register
-as real slots, preferred). Three integrations are worth calling out:
+The locale layout resolves `PromoBar` and `CartDrawer` through `<StoreSlot>` using their typed empty-props
+contracts. They are shared-shell slots, not regions inside `StorefrontTemplate`: the localized root layout also wraps
+account/admin routes and retains Header/Footer, statutory identity, consent, and overlays. Every declared slot must
+have a `<StoreSlot>` usage or an explicit reserved annotation; `tests/unit/storefront-slot-usage.test.ts` enforces
+that inventory. ISS-204 resolves the prior DS-M02/DS-M03 findings; the original audit evidence remains historical.
+Three integrations are worth calling out:
 
 - `ProductCard` is client-bound; its fallback lives in `src/components/catalog/product-card-slot.tsx` and receives only
   serializable product fields.

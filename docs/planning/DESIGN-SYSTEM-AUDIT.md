@@ -672,3 +672,27 @@ The same is true of `format:check`, which is red on 386 files and has never run
 anywhere — filed as **`ISS-214`**. It matters here because the four paths a blind
 reformat breaks include `COMPONENT-CATALOG.md` and `src/themes/generated/themes.css`;
 a fix must exclude them, not regenerate around them.
+
+---
+
+## 14. Implementation addendum — 2026-12-07 (ISS-204 / Stream C)
+
+This addendum resolves the storefront findings without rewriting the baseline evidence in DS-M02/DS-M03.
+
+- All ten existing commerce screen keys now have a built-in default composition in
+  `src/components/surfaces/commerce-screen-defaults.tsx`; route-authored content and screen-pack overrides
+  remain intact. The Landing and Catalog pack overrides remain distinct from the built-in defaults.
+- `PromoBar` and `CartDrawer` are registered typed slots rendered by `<StoreSlot>` in the localized root
+  layout. The layout retains global chrome, statutory identity, consent, and overlays; `StorefrontTemplate`
+  remains a page-content surface. `tests/unit/storefront-slot-usage.test.ts` checks slot use or reservation.
+- The PDP client controller now delegates gallery, buy-box, details, and booking presentation to separate
+  components. The server remains authoritative for option validation and pricing.
+- The Stream C review follow-up adds a native modal dialog for the cart drawer, localized gallery/error
+  names, explicit-null state handling, and full-width checkout form layout when no summary is supplied.
+- Documentation now reflects root-level density inheritance from `<html data-density>`; surfaces do not
+  take a competing density prop or invent route states.
+- Component manifest metadata and generated catalog are intentionally left for the designated integration
+  owner. Update them and regenerate the catalog once metadata from all streams is integrated.
+- Local verification on the refreshed branch: typecheck, lint, all unit tests, `theme:check`, and
+  `catalog:check` pass. The PR's hosted Playwright E2E gate is under investigation; no full verification
+  or visual spot-check completion is claimed here.

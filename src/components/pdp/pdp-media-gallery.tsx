@@ -6,6 +6,7 @@ export interface PdpMediaGalleryProps {
   availableStock: number;
   inStockLabel: string;
   outOfStockLabel: string;
+  mediaLabel: string;
   children?: ReactNode;
 }
 
@@ -14,10 +15,11 @@ export function PdpMediaGallery({
   availableStock,
   inStockLabel,
   outOfStockLabel,
+  mediaLabel,
   children,
 }: PdpMediaGalleryProps) {
   return (
-    <section className="lg:col-span-7" aria-label="Product media">
+    <section className="lg:col-span-7" aria-label={mediaLabel}>
       <div className="relative flex aspect-4/3 w-full items-center justify-center overflow-hidden rounded-card border border-border-subtle bg-surface-muted text-6xl font-bold text-fg-subtle">
         {children ?? title.charAt(0)}
         <div className="absolute start-4 top-4">

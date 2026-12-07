@@ -117,6 +117,7 @@ export function ProductDetailClient({
         availableStock={availableStock}
         inStockLabel={tCatalog("inStock", { count: availableStock })}
         outOfStockLabel={tCatalog("outOfStock")}
+        mediaLabel={tCatalog("mediaGalleryLabel")}
       >
         {mediaGallery}
       </PdpMediaGallery>

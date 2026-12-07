@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearCommerceScreens, CommerceScreen, registerCommerceScreen } from "@/themes/screen-registry";
 import type { CommerceScreenName, CommerceScreenPropsMap } from "@/themes/screen-contracts";
 import { StorefrontTemplate } from "@/components/surfaces/storefront-template";
+import { CheckoutTemplate } from "@/components/surfaces/checkout-template";
+import { SurfaceStateBoundary } from "@/components/surfaces/surface-state";
 import { ErrorTemplate } from "@/components/surfaces/error-template";
+import { PdpMediaGallery } from "@/components/pdp/pdp-media-gallery";
 
 const SCREEN_PROPS: { [K in CommerceScreenName]: CommerceScreenPropsMap[K] } = {
   LandingScreen: { locale: "en" },
@@ -60,9 +63,49 @@ describe("default commerce screen surfaces", () => {
     expect(html).not.toContain(">Products<");
   });
 
+  it("uses the caller's localized label for the PDP media landmark", () => {
+    const html = renderToStaticMarkup(
+      <PdpMediaGallery
+        title="Producto"
+        availableStock={1}
+        inStockLabel="Disponible"
+        outOfStockLabel="Agotado"
+        mediaLabel="Imágenes del producto"
+      />
+    );
+    expect(html).toContain('aria-label="Imágenes del producto"');
+  });
+
+  it("preserves an explicitly empty state region", () => {
+    const html = renderToStaticMarkup(
+      <SurfaceStateBoundary state="loading" stateContent={{ loading: null }}>
+        <p>Fallback content</p>
+      </SurfaceStateBoundary>
+    );
+    expect(html).toContain('data-surface-state="loading"');
+    expect(html).not.toContain("Fallback content");
+  });
+
+  it("uses all checkout columns without a summary and keeps the split when one is supplied", () => {
+    const noSummary = renderToStaticMarkup(<CheckoutTemplate checkoutForm={<p>Form</p>} />);
+    expect(noSummary).toContain("lg:col-span-12");
+    expect(noSummary).not.toContain("lg:col-span-8");
+
+    const withSummary = renderToStaticMarkup(
+      <CheckoutTemplate checkoutForm={<p>Form</p>} summary={<p>Summary</p>} />
+    );
+    expect(withSummary).toContain("lg:col-span-8");
+    expect(withSummary).toContain("lg:col-span-4");
+  });
+
   it("gives error and unauthorized surfaces caller-owned content without losing the state marker", () => {
     const error = renderToStaticMarkup(<ErrorTemplate title="Unavailable">Try again</ErrorTemplate>);
     expect(error).toContain('data-surface-state="error"');
+    expect(error).toContain('role="region"');
+    expect(error).toContain("aria-labelledby=");
+    const labelledBy = error.match(/aria-labelledby="([^"]+)"/)?.[1];
+    expect(labelledBy).toBeTruthy();
+    expect(error).toContain(`<h1 id="${labelledBy}"`);
     expect(error).toContain("Unavailable");
     const unauthorized = renderToStaticMarkup(
       <StorefrontTemplate state="unauthorized" stateContent={{ unauthorized: <p>Sign in to continue</p> }}>

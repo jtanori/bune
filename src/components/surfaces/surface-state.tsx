@@ -8,6 +8,8 @@ export interface SurfaceStateProps {
   /** State-specific content is authored by the route. */
   stateContent?: Partial<Record<SurfaceState, ReactNode>>;
   children: ReactNode;
+  /** Associates error-state regions with their localized heading. */
+  errorLabelledBy?: string;
 }
 
 /**
@@ -18,15 +20,17 @@ export function SurfaceStateBoundary({
   state = "ready",
   stateContent,
   children,
+  errorLabelledBy,
 }: SurfaceStateProps) {
-  const content = stateContent?.[state] ?? children;
+  const hasStateContent = stateContent != null && Object.prototype.hasOwnProperty.call(stateContent, state);
+  const content = hasStateContent ? stateContent[state] : children;
 
   return (
     <div
       data-surface-state={state}
       aria-busy={state === "loading" ? true : undefined}
-      role={state === "error" ? "region" : undefined}
-      aria-label={state === "error" ? "Content error" : undefined}
+      role={state === "error" && errorLabelledBy ? "region" : undefined}
+      aria-labelledby={state === "error" ? errorLabelledBy : undefined}
     >
       {content}
     </div>

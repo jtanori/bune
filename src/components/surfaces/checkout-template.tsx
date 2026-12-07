@@ -23,7 +23,7 @@ export function CheckoutTemplate({
       <section data-surface="checkout">
         {status ? <div data-region="checkout-status">{status}</div> : null}
         <div className="grid grid-cols-1 gap-section lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-8" data-region="checkout-form">
+          <div className={`min-w-0 ${summary ? "lg:col-span-8" : "lg:col-span-12"}`} data-region="checkout-form">
             {checkoutForm}
           </div>
           {summary ? (

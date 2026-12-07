@@ -47,6 +47,7 @@ interface CartContextType {
   subtotalInCents: number;
   isCartDrawerOpen: boolean;
   isUpdating: boolean;
+  drawerReturnFocusRef: React.MutableRefObject<HTMLElement | null>;
   openCartDrawer: () => void;
   closeCartDrawer: () => void;
   addItem: (input: AddCartItemInput) => Promise<void>;
@@ -63,6 +64,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [items, setItems] = useState<CartItem[]>([]);
+  const drawerReturnFocusRef = React.useRef<HTMLElement | null>(null);
+
+  const captureDrawerReturnFocus = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const activeElement = document.activeElement;
+    if (activeElement instanceof HTMLElement && activeElement !== document.body) {
+      drawerReturnFocusRef.current = activeElement;
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -84,10 +94,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const openCartDrawer = useCallback(() => setIsCartDrawerOpen(true), []);
+  const openCartDrawer = useCallback(() => {
+    captureDrawerReturnFocus();
+    setIsCartDrawerOpen(true);
+  }, [captureDrawerReturnFocus]);
   const closeCartDrawer = useCallback(() => setIsCartDrawerOpen(false), []);
 
   const addItem = async (input: AddCartItemInput) => {
+    captureDrawerReturnFocus();
     setIsUpdating(true);
     try {
       const formData = new FormData();
@@ -199,6 +213,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         subtotalInCents,
         isCartDrawerOpen,
         isUpdating,
+        drawerReturnFocusRef,
         openCartDrawer,
         closeCartDrawer,
         addItem,

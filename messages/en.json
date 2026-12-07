@@ -92,6 +92,7 @@
     "subtitle": "Browse our complete collection of physical goods and digital deliverables.",
     "inStock": "{count} in stock",
     "outOfStock": "Out of stock",
+    "mediaGalleryLabel": "Product media",
     "sale": "Sale",
     "searchPlaceholder": "Search by keyword...",
     "allCategories": "All Categories",
@@ -107,6 +108,7 @@
   "Cart": {
     "title": "Shopping Cart",
     "close": "Close cart",
+    "closeBackdrop": "Close cart backdrop",
     "increaseQuantity": "Increase quantity",
     "decreaseQuantity": "Decrease quantity",
     "empty": "Your shopping cart is currently empty.",

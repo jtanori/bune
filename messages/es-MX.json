@@ -92,6 +92,7 @@
     "subtitle": "Explora nuestra colección completa de productos físicos y entregables digitales.",
     "inStock": "{count} disponibles",
     "outOfStock": "Agotado",
+    "mediaGalleryLabel": "Imágenes del producto",
     "sale": "Rebaja",
     "searchPlaceholder": "Buscar por palabra clave...",
     "allCategories": "Todas las Categorías",
@@ -107,6 +108,7 @@
   "Cart": {
     "title": "Carrito de Compras",
     "close": "Cerrar carrito",
+    "closeBackdrop": "Cerrar el fondo del carrito",
     "increaseQuantity": "Aumentar cantidad",
     "decreaseQuantity": "Disminuir cantidad",
     "empty": "Tu carrito de compras está vacío.",
