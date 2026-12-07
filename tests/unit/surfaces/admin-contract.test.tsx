@@ -148,6 +148,47 @@ describe("AdminShell nav badge (ISS-216: route-supplied setup state)", () => {
   });
 });
 
+describe("AdminTabNav (tabs wire both ARIA directions)", () => {
+  it("gives each tab an id and points it at its panel", () => {
+    // Review follow-up (PR #134): the `kind="tabs"` branch was reported as
+    // rendering tabs with no ids and no `aria-controls`. It does render them
+    // when the caller supplies `idPrefix` and `controls`; this pins that so the
+    // association cannot be dropped silently.
+    const html = render(
+      React.createElement(AdminTabNav, {
+        mode: "buttons",
+        kind: "tabs",
+        idPrefix: "tab",
+        label: "Editor tabs",
+        items: [
+          { id: "details", label: "Details", current: true, controls: "panel" },
+          { id: "media", label: "Media", current: false, controls: "panel" },
+        ],
+      }),
+    );
+
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('id="tab-details"');
+    expect(html).toContain('aria-controls="panel"');
+    expect(html).toContain('role="tab"');
+    expect(html).toContain('aria-selected="true"');
+  });
+
+  it("renders plain navigation, not tabs, for the default kind", () => {
+    // The link branch must not pretend to be a tab: a nav link with
+    // `role="tab"` and no panel would be worse than no ARIA at all.
+    const html = render(
+      React.createElement(AdminTabNav, {
+        label: "Sections",
+        items: [{ id: "one", label: "One", href: "/en/admin/products", current: true }],
+      }),
+    );
+    expect(html).not.toContain('role="tab"');
+    expect(html).not.toContain('role="tablist"');
+    expect(html).toContain('aria-current="page"');
+  });
+});
+
 describe("AdminState (terminal states need a way out)", () => {
   it.each(["error", "unauthorized"] as const)(
     "renders a recovery control for %s when one is supplied",
