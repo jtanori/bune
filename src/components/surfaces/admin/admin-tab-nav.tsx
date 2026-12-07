@@ -21,6 +21,14 @@ import { cn } from "@/lib/cn";
  *
  * Current state is `aria-current="page"` on a link, or `aria-selected` on a
  * button, so a test can assert selection without reading classes.
+ *
+ * Known limitation (deliberate, not silent): with `kind="tabs"` the strip wires
+ * `role="tab"`/`id`/`aria-controls` and the caller's panel points back with
+ * `aria-labelledby`, but there is **no roving tabindex / arrow-key navigation**.
+ * Every tab is a normal tab stop, so the strip is operable with Tab and
+ * readable by a screen reader; it is not the full WAI-ARIA tabs keyboard
+ * pattern. Adding roving focus means owning focus state in the atom, which is a
+ * behaviour change worth doing on purpose rather than as a review fix.
  */
 
 export interface AdminTabItem {
