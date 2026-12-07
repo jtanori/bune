@@ -131,6 +131,20 @@ export function AdminStateRegion({
  * Convenience for a surface that must also expose the list of states it
  * supports to a test. Order is the §5.4 reading order.
  */
+/**
+ * Every terminal state the shell can render is a dead end without a way out:
+ * an operator reading "something went wrong" or "you are not allowed" needs a
+ * retry, a sign-in, or somewhere to go. `ErrorState` only renders a control
+ * when it is given one, and forgetting to pass `action` is a silent failure —
+ * the region simply renders the message. States that are inherently actionable
+ * are listed here so a route that renders one without an action is caught by
+ * `admin-contract.test.tsx` instead of by the operator.
+ */
+export const ADMIN_STATES_REQUIRING_ACTION: readonly SurfaceState[] = [
+  "error",
+  "unauthorized",
+] as const;
+
 export const ADMIN_SURFACE_STATES: readonly SurfaceState[] = [
   "ready",
   "loading",

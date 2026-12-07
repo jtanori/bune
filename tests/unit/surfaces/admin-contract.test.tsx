@@ -14,6 +14,7 @@ import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
 import { AdminStateRegion } from "@/components/surfaces/admin/admin-state";
 import {
   ADMIN_NON_READY_STATES,
+  ADMIN_STATES_REQUIRING_ACTION,
   ADMIN_SURFACE_STATES,
 } from "@/components/surfaces/admin/admin-state";
 import { AccountSurface } from "@/components/surfaces/account/account-surface";
@@ -144,6 +145,31 @@ describe("AdminShell nav badge (ISS-216: route-supplied setup state)", () => {
       "utf8",
     );
     expect(source).not.toMatch(/modules\/setup|readSetupState|infrastructure/);
+  });
+});
+
+describe("AdminState (terminal states need a way out)", () => {
+  it.each(["error", "unauthorized"] as const)(
+    "renders a recovery control for %s when one is supplied",
+    (state) => {
+      const html = render(
+        React.createElement(AdminStateRegion, {
+          state,
+          action: React.createElement("a", { href: "/en/admin" }, "Try again"),
+        }),
+      );
+      expect(html).toContain(`data-state="${state}"`);
+      expect(html).toContain("Try again");
+    },
+  );
+
+  it("names the states that must not render as a dead end", () => {
+    // The list is the contract the routes are checked against; if someone
+    // removes `error` from it, the check above stops protecting anything.
+    expect([...ADMIN_STATES_REQUIRING_ACTION]).toEqual(["error", "unauthorized"]);
+    for (const state of ADMIN_STATES_REQUIRING_ACTION) {
+      expect(ADMIN_SURFACE_STATES).toContain(state);
+    }
   });
 });
 
