@@ -2,27 +2,31 @@
 
 ## Current disposition
 
-**Corrections implemented; local verification passes; new-head CI and closeout review pending.**
-Merged `origin/main` at `6c67d45` (session revocation) via `6f8f09a`, preserving
-both revocation controls and paginated users. The six scoped findings in the
-[verified review plan](./ISS-203-PR-141-REVIEW-PLAN.md) are implemented below.
-Keep #109 open until new-head CI and closeout review. Deep-offset cost remains
-unmeasured and separately owned by [#144](https://github.com/jtanori/com/issues/144).
+**Local acceptance review is complete on the current main-derived worktree; CI for
+this branch's added density-toggle regression test is pending.** Admin surface
+implementation was integrated through PRs #134, #138 and #141; PR #151 / ADR-039
+later bounded and measured admin pagination, and PR #142 updated the surrounding
+design-system documentation. This turn adds a browser assertion for the actual
+DensitySwitch interaction and refresh persistence, plus shared page-template
+wrappers for product creation and setup. Keep #109 open until CI exercises this
+branch and the owner confirms closeout. Deep-offset measurement is resolved by
+[ADR-039](../adr/ADR-039-admin-pagination-work-bound.md) and closed issue
+[#144](https://github.com/jtanori/com/issues/144).
 
 The initial review of merged PRs #134/#138 found AC-02 incomplete despite passing
-component tests. The implementation evidence below is retained as historical
-verification, not proof that the new review findings are resolved.
-[Complete inventory and explicit exceptions](./ISS-203-LIST-INVENTORY.md).
+component tests. The historical findings and corrections are retained below;
+the current worktree evidence is in the [final re-verification
+addendum](#current-worktree-re-verification-2026-12-08). See the [complete
+inventory and explicit exceptions](./ISS-203-LIST-INVENTORY.md).
 
-Base reviewed: `6af03b59fba18fcc7f3a17c08c1f0f21f21ffbd0`; implementation evidence
-is for the working-tree follow-up on `arena/54afbce6-com`, not a claim that the
-old merged CI exercised the new code.
+Historical base reviewed: `6af03b59fba18fcc7f3a17c08c1f0f21f21ffbd0`; earlier
+implementation evidence was for `arena/54afbce6-com`, not the original merged CI.
 
 ## Acceptance matrix
 
 | Criterion                                            | Result                  | Evidence / qualification                                                                                                                                                                                                                                                 |
 | ---------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| AC-01 — one shell, prop-supplied role-aware nav      | PASS                    | Existing layout/shell unchanged. Routes keep authorization; static surface import-boundary and shell fixture tests pass.                                                                                                                                                 |
+| AC-01 — one shell, prop-supplied role-aware nav      | PASS                    | One shell in the admin layout; all 24 screen pages use `AdminTemplate` (product-create/setup wrappers have unit assertions; bookings is a redirect alias). Routes keep authorization; shell fixture and import-boundary tests pass.                                      |
 | AC-02 — list states, pagination, stable table        | LOCAL PASS — CI pending | Actual pager loading, query-specific independent offsets, transient retry recovery and missing-detail HTTP 404 now pass. See follow-up verification below; historical green CI is not new-head evidence.                                                                 |
 | AC-03 — collaborators never receive totals/subtotals | PASS                    | Collaborator operational DTO mapping and route guards preserved. New paginated DTO tests assert assignment scope and absence of `totalInCents`/`subtotalInCents`; existing collaborator integration and ops browser tests pass. Slots alone would not establish opacity. |
 | AC-04 — global compact density                       | PASS                    | Existing provider/root attribute/token path unchanged; surface and browser theme-token tests pass.                                                                                                                                                                       |
@@ -208,3 +212,83 @@ test across all eleven routes: users, jobs, llm-costs, products, orders, custome
 inventory, newsletter, deliverables, sessions and contact. All return HTTP 307
 with original destinations. Authorized SQL queries/filters/windows and recovery
 remain inside local data boundaries; authorization still belongs to each route.
+
+## Current worktree re-verification — 2026-12-08
+
+Runner: Arena sandbox, Node 22.22.3 / npm 10.9.8, branch
+`arena/55dd4c6c-com` based on `9f61350b65f7336b6577ce57510ae6e9a3557045`.
+Worktree changes add the density-control browser regression in
+`tests/e2e/admin.spec.ts` and migrate the product-create and setup screen bodies
+to `AdminTemplate`, with unit assertions for both wrappers. The rest of the admin
+surface implementation was integrated by PRs #134/#138/#141. PR #151 supplies
+the measured page-depth bound and indexes.
+
+### Local environment and fidelity
+
+- `npm ci` passed (476 packages installed; npm reported 15 existing audit findings:
+  12 moderate, 1 high, 2 critical). No dependency was added to the repository.
+- `npm run setup` exits 1 at `docker not found` before creating `.env.local`;
+  `npm run doctor` exits 1 with seven expected Docker, `.env.local`, PostgreSQL,
+  Mailpit and MinIO failures. `.env.local` remained absent and untouched.
+- For the real DB integration and production-browser gates, a fresh disposable
+  embedded PostgreSQL 19.0 cluster ran on loopback port 5543. The new `commerce`
+  database was migrated and seeded. Mailpit HTTP stub (8026), s3rver
+  S3-compatible stub (9002) and npm-distributed Chromium 158.0.8127.0 were used.
+  These establish real SQL/browser behavior, but are not PostgreSQL 16, Mailpit /
+  SMTP, MinIO, or CI-browser parity. No shared or production database was used.
+- The first grouped Playwright attempt omitted the database environment from the
+  test runner and failed fixture setup against its default `localhost:5433`.
+  Re-running with the same explicit disposable DB environment as the app passed;
+  this was harness configuration, not an application failure. The standalone
+  `playwright.local.config.ts` is gitignored and was not committed.
+
+### Acceptance evidence
+
+| Criterion                                          | Local result | Reproducible evidence                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-01 — one shell and prop-supplied role-aware nav | PASS         | `tests/unit/surfaces/admin-contract.test.tsx` checks shell regions, prop navigation and absence of a role prop; `palette-gate.test.ts` checks the presentation import boundary.                                                                                                                                                        |
+| AC-02 — list states, pagination and stable table   | PASS         | `tests/integration/admin-list-pagination.test.tsx` (17 tests on live PostgreSQL); the full browser suite exercises list loading, recovery, missing-detail 404, next/filter reset and error states. `MAX_PAGE=40_000` and its visible cap are tested in `tests/unit/admin-list-pagination.test.tsx`; measured query work is in ADR-039. |
+| AC-03 — collaborator revenue opacity               | PASS         | Focused real-DB run of `tests/integration/admin-list-pagination.test.tsx` and `tests/integration/collaborators.test.ts`: 19/19 passed, including assigned-only operational DTOs without `totalInCents`/`subtotalInCents`.                                                                                                              |
+| AC-04 — compact density switch works               | PASS         | New `tests/e2e/admin.spec.ts` test clicks Compact, asserts `<html data-density="compact">`, switch pressed state and cookie, then reloads and asserts persistence. `theme-token-contract.spec.ts` covers compact token geometry.                                                                                                       |
+| AC-05 — fixture/slot contracts                     | PASS         | `tests/unit/surfaces/admin-contract.test.tsx`: 65 passed, covering admin/account surface states, regions, footer/state slot overrides and density markup. `setup-nav-badge.test.ts`: 5 passed.                                                                                                                                         |
+| AC-06 — zero palette classes                       | PASS         | Static scan and `palette-gate.test.ts`: 0 palette utility occurrences across 69 admin/account/auth-supporting TSX files (issue baseline: 26/28 admin TSX files had palette classes).                                                                                                                                                   |
+| AC-07 — page size/extraction                       | PASS         | Static scan: 25 admin `page.tsx` files, 0 above 250 lines. `palette-gate.test.ts` enforces the ceiling.                                                                                                                                                                                                                                |
+
+### Commands and outcomes
+
+| Command                                                                                                                                                                               | Result                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck` / `npm run lint`                                                                                                                                                  | PASS / PASS (zero ESLint warnings or errors)                                                                                                                                              |
+| `npm run catalog:check` / `npm run theme:check`                                                                                                                                       | PASS / PASS                                                                                                                                                                               |
+| `npm run audit:settings` / `npm run evidence:check`                                                                                                                                   | PASS with existing classification/provenance warnings; no blocking failures                                                                                                               |
+| `npx vitest run tests/unit --isolate`                                                                                                                                                 | PASS — 1,337 tests / 95 files                                                                                                                                                             |
+| `npm run test:unit` (configured `isolate: false`)                                                                                                                                     | PASS — 1,337 tests / 95 files on rerun; the initial attempt had three `register-role-guard` mock-cache failures, while that file passed alone and the full suite passed with `--isolate`. |
+| `npm run test:integration`                                                                                                                                                            | PASS — 249 tests / 49 files against the disposable DB and documented stubs, run before the presentation-only page wrappers                                                                |
+| `npm run build`                                                                                                                                                                       | PASS — optimized production build                                                                                                                                                         |
+| `LD_LIBRARY_PATH=/tmp/libs-iss203/lib npx playwright test --config=playwright.local.config.ts`                                                                                        | PASS — 66 passed, 1 expected `theme-override` skip; rerun after both page wrappers using the disposable DB and local auth env                                                             |
+| `DATABASE_URL=postgres://commerce@127.0.0.1:5543/commerce npx vitest run tests/integration/admin-list-pagination.test.tsx tests/integration/collaborators.test.ts --reporter=verbose` | PASS — 19 passed, including the revenue-opacity contract                                                                                                                                  |
+| Static palette/page-size scan                                                                                                                                                         | PASS — 0 palette hits / 0 oversized admin pages                                                                                                                                           |
+| `git diff --check`                                                                                                                                                                    | PASS                                                                                                                                                                                      |
+
+`npm run verify` was not invoked as one monolithic command: its default Playwright
+config expects the browser download blocked in this sandbox. The equivalent type,
+lint, catalog, unit, live-integration, build and full browser gates were run
+individually; browser runs used the documented standalone configuration.
+
+### CI and issue state
+
+Merged PR #141's full verification run [47977601286](https://github.com/jtanori/com/actions/runs/47977601286)
+and PR #151's run [48000733124](https://github.com/jtanori/com/actions/runs/48000733124)
+concluded successfully. The current `main` push run [48163157115](https://github.com/jtanori/com/actions/runs/48163157115)
+passed migration, schema, dependency and secret checks, but its full-system job
+was skipped on `main` by the release-gate condition. No CI run is attached to
+`arena/55dd4c6c-com` yet, so none covers this worktree's page-template changes or
+new E2E assertion. #109 remains open until a CI run covers this branch and the
+owner accepts closeout; no issue state was changed here.
+
+Existing non-fatal React warnings remain: `invalid={false}` on AdminFilterBar and
+the submit-only `formAction` warning in Button tests. The first default full-unit
+run exposed three `register-role-guard.test.ts` mock-cache failures; that file
+passed 9/9 alone, the isolated full suite passed, and a rerun of the default full
+suite also passed all 1,337 tests. No types, lint rules or assertions were
+weakened, and the transient first failure is recorded rather than hidden.

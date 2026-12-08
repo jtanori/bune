@@ -103,6 +103,7 @@ describe("ISS-202 route form markup", () => {
     const html = renderToStaticMarkup(
       await SetupPage({ params, searchParams: Promise.resolve({}) }),
     );
+    expect(html).toContain('data-surface="admin-template"');
     for (const id of [
       "setup-accept-disclaimer",
       "setup-review-done",

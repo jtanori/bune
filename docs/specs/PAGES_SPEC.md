@@ -220,6 +220,25 @@ identity resolution, seeding and the owner editor/consent scope.
     - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.
     - `/admin/jobs`: Durable PostgreSQL job queue inspector.
 
+**Shared portal composition (ISS-203):** `admin/layout.tsx` builds the role-aware
+navigation once and renders one `AdminShell`; the shell receives already-filtered
+links as props and never queries the database or makes authorization decisions.
+All 24 admin screen pages use `AdminTemplate` (`page-header` → optional
+`toolbar` → `content`); `/admin/bookings` is a redirect-only alias, not a screen.
+Create forms and the first-run wizard keep their route-specific content inside
+that shared page contract. Routes own capability checks, data, query windows and
+state decisions; `AdminDataTable`, `AdminFilterBar`, `AdminEmptyState`, `AdminFormSection`,
+`AdminStatCard` and `AdminStatusBadge` are presentation contracts. Lists expose
+loading/error/empty recovery, a route-owned pagination footer and stable table
+semantics. Full page, density and collaborator revenue contracts are specified in
+[`ADMIN_SPEC.md`](./ADMIN_SPEC.md).
+
+Density is root-scoped (`<html data-density="comfortable|compact">`), with a
+`DensitySwitch` in admin-shell utilities. Selecting Compact updates the root
+attribute and persists the `commerce_theme_density` cookie; no page or surface
+accepts a separate density prop. Account uses `AccountSurface`, auth uses
+`AuthTemplate`, and neither is nested inside admin chrome.
+
 ---
 
 ## 5. Layout Customization: Screen and Slot Overrides
@@ -393,10 +412,19 @@ Review and deployment procedure: `docs/guides/LEGAL-COMPLIANCE.md`.
 
 Admin browse lists use route-owned, filter-preserving server pagination: 25 visible
 rows plus one lookahead, deterministic ID tie-breakers, and independent `page` /
-`failedPage` windows for jobs and deliverables. See the route inventory and explicit
-bounded-preview/editor exceptions in `docs/planning/ISS-203-LIST-INVENTORY.md`
-and the AC-02 closeout evidence. Changing a filter resets its page. Pager links
-disable prefetch so pending client navigation reaches the route's loading boundary.
+`failedPage` windows for jobs and deliverables. Valid page values clamp at
+`MAX_PAGE = 40_000` (offset ≤ 999,975); malformed, repeated, non-positive or unsafe
+values normalize to page 1. At the cap, when the lookahead proves more rows exist,
+a labelled `role="status"` notice replaces Next. This is an explicit depth limit,
+not a successful empty result; refine search/filters to reach older records.
+A true beyond-last page below the cap keeps the normal empty state and Previous.
+The bound and 13 measured browse indexes are documented in
+[ADR-039](../adr/ADR-039-admin-pagination-work-bound.md); the performance budget
+comes from a local PostgreSQL 16.16 benchmark and is not a production-latency
+claim. See the route inventory and explicit bounded-preview/editor exceptions in
+`docs/planning/ISS-203-LIST-INVENTORY.md` and the AC-02 closeout evidence.
+Changing a filter resets its page. Pager links disable prefetch so pending client
+navigation reaches the route's loading boundary.
 
 List pages own Suspense boundaries; do not put inherited loading fallbacks above
 customer, order or product detail lookups. Authorization and existence checks must

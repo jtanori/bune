@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
@@ -44,16 +45,17 @@ export default async function SetupPage({
   const state = await readSetupState();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8" data-testid="setup-wizard">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-extrabold text-fg-default">{t("title")}</h1>
-        <p className="text-sm text-fg-muted">{t("intro")}</p>
-        {state.complete && (
-          <p className="text-sm font-medium text-status-success-fg" data-testid="setup-complete">
-            {t("complete")}
-          </p>
-        )}
-      </header>
+    <AdminTemplate
+      title={t("title")}
+      description={t("intro")}
+      className="max-w-3xl gap-8"
+      data-testid="setup-wizard"
+    >
+      {state.complete && (
+        <p className="text-sm font-medium text-status-success-fg" data-testid="setup-complete">
+          {t("complete")}
+        </p>
+      )}
 
       <ol className="space-y-4">
         {state.steps.map((stepState, index) => (
@@ -217,6 +219,6 @@ export default async function SetupPage({
           {t("liveNow")}
         </p>
       )}
-    </div>
+    </AdminTemplate>
   );
 }

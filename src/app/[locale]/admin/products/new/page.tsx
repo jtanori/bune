@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert } from "@/components/ui/alert";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { getTranslations } from "next-intl/server";
 import { createProductAction } from "@/app/actions/admin";
 
@@ -29,9 +30,7 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
   const t = await getTranslations({ locale, namespace: "Admin" });
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="text-2xl font-extrabold text-fg-default">{t("newProduct")}</h1>
-
+    <AdminTemplate title={t("newProduct")} className="max-w-2xl">
       {success === "created" && (
         <Alert tone="success" className="mt-4">
           {t("productCreated")}
@@ -147,6 +146,6 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
           {t("createProductButton")}
         </Button>
       </form>
-    </div>
+    </AdminTemplate>
   );
 }
