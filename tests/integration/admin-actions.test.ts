@@ -41,6 +41,7 @@ const { getCurrentUserMock } = vi.hoisted(() => ({
 
 vi.mock("@/modules/auth/service", () => ({
   getCurrentUser: getCurrentUserMock,
+  getCurrentSessionToken: async () => null,
 }));
 vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock")).nextCacheMock);
 

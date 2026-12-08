@@ -45,8 +45,12 @@ export async function getUserForSessionToken(token: string): Promise<CurrentUser
   return (await inspectSessionToken(token)).user;
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+/** The presented cookie token, for handlers that must revalidate in a transaction. */
+export async function getCurrentSessionToken(): Promise<string | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return (await inspectSessionToken(token)).user;
+  return cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
+}
+
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  return (await inspectSessionToken(await getCurrentSessionToken())).user;
 }

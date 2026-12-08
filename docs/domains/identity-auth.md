@@ -35,6 +35,20 @@ Registration, credential login, session cookie issuance/validation, MFA settings
   It deletes rows present at that point; a sign-in already in progress can issue
   a new session afterward. During incident response, contain credential access
   and repeat revocation as needed; this is not an issuance barrier.
+- Revocation actions are linearized against containment. Inside a
+  transaction-scoped auth-containment advisory lock, the action re-verifies the
+  presented cookie token, re-reads the current `users` role and `isActive`, and
+  checks `sessions.expiresAt`; deletion and the audit row then commit together.
+  If containment (global/per-user revocation, role change/demotion, deactivation,
+  or expiry) commits first, the stale action throws `Forbidden` and writes no
+  success audit. If the action commits first, its count and audit are the
+  linearization point. Owner-governance role changes take the owner lock before
+  the auth lock; revocation takes only the auth lock. Signing-key rotation is
+  re-verified in-process by the token check, but a request already admitted in an
+  old process that still holds the old key is not fenced by the database lock;
+  rotate through a DB-backed containment epoch if that guarantee is required.
+  The separate sign-in issuance race above remains.
+  See [ADR-038](../adr/ADR-038-auth-containment-linearization.md).
 - `inspectSessionToken` distinguishes a missing credential, `unknown` (no active
   matching row, including expired, inactive, or deleted sessions), and
   `revoked_or_rotated` (unverifiable credential, including forged or old signatures).
