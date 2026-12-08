@@ -707,19 +707,21 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 
 ### Manifest and catalog reconciliation
 
-- The inventory audit reproduced the baseline: 77 `.tsx` files under `src/components`, 74 built
-  entries across 71 unique files, six uncovered files, and six planned names.
-- The manifest now has 80 built entries covering all 77 unique files: 21 atoms, 18 molecules, 31
-  organisms, and 10 surfaces. The six uncovered files—`PdpBuyBox`, `PdpDetails`, `PdpBooking`,
-  `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded.
+- The initial inventory audit reproduced the baseline: 77 `.tsx` files under `src/components`, 74
+  built entries across 71 unique files, six uncovered files, and six planned names.
+- After the upstream ISS-213 session-controls addition, the manifest has 81 built entries covering
+  all 78 component files: 21 atoms, 19 molecules, 31 organisms, and 10 surfaces. The six files
+  uncovered by the initial audit—`PdpBuyBox`, `PdpDetails`, `PdpBooking`, `SettingsForm`,
+  `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded, as is `RevokeSessionsForm`.
 - The catalog summary is derived from the manifest. It reports five planned-catalog notes (four
   standalone build candidates and one inline-only `SearchField` note), 16 migration-pending entries,
-  two utility-only entries, three composition-only wrappers, and 59 entries with token arrays.
+  two utility-only entries, three composition-only wrappers, and 60 entries with token arrays.
 - `FormField` was removed from the planned list because the built `Field` atom owns the label/control/
   hint/error composition. `SearchField` remains only as the inline implementation in `AdminFilterBar`;
   its catalog note is explicitly not a standalone build request.
-- `ProductDetailClient` is now a stable client controller, not an unsplit presentation shell.
-  `PromoBar` and `CartDrawer` are documented as locale-layout `StoreSlot` regions.
+- `ProductDetailClient` is now a stable client controller, not an unsplit presentation shell;
+  its `gap-12` is recorded as `space-12`. The upstream `RevokeSessionsForm` records `space-2` for
+  `mt-2`. `PromoBar` and `CartDrawer` are documented as locale-layout `StoreSlot` regions.
 - The compact-status-pill dry run chooses stable `AdminStatusBadge` (an atom wrapping `Badge`) for an
   admin order status. It does not add a `StatusPill` or any new component.
 
@@ -765,3 +767,12 @@ sandbox fallbacks (PostgreSQL 19 rather than CI's PostgreSQL 16, S3rver rather t
 HTTP-only Mailpit stub); it is not CI-parity evidence. No local browser-suite or visual spot-check
 result is claimed here. The pre-existing React warnings seen during the unit suite (`invalid`
 non-boolean DOM attribute and a submit-only `formAction`) did not fail tests.
+
+---
+
+## 16. ISS-213 users-page session controls
+
+The admin users page composes a catalogued `RevokeSessionsForm` with localized
+confirmation for per-user and global session revocation. Authorization and audit
+remain server-owned; this adds no theme slot or new surface contract. Global
+revocation deletes existing sessions, not sign-ins already in progress.

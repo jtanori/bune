@@ -121,8 +121,9 @@ sid   = 32 random bytes, hex — this, and only this, is stored in `sessions.tok
 ```
 
 `modules/auth/session-token.ts` verifies the MAC with `timingSafeEqual` **before any
-database access**, so a tampered or foreign-signed token costs no query and is rejected
-even if its `sid` names a real row. Verification then joins `sessions` to `users`,
+session lookup**, so a tampered or foreign-signed token is rejected even if its
+`sid` names a real row. Rejected credentials may still trigger a throttled audit
+database transaction. Verification then joins `sessions` to `users`,
 rejects expired rows, and rejects `users.is_active = false`. Login rotates the token;
 logout deletes the row. TTL is 30 days for both the row and the cookie; the cookie is
 HTTP-only, SameSite=Lax, and `Secure` in production. Authorization is always re-checked
@@ -134,6 +135,27 @@ not provide (finding G-S05 / ISS-212). Production fails closed if the secret is 
 it never signs with a built-in constant. Sessions issued before ISS-212 are bare
 64-hex values with no MAC; they are accepted only while `SESSION_TOKEN_LEGACY_ACCEPT`
 is not `false`, and that switch should be set to `false` after one TTL has elapsed.
+
+**Revocation and rejection signals.** An actor with `users:manage` can revoke a
+user's sessions or all sessions from the admin users page; global revocation also
+signs out the actor. Revocation deletes existing rows, but a login already in
+progress can issue a new session afterward. In an incident, contain credential
+access and repeat revocation as needed; this is not an issuance barrier. The
+deletion and `sessions.revoked_user` or
+`sessions.revoked_all` audit row (actor and count) commit together. Missing
+credentials do not generate a rejection event. Rejected credentials may generate
+`security.session_rejected`, limited to one per hour for each of two categories
+across the database. Non-blocking advisory locks prevent duplicate concurrent
+writes; an attempt skipped while a failing writer holds the lock may be lost.
+Each process also limits audit work to one outstanding operation per reason,
+waits at most 250 ms for it, and applies a short retry cooldown; a timed-out
+operation retains its slot until it completes. This bounds audit work per process,
+not across an unbounded number of instances, and unknown-token session lookup
+still uses the database. The best-effort event contains no credential and does
+not count attempts. A missing session
+row cannot prove whether it was revoked, expired, or never existed; an invalid
+signature cannot distinguish forgery from rotation. Audit failure does not grant
+authentication. See [identity-auth](../domains/identity-auth.md#sessions).
 
 ## Commerce dashboard RBAC (ISS-117)
 

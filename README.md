@@ -447,4 +447,4 @@ _Never trust a claim without evidence._
 
 ## Sessions
 
-Authentication uses DB-backed session tokens stored in the `commerce_session_user` cookie (30-day TTL, rotated on login, inactive users rejected). See `docs/specs/ADMIN_SPEC.md` for the admin access matrix.
+Authentication uses DB-backed session tokens stored in the `commerce_session_user` cookie (30-day TTL, rotated on login, inactive users rejected). Administrators with `users:manage` can revoke a user's sessions or all sessions from the users page; both operations are audited. Rejected credentials generate a bounded per-reason security signal, not a count of attempts. See `docs/security/SECURITY.md` for limits and `docs/specs/ADMIN_SPEC.md` for the admin access matrix.

@@ -10,6 +10,8 @@ READ FIRST
 - docs/specs/COMPONENT-CATALOG.md (the inventory of built and planned entries)
 - docs/planning/DESIGN-SYSTEM-AUDIT.md (the DS-* findings; do not reintroduce them)
 - The nearest existing atom/molecule/organism and its test
+- For admin session revocation, reuse RevokeSessionsForm; confirmation is not authorization,
+  and the server action must retain its capability check and audit.
 
 CLASSIFY BEFORE YOU CODE
 Preflight (no duplicates):

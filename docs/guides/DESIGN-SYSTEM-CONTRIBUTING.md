@@ -71,8 +71,8 @@ Status meanings:
 - `deprecated` — do not add new uses; see `replacedBy`.
 - `planned` — not built; build the issue, not a duplicate.
 
-Current state (2026-12-08): the component manifest has 80 built entries across 77 `.tsx` files
-(21 atoms, 18 molecules, 31 organisms, 10 surfaces). Five planned-catalog notes remain: four
+Current state (2026-12-08): the component manifest has 81 built entries across 78 `.tsx` files
+(21 atoms, 19 molecules, 31 organisms, 10 surfaces). Five planned-catalog notes remain: four
 standalone build candidates and one inline-only SearchField note. Sixteen legacy palette-bearing
 entries are explicitly `migration pending`; two utility-only entries and three composition-only
 wrappers are not palette debt. Manifest coverage does **not** mean the visual migration is complete.

@@ -4,7 +4,8 @@ import { sessions, users } from "@/infrastructure/db/schema";
 import { and, eq, gt } from "drizzle-orm";
 import { verifyPassword, hashPassword } from "@/modules/identity/password";
 import { type UserRole } from "@/modules/auth/permissions";
-import { verifySessionToken } from "@/modules/auth/session-token";
+import { sessionLookupKey } from "@/modules/identity/service";
+import { recordSessionRejection } from "./session-security";
 
 export { hashPassword, verifyPassword };
 
@@ -16,39 +17,36 @@ export interface CurrentUser {
   role: UserRole;
 }
 
-export async function getUserForSessionToken(token: string): Promise<CurrentUser | null> {
-  if (!token) return null;
+export type SessionValidation =
+  | { status: "valid"; user: CurrentUser }
+  | { status: "missing" | "revoked_or_rotated" | "unknown"; user: null };
 
-  // ISS-212: the signature is checked before the database is touched, so a
-  // tampered token costs no query and a `BETTER_AUTH_SECRET` rotation revokes
-  // every session without touching the table.
-  const verification = verifySessionToken(token);
-  if (!verification.ok) return null;
-
-  const [row] = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      role: users.role,
-    })
-    .from(sessions)
-    .innerJoin(users, eq(sessions.userId, users.id))
-    .where(
-      and(
-        eq(sessions.token, verification.sid),
-        gt(sessions.expiresAt, new Date()),
-        eq(users.isActive, true),
-      ),
-    )
+/** Deleted/unknown, expired and inactive sessions cannot be distinguished after
+ * deletion; invalid signatures may be forged or signed with a rotated key. */
+export async function inspectSessionToken(token: string | null | undefined, database: typeof db = db): Promise<SessionValidation> {
+  if (token == null) return { status: "missing", user: null };
+  const sid = sessionLookupKey(token);
+  if (!sid) {
+    await recordSessionRejection("revoked_or_rotated", database);
+    return { status: "revoked_or_rotated", user: null };
+  }
+  const [row] = await database.select({ id: users.id, email: users.email, role: users.role })
+    .from(sessions).innerJoin(users, eq(sessions.userId, users.id))
+    .where(and(eq(sessions.token, sid), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)))
     .limit(1);
+  if (!row) {
+    await recordSessionRejection("unknown", database);
+    return { status: "unknown", user: null };
+  }
+  return { status: "valid", user: { id: row.id, email: row.email, role: row.role as UserRole } };
+}
 
-  if (!row) return null;
-  return { id: row.id, email: row.email, role: row.role as UserRole };
+export async function getUserForSessionToken(token: string): Promise<CurrentUser | null> {
+  return (await inspectSessionToken(token)).user;
 }
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
-  return getUserForSessionToken(token);
+  return (await inspectSessionToken(token)).user;
 }

@@ -17,9 +17,9 @@ transparent wrapper whose child/template owns the visual tokens.
 
 ## Summary
 
-- **Built entries:** 80 (21 atom, 18 molecule, 31 organism, 10 surface).
+- **Built entries:** 81 (21 atom, 19 molecule, 31 organism, 10 surface).
 - **Planned catalog entries:** 5 (4 standalone build candidates; 1 inline-only note).
-- **Token status:** 59 tokenized; 16 migration pending; 2 utility-only; 3 composition-only wrappers whose children/templates own styling.
+- **Token status:** 60 tokenized; 16 migration pending; 2 utility-only; 3 composition-only wrappers whose children/templates own styling.
 
 ## Atoms
 
@@ -68,6 +68,7 @@ transparent wrapper whose child/template owns the visual tokens.
 | **LegalActionForm** | stable | Publish/review action form for a legal document. | Admin legal workflow actions. | Customer consent; use LegalConsent. | admin-legal | status-error, status-success | button semantics; confirmation review pending | `src/components/compliance/legal-action-form.tsx` |
 | **LegalConsent** | stable | Unchecked required terms/privacy controls with policy links outside labels. | Checkout and any screen that creates an order. | Marketing consent or cookie consent; those are separate. | checkout | migration pending | aria-describedby; links outside label; reading must not toggle | `src/components/consent/legal-consent.tsx` |
 | **PageHeader** | stable | The title block for a page or region: heading, description, breadcrumbs, and actions. | The top of every route and of admin detail sections; the single h1 of a page. | Section headings inside content; the storefront hero, which is a marketing section, not a page header. | global, admin-orders, admin-products, account, checkout | fg-default, fg-muted, space-section, space-inline, font-heading, tracking-heading, text-2xl, max-w-prose | h1 by default with an as override for heading order; header landmark; actions are caller-supplied real controls; breadcrumbs keep their own nav semantics | `src/components/ui/page-header.tsx` |
+| **RevokeSessionsForm** | stable | Confirmation form for user or global session revocation. | Users management page with server-authorized revocation actions. | As an authorization check or generic confirmation dialog. | admin | space-2 | native confirmation dialog; button semantics | `src/components/admin/revoke-sessions-form.tsx` |
 | **SurfaceStateBoundary** | stable | Selects route-authored state content and exposes loading/error semantics for a surface region. | A surface region needs a shared loading, empty, error, or unauthorized boundary. | Choosing authorization or data state; the route owns those decisions and supplies state content. | global, storefront, admin | delegated (composition only) | aria-busy while loading; error state is a labelled region when errorLabelledBy is supplied | `src/components/surfaces/surface-state.tsx` |
 
 ## Organisms

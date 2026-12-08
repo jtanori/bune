@@ -75,8 +75,8 @@ describe("component catalog contract", () => {
     const uncovered = [...sourceFiles].filter((file) => !manifestFiles.has(file));
     const missingFromSource = [...manifestFiles].filter((file) => !sourceFiles.has(file));
 
-    expect(sourceFiles.size).toBe(77);
-    expect(componentManifest).toHaveLength(80);
+    expect(sourceFiles.size).toBe(78);
+    expect(componentManifest).toHaveLength(81);
     expect(uncovered).toEqual([]);
     expect(missingFromSource).toEqual([]);
   });
@@ -125,13 +125,19 @@ describe("component catalog contract", () => {
     expect(byMode["migration-pending"]).toHaveLength(16);
     expect(byMode["utility-only"]).toHaveLength(2);
     expect(byMode["composition-only"]).toHaveLength(3);
-    expect(componentManifest.filter((entry) => entry.tokens.length > 0)).toHaveLength(59);
+    expect(componentManifest.filter((entry) => entry.tokens.length > 0)).toHaveLength(60);
 
     const productDetailClient = componentManifest.find(
       (entry) => entry.name === "ProductDetailClient",
     );
     expect(productDetailClient?.tokens).toContain("space-12");
     expect(productDetailClient?.tokenMode).toBeUndefined();
+
+    const revokeSessionsForm = componentManifest.find(
+      (entry) => entry.name === "RevokeSessionsForm",
+    );
+    expect(revokeSessionsForm?.tokens).toContain("space-2");
+    expect(revokeSessionsForm?.tokenMode).toBeUndefined();
 
     for (const entry of byMode["migration-pending"]) {
       expect(entry.tokens).toEqual([]);
