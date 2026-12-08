@@ -117,7 +117,8 @@ evidence.
 
 Use `docs/prompts/DESIGN_SYSTEM_AUDIT_PROMPT.md` and `AUDIT-PROCEDURE.md` §1.7. Pin the revision,
 measure the seven rows, update `DESIGN-SYSTEM-AUDIT.md` with a dated addendum, and cross-reference
-behavioural findings to the other four audits instead of re-filing them.
+behavioural findings to the four other audit documents (`GLOBAL`, `STOREFRONT`, `DASHBOARD`, `ACCOUNT`)
+instead of re-filing them. This is the **fifth** audit document, not a fourth surface audit.
 
 ---
 
@@ -139,12 +140,12 @@ behavioural findings to the other four audits instead of re-filing them.
 The catalog handoff has been completed on the active task branch; the original sprint sequence above
 is historical context, not a claim that EPIC-014 or ISS-206/207/210 is closed.
 
-- The manifest now covers all **78** `src/components/**/*.tsx` files with **81 built entries**: 21
-  atoms, 19 molecules, 31 organisms, and 10 surfaces. Its five planned-catalog rows are four
+- The manifest now covers all **81** `src/components/**/*.tsx` files with **84 built entries**: 21
+  atoms, 21 molecules, 32 organisms, and 10 surfaces. Its five planned-catalog rows are four
   standalone build candidates plus one inline-only SearchField note.
 - Token status is explicit and generated from the manifest: 16 palette/migration-pending entries,
   two utility-only entries, and three composition-only wrappers whose children/templates own their
-  styling. The remaining 60 entries record token arrays. The upstream `RevokeSessionsForm` entry
+  styling. The remaining 63 entries record token arrays. The upstream `RevokeSessionsForm` entry
   records `space-2` for its `mt-2` layout utility.
 - `FormField` was removed because `Field` covers its contract. `SearchField` stays an inline-only
   note for `AdminFilterBar`. The compact status-pill dry run selects the existing `AdminStatusBadge`

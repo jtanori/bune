@@ -4,6 +4,15 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 
 **Starter version:** `0.1.1` (tracked in [`STARTER_VERSION`](./STARTER_VERSION)). Downstream copies upgrade by merging `v*` tags from an `upstream` remote — see [`docs/guides/STARTER-UPGRADES.md`](docs/guides/STARTER-UPGRADES.md).
 
+**Design-system status (2026-12-08):** the token contract, atom library, admin/account/auth surfaces, and
+all 14 storefront slots are implemented and unit-tested. The **storefront screen-pack extraction is not
+finished** — all ten `CommerceScreen` keys resolve to a built-in default template, but only `LandingScreen`
+and `CatalogScreen` have bundled pack overrides (**ISS-204**, open). 350 palette utilities remain in 27
+files (**ISS-205**), and the broader design-system gates are not wired into `verify`/CI (**ISS-207**);
+catalog freshness is wired as Gate 2b/2c. Details:
+[`docs/specs/THEMING_SPEC.md` §1.1](docs/specs/THEMING_SPEC.md) and
+[`docs/planning/DESIGN-SYSTEM-AUDIT.md`](docs/planning/DESIGN-SYSTEM-AUDIT.md).
+
 ---
 
 ## 🏛 Architecture & Engineering Standards
@@ -21,10 +30,10 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
   - Per-variant session durations (`booking_configs.durationMinutes`, `bufferMinutes`, `assigneeMode: "any" | "specific"`).
   - State machine enforcing a 24-hour customer cancellation cutoff and 10-minute specialist no-show grace period. Rescheduling cutoff/availability limitations require operational review (see the legal guide).
   - Open-source **Jitsi Meet** integration with unguessable room names and one-click voice-only fallback URLs.
-- **3-Layer Theming, Slot & Full-Screen Override Engine** (contract: `docs/specs/DESIGN-SYSTEM_SPEC.md`):
-  - **Layer 1 (Tokens)**: three core presets plus the bundled `atelier-sample` pack emit the complete §3.3 color, type, spacing, shape, elevation, motion, layout, geometry, and density contract as checked-in CSS. Every color has raw and `-rgb` channels; Tailwind alpha utilities work. The server renders allowlisted `<html data-theme data-mode data-density>` cookie values (no inline theme style/script); reduced-motion and compact-density tokens are included.
-  - **Layer 2 (Slots)**: micro-level component overrides (`<StoreSlot />`, `registerThemePack`); every declared slot has a typed contract and a real default.
-  - **Layer 3 (Full Screens)**: macro-level full surface overrides (`<CommerceScreen />`, `registerCommerceScreensPack`) for all ten storefront screens plus portal surfaces (admin/account/auth/legal/error) with a **2-Step AI Agent Prompt Pipeline** (`docs/prompts/`) to extract styles and screens from any existing project.
+- **3-Layer Theming, Slot & Full-Screen Override Engine** (contract: `docs/specs/DESIGN-SYSTEM_SPEC.md`, runtime in `docs/specs/THEMING_SPEC.md`):
+  - **Layer 1 (Tokens)**: three core presets plus the bundled `atelier-sample` token preset emit the complete §3.3 color, type, spacing, shape, elevation, motion, layout, geometry, and density contract as checked-in CSS (64 semantic colors per light/dark mode, every one with raw and `-rgb` channels so Tailwind alpha utilities work). 33 contrast pairs per preset per mode are asserted by unit tests. The server renders allowlisted `<html data-theme data-mode data-density>` cookie values (no inline theme style/script); reduced-motion and compact-density rules are included.
+  - **Layer 2 (Slots)**: 14 typed `StorefrontSlotName` regions (`<StoreSlot />`), each with a props contract, a real default component, and at least one usage (`tests/unit/storefront-slot-usage.test.ts` enforces usage or an explicit reservation). Packs register overrides through `registerThemePack`.
+  - **Layer 3 (Full Screens)**: `<CommerceScreen />` + `registerCommerceScreensPack` for the ten storefront screen keys. All ten keys resolve to a built-in default template (`src/components/surfaces/commerce-screen-defaults.tsx`); **2 of 10** currently have bundled pack implementations (`LandingScreen`, `CatalogScreen` in `editorial-reference`) — extracting the other eight defaults, their state wiring, and the contract tests is the open scope of **ISS-204**. Portal surfaces (admin shell/template, account, auth, legal, error) are implemented as templates, not as screen-pack keys. A **2-Step AI Agent Prompt Pipeline** plus component-build and audit prompts live in [`docs/prompts/`](docs/prompts/).
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
 - **Headless JSON API & Agent Spec**: Versioned `/api/v1/*` endpoints over the existing domain services, Bearer-token auth (cookie optional), `X-Cart-Id` carts with zero cookie dependency, strict CORS allowlist, collaborator revenue-opacity projections, and self-describing `GET /spec` (OpenAPI 3.1) + `GET /spec/agent` (Markdown build recipes).
 - **Production Release Gate**: `scripts/release-audit.sh` adds env/security/migration/debt and legal-readiness checks to the six verification gates. `.github/workflows/release.yml` is the sole production deploy path; preflight and the post-migration legal gate evaluate actual legal state and upload release evidence. Contract/rollback workflows also use the protected environment but do not deploy new code.
@@ -32,7 +41,7 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
-- **Accessible Design & Compliance**: Semantic design tokens (contrast-checked pairs) and an atom/molecule layer with keyboard, focus, label, and ARIA rules; granular Cookie Consent banner/preferences modal; and 9 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`, `/refunds`, `/accessibility`). Component a11y rules: `docs/specs/DESIGN-SYSTEM_SPEC.md` §4.6.
+- **Accessible Design & Compliance**: Semantic design tokens with unit-tested contrast (33 required pairs per preset per light/dark mode), an atom layer (`src/components/ui/`) with keyboard, focus, label, and ARIA rules, and shared admin/account/auth/legal/error surfaces; granular Cookie Consent banner/preferences modal; and 9 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`, `/refunds`, `/accessibility`). This is **not** a WCAG 2.2 AA conformance claim for the whole UI: token contrast is gated, but no screen-level accessibility audit has run and 350 palette utilities remain in 27 files (ISS-205). Component a11y rules: `docs/specs/DESIGN-SYSTEM_SPEC.md` §4.6; status and gaps: [`DESIGN-SYSTEM-AUDIT.md`](docs/planning/DESIGN-SYSTEM-AUDIT.md).
 
 ---
 
@@ -412,7 +421,7 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/adr/`                                                     | Architecture Decision Records (including ADR-003 & ADR-029 schema rules)                          |
 | `docs/domains/`                                                 | Per-domain specifications                                                                         |
 | `docs/specs/DESIGN-SYSTEM_SPEC.md`                              | Authoritative token/component/surface standard and governance gates                               |
-| `docs/specs/THEMING_SPEC.md`                                    | 3-Layer Theming, CSS tokens, Slot & Screen override specifications                                |
+| `docs/specs/THEMING_SPEC.md`                                    | 3-Layer Theming, CSS tokens, runtime, and the shipped screen/slot status                          |
 | `docs/specs/PAGES_SPEC.md`                                      | Storefront, Catalog, PDP, Portal & Institutional page contracts                                   |
 | `docs/specs/ADMIN_SPEC.md`                                      | Admin portal access matrix + ISS-117 commerce screens (orders, products, Prompts tab)             |
 | `docs/specs/COMPONENT-CATALOG.md`                               | Generated inventory of existing components by layer (atom/molecule/organism/surface)              |
@@ -427,7 +436,9 @@ Emails sent locally are captured by Mailpit — nothing leaves your machine. Pay
 | `docs/prompts/THEME_EXTRACTION_PROMPT.md`                       | Agent Prompt: Extract a token + slot `ThemePack` from any codebase                                |
 | `docs/prompts/THEME_IMPORT_PROMPT.md`                           | Agent Prompt: Import & activate a `ThemePack` in Commerce Starter                                 |
 | `docs/prompts/COMPONENT_BUILD_PROMPT.md`                        | Agent Prompt: Add/change a UI component under the design-system contract                          |
-| `docs/prompts/DESIGN_SYSTEM_AUDIT_PROMPT.md`                    | Agent Prompt: Re-run the design-system audit (§1.7)                                               |
+| `docs/prompts/DESIGN_SYSTEM_AUDIT_PROMPT.md`                    | Agent Prompt: Re-run the design-system audit (AUDIT-PROCEDURE §1.7)                               |
+| `docs/planning/DESIGN-SYSTEM-AUDIT.md`                          | DS-* findings, severity, roadmap, and dated implementation addenda                                |
+| `docs/planning/AUDIT-PROCEDURE.md`                              | How every audit runs (design-system audit = §1.7)                                                 |
 | `docs/planning/`                                                | Development plan, milestones, epics, issues, baseline                                             |
 | `docs/agent-workflow/`                                          | Agent operating procedure and verification standards                                              |
 | `docs/security/`, `docs/testing/`, `docs/operations/`           | Security, testing, and operations guides                                                          |

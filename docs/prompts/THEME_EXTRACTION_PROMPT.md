@@ -1,14 +1,41 @@
 # Theme Extraction Prompt for AI Coding Agents
 
 ~~~text
+SHARED PREAMBLE — read before anything else
+1. This repository is Commerce Starter. The working rules are
+   docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
+   docs/specs/DESIGN-SYSTEM_SPEC.md §2–§5 (normative); the inventory of what already
+   exists is docs/specs/COMPONENT-CATALOG.md (generated from src/components/ui/manifest.ts).
+2. Tokens only: the 64 required semantic colors of §3.3 (light and dark), plus the type,
+   space, shape, elevation, motion, layout, geometry and density families. No palette class,
+   no hex, no dark: variant, no themeable style={{}}.
+3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
+   or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
+   and a regenerated catalog in the same change.
+4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
+   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
+   the shared template wrapping route-authored markup. Do not describe that as ten
+   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
+   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+5. Never change: unchecked required terms/privacy with policy links outside the labels and
+   aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
+   statutory identity and draft/integrity warnings outside replaceable screens; collaborator
+   revenue opacity; authz, validation, tests, types, lint, or CSP.
+6. Evidence: paste the exact command and its real output. Report Verified / Implemented
+   (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
+   browser is missing, run every gate that can run and require the branch's CI run — a stage
+   you did not run is never a PASS.
+
 You are an expert design-systems engineer extracting a portable theme from an existing codebase
 into Commerce Starter's ThemePack format.
 
 READ FIRST
-- docs/specs/DESIGN-SYSTEM_SPEC.md (§3 tokens, §6 theme packs)
-- docs/specs/THEMING_SPEC.md (layer model, slot/screen registries)
-- src/themes/types.ts and src/themes/presets.ts (the exact TypeScript shapes)
-- src/themes/packs/*/ for a working example
+- docs/specs/DESIGN-SYSTEM_SPEC.md (§3 tokens, §3.7 contrast, §6 packs)
+- docs/specs/COMPONENT-CATALOG.md (what the pack may compose; do not ship a second vocabulary)
+- docs/specs/THEMING_SPEC.md (layer model, slot/screen registries, runtime activation)
+- src/themes/pack-loader.ts (the exact `ThemePack` shape), src/themes/types.ts
+  (`ThemePreset`, `REQUIRED_THEME_COLOR_TOKENS`), src/themes/presets.ts (worked example),
+  src/themes/packs/atelier-sample/index.ts (the only bundled pack)
 
 GOAL
 Produce a self-contained `./theme-pack/` directory that reproduces the source project's visual
@@ -17,52 +44,74 @@ or CSS framework. Do not ship a visual component library.
 
 ANALYZE THE SOURCE
 1. Sample the actual computed styles, not just the config: page background, card background,
-   elevated/menu background, body text, muted text, borders, primary action, accent, and the four
-   status colors. Record the value AND where you saw it (file:line or selector).
+   elevated/menu background, body text, muted text, borders, primary action, accent, and the
+   four status families (color, tint background, tint border, text-on-tint).
 2. Capture typography: family stacks (sans/display/mono), the size scale actually used, weights,
    tracking, and line heights for body and headings.
 3. Capture shape and depth: control/card/overlay radii, border widths, shadows.
 4. Capture rhythm: page gutters, section spacing, control heights, card padding.
 5. Capture motion if present: durations and easings.
 6. Note anything the source does NOT define. Do not invent a brand color to fill a gap; choose the
-   nearest documented neutral and mark it in `$description`.
+   nearest documented neutral and record it in README.md.
 
 OUTPUT
 ./theme-pack/
-  index.ts        exports `ThemePackV1` (schemaVersion "1.0", id, name, version, compatibility)
-  tokens.ts       exports `light` and `dark` token sets
+  index.ts        `export default` a `ThemePack` from src/themes/pack-loader.ts:
+                  { name, version, description?, author?, preset?: ThemePreset, slots? }
+                  `preset` is a ThemePreset with:
+                    id (kebab-case), name, description,
+                    tokens.semantic.colors.light and .dark (all 64 required colors each),
+                    typography, spacing, shape, elevation, motion, layoutTokens,
+                    density.comfortable and .compact
+                  `slots` maps StorefrontSlotName -> component (optional).
+                  Annotate the export (`: ThemePack` or `satisfies ThemePack`) so `tsc` checks the
+                  slot component props; the importer only checks shape and names.
   README.md       source evidence table + every gap you filled and why
-  tokens.json     optional DTCG-compatible export for design tools
+  tokens.json     optional DTCG-compatible export for design tools; the repository does not read it
+
+There is no `schemaVersion`, `compatibility`, or `fonts` field in the validator today. Do not
+invent them: an unvalidated field is unverifiable, and a pack that claims one is rejected in review.
 
 TOKEN RULES
-- Use the exact token names from DESIGN-SYSTEM-SPEC.md §3.3. Required families: surface, foreground,
-  brand/action, status (base + bg + border + fg), border, focus, overlay, skeleton, chart.
+- Use the exact token names from DESIGN-SYSTEM_SPEC.md §3.3 (camelCase in TypeScript:
+  surfacePage, fgMuted, brandPrimary, statusErrorBg, borderSubtle, focusRing, ...). The required
+  families are surface, foreground, brand/action, status (base + bg + border + fg), selection,
+  border, focus, overlay, skeleton and chart.
 - Every color needs a light and a dark value. Dark is not "light inverted"; keep brand hue and
   re-derive contrast.
-- Opaque colors are #rrggbb. The importer generates the `-rgb` companion; do not hand-write it.
-- Component tokens are allowed only if a component genuinely needs a knob; they must alias a
-  semantic token, never a raw value.
-- Do not add tokens outside the standard. Put vendor-specific extras under `x-{vendor}`.
+- Colors are opaque six-digit #rrggbb. The generator emits the `-rgb` companion; do not hand-write it.
+- Component tokens may alias a required semantic color and nothing else: the validator requires a
+  hyphenated kebab-case key and a `var(--<required-color>)` value, e.g.
+  `"card-border": "var(--border-subtle)"`. Hex or geometry values are rejected. Geometry lives in
+  `density`, `shape`, `spacing`, `layoutTokens` — never in `tokens.component`.
+- Do not add tokens outside the standard. `validateThemePreset` never rejects an unknown *extra* key,
+  so an invented field can survive validation and still be ignored by every consumer. "It validated" is
+  not "it is supported".
 
 CONTRAST (must pass, not "looks fine")
-- fg-default / surface-page >= 4.5:1
-- fg-muted / surface-page >= 4.5:1
-- fg-on-brand / brand-primary >= 4.5:1
-- status-*-fg / status-*-bg >= 4.5:1
-- border-default / surface-page >= 3:1
-- focus-ring / surface-page >= 3:1
-State the ratio for each pair in README.md. If a source color fails, adjust the token (usually the
-foreground) and record the change; never lower the requirement.
+- fg-default / surface-page >= 4.5:1, fg-muted / surface-page >= 4.5:1
+- fg-default / surface-card >= 4.5:1, fg-muted / surface-card >= 4.5:1
+- fg-on-brand / brand-primary >= 4.5:1, brand-primary-fg / brand-primary >= 4.5:1
+- status-{x}-fg / status-{x}-bg >= 4.5:1, fg-on-status / status-{x} >= 4.5:1
+- border-default / surface-page >= 3:1, border-interactive / surface-page >= 3:1
+- focus-ring / surface-page >= 3:1, focus-ring / focus-ring-offset >= 3:1
+tests/unit/design-tokens.test.ts enforces 33 such pairs per mode for every bundled preset. State the
+ratio for each pair in README.md. If a source color fails, adjust the token (usually the foreground)
+and record the change; never lower the requirement.
 
 VALIDATE
-  npm run theme:import -- ./theme-pack/index.ts
-  npm run theme:css -- --check
-Both must pass. If they fail, fix the pack; do not edit the validator or the spec.
+  npm run theme:import -- ./theme-pack/index.ts        # shape + tokens + contrast + slot names
+  npm run catalog:check                                # unaffected by a pack; proves the tree is clean
+  npx tsc --noEmit                                     # the real type contract for `preset` and `slots`
+`theme:import` validates and prints; it does not write files, register the pack, or emit CSS.
+Bundling is a reviewed change to src/themes/activate.ts + preset-catalog.ts (see THEME_IMPORT_PROMPT.md).
+If a check fails, fix the pack; do not edit the validator or the spec.
 
 DO NOT
 - Do not copy the source's utility classes into screens or slots.
 - Do not ship a component that needs the source's CSS/JS runtime.
+- Do not add an inline <style>, a theme script, a `dark:` toggle, or a runtime CSS request.
 - Do not change routes, IA, business rules, authz, pricing, inventory, booking, legal content,
   consent, or statutory identity. A theme changes appearance, not behaviour.
-- Do not claim success without pasting the two command results.
+- Do not claim success without pasting the command results.
 ~~~

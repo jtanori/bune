@@ -33,13 +33,35 @@ Commerce Starter is architected as a **modular monolith** with strict boundaries
    - `JITSI_BASE_URL`: Defaults to `https://meet.jit.si` (or your self-hosted Jitsi domain).
 
 ### Step 2: Customize Brand & Theme in `src/config/store.config.ts`
-Edit `src/config/store.config.ts` to set your brand identity, currency, free shipping threshold, and active theme preset:
+Edit `src/config/store.config.ts` to set your brand identity, currency, free shipping threshold, and
+active theme preset:
 ~~~ts
 export const activeThemeConfig = {
   activeTheme: "warm-editorial", // "minimal-mono" | "warm-editorial" | "cyber-modern"
-  allowRuntimeThemePreview: false,
+  /** Bundled packs activated at server start; THEME_PACKS env overrides this for tests. */
+  themePacks: [] as string[],
 };
 ~~~
+The preset must be in the generated bundle and the closed cookie allowlist before it can be selected —
+see [`THEMING_SPEC.md` §4](../specs/THEMING_SPEC.md). There is no runtime-preview flag: previewing a
+theme means selecting an allowlisted ID (the switch is server-rendered, not a dev-mode overlay).
+
+**`atelier-sample` is a pack, not a core preset.** Its preset is registered only when the pack is
+activated, so selecting it as the *default* requires naming it in both fields:
+
+~~~ts
+export const activeThemeConfig = {
+  activeTheme: "atelier-sample",
+  themePacks: ["atelier-sample"],
+};
+~~~
+With `themePacks: []` the sample preset is never registered and `getActiveThemePreset()` returns
+`minimal-mono`; because it returns a *valid* preset, the layout's invalid-config warning does not fire —
+the fallback is silent. Select the pack, then confirm the rendered `data-theme` is `atelier-sample`.
+Every other bundled preset is always registered and needs only `activeTheme`.
+To import a pack instead of using a bundled preset, follow
+[`THEME_IMPORT_PROMPT.md`](../prompts/THEME_IMPORT_PROMPT.md); `theme:import` validates but does not
+register, so bundling is the reviewed step.
 
 ### Step 3: Replace Brand Logo & Translations
 - **Logo:** Customize `src/components/layout/brand-logo.tsx` or register a `BrandLogo` override.

@@ -1,8 +1,11 @@
 # Commerce Starter — Theming Specification (`THEMING_SPEC.md`)
 
-**Version:** 1.0.0  
-**Status:** Authoritative Standard  
+**Version:** 1.0.0
+**Status:** Authoritative Standard
 **Module Path:** `src/themes/*`
+**Companion:** `docs/specs/DESIGN-SYSTEM_SPEC.md` is normative for tokens (§3), components (§4), and
+surfaces (§5). This document owns the layer model, the runtime, the preset/pack workflow, and the
+shipped status of screens and slots. Where the two disagree, `DESIGN-SYSTEM_SPEC.md` wins.
 
 ---
 
@@ -32,6 +35,23 @@ A preset is visual configuration only. It may not hide/reorder page regions or c
 consent, checkout, inventory, booking, authorization, or legal behavior. Use the typed slot and screen
 registries for region/surface replacements.
 
+### 1.1 What is shipped (measured 2026-12-08, `main@6af03b5`)
+
+| Piece | State |
+|---|---|
+| Token presets | 3 core presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) + the bundled `atelier-sample` token preset |
+| Semantic colors | 64 required tokens per mode, light **and** dark; every one emits a raw variable and an `-rgb` companion |
+| Generated CSS | `src/themes/generated/themes.css`, deterministic, 75,439 bytes / 8,106 bytes gzip; `theme:check` green |
+| Contrast | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts` |
+| Storefront slots | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>` |
+| Screen contracts | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template |
+| Bundled **screen pack** overrides | **2 of 10** (`LandingScreen`, `CatalogScreen` in `editorial-reference`) — **ISS-204 is still open** |
+| Admin/account/auth surfaces | `AdminShell` + `AdminTemplate` (22 admin TSX files), `AccountSurface`, `AuthTemplate`, `ErrorTemplate` |
+| Palette-class debt | 350 palette utilities in 27 files (comment-stripped census) |
+
+Two things are deliberately not claimed: the UI is not "fully themed" (ISS-205 owns adoption and
+density migration), and ten screen *contracts* are not ten screen *implementations* (ISS-204).
+
 ## 2. Semantic Design Token Contract
 
 `docs/specs/DESIGN-SYSTEM_SPEC.md` §3.3 is the single, exhaustive token inventory. Do not define a
@@ -44,15 +64,15 @@ interface ThemePreset {
   description: string;
   tokens: {
     semantic: { colors: { light: ThemeColorTokens; dark: ThemeColorTokens } };
-    primitive?: ThemePrimitiveTokens;
-    component?: ThemeComponentTokens; // aliases to required semantic colors only
+    primitive?: ThemePrimitiveTokens;   // --ref-* hex values, preset-only
+    component?: ThemeComponentTokens;   // aliases to required semantic COLOURS only
   };
-  typography: ThemeTypographyTokens; // family, size/leading, weight, tracking, prose width
-  spacing: ThemeSpacingTokens; // primitive and semantic scales
-  shape: ThemeShapeTokens; // radii, widths, ring
-  elevation: ThemeElevationTokens;
-  motion: ThemeMotionTokens;
-  layoutTokens: ThemeLayoutTokens; // containers, gutter, header height, z-index
+  typography: ThemeTypographyTokens; // families, 12-step size/leading scale, weights, tracking, prose width
+  spacing: ThemeSpacingTokens;       // primitive steps + semantic rhythm
+  shape: ThemeShapeTokens;           // radii, border widths, ring width/offset
+  elevation: ThemeElevationTokens;   // shadow-xs..xl + overlay
+  motion: ThemeMotionTokens;         // durations + easings
+  layoutTokens: ThemeLayoutTokens;   // containers, gutter, header height, z-index
   density: {
     comfortable: ThemeComponentGeometryTokens;
     compact: ThemeComponentGeometryTokens;
@@ -66,9 +86,18 @@ motion, layout, and geometry values are shared across color modes; the semantic 
 both light and dark, while `system` resolves through `prefers-color-scheme`. `data-density="compact"`
 selects the compact geometry values; `comfortable` is the default.
 
-The legacy root `ThemePreset.layout` field and its page-composition values were removed by ISS-200.
-The §3.3 container/gutter/header-height/z-index family lives in the separate `ThemePreset.layoutTokens`
-object. Presets cannot control page composition; use a `CommerceScreensPack` or typed slot override.
+**Component tokens are colour aliases, not geometry.** `ThemeComponentTokens` is
+`Partial<Record<string, \`var(--${SemanticThemeColorName})\`>>`, and the validator enforces it: the key
+must be kebab-case with at least one hyphen (`^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$`) and the value must be
+`var(--<required-color>)`, e.g. `"card-border": "var(--border-subtle)"`. A hex value, a non-colour
+token, or a geometry value is rejected. Control heights, card padding, table row height, dialog widths,
+icon and avatar sizes, and skeleton radius live in `density.comfortable` / `density.compact`
+(`ThemeComponentGeometryTokens`), *not* in `tokens.component`.
+
+The legacy root `ThemePreset.layout` field and its page-composition values were removed by ISS-200;
+`validateThemePreset` rejects a preset that reintroduces it. The §3.3
+container/gutter/header-height/z-index family lives in the separate `ThemePreset.layoutTokens` object.
+Presets cannot control page composition; use a `CommerceScreensPack` or typed slot override.
 
 The generator validates every preset and writes the deterministic, static artifact
 `src/themes/generated/themes.css`:
@@ -78,36 +107,53 @@ npm run theme:css     # regenerate after changing a preset
 npm run theme:check   # deterministic freshness and generated-size budget check
 ```
 
-`BUNDLED_THEME_PRESETS` and the closed cookie allowlist must contain the same IDs. Unknown cookie values
-fall back to the configured bundled default and are reported by the server; request data is never
-interpolated into CSS.
+`BUNDLED_THEME_PRESETS` (`src/themes/preset-catalog.ts`) and the closed cookie allowlist
+(`BUNDLED_THEME_OPTIONS` in `src/themes/types.ts`) must contain the same IDs; the generator fails when
+they drift. Unknown cookie values fall back to the configured bundled default and are reported by the
+server; request data is never interpolated into CSS.
 
 ---
 
 ## 3. Built-in Theme Presets
 
-Commerce Starter ships with three core presets in `src/themes/presets.ts` and a fourth generated token preset (`atelier-sample`) bundled with the sample pack. All four IDs are present in the generator/cookie allowlists.
+Commerce Starter ships with three core presets in `src/themes/presets.ts` and a fourth generated token
+preset (`atelier-sample`) bundled with the sample pack. All four IDs are present in the generator and
+cookie allowlists. The values below are the shipped token values; they are what a preset switch
+actually changes.
 
 ### 3.1 `minimal-mono` (Minimal Monochrome — Default)
 
 - **Aesthetic:** Architectural monochrome inspired by modern design studios.
-- **Palette:** Pure white (`#ffffff`) and carbon (`#0a0a0a`) with `#171717` primary CTAs.
-- **Typography:** Geometric sans-serif (`Inter` / system-ui) with tight `-0.025em` tracking.
-- **Geometry:** Balanced rounded corners (`0.5rem` controls, `0.75rem` cards).
+- **Palette (light):** page `#ffffff`, card `#ffffff`, elevated `#fafafa`, inverse `#171717`, primary
+  action `#171717` with `#ffffff` foreground, link `#1d4ed8`.
+- **Palette (dark):** page `#0a0a0a`, brand primary inverts to `#f5f5f5` with `#0a0a0a` foreground.
+- **Typography:** system sans (`Inter` first in the stack) for display and body with `-0.025em`
+  heading tracking; weights 400/500/600/700.
+- **Geometry:** `0.5rem`-class control radius, `0.75rem`-class card radius.
 
 ### 3.2 `warm-editorial` (Warm Editorial Atelier)
 
 - **Aesthetic:** Tactile luxury and editorial storytelling for lifestyle, consulting, or boutique brands.
-- **Palette:** Warm alabaster (`#faf7f2`) and sand (`#f5efe6`), espresso text (`#292524`), and terracotta primary accents (`#9a3412`).
-- **Typography:** Editorial serif display headings (`Playfair Display` / `Georgia`) paired with clean sans body copy.
-- **Geometry:** Softer, generous border radii (`0.75rem` controls, `1rem`–`1.5rem` cards).
+- **Palette (light):** page `#faf7f2` (alabaster), elevated `#f5efe6` (sand), text `#292524`
+  (espresso), primary `#9a3412` (terracotta) with `#ffffff` foreground, accent `#b45309`.
+- **Typography:** serif display stack (`Georgia`, then `Playfair Display`) with a `Plus Jakarta Sans`
+  body stack.
+- **Geometry:** softer, more generous radii than `minimal-mono`.
 
 ### 3.3 `cyber-modern` (Cyber Technical)
+- **Aesthetic:** High-contrast technical precision for developer tools, AI deliverables, and engineering
+  consultancies.
+- **Palette (light):** page `#f8fafc`, card `#ffffff`, inverse `#0f172a`, primary `#047857` (emerald
+  700), focus ring `#0284c7` (sky). **Dark:** page `#090d16`, card `#0f172a`, inverse `#f8fafc`,
+  primary `#10b981` (emerald 500 — the dark set is intentionally brighter, not a tint of the light one).
+- **Typography:** monospace display stack (`JetBrains Mono` after the system mono stack) with an
+  `Inter` body stack.
+- **Geometry:** sharp, engineered corners (`0.125rem`–`0.375rem`).
 
-- **Aesthetic:** High-contrast technical precision for developer tools, AI deliverables, and engineering consultancies.
-- **Palette:** Crisp slate (`#f8fafc`) and deep midnight carbon (`#090d16`) with emerald (`#059669` / `#10b981`) and sky (`#0284c7`) accents.
-- **Typography:** Monospace display headings (`JetBrains Mono`) with technical sans body text.
-- **Geometry:** Sharp, engineered corners (`0.125rem`–`0.375rem`).
+### 3.4 `atelier-sample` (bundled pack preset)
+- Ships inside `src/themes/packs/atelier-sample/index.ts` as `preset`, alongside two slot overrides
+  (`HeroSection`, `ProductCard`). It exists to prove the pack path end to end, and it is the only pack
+  `THEME_PACKS=atelier-sample` can activate.
 
 ---
 
@@ -116,18 +162,26 @@ Commerce Starter ships with three core presets in `src/themes/presets.ts` and a 
 A theme becomes selectable only when its preset CSS is generated and its ID is in the closed build-time
 allowlist. Adding a preset therefore requires all of the following in one change:
 
-1. Define a complete `ThemePreset` in `src/themes/presets.ts` or a bundled pack. Include every required
-   color in both modes and every shared §3.3 token family. Do not copy the old flat `light` / `dark`
-   shape or the removed layout flags.
-2. Register its ID and display name in `BUNDLED_THEME_OPTIONS` (`src/themes/types.ts`) and add its
-   preset to `BUNDLED_THEME_PRESETS` (`src/themes/preset-catalog.ts`). The generator fails when these
-   lists drift.
-3. Run `npm run theme:css`, then `npm run theme:check`; both preset validation and the gzip budget
+1. Define a complete `ThemePreset` in `src/themes/presets.ts` or a bundled pack. Include all 64
+   required colors in both modes and every shared §3.3 token family. Do not copy the old flat
+   `light` / `dark` shape or the removed layout flags.
+2. Register its ID and display name in `BUNDLED_THEME_OPTIONS` (`src/themes/types.ts`), add its preset
+   to `BUNDLED_THEME_PRESETS` (`src/themes/preset-catalog.ts`), and if it is a pack with slots,
+   add it to `BUNDLED_THEME_PACKS` (`src/themes/activate.ts`). The generator fails when the first two
+   lists drift; a pack absent from the third is never activated, because `THEME_PACKS` selects a
+   *bundled* name and does not load from disk.
+3. **A standalone preset must also be reachable at runtime.** `getThemePreset()` reads only
+   `THEME_PRESETS` (`src/themes/presets.ts`) plus presets registered by an activated pack — it does
+   *not* read `BUNDLED_THEME_PRESETS`. A preset that exists only in the catalog therefore generates CSS
+   and appears in the switcher while `activeTheme` silently resolves to `minimal-mono`. Keep standalone
+   presets in `THEME_PRESETS` and update `tests/unit/theming.test.ts:19`, which pins the core registry
+   keys. (A pack preset is different: it is reachable when the pack is named in `BUNDLED_THEME_PACKS`
+   *and* selected via `themePacks`/`THEME_PACKS`.)
+4. Run `npm run theme:css`, then `npm run theme:check`; both preset validation and the gzip budget
    must pass.
-4. Add/activate a static pack only through the server pack registry. `theme:import` validates a pack;
-   it does not dynamically emit CSS or widen the cookie allowlist.
-
-Do not set `activeThemeConfig.activeTheme` to an ID that has not been generated and allowlisted.
+5. `theme:import` validates a pack module; it does not write files, register it, or emit CSS. Do not
+   set `activeThemeConfig.activeTheme` to an ID that has not been generated, allowlisted, and registered
+   in a lookup the runtime actually reads (step 3).
 
 ## 5. Using Semantic Tokens in Components
 
@@ -139,22 +193,29 @@ inline `style={{}}` for themeable values.
 ```tsx
 import { Button } from "@/components/ui/button";
 
-<section className="mx-auto max-w-page rounded-card border border-border-subtle bg-surface-card p-card text-fg-default">
-  <h2 className="font-display text-2xl font-semibold tracking-tight text-fg-default">
-    A themed heading
-  </h2>
+<section className="mx-auto max-w-page rounded-card border border-border-subtle bg-surface-card p-card-padding text-fg-default">
+  <h2 className="font-display text-2xl font-semibold tracking-heading text-fg-default">A themed heading</h2>
   <Button>Primary Action</Button>
 </section>;
 ```
 
-Use type, space, elevation, motion, layout, and component-geometry utilities from §3.4 as appropriate
-(for example `text-3xs`, `p-card-padding`, `shadow-xs`, `max-w-dialog-md`, and `h-control-sm`). Density
-is selected by the server-rendered `data-density` attribute, not by markup branches.
+A few names are worth stating exactly, because a near-miss compiles to nothing:
+
+- Colours are `border-border-{subtle|default|strong|interactive|disabled|inverse}`,
+  `text-status-{success|warning|error|info}-fg`, `ring-focus`, `ring-offset-focus-offset`.
+- Solid status backgrounds (`bg-status-success`) are only legible with `text-fg-on-status`; tinted
+  surfaces use `bg-status-*-bg` + `text-status-*-fg`.
+- Typography: `text-3xs` … `text-6xl` come from the preset's 12-step scale, each paired with its
+  leading; weight utilities are `font-{regular|normal|medium|semibold|bold|heading}`; letter spacing is
+  `tracking-{tight|normal|wide|wider|heading}`. `font-heading` selects the heading **weight**, not a
+  family; the families are `font-sans|font-display|font-serif|font-mono`, and `font-serif` aliases the
+  display stack.
 
 Interactive elements and form controls come from the atom library in `src/components/ui/`
-(`ISS-201`) rather than hand-written class strings: a raw `<button>` or `<input>` repeats the design
+(ISS-201) rather than hand-written class strings: a raw `<button>` or `<input>` repeats the design
 decision and drifts from the focus/disabled/loading contract. The utilities above are what those atoms
-consume, and are what a new atom should use.
+consume, and are what a new atom should use. `src/components/ui/control-styles.ts` holds the shared
+focus/disabled/geometry fragments; `src/lib/cn.ts` holds the token-aware `cn()` merge.
 
 For the full inventory, mapping, accessibility rules, component conventions, and surface contracts, see
 `docs/specs/DESIGN-SYSTEM_SPEC.md`. The generated `docs/specs/COMPONENT-CATALOG.md` records each
@@ -195,62 +256,97 @@ Rules that follow from the token contract:
 
 `src/app/layout.tsx` imports `globals.css` and the generated theme CSS once. The locale layout resolves
 `commerce_theme`, `commerce_theme_mode`, and `commerce_theme_density` from cookies against closed
-allowlists and renders `data-theme`, `data-mode`, and `data-density` on `<html>`. Invalid values fall
-back safely and produce a server warning. The client `ThemeProvider` updates the same attributes and
-persists only validated values. No token values are fetched or injected at runtime.
+allowlists (`src/lib/theme-cookie.ts`) and renders `data-theme`, `data-mode`, and `data-density` on
+`<html>`. Invalid **cookie** values fall back safely and produce a server warning; an invalid configured
+`activeTheme` does not, because `getThemePreset()` maps it to `minimal-mono` before the layout can see it.
+The client `ThemeProvider`
+updates the same attributes and persists only validated values. No token values are fetched or injected
+at runtime.
 
-`activateThemePacks()` registers only statically bundled packs from `activeThemeConfig.themePacks` or
-`THEME_PACKS`; the selected token preset must already have generated CSS and an allowlisted ID. Screen
-packs do not implicitly add a token preset.
+`activateThemePacks()` registers only statically bundled packs, selected by `activeThemeConfig.themePacks`
+or the `THEME_PACKS` env var. There are **two registries** in `src/themes/activate.ts`, and a name is
+looked up in both:
 
-Current wiring: `HeroSection`, `FeaturedGrid`, `FeaturedCategories`, `TrustStrip`, `BrandStory`, `FaqPreview`, and
-`NewsletterSection` on the landing page; `ProductCard` in the catalog grid; plus `PromoBar`, `Header`, `Footer`, and
-`CartDrawer` in the locale layout. All ten `<CommerceScreen>` routes are wired (landing, catalog, product detail,
-checkout, order confirmation, about, contact, FAQ, terms, privacy). `LandingScreen` and `CatalogScreen` have bundled
-pack overrides; all ten screens have built-in defaults in `src/components/surfaces/commerce-screen-defaults.tsx`,
-composed from the storefront, checkout, or legal templates. The route remains the owner of its content and state.
-`SlotPropsMap` is keyed by `StorefrontSlotName`.
-`FooterSlotProps.policyLinks` entries carry an optional `labelKey` that resolves through the `Navigation` catalog
-(`footerLinks.*`); `label` remains the untranslated fallback for consumers that do not resolve i18n.
+- `BUNDLED_THEME_PACKS` — `ThemePack`s (token preset + optional slot overrides). Today:
+  `{ "atelier-sample": … }` (tokens + 2 slots).
+- `BUNDLED_SCREEN_PACKS` — `CommerceScreensPack`s (screen overrides only, no token channel). Today:
+  `{ "editorial-reference": … }` (LandingScreen + CatalogScreen).
 
-The locale layout resolves `PromoBar` and `CartDrawer` through `<StoreSlot>` using their typed empty-props
-contracts. They are shared-shell slots, not regions inside `StorefrontTemplate`: the localized root layout also wraps
-account/admin routes and retains Header/Footer, statutory identity, consent, and overlays. Every declared slot must
-have a `<StoreSlot>` usage or an explicit reserved annotation; `tests/unit/storefront-slot-usage.test.ts` enforces
-that inventory. ISS-204 resolves the prior DS-M02/DS-M03 findings; the original audit evidence remains historical.
+Putting a screens pack in `BUNDLED_THEME_PACKS` (or vice versa) compiles but registers nothing, because
+the loop reads each name out of the registry for its own type. The selected token preset must already
+have generated CSS and an allowlisted ID, and a pack preset only becomes the default when its pack is
+selected here. Screen packs do not implicitly add a token preset.
+
+`globals.css` still carries a temporary block of legacy aliases (`--background`, `--primary`,
+`--text-muted`, …) pointing at the semantic tokens so downstream copies do not break mid-migration. New
+source must not use them; they are removed when ISS-205 completes.
+
+### 5.1 Shipped slot wiring
+
+Current wiring: `HeroSection`, `FeaturedGrid`, `FeaturedCategories`, `TrustStrip`, `BrandStory`,
+`FaqPreview`, and `NewsletterSection` on the landing page; `ProductCard` in the catalog grid; plus
+`PromoBar`, `Header`, `Footer`, and `CartDrawer` in the locale layout. All 14 declared
+`StorefrontSlotName`s have a `<StoreSlot>` usage; `tests/unit/storefront-slot-usage.test.ts` enforces
+that inventory (usage or an explicit `@slot-reserved` annotation). `SlotPropsMap` is keyed by
+`StorefrontSlotName`.
+
+`FooterSlotProps.policyLinks` entries carry an optional `labelKey` that resolves through the
+`Navigation` catalog (`footerLinks.*`); `label` remains the untranslated fallback for consumers that do
+not resolve i18n.
+
+The locale layout resolves `PromoBar` and `CartDrawer` through `<StoreSlot>` using their typed
+empty-props contracts. They are shared-shell slots, not regions inside `StorefrontTemplate`: the
+localized root layout also wraps account/admin routes and retains Header/Footer, statutory identity,
+consent, and overlays. This resolves DS-M02/DS-M03; the original audit evidence remains historical.
+
 Three integrations are worth calling out:
 
-- `ProductCard` is client-bound; its fallback lives in `src/components/catalog/product-card-slot.tsx` and receives only
-  serializable product fields.
-- `PdpMediaGallery` is resolved on the server and passed into the client PDP component as a React node. The fallback
-  keeps the current letter placeholder; the stock badge stays client-side.
+- `ProductCard` is client-bound; its fallback lives in `src/components/catalog/product-card-slot.tsx`
+  and receives only serializable product fields.
+- `PdpMediaGallery` is resolved on the server and passed into the client PDP component as a React node.
+  The fallback keeps the current letter placeholder; the stock badge stays client-side.
 - `BookingSlotPicker` renders on `productType === "booking"` and wraps the existing client picker
   (`src/components/pdp/booking-slot-picker.tsx`) with the `{ variantId, durationMinutes }` slot contract.
 
+### 5.2 Shipped screen wiring (honest status — ISS-204 open)
+
+All ten `<CommerceScreen>` route keys are wired: landing, catalog, product detail, checkout, order
+confirmation, about, contact, FAQ, terms, privacy (terms and privacy render through
+`LegalDocumentView`, which wraps the document in `TermsScreen`/`PrivacyScreen`).
+
+- **Built-in defaults:** all ten keys resolve to a template in
+  `src/components/surfaces/commerce-screen-defaults.tsx` — `StorefrontTemplate` for seven,
+  `CheckoutTemplate` for checkout, `LegalTemplate` for terms and privacy. The default wraps
+  **route-authored markup**; it does not supply the page's regions.
+- **Pack overrides:** only `LandingScreen` and `CatalogScreen` have bundled pack implementations
+  (`src/themes/screens-packs/editorial-reference/index.ts`). The other eight have no pack
+  implementation yet; that gap, the remaining `PriceBlock`/`QuantityStepper` molecules, and the
+  surface contract tests are ISS-204's open scope.
+- **States:** `SurfaceStateBoundary` accepts `ready|loading|empty|error|unauthorized` and
+  `stateContent`, but no route passes them today. The contract exists; the per-route state wiring is
+  part of ISS-204.
+
 ## Legal content boundary (ISS-125)
 
-`FooterSlotProps.legalIdentity` is an optional, serializable public identity DTO
-resolved on the server; new footers should render it rather than treating
-`storeConfig.brand` as legal authority. Refunds and accessibility are included
-in `policyLinks`. Never import `config/legal.ts` or the DB repository into a
-client theme component.
+`FooterSlotProps.legalIdentity` is an optional, serializable public identity DTO resolved on the
+server; new footers should render it rather than treating `storeConfig.brand` as legal authority.
+Refunds and accessibility are included in `policyLinks`. Never import `config/legal.ts` or the DB
+repository into a client theme component.
 
-Privacy/Terms screen overrides receive safe legal content in `children`, not an
-HTML string. Preserve the document/version/date; style the content without
-replacing it with hard-coded policies. Draft/demo/fallback warnings are rendered
-outside the replaceable screen. The simplified privacy notice is data for future
-consent surfaces, not a theme-owned policy. See `docs/domains/compliance.md`.
+Privacy/Terms screen overrides receive safe legal content in `children`, not an HTML string. Preserve
+the document/version/date; style the content without replacing it with hard-coded policies.
+Draft/demo/fallback warnings are rendered outside the replaceable screen. The simplified privacy notice
+is data for future consent surfaces, not a theme-owned policy. See `docs/domains/compliance.md`.
 
 ## Legal and checkout invariants (ISS-126)
 
-MX statutory identity is rendered by the server layout **outside** the replaceable
-Footer slot. Do not duplicate or hide it. The existing footer prop remains public
-server-resolved `LegalIdentity`; never import DB/server-only config into a client
-slot. Unknown settings/DB failures retain an explicit unavailable-identity
-region with pending fields, including cold starts; a theme cannot hide it or
-invent configured identity. Review/integrity warnings remain outside Privacy/Terms
-screen replacement. A mismatched published row uses safe immutable history/draft,
-not unchecked copy; archive restoration does not silently republish.
+MX statutory identity is rendered by the server layout **outside** the replaceable Footer slot. Do not
+duplicate or hide it. The existing footer prop remains public server-resolved `LegalIdentity`; never
+import DB/server-only config into a client slot. Unknown settings/DB failures retain an explicit
+unavailable-identity region with pending fields, including cold starts; a theme cannot hide it or invent
+configured identity. Review/integrity warnings remain outside Privacy/Terms screen replacement. A
+mismatched published row uses safe immutable history/draft, not unchecked copy; archive restoration does
+not silently republish.
 
 A custom CheckoutScreen must use the reusable `LegalConsent` (or equivalent
 unchecked required terms/privacy controls with localized links outside their
@@ -281,3 +377,21 @@ inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Thei
 route guard resolves before the page-local loading boundary; segment loading
 must not wrap denial. Preserve existing redirect destinations (inventory: login;
 other capability denials: admin), data queries, scoped pagination and frozen props.
+
+## Verification map
+
+| Claim | Where it is enforced |
+|---|---|
+| Token completeness (all 64 colors, all families) | `tests/unit/design-tokens.test.ts` |
+| Contrast (33 pairs × preset × mode) | `tests/unit/design-tokens.test.ts` via `src/themes/color-contrast.ts` |
+| Generated CSS freshness + gzip budget | `npm run theme:check` |
+| Slot usage or reservation | `tests/unit/storefront-slot-usage.test.ts` |
+| Screen default for every key | `tests/unit/commerce-screen-defaults.test.tsx` |
+| Palette-free admin/account/auth files | `tests/unit/surfaces/palette-gate.test.ts` |
+| Component manifest completeness | `tests/unit/component-catalog.test.ts`, `tests/unit/components/atom-contract.test.ts`, `npm run catalog:check` |
+| Runtime attributes / no injected style | `tests/e2e/theme-token-contract.spec.ts` (needs a browser) |
+| Full gate sweep | `npm run verify` (needs Docker + a browser) |
+
+`catalog:check` is Gate 2b in `scripts/verify.sh` and Gate 2c in CI. `theme:check` remains a local
+freshness check; the broader static gates and warn→error rollout remain ISS-207/#113 work. A green
+local run is not a governance gate by itself.
