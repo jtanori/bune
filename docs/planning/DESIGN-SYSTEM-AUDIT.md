@@ -857,6 +857,14 @@ addendum's quotation of the old wording; no shipped document makes the claim any
    below records the dangling reference instead of inventing the file.
 7. **`format:check` is still red repo-wide** (`ISS-214`); the files touched here were not reformatted
    wholesale, and `COMPONENT-CATALOG.md` / `themes.css` remain generated.
+8. **`Badge`'s docstring advertises `asChild`** (`src/components/ui/badge.tsx:13`) but `BadgeProps` has
+   no such prop. An agent following the build/step prompts reads the docstring before composing and
+   could assume a polymorphism the atom does not have. The prompts say to copy `clone-slot.ts` rather
+   than re-invent it, which limits the blast radius; correcting the docstring or adding the prop is an
+   ISS-201/ISS-210 component change, not a documentation rewrite.
+9. **`Separator` has no assertion for className-merge / `...rest` forwarding.** `display.test.tsx`
+   covers decorative/semantic/vertical behaviour; the prompt's full test list is not yet met for that
+   atom.
 
 ### Dry-run review of the component-build prompt
 

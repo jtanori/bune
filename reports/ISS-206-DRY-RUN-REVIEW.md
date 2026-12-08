@@ -64,7 +64,8 @@ preflight must catch.
    `blocks/`, `surfaces/` has an entry”; the gate that would enforce `surfaces/` is not the current
    `atom-contract` test (which covers `ui/` plus “every listed path exists”). ISS-210's integration
    owner owns the promotion; the prompt's stricter wording is the target, not today's gate.
-3. **`Badge`'s docstring claims `asChild`** (line 13) but `BadgeProps` has no such prop. An agent
+3. **`Badge`'s docstring claims `asChild`** (`src/components/ui/badge.tsx:13`) but `BadgeProps` has no
+   such prop. An agent
    following the prompt's “check the component before composing it” step would read the docstring and
    could clone a non-existent behaviour. The prompt says to copy `clone-slot.ts` “do not re-invent it”,
    which limits the damage; the docstring is out of ISS-206's edit scope and is logged in
