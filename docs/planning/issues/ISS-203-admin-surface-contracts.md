@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-H02, DS-M01 (page-local components)
 - **GitHub**: #109
-- **Status**: Backlog (blocked) — depends on ISS-202, which is required and not started. The atoms from PR #123 are in place, but the admin pages this issue re-shells are the same five files ISS-202 migrates, so re-shelling them first means doing the work twice. Released when ISS-202 merges.
+- **Status**: In progress — PR #141 review reproduced AC-02 retry and missing-detail HTTP-status regressions despite green existing tests/CI. See [verified fix plan](../ISS-203-PR-141-REVIEW-PLAN.md); implementation fixes and closeout pending. Keep #109 open.
 
 ## Problem
 
@@ -80,7 +80,16 @@ npm run lint
 ## Completion checklist
 
 - [ ] All acceptance criteria pass with captured evidence
-- [ ] `npm run verify` green (or CI green with the run linked)
+- [ ] `npm run verify` green (or CI green with the run linked) — equivalent local gates pass individually (see review); current-branch CI still required, not the historical merged PR #138 run
 - [ ] No tests, types, or lint weakened to pass
 - [ ] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached
+
+### PR #141 correction status (2026-12-08)
+
+Merged main session-revocation changes; six verified in-scope review findings
+implemented. Full local checks pass (1,262 unit, 242 integration, 64 standard
+browser plus 1 separate themed browser). See
+[closeout evidence](../ISS-203-CLOSEOUT-REVIEW.md) for per-route proof and sandbox
+fidelity limits. New-head CI and closeout review remain pending: keep #109 open.
+Deep-offset performance remains unmeasured in #144; history is not truncated.

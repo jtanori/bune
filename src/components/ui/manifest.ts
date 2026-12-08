@@ -1136,7 +1136,8 @@ export const componentManifest: ComponentManifestEntry[] = [
     layer: "organism",
     file: "src/components/surfaces/admin/admin-data-table.tsx",
     purpose: "Stable table contract: columns, rows, empty state, pagination footer.",
-    whenToUse: "Every admin list, so column and empty behaviour do not drift.",
+    whenToUse:
+      "Tabular admin lists with route-owned rows and pagination footer. Routes own pre-stream authorization, filtering, query windows and loading/error boundaries; the table owns ready/empty semantics.",
     whenNotToUse: "Detail views, dashboards, or anything that is not tabular.",
     status: "stable",
     ownerSurface: ["admin"],
@@ -1208,7 +1209,8 @@ export const componentManifest: ComponentManifestEntry[] = [
     layer: "molecule",
     file: "src/components/surfaces/admin/admin-state.tsx",
     purpose: "Ready/loading/empty/error/unauthorized region with a recovery slot.",
-    whenToUse: "Any admin region whose data can be absent, failing, or forbidden.",
+    whenToUse:
+      "Present route-owned loading, empty, error or forbidden states; routes own pre-stream capability/existence checks and fresh-data recovery.",
     whenNotToUse: "Deciding authorization; the route decides and passes the state.",
     status: "stable",
     ownerSurface: ["admin"],

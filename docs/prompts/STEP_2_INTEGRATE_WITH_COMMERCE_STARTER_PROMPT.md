@@ -50,3 +50,20 @@ VERIFY (paste results)
 Then state status explicitly as Verified / Implemented (unverified) / Failed / Blocked. Do not mark
 Done without captured evidence. Do not weaken tests/types/lint to pass.
 ~~~
+
+## Admin list integration constraint (ISS-203)
+
+Keep authorization, filters, server query windows and pagination footers in routes.
+AdminDataTable and AdminStateRegion are presentation-only frozen surfaces. Keep
+list loading local; detail authorization/existence must precede streaming for HTTP
+404 correctness. Recovery must refresh server data and reset the boundary, not
+replay a failed payload. Preserve complete weekly editors and bounded previews.
+
+Resolve Users capability denial before rendering the list Suspense subtree; do
+not reintroduce route loading that changes its HTTP redirect into streamed 200.
+
+The same pre-stream capability rule applies to products, orders, customers,
+inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Their
+route guard resolves before the page-local loading boundary; segment loading
+must not wrap denial. Preserve existing redirect destinations (inventory: login;
+other capability denials: admin), data queries, scoped pagination and frozen props.

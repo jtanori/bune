@@ -59,3 +59,14 @@ See `docs/guides/BACKGROUND-JOBS.md`.
 `tests/integration/booking-expiry.test.ts` (1), `tests/integration/booking-reminders.test.ts` (1),
 `tests/integration/booking-email.test.ts` (2 — Mailpit delivery for confirm/reschedule/cancel +
 recipient precedence, ISS-103).
+
+## Admin query windows (ISS-203)
+
+The collaborator service's `getCollaboratorSessions` optional window preserves
+existing callers: omitted `limit` is 2,147,483,647 and omitted `offset` is 0.
+It orders scheduledStartAt then ID descending and retains collaborator scope.
+The admin sessions route instead sorts scheduledStartAt ascending for upcoming
+and descending otherwise, with ID ascending as the unique tie-breaker. Admin browse routes request 26 rows (25 plus lookahead)
+and apply offsets server-side, preserving filters and deterministic ID tie-breakers.
+This is not a new scheduling or lifecycle rule. Weekly availability is a complete
+seven-day editor, not a paginated browse list; never page away editable weekdays.

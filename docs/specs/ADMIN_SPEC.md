@@ -11,24 +11,24 @@ Sessions are opaque tokens stored in `sessions.token`; the `commerce_session_use
 cookie holds only that token. Forged or expired tokens and users with
 `is_active = false` resolve to no user (`getCurrentUser()` returns `null`).
 
-| Surface | Capability |
-|---|---|
-| Admin layout / portal | `portal:access` |
-| Legal settings, compliance and every `actions/legal.ts` mutation (ISS-126) | `legal:manage` — owner only; nonowners rejected before legal access, navigation hidden |
-| Inventory page + `adjustInventoryAction` | `inventory:manage` |
-| Products list + product create and edit pages | `catalog:manage` |
-| `createProductAction` | `catalog:manage` |
-| `updateProductAction` / `archiveProductAction` (ISS-117) | `catalog:manage` (throws `Forbidden` before any mutation) |
-| Orders list + order detail page | `orders:view_all` |
-| `assignOrderAction` | `orders:assign` |
-| `updateOrderStatusAction` (fulfill / cancel) | `orders:update_assigned` (admin holds it; collaborators only on assigned orders) |
-| Users page + `updateUserRoleAction` | `users:manage` |
-| Sessions page + `assignBookingAction` (ISS-117) | `bookings:manage_all` (reassign target must be an **active** user with role `collaborator`) |
-| Customers list + detail (ISS-117) | `users:manage` |
-| Jobs page + `drainJobsAction` + `retryJobAction` (ISS-117) | `jobs:manage` |
-| Deliverables list + presigned link action (ISS-117) | `orders:view_all` to view; retry button additionally requires `jobs:manage` |
-| Newsletter list + CSV export route (ISS-117) | `users:manage` (route returns `403`, not a redirect) |
-| Collaborator views (`my-*` pages, collaborator dashboard branch) | scoped queries; **no monetary fields** — `OperationalAssignedOrder` excludes totals by construction (ISS-117 DASH-P1-AC-05) |
+| Surface                                                                    | Capability                                                                                                                  |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Admin layout / portal                                                      | `portal:access`                                                                                                             |
+| Legal settings, compliance and every `actions/legal.ts` mutation (ISS-126) | `legal:manage` — owner only; nonowners rejected before legal access, navigation hidden                                      |
+| Inventory page + `adjustInventoryAction`                                   | `inventory:manage`                                                                                                          |
+| Products list + product create and edit pages                              | `catalog:manage`                                                                                                            |
+| `createProductAction`                                                      | `catalog:manage`                                                                                                            |
+| `updateProductAction` / `archiveProductAction` (ISS-117)                   | `catalog:manage` (throws `Forbidden` before any mutation)                                                                   |
+| Orders list + order detail page                                            | `orders:view_all`                                                                                                           |
+| `assignOrderAction`                                                        | `orders:assign`                                                                                                             |
+| `updateOrderStatusAction` (fulfill / cancel)                               | `orders:update_assigned` (admin holds it; collaborators only on assigned orders)                                            |
+| Users page + `updateUserRoleAction`                                        | `users:manage`                                                                                                              |
+| Sessions page + `assignBookingAction` (ISS-117)                            | `bookings:manage_all` (reassign target must be an **active** user with role `collaborator`)                                 |
+| Customers list + detail (ISS-117)                                          | `users:manage`                                                                                                              |
+| Jobs page + `drainJobsAction` + `retryJobAction` (ISS-117)                 | `jobs:manage`                                                                                                               |
+| Deliverables list + presigned link action (ISS-117)                        | `orders:view_all` to view; retry button additionally requires `jobs:manage`                                                 |
+| Newsletter list + CSV export route (ISS-117)                               | `users:manage` (route returns `403`, not a redirect)                                                                        |
+| Collaborator views (`my-*` pages, collaborator dashboard branch)           | scoped queries; **no monetary fields** — `OperationalAssignedOrder` excludes totals by construction (ISS-117 DASH-P1-AC-05) |
 
 Denied behavior: pages `redirect()` to `/${locale}/admin` (or `/login` when
 unauthenticated); server actions throw `Error("Forbidden: …")` before touching the
@@ -48,9 +48,9 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   `invalid_input`; unique slug/SKU conflicts retain the `duplicate_slug` redirect.
   Booking-specific duration, buffer and assignee configuration are not supplied here.
 - **Product edit** (`/admin/products/[id]/edit`): tab container —
-  *Details* edits scalars + attributes + variants + customization options
+  _Details_ edits scalars + attributes + variants + customization options
   (ISS-113/115 fields) and posts nested `variants`/`options`/`attributes` JSON to
-  `updateProductAction`; *Prompts* (ISS-116) renders the 5 deterministic marketing
+  `updateProductAction`; _Prompts_ (ISS-116) renders the 5 deterministic marketing
   drafts (`src/modules/catalog/marketing-prompts.ts`) with copy-to-clipboard and
   `.txt` download. No LLM or network calls; drafts are pure functions of product data.
   Variant reconciliation never deletes: omitted existing variants are deactivated
@@ -134,3 +134,25 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
 
 Guide: `docs/guides/LEGAL-COMPLIANCE.md`. Tests: `legal-admin`,
 `checkout-consent`, `legal-release` integration and `legal-owner` browser spec.
+
+## List pagination and states (ISS-203 AC-02)
+
+Full admin browse lists use server-side 25-row windows plus one next-page
+lookahead, with unique sort tie-breakers. Products/orders apply search and
+filters in SQL before the window. Pagination links preserve locale and applied
+filters; filter forms/tabs restart at page 1. Out-of-range pages remain empty
+with a previous link. Multiple lists have independent query parameters:
+`failedPage`/`page` for jobs and deliverables, and
+`ordersPage`/`sessionsPage`/`filesPage` for customer histories.
+
+Routes choose windows, query/state behavior and `AdminDataTable.footer` nodes;
+surfaces remain presentation-only. Scoped loading plus query-keyed Suspense
+shows pending states on navigation. Query failures propagate to the admin
+error boundary with generic copy and retry; failures never masquerade as empty
+results. Root admin loading is deliberately avoided so unrelated owner-only
+routes retain their non-streamed denial status.
+
+Bounded previews (dashboard 20, ranked top spenders 5), complete single-order
+constituents and finite editors are explicit exceptions, not silently capped
+browse histories. See the [complete list inventory](../planning/ISS-203-LIST-INVENTORY.md)
+and [per-route verification](../planning/ISS-203-CLOSEOUT-REVIEW.md).

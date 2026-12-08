@@ -148,6 +148,14 @@
     "orderSubtotal": "Subtotal del pedido:"
   },
   "Admin": {
+    "pagination": "Paginación",
+    "previousPage": "Anterior",
+    "nextPage": "Siguiente",
+    "pageNumber": "Página {page}",
+    "listLoading": "Cargando registros…",
+    "listError": "No se pudieron cargar los registros.",
+    "listRetry": "Intentar de nuevo",
+    "listPreview": "Vista previa — ver todos los registros",
     "title": "Administración de la Tienda",
     "dashboard": "Panel",
     "products": "Productos",

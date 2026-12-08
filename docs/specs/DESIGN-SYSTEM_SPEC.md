@@ -1244,3 +1244,21 @@ discover what is already built before adding anything.
 - IBM Carbon token tiers (core vs component): <https://carbondesignsystem.com/elements/color/tokens/>
 - W3C Design Tokens Community Group format (types, aliases, groups, `$description`, `$deprecated`): <https://tr.designtokens.org/format/>
 - Atomic Design methodology: <https://atomicdesign.bradfrost.com/chapter-2/>
+
+## Admin list ownership clarification (ISS-203)
+
+Routes own authorization, filters, query windows, Suspense/error placement and
+pagination controls. `AdminDataTable` receives ready rows and a route-owned footer;
+it does not fetch or infer paging. `AdminStateRegion` presents supplied states,
+not access policy. Retry must request fresh server data, not merely reset the same
+failed payload. Preserve all frozen surface props and accessible state semantics.
+Existence checks precede streaming detail fallbacks so missing records stay 404.
+
+The Users list supplies only the authorized `canManageOwners` presentation flag
+to its data subtree; its route capability denial precedes Suspense and HTTP headers.
+
+The same pre-stream capability rule applies to products, orders, customers,
+inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Their
+route guard resolves before the page-local loading boundary; segment loading
+must not wrap denial. Preserve existing redirect destinations (inventory: login;
+other capability denials: admin), data queries, scoped pagination and frozen props.

@@ -1,3 +1,5 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter } from "../_pagination";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -22,7 +24,7 @@ export const dynamic = "force-dynamic";
 
 interface AdminContactPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ status?: string; updated?: string; error?: string }>;
+  searchParams: Promise<{ page?: string; status?: string; updated?: string; error?: string }>;
 }
 
 /**
@@ -31,25 +33,33 @@ interface AdminContactPageProps {
  * machine and writes an audit row. Spam is filtered out of the default view so
  * a spam wave cannot bury real enquiries.
  */
-export default async function AdminContactPage({ params, searchParams }: AdminContactPageProps) {
+async function AdminContactPage({ params, searchParams }: AdminContactPageProps) {
   const { locale } = await params;
-  const { status: statusParam, updated, error } = await searchParams;
-
-  const actor = await getCurrentUser();
-  if (!actor || !can(actor.role, "contact:manage")) {
-    redirect(`/${locale}/admin`);
-  }
+  const query = await searchParams;
+  const page = pageNumber(query.page);
+  const { status: statusParam, updated, error } = query;
 
   const t = await getTranslations({ locale, namespace: "Admin" });
 
   const isStatusFilter = (value: string | undefined): value is ContactStatus =>
     !!value && (CONTACT_STATUSES as readonly string[]).includes(value);
-  const filter = (isStatusFilter(statusParam) ? statusParam : "open") as ContactStatus | "all";
+  const filter = (
+    statusParam === "all" ? "all" : isStatusFilter(statusParam) ? statusParam : "open"
+  ) as ContactStatus | "all";
 
-  const [messages, totals] = await Promise.all([
-    listContactMessages({ status: filter }),
+  const [result, totals] = await Promise.all([
+    listContactMessages({ status: filter, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE }),
     countContactMessages(),
   ]);
+
+  const messages = result.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/contact`,
+    { ...query, status: filter },
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   const statusLabel = (status: string) => {
     switch (status) {
@@ -212,7 +222,19 @@ export default async function AdminContactPage({ params, searchParams }: AdminCo
         </ul>
       )}
 
+      {footer}
       <p className="text-xs text-fg-subtle">{t("contactSpamNote")}</p>
     </AdminTemplate>
   );
+}
+
+const AuthorizedList = withListBoundary(AdminContactPage);
+
+export default async function AuthorizedAdminContactPage(
+  props: Parameters<typeof AdminContactPage>[0],
+) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "contact:manage")) redirect(`/${locale}/admin`);
+  return <AuthorizedList {...props} />;
 }

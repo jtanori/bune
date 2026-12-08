@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import AdminLoading from "./_list-loading";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/infrastructure/db/client";
@@ -23,11 +25,7 @@ import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge
 import { Button } from "@/components/ui/button";
 import { DashboardInventoryTable, DashboardRecentOrdersTable } from "./dashboard-tables";
 
-export default async function AdminDashboardPage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+async function DashboardContent({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const user = await getCurrentUser();
   const tAdmin = await getTranslations({ locale, namespace: "Admin" });
@@ -88,10 +86,10 @@ export default async function AdminDashboardPage({
     allBookings,
     todaySessions,
   ] = await Promise.all([
-    db.select().from(productVariants),
+    db.select().from(productVariants).orderBy(productVariants.sku, productVariants.id),
     db.select().from(products),
     db.select().from(inventoryLevels),
-    db.select().from(orders).orderBy(desc(orders.createdAt)).limit(20),
+    db.select().from(orders).orderBy(desc(orders.createdAt), desc(orders.id)).limit(20),
     db.select().from(jobs),
     db.select().from(bookings),
     countTodaySessions(),
@@ -154,8 +152,9 @@ export default async function AdminDashboardPage({
           </Button>
         }
       >
+        <p className="text-xs text-fg-muted">{tAdmin("listPreview")}</p>
         <DashboardInventoryTable
-          rows={inventoryRows}
+          rows={inventoryRows.slice(0, 20)}
           locale={locale}
           lowStockThreshold={lowStockThreshold}
           adjustAction={adjustInventoryAction}
@@ -181,6 +180,7 @@ export default async function AdminDashboardPage({
           </Button>
         }
       >
+        <p className="text-xs text-fg-muted">{tAdmin("listPreview")}</p>
         <DashboardRecentOrdersTable
           rows={recentOrders.map((order) => ({
             id: order.id,
@@ -217,4 +217,14 @@ async function countTodaySessions(): Promise<number> {
     .from(bookings)
     .where(and(gte(bookings.scheduledStartAt, start), lt(bookings.scheduledStartAt, end)));
   return rows.length;
+}
+
+// Page-local boundary: a root loading.tsx would also stream owner-only routes
+// before their notFound authorization decision, changing their HTTP status.
+export default function AdminDashboardPage(props: { params: Promise<{ locale: string }> }) {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <DashboardContent {...props} />
+    </Suspense>
+  );
 }

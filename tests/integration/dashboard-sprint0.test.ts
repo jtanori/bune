@@ -35,6 +35,8 @@ import { inventoryService } from "@/modules/inventory/service";
  * see tests/integration/admin-actions.test.ts for why admin-action tests live
  * in few files under the `isolate: false` forks pool.
  */
+// Bind action imports to this file's auth/navigation doubles in the shared pool.
+vi.hoisted(() => vi.resetModules());
 const { getCurrentUserMock } = vi.hoisted(() => ({ getCurrentUserMock: vi.fn() }));
 
 vi.mock("@/modules/auth/service", () => ({ getCurrentUser: getCurrentUserMock }));

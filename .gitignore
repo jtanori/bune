@@ -53,3 +53,6 @@ reports/releases/
 # System files
 .DS_Store
 Thumbs.db
+
+# Disposable sandbox toolchains and verification data
+.cache/

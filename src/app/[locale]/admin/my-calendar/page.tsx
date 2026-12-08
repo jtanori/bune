@@ -1,3 +1,5 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter, type ListQuery } from "../_pagination";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { collaboratorService } from "@/modules/collaborators/service";
@@ -49,10 +51,12 @@ function TimeInput({
   );
 }
 
-export default async function CollaboratorCalendarPage({
+async function CollaboratorCalendarPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<ListQuery>;
 }) {
   const { locale } = await params;
   const user = await getCurrentUser();
@@ -62,7 +66,20 @@ export default async function CollaboratorCalendarPage({
 
   const profile = await collaboratorService.ensureCollaboratorProfile(user.id);
   const windows = await collaboratorService.getWeeklyAvailability(user.id);
-  const exceptions = await collaboratorService.getExceptions(user.id);
+  const query = await searchParams;
+  const page = pageNumber(query.page);
+  const result = await collaboratorService.getExceptions(user.id, {
+    limit: PAGE_SIZE + 1,
+    offset: (page - 1) * PAGE_SIZE,
+  });
+  const exceptions = result.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/my-calendar`,
+    query,
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   return (
     <AdminTemplate
@@ -197,7 +214,10 @@ export default async function CollaboratorCalendarPage({
             ))}
           </ul>
         )}
+        {footer}
       </AdminFormSection>
     </AdminTemplate>
   );
 }
+
+export default withListBoundary(CollaboratorCalendarPage);

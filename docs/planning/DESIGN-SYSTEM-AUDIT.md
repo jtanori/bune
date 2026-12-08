@@ -703,3 +703,23 @@ The admin users page composes a catalogued `RevokeSessionsForm` with localized
 confirmation for per-user and global session revocation. Authorization and audit
 remain server-owned; this adds no theme slot or new surface contract. Global
 revocation deletes existing sessions, not sign-ins already in progress.
+
+## PR #141 follow-up: admin list state ownership
+
+Admin tables retain route-owned pagination/footer and frozen surface contracts.
+Retry now refreshes server data before resetting the error boundary in a transition.
+Products/orders/customers no longer inherit list loading into detail routes; customer
+existence resolves before history streams. Focused production browser verification
+passes six tests covering paging, client loading, generic errors, transient recovery,
+missing-detail HTTP 404 and existing-detail HTTP 200. This is focused evidence, not
+a substitute for full release verification. Deep-offset cost remains unmeasured (#144).
+
+PR #141 final review: Users capability denial moved before the list boundary and
+route loading removed. Isolated production-browser negative control returned 200;
+corrected build returns 307 to admin for a collaborator. No surface API changed.
+
+The same pre-stream capability rule applies to products, orders, customers,
+inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Their
+route guard resolves before the page-local loading boundary; segment loading
+must not wrap denial. Preserve existing redirect destinations (inventory: login;
+other capability denials: admin), data queries, scoped pagination and frozen props.
