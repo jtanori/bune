@@ -75,8 +75,6 @@ describe("component catalog contract", () => {
     const uncovered = [...sourceFiles].filter((file) => !manifestFiles.has(file));
     const missingFromSource = [...manifestFiles].filter((file) => !sourceFiles.has(file));
 
-    expect(sourceFiles.size).toBe(78);
-    expect(componentManifest).toHaveLength(81);
     expect(uncovered).toEqual([]);
     expect(missingFromSource).toEqual([]);
   });
@@ -111,7 +109,7 @@ describe("component catalog contract", () => {
     }
   });
 
-  it("keeps token claims honest and the migration/utility totals explicit", () => {
+  it("keeps token claims honest and validates each empty-token mode", () => {
     const byMode: Record<ComponentTokenMode, ComponentManifestEntry[]> = {
       "migration-pending": componentManifest.filter(
         (entry) => entry.tokenMode === "migration-pending",
@@ -121,11 +119,6 @@ describe("component catalog contract", () => {
         (entry) => entry.tokenMode === "composition-only",
       ),
     };
-
-    expect(byMode["migration-pending"]).toHaveLength(16);
-    expect(byMode["utility-only"]).toHaveLength(2);
-    expect(byMode["composition-only"]).toHaveLength(3);
-    expect(componentManifest.filter((entry) => entry.tokens.length > 0)).toHaveLength(60);
 
     const productDetailClient = componentManifest.find(
       (entry) => entry.name === "ProductDetailClient",
@@ -169,19 +162,11 @@ describe("component catalog contract", () => {
     expect(workflow).toContain("ISS-210 wires catalog freshness");
   });
 
-  it("keeps planned notes and their spec/prompt guidance aligned", () => {
+  it("keeps planned notes and their component guidance aligned", () => {
     const builtNames = new Set(componentManifest.map((entry) => entry.name));
     const plannedNames = plannedComponents.map((entry) => entry.name);
     expect(new Set(plannedNames).size).toBe(plannedNames.length);
     expect(plannedNames.filter((name) => builtNames.has(name))).toEqual([]);
-    expect(plannedComponents).toHaveLength(5);
-    expect(
-      plannedComponents.filter((entry) => entry.disposition === "build-candidate"),
-    ).toHaveLength(4);
-    expect(plannedComponents.filter((entry) => entry.disposition === "inline-note")).toHaveLength(
-      1,
-    );
-
     for (const entry of plannedComponents) {
       expect(LAYERS).toContain(entry.layer);
       expect(entry.purpose.trim().length).toBeGreaterThan(0);
@@ -199,6 +184,13 @@ describe("component catalog contract", () => {
     expect(spec).toContain("`Field` atom owns label/control/hint/error composition");
     expect(spec).toContain("SearchField (inline-only note)");
     expect(spec).not.toContain("FormField / SearchField / PriceBlock / QuantityStepper");
+    expect(spec).toContain(
+      "The manifest records the component layer; the filesystem follows the existing domain or surface",
+    );
+    expect(spec).toContain("Do not create new `patterns/` or `blocks/` directories");
+    expect(spec).not.toContain("patterns/    molecules");
+    expect(spec).not.toContain("blocks/      cross-domain organisms");
+    expect(spec).not.toContain("ui/patterns/blocks");
 
     const componentPrompt = readFileSync(
       resolve(ROOT, "docs/prompts/COMPONENT_BUILD_PROMPT.md"),
@@ -208,6 +200,14 @@ describe("component catalog contract", () => {
     expect(componentPrompt).toContain("existing domain or surface folder that owns the role");
     expect(componentPrompt).toContain("Do not create new patterns/ or blocks/");
     expect(componentPrompt).not.toContain("patterns (molecule), blocks (organism)");
+
+    const themingSpec = readFileSync(resolve(ROOT, "docs/specs/THEMING_SPEC.md"), "utf8");
+    expect(themingSpec).toContain("component's token consumption from the manifest");
+    expect(themingSpec).toContain("`ProductDetailClient` uses `space-12`");
+
+    const pagesSpec = readFileSync(resolve(ROOT, "docs/specs/PAGES_SPEC.md"), "utf8");
+    expect(pagesSpec).toContain("`ProductDetailClient`'s root `gap-12` maps to");
+    expect(pagesSpec).toContain("the `space-12` token");
   });
 
   it("requires a live replacement for every deprecated entry", () => {

@@ -713,6 +713,7 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
   all 78 component files: 21 atoms, 19 molecules, 31 organisms, and 10 surfaces. The six files
   uncovered by the initial audit—`PdpBuyBox`, `PdpDetails`, `PdpBooking`, `SettingsForm`,
   `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded, as is `RevokeSessionsForm`.
+  The unit contract compares source and manifest path sets without pinning inventory totals.
 - The catalog summary is derived from the manifest. It reports five planned-catalog notes (four
   standalone build candidates and one inline-only `SearchField` note), 16 migration-pending entries,
   two utility-only entries, three composition-only wrappers, and 60 entries with token arrays.
@@ -732,9 +733,10 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
   This satisfies the catalog-freshness slice of ISS-207 AC-05 and supports ISS-210 AC-02; ISS-207's
   broader palette, raw-element, slot, size, warn/error, and migration-evidence criteria remain open.
 - Shared issue/PR templates now point to the design-system spec, generated catalog, and contributor
-  guide and carry an ISS-206/#112 coordination note. `COMPONENT_BUILD_PROMPT.md` also points to the
-  guide and matches its component-placement rule. This is a shared-file handoff, not a claim that
-  ISS-206's unrelated prompt/docs acceptance criteria are complete.
+  guide and carry an ISS-206/#112 coordination note. `COMPONENT_BUILD_PROMPT.md` points to the guide;
+  §4.1 of `DESIGN-SYSTEM_SPEC.md`, the guide, and the prompt now agree on existing-domain/surface
+  placement rather than mirrored `patterns/` or `blocks/` directories. This is a shared-file handoff,
+  not a claim that ISS-206's unrelated prompt/docs acceptance criteria are complete.
 - `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references. This
   handoff made no edits to either file; their current-main content was preserved without an ISS-210
   rewrite.
@@ -749,12 +751,12 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 | Baseline `npm run test` before edits | PASS — 89 files, 1,211 tests |
 | `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
 | `npm run catalog:check` | PASS — `[catalog] OK` |
-| Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; hosted execution is recorded separately |
+| Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; this is a wiring assertion, not CI execution |
+| Hosted verification run [47975125488](https://github.com/jtanori/com/actions/runs/47975125488), commit `c59c616` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks |
 | `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 8 tests |
-| `npm run test -- tests/unit/component-catalog.test.ts` | PASS — command runs the full unit suite: 90 files, 1,219 tests |
-| Post-change `npm run test` | PASS — 90 files, 1,219 tests |
-| `npm run test:integration` | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
-| `npm run build` | PASS — Next.js production build |
+| `npm run test` after syncing origin/main | PASS — 92 files, 1,223 tests |
+| `npm run test:integration` before syncing origin/main | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
+| `npm run build` before syncing origin/main | PASS — Next.js production build |
 | `npm run typecheck` | PASS |
 | `npm run lint` | PASS — no ESLint warnings or errors |
 | `bash -n scripts/verify.sh` | PASS |

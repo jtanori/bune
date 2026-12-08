@@ -590,13 +590,15 @@ Every preset/pack must satisfy:
 
 ```text
 src/components/
-  ui/          atoms (button.tsx, input.tsx, field.tsx, card.tsx, badge.tsx, alert.tsx, …)
-  patterns/    molecules (form-field.tsx, search-field.tsx, price-block.tsx, empty-state.tsx, …)
-  blocks/      cross-domain organisms (header.tsx, footer.tsx, data-table.tsx, command-menu.tsx, …)
-  surfaces/    default screen/template implementations (landing-screen.tsx, admin-shell.tsx, …)
+  ui/          shared atoms (button.tsx, input.tsx, field.tsx, card.tsx, badge.tsx, alert.tsx, …)
+  surfaces/    surface contracts and default screen/template implementations
   cart/ catalog/ pdp/ layout/ sections/ compliance/ consent/ account/ booking/
-               domain organisms not yet generalized; may import ui/patterns/blocks
+               domain-scoped molecules and organisms in the established owning area
 ```
+
+The manifest records the component layer; the filesystem follows the existing domain or surface
+ownership. Keep shared atoms in `ui/`. Do not create new `patterns/` or `blocks/` directories just to
+mirror the molecule/organism layer names.
 
 - File names are kebab-case; exports are PascalCase.
 - No barrel `index.ts` for components (keeps client/server boundaries explicit).
@@ -674,7 +676,7 @@ implementation makes a decision this section left open, it is recorded here:
 | `Table` naming             | `caption` or `aria-label`/`aria-labelledby` is required in practice: the primitive reports `data-labelled="false"` when neither is present so a test can catch an unnamed table.                                                                                                                                                                 |
 | `Money` and §4.8           | The formatter lives in `src/lib/money.ts` because an atom may not import `@/modules/*`; `@/modules/pricing/calculator` re-exports it so there is still exactly one implementation.                                                                                                                                                               |
 | `cn()` and token utilities | `cn()` extends tailwind-merge with the §3.4 value families; stock tailwind-merge does not know `shadow-overlay`, `max-w-prose`, or `h-control-md`, and would emit both sides of a conflict.                                                                                                                                                      |
-| Molecule placement         | `EmptyState`, `ErrorState`, and `PageHeader` are molecules by §2.1, so the manifest records `layer: "molecule"` even though ISS-201 lists their files under `ui/` (the issue's scope). Promoting them to `patterns/` is ISS-202/203 work.                                                                                                        |
+| Molecule placement         | `EmptyState`, `ErrorState`, and `PageHeader` are molecules by §2.1, so the manifest records `layer: "molecule"` even though their files are in `ui/`. The layer is metadata, not a directory; molecules and organisms use the existing domain or surface folder that owns the role.                                                                                                                        |
 
 ### 4.3 Molecules
 
@@ -855,8 +857,9 @@ not a request to extract a standalone component.
    `variant`, `size`, `tone`, or a slot — do not add a second component. Extending an atom's API is
    a reviewed change to the manifest, not a new file.
 4. **Classify before create.** If nothing covers it, decide the layer with §2.1. A page-local
-   component is allowed for a **first** use; on the **second** use it must be promoted to
-   `ui`/`patterns`/`blocks` and entered in the manifest.
+   component is allowed for a **first** use; on the **second** use it must be promoted into the
+   existing domain or surface folder that owns the role and entered in the manifest. Shared atoms
+   live in `ui/`; do not create new `patterns/` or `blocks/` directories to mirror layer names.
 5. **Register in the same PR.** New component ⇒ manifest entry + test + regenerated catalog. A PR
    that adds `src/components/ui/*.tsx` without a manifest entry fails `ISS-207`.
 6. **Do not build `Later` capabilities ad hoc.** If the capability map (§7) marks it `Later`, adding
@@ -970,7 +973,7 @@ A **slot** is a named replaceable region with a typed props contract and a defau
 
 1. Slot names are a closed union (`StorefrontSlotName` + future `PortalSlotName`); adding one requires updating this spec and the usage test.
 2. Every declared slot name must have at least one `<StoreSlot>` usage or an explicit `reserved` annotation; no orphan contracts. `PromoBar` and `CartDrawer` are registered, typed slots in the localized root layout.
-3. Default implementations are real components in `src/components/surfaces` or `src/components/blocks`, not inline page markup.
+3. Default implementations are real components in `src/components/surfaces` or the existing domain folder that owns the region, not inline page markup.
 4. Slot props are serializable; `on*` callbacks only for explicitly client slots.
 5. Slots must not fetch, read env/DB, or call route actions directly.
 6. Slot fallback must render a complete region (including its empty/error state), not `null`, unless the region is intentionally omitted.
@@ -1133,7 +1136,7 @@ Run in `scripts/verify.sh` (static phase, no Docker):
 | Token completeness | Every preset/pack has all required tokens in both modes | error |
 | Contrast | Required pairs meet AA | error |
 | Generated CSS | `themes.css` matches presets (`--check`) | error |
-| Manifest | Every file in `ui/`, `patterns/`, `blocks/`, `surfaces/` has an entry with purpose/whenToUse/whenNotToUse/ownerSurface; every path exists; deprecated entries name `replacedBy` | error |
+| Manifest | Every `src/components/**/*.tsx` file has an entry with purpose/whenToUse/whenNotToUse/ownerSurface; every path exists; deprecated entries name `replacedBy` | error |
 | Catalog drift | `COMPONENT-CATALOG.md` matches the manifest (`catalog:build --check`) | error |
 | Slot usage | Every declared slot has a usage or `reserved` annotation | error |
 | Surface budget | Warn >250 lines; error >400 without an allowlist | warn |

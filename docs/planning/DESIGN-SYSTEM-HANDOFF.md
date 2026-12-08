@@ -153,9 +153,9 @@ is historical context, not a claim that EPIC-014 or ISS-206/207/210 is closed.
   `PdpBooking`, `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault` are now in the
   manifest. `PromoBar` and `CartDrawer` point to their typed locale-layout slots.
 - Shared issue/PR templates carry the ISS-206/#112 coordination note and link the spec, catalog, and
-  guide. `COMPONENT_BUILD_PROMPT.md` links the guide and follows its placement rule. `scripts/verify.sh`
-  runs `npm run catalog:check` as Gate 2b, and CI runs it as Gate 2c; this is a partial ISS-207/#113
-  contribution, not completion of its wider governance scope.
+  guide. `COMPONENT_BUILD_PROMPT.md`, the contributor guide, and spec §4.1 agree on existing-domain/
+  surface placement. `scripts/verify.sh` runs `npm run catalog:check` as Gate 2b, and CI runs it as
+  Gate 2c. This is a partial ISS-207/#113 contribution, not completion of its wider governance scope.
 - README.md and AGENTS.md references were checked; this handoff did not rewrite either file. ISS-210/#115
   has local evidence recorded in the audit addendum and remains open until the PR merges.
 

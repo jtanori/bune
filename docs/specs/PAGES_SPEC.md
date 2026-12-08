@@ -73,6 +73,9 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Slots:** The media gallery resolves through `<StoreSlot name="PdpMediaGallery">` on the server and is passed into
   the client PDP component as a node; the stock badge stays client-side. Booking products render
   `<StoreSlot name="BookingSlotPicker">` with `{ variantId, durationMinutes }`, falling back to the existing picker.
+- **Component inventory:** The generated `docs/specs/COMPONENT-CATALOG.md` records shared component
+  layer, ownership, and token consumption. For example, `ProductDetailClient`'s root `gap-12` maps to
+  the `space-12` token; this is styling metadata, not a page-specific layout override.
 - **Sale pricing & specs (ISS-113):** The price block renders a `pdp.sale` badge and a strikethrough
   compare-at price when the selected variant's `compare_at_price_in_cents` is strictly above its
   price (display-only; the cart charges `priceInCents`). Public `products.attributes` render as a
