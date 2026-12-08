@@ -38,6 +38,17 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 
 ## 🚀 Quick Start
 
+### Service and tooling discovery (at issue start)
+
+Planning an issue involving a test website, browser, PostgreSQL, email, object
+storage, jobs, or external integrations? Start with the
+[service map and sandbox toolchains](docs/guides/SANDBOX-TOOLCHAINS.md): it
+lists startup, health checks, test commands, and fidelity limits. Prefer the
+local Docker stack below or your existing real test services. The documented
+sandbox binaries and limited stubs are a fallback when those methods are not
+available, not equivalent release evidence. `npm run doctor` checks the Docker
+stack; it does not certify the fallback services.
+
 ### 1. Prerequisites
 
 - **Node.js**: v20.x or higher

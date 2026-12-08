@@ -16,6 +16,11 @@ Every implementation issue must include:
 - Security considerations
 - Test requirements (unit, integration, E2E as applicable)
 - Verification instructions (exact commands, prerequisites, environment)
+- Service/tooling plan, when applicable: app/browser, database, mail, storage,
+  jobs or provider sandbox; ports, startup/health checks, and fidelity limits.
+  Prefer usable local/Docker or real test services; if unavailable, consult
+  `docs/guides/SANDBOX-TOOLCHAINS.md` for the sandbox fallback before declaring
+  verification blocked. Record the actual service used in the evidence.
 - Required evidence (what artifacts prove each criterion)
 - Documentation updates required
 - Completion checklist

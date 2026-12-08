@@ -10,10 +10,18 @@ It applies to AI agents and human engineers equally.
 2. Inspect - Inspect actual code, dependencies, env, tests, and integration
    config. Never assume docs match code without checking. For UI work, also
    search `docs/specs/COMPONENT-CATALOG.md` before deciding to create anything.
+   For issues needing an app, browser, database, mail, object storage, jobs, or
+   other services, read `docs/guides/SANDBOX-TOOLCHAINS.md` at issue start:
+   inventory prerequisites and ports, prefer working local/Docker or real test
+   services, and use sandbox alternatives only when those are unavailable.
 3. Plan - Analyze work, identify dependencies and risks, produce or update
-   the milestone/epic/issue plan before implementation.
+   the milestone/epic/issue plan before implementation. Record the selected
+   service setup, verification commands, and fidelity limits in the issue or
+   handoff before implementing.
 4. Baseline - Run setup, verify, and doctor. Record existing failures in
-   docs/planning/BASELINE.md so new failures are attributable.
+   docs/planning/BASELINE.md so new failures are attributable. Setup and doctor
+   assess Docker; a failure there is not proof that sandbox alternatives cannot
+   run. Follow the service guide, and report Docker failures honestly.
 5. Implement - Work through approved issues in dependency order. Keep
    changes scoped. Preserve architectural boundaries.
 6. Verify - Run required tests and real integration checks. Capture
@@ -56,6 +64,7 @@ Backlog or not-started is reported separately. There is no fifth state.
 - VERIFICATION-STANDARD.md - verification levels and real-integration rule
 - EVIDENCE-STANDARD.md - evidence record format
 - COMPLETION-STANDARD.md - epic, milestone, and project gates
+- `docs/guides/SANDBOX-TOOLCHAINS.md` - issue-start service inventory, local/Docker-first setup, sandbox fallback, and evidence limits
 - `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` - start-here for any UI change (tokens, components, surfaces, catalog)
 - `docs/specs/DESIGN-SYSTEM_SPEC.md` - authoritative token/component/surface standard
 - `docs/specs/COMPONENT-CATALOG.md` - generated inventory of what already exists
