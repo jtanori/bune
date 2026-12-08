@@ -3,36 +3,47 @@ import { db } from "@/infrastructure/db/client";
 import { adminAuditLog, sessions, users } from "@/infrastructure/db/schema";
 import { assertCan } from "@/modules/auth/permissions";
 import type { CurrentUser } from "./service";
+import { createRejectionLimiter, type RejectionReason } from "./rejection-limiter";
+
+const limitRejection = createRejectionLimiter();
 
 // Two fixed database-wide buckets bound write amplification for arbitrary
 // credentials. Try-locks avoid queueing a burst behind the writer. If that
 // writer rolls back, concurrent attempts skipped during its transaction are
 // not recorded; a subsequent rejection can try again.
-export async function recordSessionRejection(reason: "revoked_or_rotated" | "unknown", database: typeof db = db): Promise<void> {
-  try {
-    await database.transaction(async (tx) => {
-      const bucket = reason === "revoked_or_rotated" ? 1 : 2;
-      const [lock] = await tx.execute<{ acquired: boolean }>(
-        sql`select pg_try_advisory_xact_lock(1936028517, ${bucket}) as acquired`,
-      );
-      if (!lock?.acquired) return;
-      const [recent] = await tx.select({ id: adminAuditLog.id }).from(adminAuditLog).where(and(
-        eq(adminAuditLog.action, "security.session_rejected"),
-        sql`${adminAuditLog.after}->>'reason' = ${reason}`,
-        gt(adminAuditLog.createdAt, sql`now() - interval '1 hour'`),
-      )).limit(1);
-      if (!recent) {
-        await tx.insert(adminAuditLog).values({
-          actorUserId: null, action: "security.session_rejected", entityType: "session",
-          entityId: null, after: { reason },
-        });
-      }
-    });
-  } catch (error) {
-    // Authentication remains fail-closed, but a logging outage must not turn a
-    // rejected credential into a 500. Never include the credential in logs.
-    console.error("Unable to record session rejection", error instanceof Error ? error.name : "error");
-  }
+export async function recordSessionRejection(reason: RejectionReason, database: typeof db = db): Promise<void> {
+  const write = async (): Promise<boolean> => {
+    try {
+      return await database.transaction(async (tx) => {
+        const bucket = reason === "revoked_or_rotated" ? 1 : 2;
+        const [lock] = await tx.execute<{ acquired: boolean }>(
+          sql`select pg_try_advisory_xact_lock(1936028517, ${bucket}) as acquired`,
+        );
+        if (!lock?.acquired) return false;
+        const [recent] = await tx.select({ id: adminAuditLog.id }).from(adminAuditLog).where(and(
+          eq(adminAuditLog.action, "security.session_rejected"),
+          sql`${adminAuditLog.after}->>'reason' = ${reason}`,
+          gt(adminAuditLog.createdAt, sql`now() - interval '1 hour'`),
+        )).limit(1);
+        if (!recent) {
+          await tx.insert(adminAuditLog).values({
+            actorUserId: null, action: "security.session_rejected", entityType: "session",
+            entityId: null, after: { reason },
+          });
+        }
+        return true;
+      });
+    } catch (error) {
+      // Authentication remains fail-closed, but a logging outage must not turn a
+      // rejected credential into a 500. Never include the credential in logs.
+      console.error("Unable to record session rejection", error instanceof Error ? error.name : "error");
+      return false;
+    }
+  };
+  // Injected databases are used by isolated integration fixtures. Production
+  // calls use the shared local limiter in addition to the database-wide cap.
+  if (database === db) await limitRejection(reason, write);
+  else await write();
 }
 
 /** Atomically delete sessions and record the actual affected count. */

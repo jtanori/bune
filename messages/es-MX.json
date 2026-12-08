@@ -420,7 +420,7 @@
     "densityCompact": "Compacta",
     "ownerReadOnly": "Owner — solo lectura",
     "sessionsTitle": "Revocación de sesiones",
-    "revokeAllDescription": "Cerrar todas las sesiones incluye la tuya. Todos tendrán que iniciar sesión de nuevo.",
+    "revokeAllDescription": "Cerrar todas las sesiones incluye la tuya. Los inicios de sesión que ya estén en curso aún pueden crear una sesión nueva; repite la revocación si es necesario.",
     "revokeAllSessions": "Cerrar todas las sesiones",
     "revokeUserSessions": "Cerrar sesiones del usuario",
     "revokeAllConfirm": "¿Cerrar todas las sesiones, incluida la tuya?",

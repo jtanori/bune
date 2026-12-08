@@ -32,6 +32,9 @@ Registration, credential login, session cookie issuance/validation, MFA settings
   on the users page. Global revocation includes the acting administrator. Each
   deletion and `sessions` audit event (actor and deleted count) commit together.
   Revocation does not change user or owner roles and does not rotate the signing key.
+  It deletes rows present at that point; a sign-in already in progress can issue
+  a new session afterward. During incident response, contain credential access
+  and repeat revocation as needed; this is not an issuance barrier.
 - `inspectSessionToken` distinguishes a missing credential, `unknown` (no active
   matching row, including expired, inactive, or deleted sessions), and
   `revoked_or_rotated` (unverifiable credential, including forged or old signatures).
@@ -42,7 +45,12 @@ Registration, credential login, session cookie issuance/validation, MFA settings
   If the lock holder fails, attempts skipped while it held the lock are lost; a
   later rejection can retry. The signal stores only the category, never the token;
   audit failures are logged without credentials and do not authenticate the request.
-  This throttle does not count attempts or identify affected users.
+  A process-local guard allows one outstanding audit operation per reason, waits
+  at most 250 ms for it, and backs off for 60 seconds after success or 5 seconds
+  after failure/lock contention; a hung operation retains its slot until it ends.
+  Other instances have their own guard and the database still enforces the global
+  hourly cap. Unknown-token session lookups still require the database. This is
+  best-effort telemetry: it does not count attempts or identify affected users.
 - The cookie contains no identity fields and no role. `getCurrentUser()` is the only authority;
   the admin layout calls it and rejects inactive/expired sessions. There is no trusted cookie JSON.
 - The actor's role is never read from a request body, form field, header, JWT claim, or client

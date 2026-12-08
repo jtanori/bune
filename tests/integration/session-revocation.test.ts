@@ -68,6 +68,14 @@ describe("session revocation and rejection signals", () => {
     expect(event?.entityId).toBeNull();
   });
 
+  it("does not invalidate a session issued after global revocation", async () => {
+    // Models a login that passed credential checks before the delete but issues
+    // its session afterward; revocation does not coordinate with issuance.
+    await revokeSessions(admin, undefined, db);
+    const issuedAfterward = await createSessionToken(customer.id, db);
+    expect((await inspectSessionToken(issuedAfterward, db)).status).toBe("valid");
+  });
+
   it("rolls back deletions if the audit insert fails", async () => {
     const token = await createSessionToken(other.id, db);
     const nonexistentActor = { ...admin, id: "00000000-0000-4000-8000-000000000001" };

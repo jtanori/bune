@@ -138,13 +138,21 @@ is not `false`, and that switch should be set to `false` after one TTL has elaps
 
 **Revocation and rejection signals.** An actor with `users:manage` can revoke a
 user's sessions or all sessions from the admin users page; global revocation also
-signs out the actor. The deletion and `sessions.revoked_user` or
+signs out the actor. Revocation deletes existing rows, but a login already in
+progress can issue a new session afterward. In an incident, contain credential
+access and repeat revocation as needed; this is not an issuance barrier. The
+deletion and `sessions.revoked_user` or
 `sessions.revoked_all` audit row (actor and count) commit together. Missing
 credentials do not generate a rejection event. Rejected credentials may generate
 `security.session_rejected`, limited to one per hour for each of two categories
 across the database. Non-blocking advisory locks prevent duplicate concurrent
 writes; an attempt skipped while a failing writer holds the lock may be lost.
-The event contains no credential and does not count attempts. A missing session
+Each process also limits audit work to one outstanding operation per reason,
+waits at most 250 ms for it, and applies a short retry cooldown; a timed-out
+operation retains its slot until it completes. This bounds audit work per process,
+not across an unbounded number of instances, and unknown-token session lookup
+still uses the database. The best-effort event contains no credential and does
+not count attempts. A missing session
 row cannot prove whether it was revoked, expired, or never existed; an invalid
 signature cannot distinguish forgery from rotation. Audit failure does not grant
 authentication. See [identity-auth](../domains/identity-auth.md#sessions).

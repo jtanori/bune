@@ -696,3 +696,10 @@ This addendum resolves the storefront findings without rewriting the baseline ev
 - Local verification on the refreshed branch: typecheck, lint, all unit tests, `theme:check`, and
   `catalog:check` pass. The PR's hosted Playwright E2E gate is under investigation; no full verification
   or visual spot-check completion is claimed here.
+
+### ISS-213 users-page session controls
+
+The admin users page composes a catalogued `RevokeSessionsForm` with localized
+confirmation for per-user and global session revocation. Authorization and audit
+remain server-owned; this adds no theme slot or new surface contract. Global
+revocation deletes existing sessions, not sign-ins already in progress.

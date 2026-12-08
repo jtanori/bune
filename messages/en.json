@@ -420,7 +420,7 @@
     "densityCompact": "Compact",
     "ownerReadOnly": "Owner — read-only",
     "sessionsTitle": "Session revocation",
-    "revokeAllDescription": "Signing out everyone includes your current session. All users will need to sign in again.",
+    "revokeAllDescription": "Signing out everyone includes your current session. Sign-ins already in progress may still create a new session; repeat revocation if needed.",
     "revokeAllSessions": "Sign out everyone",
     "revokeUserSessions": "Sign out user",
     "revokeAllConfirm": "Sign out everyone, including yourself?",
