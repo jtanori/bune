@@ -455,7 +455,7 @@
     "noFilesHint": "Las imágenes y documentos adjuntos a este registro aparecen aquí.",
     "imagesTab": "Imágenes",
     "imagesSectionTitle": "Imágenes del producto",
-    "imagesSectionHint": "Arrastra fotos aquí o pega una captura. La primera imagen será la portada de la galería.",
+    "imagesSectionHint": "Arrastra fotos aquí o pega una captura. La primera imagen será la portada de la galería. Quitar una imagen aquí solo la oculta hasta que guardes; separar imágenes ya guardadas aún no es posible.",
     "imageDropHere": "Arrastra y suelta imágenes aquí",
     "imageBrowse": "o elige archivos",
     "imageLimits": "PNG, JPEG, WebP o AVIF",
@@ -517,7 +517,7 @@
     "mfaSecretLabel": "Secreto",
     "noOrdersHint": "Los pedidos que realices aparecen aquí con su estado y un enlace al comprobante.",
     "noDeliverablesHint": "Los archivos digitales generados para tus pedidos — PDFs e informes — se podrán descargar aquí.",
-    "noSessionsHint": "Las consultas que reserves aparecen aquí con el enlace de acceso y la opción de reprogramar."
+    "noSessionsHint": "Las consultas que reserves aparecen aquí con el enlace de acceso conforme se acerque la hora."
   },
   "pdp": {
     "description": "Descripción y Detalles",

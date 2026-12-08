@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/infrastructure/db/client";
 import { productImages, products } from "@/infrastructure/db/schema";
@@ -127,7 +128,9 @@ export const POST = handleApi<{ id: string }>(async (request, context) => {
     );
   }
 
-  const key = productImageStorageKey(productId, fileName, mime);
+  // A random segment, not just the timestamp: concurrent uploads of files with
+  // the same name must never resolve to one key (see `productImageStorageKey`).
+  const key = productImageStorageKey(productId, fileName, mime, Date.now(), randomUUID());
 
   try {
     await storageService.uploadFile({

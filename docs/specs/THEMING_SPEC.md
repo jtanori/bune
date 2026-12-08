@@ -154,6 +154,32 @@ consume, and are what a new atom should use.
 For the full inventory, mapping, accessibility rules, component conventions, and surface contracts, see
 `docs/specs/DESIGN-SYSTEM_SPEC.md`. Where documents disagree, that design-system spec wins.
 
+### 5.1 Empty, zero, and offline regions (ISS-217)
+
+The empty/zero/offline regions introduced by ISS-217 — `EmptyState` (with its optional
+`secondaryAction`), `CartEmptyState`, `OfflineNotice`, `ImageDropzone`, and the admin inbox region —
+add **no new tokens**. They are composed from the existing semantic set, which is what keeps a theme
+switch a CSS-variable swap rather than a component rewrite:
+
+| Region | Surface | Text | Border / surface | Emphasis |
+| --- | --- | --- | --- | --- |
+| `EmptyState` | `bg-surface-subtle` or none | `text-fg-muted` body, `text-fg-default` heading | `border-border-subtle` when boxed | `Button` primary + `variant="outline"` secondary |
+| `CartEmptyState` | inherits (`border-0 bg-transparent` in the drawer) | `text-fg-muted` | drawer overrides the boxed default | same two actions, never a checkout CTA |
+| `OfflineNotice` | `Alert tone="warning"` | inherits alert tone tokens | alert-owned | retry is `variant="outline" size="sm"` |
+| `ImageDropzone` | `bg-surface-card`, dashed `border-border-default` | `text-fg-muted` hint, `text-status-danger-fg` for rejections | `rounded-control border-control` | drag-active uses the brand ring, not a literal color |
+
+Rules that follow from the token contract:
+
+- A new state gets no new color. "Offline", "rejected", and "all clear" are `warning`, `danger`, and
+  `success` tones respectively; a state that needs a fifth meaning needs a token discussion, not a hex.
+- Density is still server-selected. These regions use `p-card`, `gap-inline`, and `text-2xs` rather
+  than fixed pixel padding so `data-density` keeps working.
+- Nothing in these regions is theme-specific. `dark:` variants and `style={{}}` remain forbidden, so
+  all three bundled presets render them correctly without per-theme overrides.
+- Announcements are structural, not visual: `OfflineNotice` keeps one `role="status"` node mounted
+  for the life of the shell (ARIA22) and toggles only its text, so a theme cannot accidentally remove
+  the live region by restyling it.
+
 ## Runtime activation (ISS-104)
 
 `src/app/layout.tsx` imports `globals.css` and the generated theme CSS once. The locale layout resolves

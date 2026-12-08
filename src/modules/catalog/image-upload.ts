@@ -199,6 +199,14 @@ export function productImageStorageKey(
   fileName: string,
   mime: ProductImageMime,
   now: number = Date.now(),
+  /**
+   * Collision breaker. Timestamps alone are not unique: two uploads of the same
+   * file for the same product in the same millisecond would produce one key,
+   * and the second `PutObject` would overwrite the first while both database
+   * rows pointed at it. Callers pass a random id; the default keeps the
+   * function pure and deterministic for tests.
+   */
+  uniqueId: string = "0",
 ): string {
   const base = fileName
     .replace(/\.[^.]+$/, "")
@@ -207,5 +215,5 @@ export function productImageStorageKey(
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
   const safeBase = base.length > 0 ? base : "image";
-  return `products/${productId}/${now}-${safeBase}.${PRODUCT_IMAGE_TYPES[mime].extension}`;
+  return `products/${productId}/${now}-${uniqueId}-${safeBase}.${PRODUCT_IMAGE_TYPES[mime].extension}`;
 }

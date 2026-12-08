@@ -49,7 +49,14 @@ export function OfflineNotice() {
 
     // Synchronize with the browser after mount: the server render assumed
     // online, and the page may have been opened from a cache while offline.
-    setIsOffline(!navigator.onLine);
+    // This goes through `goOffline` rather than setting the flag directly, so a
+    // page opened offline still announces recovery when the connection returns;
+    // otherwise `wasOffline` stayed false and the confirmation was skipped.
+    if (navigator.onLine) {
+      setIsOffline(false);
+    } else {
+      goOffline();
+    }
 
     window.addEventListener("offline", goOffline);
     window.addEventListener("online", goOnline);
@@ -59,40 +66,44 @@ export function OfflineNotice() {
     };
   }, []);
 
-  if (!isOffline) {
-    // Confirmation of recovery is polite and short-lived for a screen reader;
-    // the visible banner is not repeated, so it never becomes wallpaper.
-    return wasOffline ? (
-      <p role="status" data-testid="offline-restored" className="sr-only">
-        {t("offlineRestored")}
-      </p>
-    ) : null;
-  }
+  // ARIA22: a live region must already exist when its message arrives. Mounting
+  // the `role="status"` container on the transition — rather than rendering it
+  // empty from the start — means assistive technology often misses the change.
+  // So the region is always present and only its *text* is conditional; the
+  // visible banner stays conditional so nobody sees wallpaper.
+  const announcement = isOffline ? t("offlineTitle") : wasOffline ? t("offlineRestored") : "";
 
   return (
-    <div
-      data-testid="offline-notice"
-      data-state="offline"
-      className="mx-auto w-full max-w-page px-page-x pt-3"
-    >
-      <Alert
-        tone="warning"
-        live="polite"
-        title={t("offlineTitle")}
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => window.location.reload()}
-            data-testid="offline-retry"
+    <>
+      <p role="status" data-testid="offline-announcement" className="sr-only">
+        {announcement}
+      </p>
+      {isOffline ? (
+        <div
+          data-testid="offline-notice"
+          data-state="offline"
+          className="mx-auto w-full max-w-page px-page-x pt-3"
+        >
+          <Alert
+            tone="warning"
+            live="off"
+            title={t("offlineTitle")}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => window.location.reload()}
+                data-testid="offline-retry"
+              >
+                {t("offlineRetry")}
+              </Button>
+            }
           >
-            {t("offlineRetry")}
-          </Button>
-        }
-      >
-        <p className="text-sm">{t("offlineBody")}</p>
-      </Alert>
-    </div>
+            <p className="text-sm">{t("offlineBody")}</p>
+          </Alert>
+        </div>
+      ) : null}
+    </>
   );
 }

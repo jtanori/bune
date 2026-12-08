@@ -54,10 +54,20 @@ export function ProductImagesPanel({
   const [existing, setExisting] = React.useState<ExistingProductImage[]>([...initialImages]);
   const [staged, setStaged] = React.useState<StagedImage[]>([]);
   const [notice, setNotice] = React.useState<string | null>(null);
+  // A `File` cannot be recovered from a rendered row, so failed uploads keep
+  // their original object here. Without it "Retry" can only re-announce the
+  // failure, which is what an earlier version of this panel did.
+  const retryableFiles = React.useRef(new Map<string, File>());
 
-  const labelFromHttpStatus = (status: number, detail?: string): string => {
-    if (status === 413) return labels.rejectSize;
-    if (status === 422) return labels.rejectType;
+  // The status alone cannot distinguish "too many images" from "not an image":
+  // both are 422. The code can, and it matters because the operator's fix
+  // differs (remove one vs. pick another file).
+  const labelFromError = (status: number, code?: string, detail?: string): string => {
+    if (code === "image_limit_reached") return labels.rejectCount;
+    if (code === "file_too_large" || status === 413) return labels.rejectSize;
+    if (code === "unsupported_media_type" || code === "content_type_mismatch" || status === 422) {
+      return labels.rejectType;
+    }
     if (status === 503) return detail || labels.rejectUploadFailed;
     return labels.rejectUploadFailed;
   };
@@ -81,7 +91,7 @@ export function ProductImagesPanel({
         });
         const payload = (await response.json().catch(() => null)) as {
           data?: { id: string; url: string; altText: string | null; sortOrder: number };
-          error?: { message?: string };
+          error?: { code?: string; message?: string };
         } | null;
 
         if (!response.ok || !payload?.data) {
@@ -91,7 +101,11 @@ export function ProductImagesPanel({
                 ? {
                     ...item,
                     status: "failed",
-                    error: labelFromHttpStatus(response.status, payload?.error?.message),
+                    error: labelFromError(
+                      response.status,
+                      payload?.error?.code,
+                      payload?.error?.message,
+                    ),
                   }
                 : item,
             ),
@@ -100,6 +114,7 @@ export function ProductImagesPanel({
         }
 
         const data = payload.data;
+        retryableFiles.current.delete(id);
         setStaged((current) => current.filter((item) => item.id !== id));
         setExisting((current) => [
           ...current,
@@ -138,19 +153,25 @@ export function ProductImagesPanel({
       // Show the row immediately: a slow upload with no feedback is the same to
       // the operator as a dropped file.
       setStaged((current) => [...current, stagedItem]);
+      retryableFiles.current.set(id, file);
       await uploadOne(id, file, altText);
     },
     [uploadOne],
   );
 
-  const retry = React.useCallback((id: string) => {
-    // The original File object is gone after the failed request; the row stays
-    // so the person can remove it, and the reason stays visible. Retrying a
-    // server-side rejection would just fail again.
-    setStaged((current) =>
-      current.map((item) => (item.id === id ? { ...item, status: "failed" } : item)),
-    );
-  }, []);
+  const retry = React.useCallback(
+    (id: string) => {
+      const file = retryableFiles.current.get(id);
+      const altText = staged.find((item) => item.id === id)?.altText ?? "";
+      // A validation rejection will simply fail again with the same reason; a
+      // network failure is the case worth retrying, and it needs the bytes.
+      if (!file) return;
+      void uploadOne(id, file, altText);
+    },
+    // `staged` is read only for the row's alt text, which the upload re-reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [uploadOne, staged],
+  );
 
   const removeExisting = React.useCallback((id: string) => {
     // The images tab is additive for now: unlinking an image is a product-save
@@ -186,7 +207,10 @@ export function ProductImagesPanel({
         labels={labels}
         onUpload={handleUpload}
         onRetry={retry}
-        onRemoveStaged={(id) => setStaged((current) => current.filter((item) => item.id !== id))}
+        onRemoveStaged={(id) => {
+          retryableFiles.current.delete(id);
+          setStaged((current) => current.filter((item) => item.id !== id));
+        }}
         onRemoveExisting={removeExisting}
       />
 

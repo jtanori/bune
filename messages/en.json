@@ -455,7 +455,7 @@
     "noFilesHint": "Images and documents attached to this record appear here.",
     "imagesTab": "Images",
     "imagesSectionTitle": "Product images",
-    "imagesSectionHint": "Drop photos here, or paste a screenshot. The first image becomes the gallery cover.",
+    "imagesSectionHint": "Drop photos here, or paste a screenshot. The first image becomes the gallery cover. Removing an image here only hides it until you save; detaching saved images is not supported yet.",
     "imageDropHere": "Drag and drop images here",
     "imageBrowse": "or choose files",
     "imageLimits": "PNG, JPEG, WebP or AVIF",
@@ -517,7 +517,7 @@
     "mfaSecretLabel": "Secret",
     "noOrdersHint": "Orders you place appear here with their status and a link to the receipt.",
     "noDeliverablesHint": "Digital files generated for your orders — PDFs and reports — become downloadable here.",
-    "noSessionsHint": "Consultations you book appear here with the join link and the option to reschedule."
+    "noSessionsHint": "Consultations you book appear here with the join link as the time approaches."
   },
   "pdp": {
     "description": "Description & Details",

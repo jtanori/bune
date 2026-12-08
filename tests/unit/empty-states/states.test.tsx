@@ -326,15 +326,30 @@ describe("5 — offline state", () => {
     expect(source).toContain("useState(false)");
   });
 
-  it("announces politely and offers a real retry control", () => {
-    expect(source).toContain('live="polite"');
+  it("keeps one polite live region mounted for the life of the shell (ARIA22)", () => {
+    // A status container that is mounted *on* the transition is often missed by
+    // assistive technology, so the region is unconditional and only its text
+    // changes. The visible banner is conditional; the two are separate nodes.
+    expect(source).toContain('role="status"');
+    // One live region only: the banner delegates to it rather than adding a
+    // second (`live="off"`), and nothing here is assertive.
+    expect(source).toContain('live="off"');
     expect(source).not.toContain('live="assertive"');
+    expect(source).toContain('data-testid="offline-announcement"');
+    // The announcement is derived, never conditionally mounted.
+    expect(source).toContain("const announcement =");
+  });
+
+  it("offers a real retry control while offline", () => {
     expect(source).toContain('data-testid="offline-retry"');
   });
 
   it("confirms recovery once, and only after a real offline period", () => {
     expect(source).toContain("wasOffline");
-    expect(source).toContain('data-testid="offline-restored"');
+    expect(source).toContain('t("offlineRestored")');
+    // An offline first paint must count as offline history, or a page opened
+    // offline never announces its recovery.
+    expect(source).toContain("goOffline()");
   });
 });
 
@@ -378,6 +393,35 @@ describe("10 — the product editor exposes the drop zone", () => {
   it("registers the images tab next to details and prompts", () => {
     expect(page).toContain('id: "images"');
     expect(page).toContain("<ProductImagesPanel");
+  });
+
+  it("retries with the retained File instead of re-announcing the failure", () => {
+    // A failed row must be able to issue another request; without the retained
+    // File, "Retry" was a no-op that only re-rendered the same error.
+    expect(panel).toContain("retryableFiles");
+    expect(panel).toContain("void uploadOne(id, file, altText)");
+  });
+
+  it("distinguishes the image-count rejection from a bad file type", () => {
+    // Both arrive as 422; only the error code tells the operator which fix to
+    // apply (remove one image vs. choose another file).
+    expect(panel).toContain('code === "image_limit_reached"');
+    expect(panel).toContain("labels.rejectCount");
+  });
+
+  it("keeps the gallery mounted across tab switches, so uploads survive", () => {
+    const tabs = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        "src/app/[locale]/admin/products/[id]/edit/product-edit-tabs.tsx",
+      ),
+      "utf8",
+    );
+    // Mount every panel and hide the inactive ones: unmounting discarded the
+    // gallery state and made a successful upload look like it vanished.
+    expect(tabs).toContain("tabs.map(");
+    expect(tabs).toContain("KeepMountedTabPanel");
+    expect(tabs).not.toContain("tabs[activeIndex]");
   });
 });
 

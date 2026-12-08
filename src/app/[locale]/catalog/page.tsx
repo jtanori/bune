@@ -68,7 +68,11 @@ function SearchGlyph() {
 export default async function CatalogPage({ params, searchParams }: CatalogPageProps) {
   const { locale } = await params;
   const searchParamsObj = await searchParams;
-  const { q = "", category = "", inStock = "", sort = "featured" } = searchParamsObj;
+  const { q: rawQ = "", category = "", inStock = "", sort = "featured" } = searchParamsObj;
+  // Normalize once: the filter below and `hasActiveFilters` must agree, or a
+  // whitespace-only `q` excludes every product while the empty region claims
+  // the catalog itself is empty (and withholds the clear-filters link).
+  const q = rawQ.trim();
   const t = await getTranslations({ locale, namespace: "Catalog" });
 
   // ISS-113 facet filters: every `attr_<key>=<value>` param narrows the grid to
@@ -83,7 +87,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
   // Is the shopper filtering, or is the store empty? The empty region below
   // depends on the answer, so it is computed once from the parsed query.
   const hasActiveFilters =
-    q.trim() !== "" || category !== "" || inStock === "1" || attributeFilters.length > 0;
+    q !== "" || category !== "" || inStock === "1" || attributeFilters.length > 0;
 
   const allCategories = await db.select().from(categories);
   const rawProducts = await db.select().from(products).where(eq(products.isArchived, false));
@@ -113,7 +117,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
         compareAtPriceInCents: firstVariant?.compareAtPriceInCents ?? null,
         availableStock: stock,
       };
-    })
+    }),
   );
 
   const filtered = enriched
@@ -149,7 +153,10 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       </div>
 
       {/* Filter Bar */}
-      <form method="GET" className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:grid-cols-4">
+      <form
+        method="GET"
+        className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:grid-cols-4"
+      >
         {/* Preserve active attribute facets across GET submissions (ISS-113). */}
         {attributeFilters.map((facet) => (
           <input key={facet.key} type="hidden" name={`attr_${facet.key}`} value={facet.value} />
@@ -276,4 +283,3 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
     </>
   );
 }
-

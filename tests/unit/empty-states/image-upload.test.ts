@@ -182,14 +182,25 @@ describe("drop zone: storage key", () => {
       "My Hoodie (front).JPEG",
       "image/jpeg",
       1_700_000_000_000,
+      "abc123",
     );
     expect(key).toBe(
-      "products/550e8400-e29b-41d4-a716-446655440000/1700000000000-my-hoodie-front.jpg",
+      "products/550e8400-e29b-41d4-a716-446655440000/1700000000000-abc123-my-hoodie-front.jpg",
     );
   });
 
   it("never produces an empty basename", () => {
-    expect(productImageStorageKey("p1", "!!!.png", "image/png", 1)).toBe("products/p1/1-image.png");
+    expect(productImageStorageKey("p1", "!!!.png", "image/png", 1, "u")).toBe(
+      "products/p1/1-u-image.png",
+    );
+  });
+
+  it("separates two same-named uploads that land in the same millisecond", () => {
+    // Timestamp alone is not unique; without the random segment the second
+    // PutObject would silently replace the first while both rows pointed at it.
+    const a = productImageStorageKey("p1", "image.png", "image/png", 1, "aaa");
+    const b = productImageStorageKey("p1", "image.png", "image/png", 1, "bbb");
+    expect(a).not.toBe(b);
   });
 
   it("keeps versions distinct so an upload cannot overwrite an earlier object", () => {
