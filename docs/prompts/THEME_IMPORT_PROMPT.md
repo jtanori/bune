@@ -21,9 +21,10 @@ SHARED PREAMBLE — read before anything else
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
    revenue opacity; authz, validation, tests, types, lint, or CSP.
-6. Evidence: paste the exact command and its real output. Report
-   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
-   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+6. Evidence: paste the exact command and its real output. Report Verified / Implemented
+   (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
+   browser is missing, run every gate that can run and require the branch's CI run — a stage
+   you did not run is never a PASS.
 
 You are integrating a ThemePack into Commerce Starter.
 
@@ -67,6 +68,10 @@ RUNTIME CONTRACT
   (commerce_theme, commerce_theme_mode, commerce_theme_density) against closed allowlists.
 - ThemeProvider is a switcher context only; it must not generate CSS or read localStorage in render.
 - Unknown/invalid cookie or configured id -> default theme + server warning; never a blank page.
+- The default preset is resolved by `getActiveThemePreset()`: it walks `THEME_PACKS`/`themePacks` and
+  returns the first bundled pack that declares a `preset`, otherwise the core preset named by
+  `activeTheme`. A pack preset therefore has to be *activated by name* to become the default — listing
+  its id in `activeTheme` alone silently yields `minimal-mono`.
 
 MUST PRESERVE
 - Legal: unchecked required terms/privacy controls, links outside labels + aria-describedby,
@@ -80,8 +85,15 @@ VERIFY (paste results)
   npm run typecheck
   npm run lint
   npm run test -- tests/unit/theme-pack.test.ts tests/unit/design-tokens.test.ts
+  npm run verify          # the full gate; AGENTS.md requires it before reporting complete
 State the visible result (which surface changed) and report
 Verified / Implemented (unverified) / Failed / Blocked. If a gate fails, fix the cause; do not edit
-the gate, the spec, or a test to pass. `npm run verify` additionally needs Docker + a browser and
-will not complete in a sandbox that lacks them — record that as SKIPPED, not green.
+the gate, the spec, or a test to pass.
+
+When `npm run verify` cannot run (no Docker, no browser), it is not sufficient to mark it SKIPPED:
+run every gate that *can* run individually (`typecheck`, `lint`, `test:unit`, `npm run build`,
+`catalog:check`, `theme:check`, `check-evidence-hygiene`) and paste each result, then require the
+branch's GitHub Actions run — the `Full System Verification` job covers integration, Playwright, and
+the themed E2E gate. Report `Implemented (unverified)` until that run is linked; never `Verified` on
+the strength of skipped stages alone.
 ~~~

@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-L01, DS-L02
 - **GitHub**: #112
-- **Status**: Implemented (unverified) — prompts and documents rewritten on `arena/6bedfb9b-com`, 2026-12-08. Static/unit evidence is in `reports/ISS-206-LOCAL-EVIDENCE.md`; `npm run verify` (Docker + browser) has not run in this sandbox, so the issue stays open until CI green is linked. See _Implementation record_ below.
+- **Status**: Implemented — prompts and documents rewritten on `arena/6bedfb9b-com`, 2026-12-08. Local evidence is in `reports/ISS-206-LOCAL-EVIDENCE.md` and the `Full System Verification` job (typecheck, lint, unit, live integration, build, Playwright, evidence hygiene, themed E2E) passed on the PR branch. **One acceptance criterion is not met as written:** `AC-04` cites a `PROCESS-INTEGRATION.md` §12 that does not exist, so the issue's own Verification block was run instead. That is a spec defect to waive or amend, not a pending check — see _Implementation record_ below.
 
 ## Problem
 
@@ -82,10 +82,12 @@ table and screen/slot/screen-status honesty (AC-03); README theming + accessibil
 all six prompts, the catalog, the guide, and the audit indexed (AC-05); ADR-016 amended, ADR-030 and the
 `AGENTS.md` matrix updated, `docs/adr/README.md` and `AUDIT-PROCEDURE.md` §7 corrected.
 
-**AC-04 could not be executed as written.** `docs/planning/PROCESS-INTEGRATION.md` does not exist in the
-repository or in its history, and no file of that name is referenced anywhere. The Verification block of
-this spec was run instead; its outputs are in `reports/ISS-206-LOCAL-EVIDENCE.md`. Two of its four greps
-are *expected-empty* checks and are reported with `exit=1` on purpose:
+**AC-04 cannot be executed as written.** `docs/planning/PROCESS-INTEGRATION.md` does not exist in the
+repository or in its history, and no file of that name is referenced anywhere in the tree. The
+Verification block of this spec was run instead; its outputs are in `reports/ISS-206-LOCAL-EVIDENCE.md`.
+Two of its four greps are *expected-empty* checks and are reported with `exit=1` on purpose. **The
+criterion needs an owner decision**: either amend AC-04 to point at this Verification block (the
+intent — cross-file consistency greps — is satisfied), or supply the missing document.
 
 | Check | Result |
 |---|---|
@@ -95,6 +97,12 @@ are *expected-empty* checks and are reported with `exit=1` on purpose:
 | `grep -rn "all ten.*implement\|10/10.*screen" docs README.md` | only this spec's own Verification block |
 
 **Dry-run review.** `reports/ISS-206-DRY-RUN-REVIEW.md` (review only; no component built).
+
+**Review follow-up.** CodeRabbit's first pass raised six inline findings; four were real and fixed
+(ADR-016/ADR-034 status consistency, the `atelier-sample` default requiring `themePacks`, FAQ/About/
+Contact overrides losing fallback-only content, and unannotated pack exports not being typechecked), one
+was fixed differently (the prompts now require `npm run verify` **and** a CI run rather than accepting
+skipped stages), one was fixed by making the audit prompt read the next unused section number.
 
 **Coordination with ISS-210.** `README.md`, `AGENTS.md`, and `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`
 are ISS-210-owned surfaces; this change edited all three. The edits are additive and restricted to
@@ -112,8 +120,10 @@ absent integration/e2e design-system tests; `toFixed` money in the editorial sam
 
 ## Completion checklist
 
-- [x] Acceptance criteria pass with captured evidence (AC-01/02/03/05; AC-04's file does not exist — see above)
-- [ ] `npm run verify` green (or CI green with the run linked) — needs Docker + a browser
+- [x] AC-01, AC-02, AC-03, AC-05 pass with captured evidence
+- [ ] AC-04 — blocked: the cited `PROCESS-INTEGRATION.md` §12 does not exist; needs waiver or amendment
+- [x] CI green on the branch: `Full System Verification` (typecheck, lint, unit, live integration, build,
+      Playwright, evidence hygiene, themed E2E) passed on run 47969570042
 - [ ] No tests, types, or lint weakened to pass
 - [ ] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached

@@ -247,3 +247,156 @@ Theme CSS is current (75439 bytes; 8106 bytes gzip).
    Start at  02:15:36
    Duration  681ms (transform 200ms, setup 21ms, collect 298ms, tests 74ms, environment 0ms, prepare 121ms)
 ```
+
+## Appended 2026-12-08T03:04:07.527Z
+
+- **command**: `npm run catalog:check`
+- **exit**: 0
+
+```text
+
+> commerce-starter@0.1.0 catalog:check
+> tsx scripts/generate-component-catalog.ts --check
+
+[catalog] OK
+```
+
+## Appended 2026-12-08T03:04:07.527Z
+
+- **command**: `npm run theme:check`
+- **exit**: 0
+
+```text
+
+> commerce-starter@0.1.0 theme:check
+> tsx scripts/generate-theme-css.ts --check
+
+Theme CSS is current (75439 bytes; 8106 bytes gzip).
+```
+
+## Appended 2026-12-08T03:04:07.527Z
+
+- **command**: `npx tsc --noEmit`
+- **exit**: 0
+
+```text
+
+```
+
+## Appended 2026-12-08T03:04:07.527Z
+
+- **command**: `npm run lint`
+- **exit**: 0
+
+```text
+
+> commerce-starter@0.1.0 lint
+> next lint
+
+✔ No ESLint warnings or errors
+```
+
+## Appended 2026-12-08T03:04:07.527Z
+
+- **command**: `npx vitest run tests/unit`
+- **exit**: 0
+
+```text
+
+ RUN  v3.2.7 /home/user/com
+
+ ✓ tests/unit/design-tokens.test.ts (276 tests) 321ms
+ ✓ tests/unit/surfaces/admin-contract.test.tsx (65 tests) 87ms
+ ✓ tests/unit/components/display.test.tsx (43 tests) 30ms
+ ✓ tests/unit/settings-audit.test.ts (8 tests) 77ms
+ ✓ tests/unit/legal-compliance.test.tsx (30 tests) 46ms
+ ✓ tests/unit/email.test.ts (6 tests) 66ms
+ ✓ tests/unit/surfaces/palette-gate.test.ts (18 tests) 33ms
+ ✓ tests/unit/role-source-static.test.ts (6 tests) 32ms
+ ✓ tests/unit/i18n.test.ts (4 tests) 34ms
+ ✓ tests/unit/settings-registry.test.ts (14 tests) 18ms
+ ✓ tests/unit/components/form-controls.test.tsx (50 tests) 20ms
+ ✓ tests/unit/components/atom-contract.test.ts (16 tests) 13ms
+ ✓ tests/unit/availability-time.test.ts (15 tests) 18ms
+ ✓ tests/unit/storefront-slot-usage.test.ts (14 tests) 19ms
+ ✓ tests/unit/components/button.test.tsx (33 tests) 16ms
+ ✓ tests/unit/iss-202-form-rendering.test.tsx (5 tests) 19ms
+ ✓ tests/unit/push-env.test.ts (33 tests) 11ms
+ ✓ tests/unit/payments-outbound.test.ts (19 tests) 12ms
+ ✓ tests/unit/deploy-iss159.test.ts (22 tests) 9ms
+ ✓ tests/unit/compliance-rendering.test.tsx (5 tests) 13ms
+ ✓ tests/unit/components/structure.test.tsx (19 tests) 9ms
+ ✓ tests/unit/headless-cors.test.ts (7 tests) 12ms
+ ✓ tests/unit/product-create-action.test.ts (13 tests) 13ms
+ ✓ tests/unit/release-audit-checks.test.ts (26 tests) 9ms
+ ✓ tests/unit/legal-review.test.tsx (9 tests) 20ms
+ ✓ tests/unit/compliance-readiness.test.ts (25 tests) 8ms
+ ✓ tests/unit/compliance-registry.test.ts (14 tests) 11ms
+ ✓ tests/unit/ai-deliverables-handler.test.ts (4 tests) 11ms
+ ✓ tests/unit/ai-deliverables-adapter-costs.test.ts (3 tests) 7ms
+ ✓ tests/unit/marketing-prompts.test.ts (10 tests) 9ms
+ ✓ tests/unit/ai-deliverables.test.ts (3 tests) 7ms
+ ✓ tests/unit/commerce-screen-defaults.test.tsx (16 tests) 8ms
+ ✓ tests/unit/product-create-page.test.ts (2 tests) 7ms
+ ✓ tests/unit/pg-error-unwrap.test.ts (7 tests) 6ms
+ ✓ tests/unit/zod4-compat.test.ts (4 tests) 5ms
+ ✓ tests/unit/seo.test.ts (18 tests) 7ms
+ ✓ tests/unit/product-customizations.test.ts (10 tests) 3ms
+ ✓ tests/unit/theming.test.ts (4 tests) 7ms
+ ✓ tests/unit/evidence-hygiene.test.ts (11 tests) 7ms
+ ✓ tests/unit/components/cn.test.ts (8 tests) 4ms
+ ✓ tests/unit/ai-deliverables-cost-controls.test.ts (23 tests) 7ms
+ ✓ tests/unit/contact-inbox.test.ts (10 tests) 5ms
+ ✓ tests/unit/order-proof.test.ts (12 tests) 5ms
+ ✓ tests/unit/openapi-spec.test.ts (8 tests) 4ms
+ ✓ tests/unit/compliance-source-static.test.ts (9 tests) 3ms
+ ✓ tests/unit/theme-activation.test.ts (3 tests) 6ms
+ ✓ tests/unit/settings-values.test.ts (13 tests) 3ms
+ ✓ tests/unit/migration-safety.test.ts (15 tests) 5ms
+ ✓ tests/unit/payments.test.ts (7 tests) 4ms
+ ✓ tests/unit/email-transport.test.ts (10 tests) 3ms
+ ✓ tests/unit/newsletter-csv.test.ts (6 tests) 4ms
+ ✓ tests/unit/worker-route.test.ts (3 tests) 3ms
+ ✓ tests/unit/session-token.test.ts (10 tests) 3ms
+ ✓ tests/unit/production-guard.test.ts (5 tests) 2ms
+ ✓ tests/unit/theme-pack.test.ts (3 tests) 3ms
+ ✓ tests/unit/checkout-navigation.test.ts (8 tests) 1ms
+ ✓ tests/unit/owner-governance.test.ts (7 tests) 1ms
+ ✓ tests/unit/pricing.test.ts (7 tests) 2ms
+ ✓ tests/unit/register-role-guard.test.ts (9 tests) 4ms
+ ✓ tests/unit/setup-wizard.test.ts (7 tests) 2ms
+ ✓ tests/unit/totp.test.ts (4 tests) 3ms
+ ✓ tests/unit/availability-windows.test.ts (10 tests) 2ms
+ ✓ tests/unit/deploy-ci-assert.test.ts (6 tests) 2ms
+ ✓ tests/unit/checkout-identity-source.test.ts (6 tests) 1ms
+ ✓ tests/unit/order-authorization.test.ts (14 tests) 2ms
+ ✓ tests/unit/llm-config.test.ts (7 tests) 2ms
+ ✓ tests/unit/i18n-scanner.test.ts (6 tests) 2ms
+ ✓ tests/unit/order-proof-env-guard.test.ts (6 tests) 2ms
+ ✓ tests/unit/owner-claim.test.ts (6 tests) 2ms
+ ✓ tests/unit/db-urls.test.ts (8 tests) 2ms
+ ✓ tests/unit/migration-phase.test.ts (4 tests) 1ms
+ ✓ tests/unit/screen-props.test.ts (4 tests) 1ms
+ ✓ tests/unit/permissions.test.ts (5 tests) 2ms
+ ✓ tests/unit/settings-form-labels.test.tsx (4 tests) 1ms
+ ✓ tests/unit/deploy-vercel.test.ts (4 tests) 1ms
+ ✓ tests/unit/screen-registry.test.ts (4 tests) 2ms
+ ✓ tests/unit/db-url-usage.test.ts (8 tests) 1ms
+ ✓ tests/unit/jitsi.test.ts (3 tests) 1ms
+ ✓ tests/unit/booking-slots.test.ts (2 tests) 1ms
+ ✓ tests/unit/surfaces/setup-nav-badge.test.ts (5 tests) 1ms
+ ✓ tests/unit/deploy-rollback-policy.test.ts (7 tests) 1ms
+ ✓ tests/unit/deploy-preflight.test.ts (4 tests) 1ms
+ ✓ tests/unit/db-client-options.test.ts (3 tests) 1ms
+ ✓ tests/unit/legal-disclaimer.test.ts (3 tests) 1ms
+ ✓ tests/unit/booking-state-machine.test.ts (3 tests) 1ms
+ ✓ tests/unit/storage.test.ts (1 test) 1ms
+ ✓ tests/unit/drill-cli.test.ts (2 tests) 1ms
+ ✓ tests/unit/jobs.test.ts (1 test) 1ms
+ ✓ tests/unit/smoke.test.ts (1 test) 0ms
+
+ Test Files  89 passed (89)
+      Tests  1211 passed (1211)
+   Start at  03:04:01
+   Duration  6.03s (transform 1.80s, setup 128ms, collect 3.70s, tests 1.17s, environment 3ms, prepare 216ms)
+```

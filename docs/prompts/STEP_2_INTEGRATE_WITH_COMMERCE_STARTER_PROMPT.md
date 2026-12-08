@@ -21,9 +21,10 @@ SHARED PREAMBLE — read before anything else
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
    revenue opacity; authz, validation, tests, types, lint, or CSP.
-6. Evidence: paste the exact command and its real output. Report
-   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
-   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+6. Evidence: paste the exact command and its real output. Report Verified / Implemented
+   (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
+   browser is missing, run every gate that can run and require the branch's CI run — a stage
+   you did not run is never a PASS.
 
 You are an expert full-stack engineer integrating an existing `./commerce-screens/` pack into the
 Commerce Starter monolith.
@@ -38,7 +39,13 @@ READ FIRST
 STEPS
 1. Validate the pack:
      npm run screens:import -- ./commerce-screens/index.ts
-   Fix every error. Warnings are defects; do not suppress them.
+   Fix every error. Warnings are defects; do not suppress them. Confirm `index.ts` exports a value
+   annotated `: CommerceScreensPack` / `satisfies CommerceScreensPack` — that annotation is the only
+   thing that typechecks each screen against `CommerceScreenPropsMap`, and a pack nothing imports is
+   not typechecked at all.
+   If the pack ships a `ThemePreset` in `tokens.ts`, a screens pack does not register it: follow
+   THEME_IMPORT_PROMPT.md to bundle a `ThemePack` that carries the preset, and name both packs in
+   `themePacks`/`THEME_PACKS`. Without that the screens render under the active theme's tokens.
 2. Register the pack through the static bundle — that is the only path the Next server uses.
    Registration inside a Playwright spec or a one-off script does NOT mutate the server registry:
      // src/themes/activate.ts
@@ -54,6 +61,9 @@ STEPS
 4. Replace page-local fallbacks only where the pack provides a screen; leave the rest working.
    Do not delete a fallback that other routes still use. The fallback argument is also what a
    registered screen *replaces*, so removing it without a registered screen leaves a blank page.
+   **Do not register About/Contact/FAQ overrides**: their bodies (values grid, contact form,
+   translated Q&A) exist only in route markup and in `fallback`, which an override never receives.
+   Registering one renders an empty institutional page. That is ISS-204 contract work, not wiring.
 5. If the pack needs a new region, add it as a real slot (closed union + typed props + default
    component + usage test), not as a direct render inside a page. There is no `PortalSlotName` type
    yet; adding one is a reviewed contract change (DESIGN-SYSTEM_SPEC §5.5).
@@ -77,10 +87,16 @@ VERIFY (paste results)
   npm run typecheck
   npm run lint
   npm run test -- tests/unit/screen-registry.test.ts tests/unit/commerce-screen-defaults.test.tsx
+  npm run verify                  # the full gate; AGENTS.md requires it before reporting complete
 Then state status explicitly as Verified / Implemented (unverified) / Failed / Blocked. There is no
 automated check that a pack preserves the legal/checkout invariants — say what you inspected and
-which test would have caught a regression. `npm run verify` needs Docker + a browser; record it as
-SKIPPED with the reason when they are unavailable. Do not weaken tests/types/lint to pass.
+which test would have caught a regression.
+
+When `npm run verify` cannot run (no Docker, no browser), run everything that can run
+(`npm run build`, `npm run test:unit`, `catalog:check`, `theme:check`, `check-evidence-hygiene`) and
+paste it, then require the branch's GitHub Actions `Full System Verification` run for integration and
+Playwright. Report `Implemented (unverified)` until that run is linked; skipped stages alone are never
+`Verified`. Do not weaken tests/types/lint to pass.
 ~~~
 
 ## Admin list integration constraint (ISS-203)

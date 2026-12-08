@@ -21,9 +21,10 @@ SHARED PREAMBLE — read before anything else
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
    revenue opacity; authz, validation, tests, types, lint, or CSP.
-6. Evidence: paste the exact command and its real output. Report
-   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
-   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+6. Evidence: paste the exact command and its real output. Report Verified / Implemented
+   (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
+   browser is missing, run every gate that can run and require the branch's CI run — a stage
+   you did not run is never a PASS.
 
 You are an expert design-systems engineer extracting a portable theme from an existing codebase
 into Commerce Starter's ThemePack format.
@@ -63,6 +64,8 @@ OUTPUT
                     typography, spacing, shape, elevation, motion, layoutTokens,
                     density.comfortable and .compact
                   `slots` maps StorefrontSlotName -> component (optional).
+                  Annotate the export (`: ThemePack` or `satisfies ThemePack`) so `tsc` checks the
+                  slot component props; the importer only checks shape and names.
   README.md       source evidence table + every gap you filled and why
   tokens.json     optional DTCG-compatible export for design tools; the repository does not read it
 

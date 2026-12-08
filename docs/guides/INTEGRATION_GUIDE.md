@@ -37,7 +37,7 @@ Edit `src/config/store.config.ts` to set your brand identity, currency, free shi
 active theme preset:
 ~~~ts
 export const activeThemeConfig = {
-  activeTheme: "warm-editorial", // "minimal-mono" | "warm-editorial" | "cyber-modern" | "atelier-sample"
+  activeTheme: "warm-editorial", // "minimal-mono" | "warm-editorial" | "cyber-modern"
   /** Bundled packs activated at server start; THEME_PACKS env overrides this for tests. */
   themePacks: [] as string[],
 };
@@ -45,6 +45,19 @@ export const activeThemeConfig = {
 The preset must be in the generated bundle and the closed cookie allowlist before it can be selected —
 see [`THEMING_SPEC.md` §4](../specs/THEMING_SPEC.md). There is no runtime-preview flag: previewing a
 theme means selecting an allowlisted ID (the switch is server-rendered, not a dev-mode overlay).
+
+**`atelier-sample` is a pack, not a core preset.** Its preset is registered only when the pack is
+activated, so selecting it as the *default* requires naming it in both fields:
+
+~~~ts
+export const activeThemeConfig = {
+  activeTheme: "atelier-sample",
+  themePacks: ["atelier-sample"],
+};
+~~~
+With `themePacks: []` the sample preset never registers, `getActiveThemePreset()` falls back to
+`minimal-mono`, and the configured default fails the allowlist with a server warning. Every other
+bundled preset is always registered and needs only `activeTheme`.
 To import a pack instead of using a bundled preset, follow
 [`THEME_IMPORT_PROMPT.md`](../prompts/THEME_IMPORT_PROMPT.md); `theme:import` validates but does not
 register, so bundling is the reviewed step.

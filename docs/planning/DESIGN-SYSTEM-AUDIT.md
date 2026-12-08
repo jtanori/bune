@@ -865,6 +865,14 @@ addendum's quotation of the old wording; no shipped document makes the claim any
 9. **`Separator` has no assertion for className-merge / `...rest` forwarding.** `display.test.tsx`
    covers decorative/semantic/vertical behaviour; the prompt's full test list is not yet met for that
    atom.
+10. **About/Contact/FAQ cannot be overridden without losing their body.** The page content reaches
+    `<CommerceScreen>` only as `fallback`, which a registered override replaces; `toInstitutionalScreenProps`
+    never fills `contentHtml`/`children`. The prompts now say so and forbid registering those overrides.
+    Surface-state wiring and the missing content props remain ISS-204 scope — this is a contract gap,
+    not a documentation one.
+11. **A screen-pack `tokens.ts` registers nothing.** `CommerceScreensPack` has no token channel, so the
+    STEP_1/STEP_2 prompts now require the theme-import workflow for the matching preset. Worth knowing
+    before the next pack is attempted.
 
 ### Dry-run review of the component-build prompt
 

@@ -21,9 +21,10 @@ SHARED PREAMBLE — read before anything else
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
    revenue opacity; authz, validation, tests, types, lint, or CSP.
-6. Evidence: paste the exact command and its real output. Report
-   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
-   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+6. Evidence: paste the exact command and its real output. Report Verified / Implemented
+   (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
+   browser is missing, run every gate that can run and require the branch's CI run — a stage
+   you did not run is never a PASS.
 
 You are adding or changing a UI component in this repository. Follow the design-system contract
 exactly; do not invent a parallel one.
@@ -109,9 +110,13 @@ VERIFY
   npm run lint
   npm run test -- <the new test>
   npm run catalog:check
-Report Verified / Implemented (unverified) / Failed / Blocked with the command output. `npm run
-verify` (build + Docker integration + Playwright) may be unavailable outside CI; record those stages
-as SKIPPED with the reason. Do not weaken tests/types/lint; do not mark Done without evidence.
+  npm run verify                  # the full gate; AGENTS.md requires it before reporting complete
+Report Verified / Implemented (unverified) / Failed / Blocked with the command output. When
+`npm run verify` cannot run (no Docker, no browser), "SKIPPED" alone is not evidence: run every gate
+that can run individually (`npm run build`, `npm run test:unit`, `theme:check`, `check-evidence-hygiene`)
+and paste each result, then require the branch's GitHub Actions run — the `Full System Verification`
+job runs integration, Playwright, and the themed E2E gate. Until that run is linked the honest status
+is `Implemented (unverified)`. Do not weaken tests/types/lint; do not mark Done without evidence.
 ~~~
 
 ## Admin list integration constraint (ISS-203)

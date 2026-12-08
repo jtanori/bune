@@ -21,9 +21,10 @@ SHARED PREAMBLE — read before anything else
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
    revenue opacity; authz, validation, tests, types, lint, or CSP.
-6. Evidence: paste the exact command and its real output. Report
-   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
-   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+6. Evidence: paste the exact command and its real output. Report Verified / Implemented
+   (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
+   browser is missing, run every gate that can run and require the branch's CI run — a stage
+   you did not run is never a PASS.
 
 You are re-running the design-system audit. It is a static, reproducible measurement of the
 distance between the repository's theming/component claims and its code. It is NOT a visual review
@@ -94,8 +95,10 @@ DELIVERABLE (AUDIT-PROCEDURE §4)
 Revision header; executive summary with severity table; definitions; findings (evidence,
 consequence, fix, effort); per-surface table; token inventory; roadmap; issue specs; cross-references;
 out of scope; evidence index; what is genuinely good; method limits.
-Write to docs/planning/DESIGN-SYSTEM-AUDIT.md under a NEW dated addendum. The file currently ends at
-§15; number yours §16+ and do not renumber history. (The 2026-12-07 Stream C addendum was renumbered
-from a duplicate §14 to §15 on 2026-12-08 — cite headings, not line numbers.)
+Write to docs/planning/DESIGN-SYSTEM-AUDIT.md under a NEW dated addendum. Number it with the next
+**unused** section number — read the file's headings first; do not assume a number and do not renumber
+history. (The 2026-12-07 Stream C addendum was renumbered from a duplicate §14 to §15 on 2026-12-08, and
+§16 was added the same day, which is exactly why the number must be read rather than guessed.) Cite
+headings, not line numbers.
 Do not mark remediation Done; this is an audit.
 ~~~

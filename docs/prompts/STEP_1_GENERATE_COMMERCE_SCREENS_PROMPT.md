@@ -21,9 +21,10 @@ SHARED PREAMBLE — read before anything else
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
    revenue opacity; authz, validation, tests, types, lint, or CSP.
-6. Evidence: paste the exact command and its real output. Report
-   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
-   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+6. Evidence: paste the exact command and its real output. Report Verified / Implemented
+   (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
+   browser is missing, run every gate that can run and require the branch's CI run — a stage
+   you did not run is never a PASS.
 
 You are an expert frontend and design-systems engineer. You are producing a Commerce Screens Pack
 for this repository, matching this project's aesthetic using Commerce Starter's contracts.
@@ -44,8 +45,15 @@ data and a locale and render regions; they do not fetch, authorize, or mutate.
 
 STRUCTURE
 ./commerce-screens/
-  index.ts                       CommerceScreensPack: name, version, description?, author?, screens
-  tokens.ts                      optional ThemePack `preset` for the matching token set
+  index.ts                       `export default` a value annotated `: CommerceScreensPack` or
+                                 `satisfies CommerceScreensPack` (name, version, description?,
+                                 author?, screens) — the annotation is what typechecks every screen
+                                 against CommerceScreenPropsMap; an unannotated object is not checked
+  tokens.ts                      optional `ThemePreset` for the matching token set — this file
+                                 alone registers nothing: a screens pack has no token channel. To
+                                 ship the colors, wrap it in a `ThemePack` and follow
+                                 THEME_IMPORT_PROMPT.md (bundled in activate.ts) alongside the
+                                 screens pack; otherwise the screens render with the active theme's tokens
   screens/LandingScreen.tsx      LandingScreenProps: locale, heroBadge?, featuredProducts?, categories?
   screens/CatalogScreen.tsx      CatalogScreenProps: locale, products, searchQuery?, selectedCategory?, totalCount
   screens/ProductDetailScreen.tsx ProductDetailScreenProps: locale, product (id, slug, title, description,
@@ -65,6 +73,21 @@ categories, trust, story, faq, newsletter; toolbar, filters, grid, pagination; m
 details, booking, related; form, summary, consent, submit, error; status, items, totals, delivery,
 actions) are *compositions inside the screen*, not extra props. Use the props you are given and
 render the regions from them; never invent a prop the type does not declare.
+
+CONTENT LIMIT — read before promising any screen
+The built-in default renders the route's own markup; an **override replaces that markup and only
+receives `CommerceScreenPropsMap[name]`**. Three routes therefore cannot be overridden without losing
+their content:
+
+| Screen | Content that lives only in route markup | Status |
+|---|---|---|
+| `AboutScreen`, `ContactScreen`, `FaqScreen` | The page body: About's values grid, the contact form, and the translated FAQ Q&A are passed as `fallback` (`<CommerceScreen … fallback={content} />`). `InstitutionalPageScreenProps` carries `title`, `description`, `contentHtml?`, `children?` — and `toInstitutionalScreenProps` fills none of the last two, so an override loses the body. | Leave unoverridden until the contract carries the content (ISS-204) |
+| `TermsScreen`, `PrivacyScreen` | `children` are passed (rendered legal content), so an override can render them — but it must keep draft/integrity warnings outside itself. | Overridable, invariants apply |
+
+For About/Contact/FAQ, "override" would mean an empty-but-pretty screen or inventing content — both
+are regressions. Do not write a screen that claims to replace them; say so in the handoff and leave the
+default in place. Adding e.g. `faqItems` to the contract is a reviewed contract change, not a pack
+decision.
 
 REGISTRATION (how a pack becomes visible)
 - `registerCommerceScreensPack(pack)` (src/themes/screen-registry.tsx) registers screens in-process.
@@ -88,9 +111,9 @@ RULES
   vocabularies).
 - Tokens only: no palette classes, no hex, no dark: variants, no themeable inline styles. Use the
   semantic utilities (bg-surface-card, text-fg-muted, border-border-subtle, text-status-error-fg, …).
-- Money is integer minor units: render through the shared formatter (`Money` or `@/lib/money`),
-  never `toFixed` or a float. Note that the bundled `editorial-reference` pack in this repository
-  violates this rule — do not copy it.
+- Money is integer minor units: render through the shared formatter (`Money` from
+  `@/components/ui/money`), never `toFixed` or a float. Note that the bundled `editorial-reference`
+  pack in this repository violates this rule — do not copy it.
 - Accessibility: labelled controls, aria-invalid + aria-describedby errors, visible focus ring,
   keyboard operation, semantic landmarks, 24x24 minimum targets, AA contrast from tokens.
 - i18n: receive strings via props where the contract provides them; do not hardcode English copy.
@@ -109,7 +132,10 @@ NON-NEGOTIABLE INVARIANTS
 VERIFY
   npm run screens:import -- ./commerce-screens/index.ts
   npx tsc --noEmit
-The importer validates name, version, and that `screens` is a component map; it does not typecheck
-props. `tsc` is what proves CommerceScreenPropsMap compliance. Paste both results. Then hand off to
-STEP_2 for wiring. Do not claim success without them.
+The importer validates name, version, and that `screens` is a component map; it does **not** typecheck
+props. `tsc` only proves `CommerceScreenPropsMap` compliance when the pack is annotated
+(`: CommerceScreensPack` / `satisfies CommerceScreensPack`) **and** included in the program — a module
+nothing imports is not typechecked at all. So: annotate the export, and add the pack to
+`BUNDLED_SCREEN_PACKS` (STEP_2) or a test import before claiming the check passed. Paste both results.
+Then hand off to STEP_2 for wiring. Do not claim success without them.
 ~~~
