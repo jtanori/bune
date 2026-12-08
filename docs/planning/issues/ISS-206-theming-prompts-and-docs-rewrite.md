@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-L01, DS-L02
 - **GitHub**: #112
-- **Status**: Implemented — prompts and documents rewritten on `arena/6bedfb9b-com`, 2026-12-08. Local evidence is in `reports/ISS-206-LOCAL-EVIDENCE.md` and the `Full System Verification` job (typecheck, lint, settings audit, unit, live integration, build, Playwright, evidence hygiene, themed E2E) passed on the branch, including after merging `main` at `0281c42` (run 47978896112). **One acceptance criterion is not met as written:** `AC-04` cites a `PROCESS-INTEGRATION.md` §12 that does not exist, so the issue's own Verification block was run instead. That is a spec defect to waive or amend, not a pending check — see _Implementation record_ below.
+- **Status**: Done — prompts and documents rewritten on `arena/6bedfb9b-com`, 2026-12-08. Local evidence is in `reports/ISS-206-LOCAL-EVIDENCE.md`; the `Full System Verification` job (typecheck, lint, settings audit, unit, live integration, build, Playwright, evidence hygiene, themed E2E) passed on the rebased branch (run 48158237715). **AC-04 was amended by owner decision** to the executed Verification block because the cited `PROCESS-INTEGRATION.md` §12 does not exist; see _Implementation record_ and #112.
 
 ## Problem
 
@@ -39,7 +39,7 @@ The four prompts describe a contract that does not exist (`secondary`, `backgrou
 - `AC-01`: Every prompt opens with the shared preamble and points at `DESIGN-SYSTEM_SPEC.md` and `COMPONENT-CATALOG.md`.
 - `AC-02`: No prompt asks for a token/field that does not exist.
 - `AC-03`: Docs match code: palette count, screen implementation status, slot status, WCAG claim.
-- `AC-04`: The cross-file greps in `PROCESS-INTEGRATION.md` §12 pass.
+- `AC-04` (amended 2026-12-08): the cross-file greps in the Verification block below pass. The original text cited a `PROCESS-INTEGRATION.md` §12 that does not exist; the intent — cross-file consistency — is unchanged.
 - `AC-05`: `README.md` indexes all six prompts and the catalog/guide.
 
 ## Security considerations
@@ -82,14 +82,13 @@ table and screen/slot/screen-status honesty (AC-03); README theming + accessibil
 all six prompts, the catalog, the guide, and the audit indexed (AC-05); ADR-016 amended, ADR-030 and the
 `AGENTS.md` matrix updated, `docs/adr/README.md` and `AUDIT-PROCEDURE.md` §7 corrected.
 
-**AC-04 cannot be executed as written.** `docs/planning/PROCESS-INTEGRATION.md` does not exist in the
-repository or in its history, and no file of that name is referenced anywhere in the tree. The
+**AC-04 amendment (owner decision, 2026-12-08).** `docs/planning/PROCESS-INTEGRATION.md` does not exist
+in the repository or in its history, and no file of that name is referenced anywhere in the tree. The
 Verification block of this spec was run instead; its outputs are in `reports/ISS-206-LOCAL-EVIDENCE.md`.
 Of the four greps, one is an *expected-empty* check (`four audits`, `exit=1`); the other three match by
 design — the two prompt searches must find all six files, and the overclaim search necessarily matches
-its own pattern in this spec. **The criterion needs an owner decision**: either amend AC-04 to point
-at this Verification block (the intent — cross-file consistency greps — is satisfied), or supply the
-missing document.
+its own pattern in this spec. AC-04 is amended to this Verification block; the intent — cross-file
+consistency greps — is satisfied.
 
 | Check | Result |
 |---|---|
@@ -122,24 +121,21 @@ A second pass raised eight more, all verified against the code and fixed:
 **Coordination with ISS-210.** `README.md`, `AGENTS.md`, and `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`
 are ISS-210-owned surfaces; this change edited all three. The edits are additive and restricted to
 design-system status/link accuracy — no catalog generation, manifest content, template wording, or
-Doc-Touch row semantics were changed. `README.md` had one open competing writer at the time: PR #140
-(`arena/f863c2fe-com`) edits only the final "Sessions" paragraph, which this change does not touch, so
-the two merge without conflict. ISS-210's remaining scope (manifest promotion of
-`commerce-screen-defaults.tsx` / `surface-state.tsx`, templates, `tests/unit/component-catalog.test.ts`)
-is unchanged and still its owner's.
+Doc-Touch row semantics were changed. ISS-210 merged separately: `commerce-screen-defaults.tsx` and
+`surface-state.tsx` are now in the manifest, and `tests/unit/component-catalog.test.ts` exists.
 
-**Left as findings, not fixed here** (recorded in `DESIGN-SYSTEM-AUDIT.md` §16): missing
-`scripts/audit/design-system.ts`; silent unknown `THEME_PACKS` ids; two unmanifested surface files;
-absent integration/e2e design-system tests; `toFixed` money in the editorial sample pack; the dangling
-`PROCESS-INTEGRATION.md` reference; repo-wide `format:check` red (`ISS-214`).
+**Left as findings, not fixed here** (recorded in `DESIGN-SYSTEM-AUDIT.md` §18): missing
+`scripts/audit/design-system.ts` and the broader static gates; silent unknown `THEME_PACKS` ids;
+absent integration/e2e design-system tests; `toFixed` money in the editorial sample pack; repo-wide
+`format:check` red (`ISS-214`). The manifest and component-catalog gaps were closed by ISS-210.
 
 ## Completion checklist
 
 - [x] AC-01, AC-02, AC-03, AC-05 pass with captured evidence
-- [ ] AC-04 — blocked: the cited `PROCESS-INTEGRATION.md` §12 does not exist; needs waiver or amendment
+- [x] AC-04 — amended by owner decision to the executed Verification block; the cited `PROCESS-INTEGRATION.md` §12 does not exist
 - [x] CI green on the branch: `Full System Verification` (typecheck, lint, settings audit, unit, live
       integration, build, Playwright, evidence hygiene, themed E2E) passed on run 47978896112, after the
       `main` merge that resolved the `THEMING_SPEC` / `DESIGN-SYSTEM-AUDIT` conflicts
-- [ ] No tests, types, or lint weakened to pass
-- [ ] Doc-Touch Matrix rows updated in the same commit
+- [x] No tests, types, or lint weakened to pass
+- [x] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached
