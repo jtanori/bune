@@ -19,7 +19,7 @@ transparent wrapper whose child/template owns the visual tokens.
 
 - **Built entries:** 80 (21 atom, 18 molecule, 31 organism, 10 surface).
 - **Planned catalog entries:** 5 (4 standalone build candidates; 1 inline-only note).
-- **Token status:** 58 tokenized; 16 migration pending; 3 utility-only; 3 composition-only wrappers whose children/templates own styling.
+- **Token status:** 59 tokenized; 16 migration pending; 2 utility-only; 3 composition-only wrappers whose children/templates own styling.
 
 ## Atoms
 
@@ -99,7 +99,7 @@ transparent wrapper whose child/template owns the visual tokens.
 | **PreferencesModal** | stable | Granular cookie preference modal. | Cookie banner preferences action. | Checkout consent. | global | migration pending | dialog focus trap review pending | `src/components/consent/preferences-modal.tsx` |
 | **ProductCard** | stable | Catalog product tile with media, title, price, and stock state. | Catalog and related-product grids. | Cart lines or order lines; those show variant/quantity. | catalog | migration pending | link semantics; image alt review pending | `src/components/catalog/product-card.tsx` |
 | **ProductCardSlot** | stable | Theme-aware catalog product card fallback. | Catalog grid slot fallback. | Admin product rows; use the admin data table. | catalog | migration pending | link semantics; image alt review pending | `src/components/catalog/product-card-slot.tsx` |
-| **ProductDetailClient** | stable | Client-side PDP controller for variant/custom-option state and cart submission; composes the named presentation regions. | Product detail routes that need client-side variant selection, custom-option validation, and add-to-cart. | Presentation-only regions; use PdpMediaGallery, PdpBuyBox, PdpDetails, or PdpBooking directly. | pdp | none (utility only) | presentation regions own their labels and semantics; server revalidates option selections and pricing | `src/components/pdp/product-detail-client.tsx` |
+| **ProductDetailClient** | stable | Client-side PDP controller for variant/custom-option state and cart submission; composes the named presentation regions. | Product detail routes that need client-side variant selection, custom-option validation, and add-to-cart. | Presentation-only regions; use PdpMediaGallery, PdpBuyBox, PdpDetails, or PdpBooking directly. | pdp | space-12 | presentation regions own their labels and semantics; server revalidates option selections and pricing | `src/components/pdp/product-detail-client.tsx` |
 | **PromoBar** | beta | Promotional message bar. | Global storefront chrome rendered by the locale layout through the typed PromoBar slot. | Do not nest it inside Header or page content; register it through the PromoBar slot. | global | surface-inverse, fg-inverse, space-page-x | region name pending | `src/components/layout/promo-bar.tsx` |
 | **ReadinessPanel** | stable | Legal/compliance readiness summary. | Admin legal settings and release preflight. | Public legal pages. | admin-legal | border-subtle, radius-card, fg-muted, fg-link, fg-link-hover, space-card | status semantics pending | `src/components/compliance/readiness-panel.tsx` |
 | **SettingsForm** | stable | Admin settings editor that shows each value's source and submits validated changes. | The owner/admin settings screen when editing registry-backed settings. | Arbitrary forms or authorization decisions; use Field and let the route/action enforce access. | admin-settings | fg-muted, status-error, status-success | each setting control has a real label; server-action errors use role=alert; source and safe-default state are visible text | `src/components/settings/settings-form.tsx` |
@@ -137,6 +137,9 @@ extract a standalone component.
 
 ## How to add an entry
 
-1. Reuse or extend an existing entry first. 2. If new, classify the layer. 3. Add the component.
+1. Reuse or extend an existing entry first.
+2. If new, classify the layer.
+3. Add the component.
 4. Add a manifest entry with purpose/whenToUse/whenNotToUse/status/owner/tokens/a11y.
-5. Run `npm run catalog:build` and `npm run catalog:check`. 6. Add a unit contract test; see the contributor guide.
+5. Run `npm run catalog:build` and `npm run catalog:check`.
+6. Add a unit contract test; see the contributor guide.

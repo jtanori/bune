@@ -11,8 +11,15 @@ labels: ["type:feature", "status:ready"]
 ## References
 
 <!-- ADRs, domain specs, or product contract sections -->
-<!-- UI work: docs/specs/DESIGN-SYSTEM_SPEC.md, docs/specs/COMPONENT-CATALOG.md, and docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md -->
 <!-- ISS-206 (#112) coordination: keep these shared references aligned when the design-system docs move. -->
+
+## UI / Component Catalog (if applicable)
+
+- Design-system rules: `docs/specs/DESIGN-SYSTEM_SPEC.md`
+- Closest entry in `docs/specs/COMPONENT-CATALOG.md`:
+- Reuse / extend / create and why:
+- Contributor guide: `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`
+- Inventory verification when changed: `npm run catalog:build` then `npm run catalog:check`
 
 ## Scope & Exclusions
 

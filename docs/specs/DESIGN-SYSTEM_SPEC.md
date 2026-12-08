@@ -677,8 +677,6 @@ implementation makes a decision this section left open, it is recorded here:
 
 | Molecule | Composition |
 |---|---|
-| `FormField` | Field + Label + Input/Select/Textarea + HelpText + FieldError |
-| `SearchField` | Input + icon + clear + submit |
 | `PriceBlock` | Money + compare-at + discount badge |
 | `QuantityStepper` | IconButton + Input + IconButton |
 | `CartLine` | image + title + variant + PriceBlock + stepper + remove |
@@ -695,6 +693,10 @@ implementation makes a decision this section left open, it is recorded here:
 | `Breadcrumbs` | trail + current |
 | `FileUpload` | dropzone + file list + errors |
 | `DatePicker` / `Combobox` | future-ready; headless primitive |
+
+> The built `Field` atom owns label/control/hint/error composition; do not create a separate
+> `FormField`. `SearchField` remains an inline-only composition in `AdminFilterBar`, not a standalone
+> molecule (see the component catalog).
 
 ### 4.4 Organisms
 
@@ -1072,7 +1074,7 @@ A theme pack or screen override must preserve:
 
 This map anticipates components the repository does not need yet but will likely need. It prevents ad-hoc implementations and tells agents what to build vs. wrap.
 
-**Legend:** `Now` = Sprint 0/1, `Next` = Sprint 2/3, `Later` = post-release, `Wrap` = adopt a headless primitive and style it, `Native` = use the platform element.
+**Legend:** `Now` = Sprint 0/1, `Next` = Sprint 2/3, `Later` = post-release, `Wrap` = adopt a headless primitive and style it, `Native` = use the platform element, `Inline only` = existing composition and not a standalone build request.
 
 | Capability | Layer | Horizon | Approach |
 |---|---|---|---|
@@ -1083,7 +1085,8 @@ This map anticipates components the repository does not need yet but will likely
 | Money / Price / Kbd / Avatar / Progress / Separator / AspectRatio / VisuallyHidden | Atom | Now/Next | Own |
 | Table primitives | Atom | Now | Own; semantic table |
 | EmptyState / ErrorState / PageHeader / Breadcrumbs | Molecule | Now | Own |
-| FormField / SearchField / PriceBlock / QuantityStepper | Molecule | Now | Own |
+| PriceBlock / QuantityStepper | Molecule | Now | Own |
+| SearchField (inline-only note) | Molecule | Inline only | Keep the existing AdminFilterBar composition; do not build standalone without a distinct multi-consumer contract |
 | Tabs / Accordion / Tooltip / Popover / DropdownMenu / Dialog / Sheet / AlertDialog | Atom/Molecule | Next | `Wrap` Radix/Headless UI |
 | Command palette (`⌘K`) | Organism | Later | `Wrap` cmdk/Radix |
 | Combobox / Autocomplete | Molecule | Later | `Wrap` Radix |

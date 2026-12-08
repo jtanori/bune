@@ -149,9 +149,12 @@ export function renderCatalog(): string {
   lines.push("");
   lines.push("## How to add an entry", "");
   lines.push(
-    "1. Reuse or extend an existing entry first. 2. If new, classify the layer. 3. Add the component.",
+    "1. Reuse or extend an existing entry first.",
+    "2. If new, classify the layer.",
+    "3. Add the component.",
     "4. Add a manifest entry with purpose/whenToUse/whenNotToUse/status/owner/tokens/a11y.",
-    "5. Run `npm run catalog:build` and `npm run catalog:check`. 6. Add a unit contract test; see the contributor guide.",
+    "5. Run `npm run catalog:build` and `npm run catalog:check`.",
+    "6. Add a unit contract test; see the contributor guide.",
     "",
   );
   return lines.join("\n");

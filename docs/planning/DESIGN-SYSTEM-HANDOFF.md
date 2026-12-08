@@ -143,8 +143,8 @@ is historical context, not a claim that EPIC-014 or ISS-206/207/210 is closed.
   atoms, 18 molecules, 31 organisms, and 10 surfaces. Its five planned-catalog rows are four
   standalone build candidates plus one inline-only SearchField note.
 - Token status is explicit and generated from the manifest: 16 palette/migration-pending entries,
-  three utility-only entries, and three composition-only wrappers whose children/templates own their
-  styling. The remaining 58 entries record token arrays.
+  two utility-only entries, and three composition-only wrappers whose children/templates own their
+  styling. The remaining 59 entries record token arrays.
 - `FormField` was removed because `Field` covers its contract. `SearchField` stays an inline-only
   note for `AdminFilterBar`. The compact status-pill dry run selects the existing `AdminStatusBadge`
   over `Badge`; it adds no component.
@@ -152,8 +152,9 @@ is historical context, not a claim that EPIC-014 or ISS-206/207/210 is closed.
   `PdpBooking`, `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault` are now in the
   manifest. `PromoBar` and `CartDrawer` point to their typed locale-layout slots.
 - Shared issue/PR templates carry the ISS-206/#112 coordination note and link the spec, catalog, and
-  guide. `scripts/verify.sh` runs `npm run catalog:check` as Gate 2b, and CI runs it as Gate 2c; this
-  is a partial ISS-207/#113 contribution, not completion of its wider governance scope.
+  guide. `COMPONENT_BUILD_PROMPT.md` links the guide and follows its placement rule. `scripts/verify.sh`
+  runs `npm run catalog:check` as Gate 2b, and CI runs it as Gate 2c; this is a partial ISS-207/#113
+  contribution, not completion of its wider governance scope.
 - README.md and AGENTS.md references were checked; this handoff did not rewrite either file. ISS-210/#115
   has local evidence recorded in the audit addendum and remains open until the PR merges.
 

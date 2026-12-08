@@ -36,7 +36,7 @@ These definitions are normative for the audit and for `docs/specs/DESIGN-SYSTEM_
 | **Component token** | A knob owned by one component (`button.primary.bg`, `table.row.height`). Must alias a semantic token. | Would another component misuse it? |
 | **Component** | A reusable UI unit with a typed prop contract, no route/data ownership. Subdivided into **atom**, **molecule**, **organism**. | Is it rendered in more than one composition, or does it encode a reusable interaction? |
 | **Atom** | One element or a trivial composite: Button, Input, Badge, Card surface, Field. | Can it render without any domain type? |
-| **Molecule** | 2–7 atoms forming one interaction: FormField, SearchField, PriceBlock, QuantityStepper, EmptyState, PaginationBar. | Does it have one job and a small prop surface? |
+| **Molecule** | 2–7 atoms forming one interaction: EmptyState, ErrorState, PageHeader, PriceBlock, QuantityStepper, PaginationBar. | Does it have one job and a small prop surface? |
 | **Organism** | A section with a stable, domain-agnostic contract: Header, Footer, ProductCard, CartDrawer, CheckoutSummary, AdminShell, DataTable. | Could a theme replace it without touching the page? |
 | **Surface** | A page-level composition with a named, versioned contract and replaceable regions. Two families: **Storefront screens** and **Portal surfaces** (admin, account, auth, setup, legal, error). | Does it own layout and region order, but not data/auth/business rules? |
 | **Region / slot** | A named, replaceable area inside a surface (Header, Hero, CheckoutSummary). | Can it be replaced independently while the surface keeps its contract? |
@@ -714,7 +714,7 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
   `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded.
 - The catalog summary is derived from the manifest. It reports five planned-catalog notes (four
   standalone build candidates and one inline-only `SearchField` note), 16 migration-pending entries,
-  three utility-only entries, three composition-only wrappers, and 58 entries with token arrays.
+  two utility-only entries, three composition-only wrappers, and 59 entries with token arrays.
 - `FormField` was removed from the planned list because the built `Field` atom owns the label/control/
   hint/error composition. `SearchField` remains only as the inline implementation in `AdminFilterBar`;
   its catalog note is explicitly not a standalone build request.
@@ -730,7 +730,8 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
   This satisfies the catalog-freshness slice of ISS-207 AC-05 and supports ISS-210 AC-02; ISS-207's
   broader palette, raw-element, slot, size, warn/error, and migration-evidence criteria remain open.
 - Shared issue/PR templates now point to the design-system spec, generated catalog, and contributor
-  guide and carry an ISS-206/#112 coordination note. This is a shared-file handoff, not a claim that
+  guide and carry an ISS-206/#112 coordination note. `COMPONENT_BUILD_PROMPT.md` also points to the
+  guide and matches its component-placement rule. This is a shared-file handoff, not a claim that
   ISS-206's unrelated prompt/docs acceptance criteria are complete.
 - `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references. This
   handoff made no edits to either file; their current-main content was preserved without an ISS-210
@@ -746,7 +747,7 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 | Baseline `npm run test` before edits | PASS — 89 files, 1,211 tests |
 | `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
 | `npm run catalog:check` | PASS — `[catalog] OK` |
-| `.github/workflows/ci.yml` Gate 2c | PASS — runs `npm run catalog:check`; the unit contract asserts the wiring |
+| Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; hosted execution is recorded separately |
 | `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 8 tests |
 | `npm run test -- tests/unit/component-catalog.test.ts` | PASS — command runs the full unit suite: 90 files, 1,219 tests |
 | Post-change `npm run test` | PASS — 90 files, 1,219 tests |

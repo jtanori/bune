@@ -487,8 +487,7 @@ export const componentManifest: ComponentManifestEntry[] = [
       "Presentation-only regions; use PdpMediaGallery, PdpBuyBox, PdpDetails, or PdpBooking directly.",
     status: "stable",
     ownerSurface: ["pdp"],
-    tokens: [],
-    tokenMode: "utility-only",
+    tokens: ["space-12"],
     a11y: [
       "presentation regions own their labels and semantics",
       "server revalidates option selections and pricing",

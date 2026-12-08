@@ -74,7 +74,7 @@ Status meanings:
 Current state (2026-12-08): the component manifest has 80 built entries across 77 `.tsx` files
 (21 atoms, 18 molecules, 31 organisms, 10 surfaces). Five planned-catalog notes remain: four
 standalone build candidates and one inline-only SearchField note. Sixteen legacy palette-bearing
-entries are explicitly `migration pending`; three utility-only entries and three composition-only
+entries are explicitly `migration pending`; two utility-only entries and three composition-only
 wrappers are not palette debt. Manifest coverage does **not** mean the visual migration is complete.
 The atom library (`ISS-201`) and admin/storefront compositions exist; consult the generated catalog
 for the actual status of each entry. A page-local control is allowed only for a first use and must be
