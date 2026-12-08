@@ -48,40 +48,58 @@ All generated IDs and timestamps are deterministic. There are repeated `created_
 
 The large row counts and the hot-customer distribution are **test assumptions**, not a claim about production. Product/order substring search uses the route-shaped `ILIKE '%needle%'` predicate with a deterministic 1% match rate; no `pg_trgm` index was installed. Existing schema indexes only were present.
 
-The benchmark script is `scripts/benchmarks/iss144-admin-pagination.ts`. With the database server bound to loopback, the setup and run were:
+The benchmark script is `scripts/benchmarks/iss144-admin-pagination.ts`. **Run these commands only in a private disposable sandbox you control, never on a shared host.** The cluster uses trust authentication and a superuser; loopback binding does not prevent other local processes from accessing it. Do not use the app's `DATABASE_URL` or `.env.local`.
+
+Start this block from the repository root. It remembers that path, installs the temporary PostgreSQL package under `/tmp`, then returns to the checkout before repository commands:
 
 ```sh
-# Separate disposable prefix; do not use the app's DATABASE_URL or .env.local.
+set -e
+REPO_ROOT="$(git rev-parse --show-toplevel)"
 mkdir -p /tmp/iss144-pg19
 cd /tmp/iss144-pg19
 npm init -y
 npm install --no-audit --no-fund @embedded-postgres/linux-x64@19.0.0-beta.20
 PGBIN=/tmp/iss144-pg19/node_modules/@embedded-postgres/linux-x64/native/bin
 "$PGBIN/initdb" -D /tmp/iss144-pg19/data -U commerce --auth=trust --no-locale --encoding=UTF8
+cd "$REPO_ROOT"
 ```
 
-For initial database creation, migration, and seed, the server ran in a separate process with its defaults:
+For initial database creation, migration, and seed, start the newly initialized server in the background with its defaults. `set -e` stops the remaining commands if startup fails:
 
 ```sh
-"$PGBIN/postgres" -D /tmp/iss144-pg19/data -p 5543 -h 127.0.0.1 -k /tmp/iss144-pg19
+set -e
+PGBIN=/tmp/iss144-pg19/node_modules/@embedded-postgres/linux-x64/native/bin
+"$PGBIN/pg_ctl" -D /tmp/iss144-pg19/data -l /tmp/iss144-pg19/server.log \
+  -o "-p 5543 -h 127.0.0.1 -k /tmp/iss144-pg19" -w start
 ```
 
 The benchmark database was created only after verifying PostgreSQL 19 and the disposable server identity, then checking that the dedicated name did not already exist:
 
 ```sh
+set -e
+cd "$(git rev-parse --show-toplevel)"
 node - <<'NODE'
 const postgres = require('postgres');
 (async () => {
   const sql = postgres('postgres://commerce@127.0.0.1:5543/postgres', { max: 1 });
   try {
-    const [server] = await sql`SELECT current_database(), version()`;
-    if (server.current_database !== 'postgres' || !server.version.includes('PostgreSQL 19.0')) {
-      throw new Error('Unexpected server/database');
+    const [server] = await sql`SELECT current_database() AS db, version(),
+      current_setting('data_directory') AS data_directory,
+      inet_server_addr() = '127.0.0.1'::inet AS loopback,
+      inet_server_port() AS port`;
+    if (
+      server?.db !== 'postgres' ||
+      !server.version.includes('PostgreSQL 19.0') ||
+      server.data_directory !== '/tmp/iss144-pg19/data' ||
+      !server.loopback ||
+      server.port !== 5543
+    ) {
+      throw new Error('Unexpected PostgreSQL cluster; refusing database creation');
     }
     const existing = await sql`SELECT 1 FROM pg_database WHERE datname = 'iss144_bench'`;
     if (existing.length) throw new Error('Refusing to reuse an existing benchmark database');
     await sql.unsafe('CREATE DATABASE iss144_bench');
-    console.log('Created iss144_bench on 127.0.0.1:5543');
+    console.log('Created iss144_bench in the verified /tmp/iss144-pg19/data cluster');
   } finally {
     await sql.end();
   }
@@ -92,6 +110,8 @@ NODE
 The current repository migrations were applied only to it:
 
 ```sh
+set -e
+cd "$(git rev-parse --show-toplevel)"
 DATABASE_URL='postgres://commerce@127.0.0.1:5543/iss144_bench' \
 DATABASE_URL_UNPOOLED='postgres://commerce@127.0.0.1:5543/iss144_bench' \
 npm run db:migrate
@@ -103,21 +123,34 @@ npx tsx scripts/benchmarks/iss144-admin-pagination.ts --seed
 
 # Stop the seed server cleanly, then restart the same owned data directory with
 # settings that prevent an automatic checkpoint from overlapping measurement.
+set -e
 PGBIN=/tmp/iss144-pg19/node_modules/@embedded-postgres/linux-x64/native/bin
-"$PGBIN/pg_ctl" -D /tmp/iss144-pg19/data stop -m fast
-"$PGBIN/postgres" -D /tmp/iss144-pg19/data -p 5543 -h 127.0.0.1 \
-  -k /tmp/iss144-pg19 -c max_wal_size=4GB -c checkpoint_timeout=30min
+"$PGBIN/pg_ctl" -D /tmp/iss144-pg19/data stop -m fast -w
+"$PGBIN/pg_ctl" -D /tmp/iss144-pg19/data -l /tmp/iss144-pg19/server.log \
+  -o "-p 5543 -h 127.0.0.1 -k /tmp/iss144-pg19 -c max_wal_size=4GB -c checkpoint_timeout=30min -c jit=off" \
+  -w start
 
 # Verify the target, reset only this disposable cluster's checkpointer counters,
 # and force one completed checkpoint before measuring.
+set -e
 node - <<'NODE'
 const postgres = require('postgres');
 (async () => {
   const sql = postgres('postgres://commerce@127.0.0.1:5543/iss144_bench', { max: 1 });
   try {
-    const [server] = await sql`SELECT current_database() AS db,
-      inet_server_addr() = '127.0.0.1'::inet AS loopback`;
-    if (server.db !== 'iss144_bench' || !server.loopback) throw new Error('Unexpected target');
+    const [server] = await sql`SELECT current_database() AS db, version(),
+      current_setting('data_directory') AS data_directory,
+      inet_server_addr() = '127.0.0.1'::inet AS loopback,
+      inet_server_port() AS port`;
+    if (
+      server?.db !== 'iss144_bench' ||
+      !server.version.includes('PostgreSQL 19.0') ||
+      server.data_directory !== '/tmp/iss144-pg19/data' ||
+      !server.loopback ||
+      server.port !== 5543
+    ) {
+      throw new Error('Unexpected PostgreSQL cluster; refusing checkpointer reset');
+    }
     await sql`SELECT pg_stat_reset_shared('checkpointer')`;
     await sql`CHECKPOINT`;
     console.log(JSON.stringify(await sql`SELECT * FROM pg_stat_checkpointer`));
@@ -132,7 +165,7 @@ ISS144_OUTPUT_PATH=/tmp/iss144-admin-pagination-pg19-isolated.json \
 npx tsx scripts/benchmarks/iss144-admin-pagination.ts --measure
 ```
 
-The script refuses any benchmark URL other than `commerce@127.0.0.1:5543/iss144_bench`, deliberately ignores `DATABASE_URL`, refuses to seed if its required tables are non-empty, checks the database/version before seeding, caps input cardinalities/runs, and writes raw plans outside the Git worktree. The earlier UI run's 7.2 MiB raw-plan file and checkpoint-overlapped first-run file were temporary and are not present in the current continuation workspace; the preceding UI results and caveats are preserved in this report, but its full per-run EXPLAIN JSON cannot be re-opened here.
+The script refuses any benchmark URL other than `commerce@127.0.0.1:5543/iss144_bench`, deliberately ignores `DATABASE_URL`, and verifies the database, PostgreSQL version, loopback port, and canonical `PGDATA` directory (default `/tmp/iss144-pg19/data`; override with `ISS144_PGDATA`). It refuses to seed non-empty tables and rejects row counts below 1,000,000 because the fixed 100,000-booking fixture references orders through row 1,000,000. Before writing results, both measurement modes resolve the Git worktree root and destination directory, reject destinations inside the worktree, and reject output-file symlinks. The earlier UI run's 7.2 MiB raw-plan file and checkpoint-overlapped first-run file were temporary and are not present in the current continuation workspace; the preceding UI results and caveats are preserved in this report, but its full per-run EXPLAIN JSON cannot be re-opened here.
 
 ## Route-query coverage and results
 
@@ -183,7 +216,7 @@ One warm-up and three recorded serial runs were measured per query window using 
 | Orders, staff branch, no filter | 1,000,000 | 322.257 | 930.423 | 940.064 | 942.639 |
 | Orders, staff branch, `status=paid` | 250,000 | 174.178 | 296.429 | 291.794 | 277.751 |
 | Orders, staff branch, `search=needle` (order number / guest email, 1% match) | 10,000 | 240.074 | 262.737 | 249.544 | 243.581 |
-| Sessions, admin branch, no filter | 100,000 | 30.871 | 86.642 | 89.568 | 90.735 |
+| Sessions, admin API, no filters (the API has no `when` parameter; all dates/statuses) | 100,000 | 30.871 | 86.642 | 89.568 | 90.735 |
 | Sessions, admin branch, collaborator + `confirmed` | 66,667 | 0.341 | 47.259 | 56.915 | 52.315 |
 | Sessions, admin branch, date range | 12,463 | 9.222 | 11.711 | 12.038 | 11.478 |
 
@@ -203,6 +236,8 @@ The follow-up used the same PostgreSQL 19.0.0-beta.20 package, Node `v22.22.3`, 
 The API follow-up required one additional reproducibility step: the earlier `/tmp/iss144-pg19` directory and raw UI plan files were not present in the continuation workspace. Rather than modify an existing database, a fresh disposable loopback-only PostgreSQL 19 cluster was initialized and seeded deterministically from the checked-in script, then extended with one synthetic image per product and 100,000 collaborator assignments. This is a separate physical cluster from the earlier UI primary run, using the same seed assumptions; the report preserves the earlier UI measurements, but its original full EXPLAIN JSON is no longer available here. The extension command, after the base `--seed`, is:
 
 ```sh
+set -e
+cd "$(git rev-parse --show-toplevel)"
 ISS144_BENCHMARK_URL='postgres://commerce@127.0.0.1:5543/iss144_bench' \
 ISS144_ROWS=1000000 \
 npx tsx scripts/benchmarks/iss144-admin-pagination.ts --seed-api
@@ -211,6 +246,8 @@ npx tsx scripts/benchmarks/iss144-admin-pagination.ts --seed-api
 After stopping/restarting that server with the measurement settings and resetting/forcing the checkpointer as in the UI procedure above, the supplemental run was:
 
 ```sh
+set -e
+cd "$(git rev-parse --show-toplevel)"
 ISS144_BENCHMARK_URL='postgres://commerce@127.0.0.1:5543/iss144_bench' \
 ISS144_ROWS=1000000 ISS144_RUNS=3 \
 ISS144_SOURCE_SHA=8f83de44ee79fbbc528ed08105d689078b587e0d \

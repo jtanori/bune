@@ -1,5 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { lstat, mkdir, realpath, writeFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import postgres from "postgres";
 import { and, asc, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -20,6 +21,7 @@ const API_MAX_LIMIT = 200;
 const API_TESTED_SAFE_INTEGER_OFFSET = Number.MAX_SAFE_INTEGER;
 const UI_MAX_ROUTE_OFFSET = 24_999_975;
 const DEFAULT_ROWS = 1_000_000;
+const DEFAULT_PGDATA = "/tmp/iss144-pg19/data";
 const HOT_ORDERS_PERCENT = 10;
 const BOOKING_ROWS = 100_000;
 const MAX_ROWS = 1_500_000;
@@ -114,6 +116,106 @@ function benchmarkUrl(): string {
   return value;
 }
 
+async function assertBenchmarkInstance(client: ReturnType<typeof postgres>) {
+  const [identity] = await client<{
+    database: string;
+    version: string;
+    data_directory: string;
+    loopback: boolean;
+    port: number;
+  }[]>`
+    SELECT current_database() AS database, version(),
+      current_setting('data_directory') AS data_directory,
+      inet_server_addr() = '127.0.0.1'::inet AS loopback,
+      inet_server_port() AS port
+  `;
+  if (!identity) throw new Error("Could not verify benchmark PostgreSQL instance");
+
+  const expectedDataDirectory = await realpath(
+    resolve(process.env.ISS144_PGDATA ?? DEFAULT_PGDATA),
+  );
+  const actualDataDirectory = await realpath(identity.data_directory);
+  if (
+    identity.database !== "iss144_bench" ||
+    !identity.version.includes("PostgreSQL 19.0") ||
+    actualDataDirectory !== expectedDataDirectory ||
+    !identity.loopback ||
+    identity.port !== 5543
+  ) {
+    throw new Error(
+      "Refusing benchmark: expected PostgreSQL 19.0, loopback port 5543, iss144_bench, and the owned PGDATA directory",
+    );
+  }
+  return identity;
+}
+
+function isPathInside(root: string, candidate: string): boolean {
+  const fromRoot = relative(root, candidate);
+  return (
+    fromRoot === "" ||
+    (fromRoot !== ".." && !fromRoot.startsWith(`..${sep}`) && !isAbsolute(fromRoot))
+  );
+}
+
+async function resolveFutureFilePath(filePath: string): Promise<string> {
+  let ancestor = dirname(filePath);
+  const remainingSegments = [basename(filePath)];
+
+  while (true) {
+    try {
+      const realAncestor = await realpath(ancestor);
+      return resolve(realAncestor, ...remainingSegments.reverse());
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      const parent = dirname(ancestor);
+      if (parent === ancestor) throw error;
+      remainingSegments.push(basename(ancestor));
+      ancestor = parent;
+    }
+  }
+}
+
+async function rejectSymbolicLink(filePath: string) {
+  try {
+    const entry = await lstat(filePath);
+    if (entry.isSymbolicLink()) {
+      throw new Error("Raw benchmark output must not target a symbolic link");
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+
+async function prepareOutputPath(requestedPath: string): Promise<string> {
+  let worktreePath: string;
+  try {
+    worktreePath = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: process.cwd(),
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    throw new Error("Could not locate the Git worktree; run the benchmark from inside the repository");
+  }
+  worktreePath = await realpath(worktreePath);
+
+  const requestedOutput = resolve(requestedPath);
+  const assertOutsideWorktree = (candidate: string) => {
+    if (isPathInside(worktreePath, candidate)) {
+      throw new Error("Raw benchmark output must remain outside the Git worktree");
+    }
+  };
+  assertOutsideWorktree(requestedOutput);
+  await rejectSymbolicLink(requestedOutput);
+  assertOutsideWorktree(await resolveFutureFilePath(requestedOutput));
+
+  await mkdir(dirname(requestedOutput), { recursive: true });
+  const realOutputDirectory = await realpath(dirname(requestedOutput));
+  const safeOutput = resolve(realOutputDirectory, basename(requestedOutput));
+  assertOutsideWorktree(safeOutput);
+  await rejectSymbolicLink(safeOutput);
+  return safeOutput;
+}
+
 function idExpression(prefix: string, numberExpression: string): string {
   return `('${prefix}-0000-0000-0000-' || lpad((${numberExpression})::text, 12, '0'))::uuid`;
 }
@@ -179,19 +281,10 @@ async function requireEmptyDatabase(client: ReturnType<typeof postgres>) {
 }
 
 async function seed(client: ReturnType<typeof postgres>, rows: number) {
-  const [identity] = await client<{
-    current_database: string;
-    version: string;
-  }[]>`SELECT current_database(), version()`;
-  if (!identity) throw new Error("Could not verify benchmark database identity");
-  const { current_database: currentDatabase, version } = identity;
-  if (currentDatabase !== "iss144_bench" || !version.includes("PostgreSQL 19.0")) {
-    throw new Error("Refusing to seed an unexpected database or PostgreSQL version");
-  }
-
+  const identity = await assertBenchmarkInstance(client);
   await requireEmptyDatabase(client);
   console.log(
-    `Seeding ${rows.toLocaleString()} synthetic rows per primary list table in ${currentDatabase} (${version.split(",")[0]})`,
+    `Seeding ${rows.toLocaleString()} synthetic rows per primary list table in ${identity.database} (${identity.version.split(",")[0]})`,
   );
 
   const productId = idExpression(idPrefixes.product, "g.n");
@@ -368,18 +461,7 @@ async function seed(client: ReturnType<typeof postgres>, rows: number) {
 }
 
 async function seedApiExtensions(client: ReturnType<typeof postgres>, rows: number) {
-  const [identity] = await client<{
-    current_database: string;
-    version: string;
-  }[]>`SELECT current_database(), version()`;
-  if (!identity) throw new Error("Could not verify benchmark database identity");
-  if (
-    identity.current_database !== "iss144_bench" ||
-    !identity.version.includes("PostgreSQL 19.0")
-  ) {
-    throw new Error("Refusing to extend an unexpected database or PostgreSQL version");
-  }
-
+  await assertBenchmarkInstance(client);
   const counts = await tableCounts(client);
   const expectedBase: Record<string, number> = {
     categories: 1,
@@ -1188,6 +1270,7 @@ function summaryRows(report: {
 }
 
 async function benchmark(client: ReturnType<typeof postgres>, rows: number, runs: number) {
+  await assertBenchmarkInstance(client);
   const db = createDatabase(client);
   const counts = await validateSeed(client, rows);
   await client.unsafe("SET track_io_timing = on");
@@ -1301,12 +1384,7 @@ async function benchmark(client: ReturnType<typeof postgres>, rows: number, runs
     nonPagedQueries,
   };
 
-  const outputPath = resolve(process.env.ISS144_OUTPUT_PATH ?? DEFAULT_OUTPUT);
-  const worktree = `${process.cwd()}/`;
-  if (outputPath.startsWith(worktree)) {
-    throw new Error("Raw benchmark output must remain outside the Git worktree");
-  }
-  await mkdir(dirname(outputPath), { recursive: true });
+  const outputPath = await prepareOutputPath(process.env.ISS144_OUTPUT_PATH ?? DEFAULT_OUTPUT);
   await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
   console.log("\nExploratory result summary (median EXPLAIN ANALYZE execution time):");
   console.log(summaryRows(report));
@@ -1314,6 +1392,7 @@ async function benchmark(client: ReturnType<typeof postgres>, rows: number, runs
 }
 
 async function benchmarkApi(client: ReturnType<typeof postgres>, rows: number, runs: number) {
+  await assertBenchmarkInstance(client);
   const db = createDatabase(client);
   const counts = await validateSeed(client, rows, true);
   const [assignedRow] = await client<{ count: string | number }[]>`
@@ -1480,12 +1559,7 @@ async function benchmarkApi(client: ReturnType<typeof postgres>, rows: number, r
     nonPagedQueries,
   };
 
-  const outputPath = resolve(process.env.ISS144_OUTPUT_PATH ?? DEFAULT_API_OUTPUT);
-  const worktree = `${process.cwd()}/`;
-  if (outputPath.startsWith(worktree)) {
-    throw new Error("Raw benchmark output must remain outside the Git worktree");
-  }
-  await mkdir(dirname(outputPath), { recursive: true });
+  const outputPath = await prepareOutputPath(process.env.ISS144_OUTPUT_PATH ?? DEFAULT_API_OUTPUT);
   await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
   console.log("\nExploratory admin API result summary (median EXPLAIN ANALYZE execution time):");
   console.log(summaryRows(report));
@@ -1501,6 +1575,11 @@ async function main() {
   }
   const rows = positiveInteger(process.env.ISS144_ROWS, DEFAULT_ROWS, "ISS144_ROWS");
   if (rows > MAX_ROWS) throw new Error(`ISS144_ROWS cannot exceed ${MAX_ROWS.toLocaleString()}`);
+  if (rows < BOOKING_ROWS * 10) {
+    throw new Error(
+      `ISS144_ROWS must be at least ${(BOOKING_ROWS * 10).toLocaleString()} so every synthetic booking references a seeded order`,
+    );
+  }
   const runs = positiveInteger(process.env.ISS144_RUNS, 3, "ISS144_RUNS");
   if (runs > MAX_RUNS) throw new Error(`ISS144_RUNS cannot exceed ${MAX_RUNS}`);
   if (options.length) throw new Error(`Unexpected arguments: ${options.join(" ")}`);
