@@ -37,6 +37,7 @@ export default async function AdminProductsPage({ params, searchParams }: AdminP
   }
 
   const t = await getTranslations({ locale, namespace: "Admin" });
+  const tCommon = await getTranslations({ locale, namespace: "common" });
   const threshold = storeConfig.inventory.lowStockThreshold;
 
   const allProducts = await db.query.products.findMany({
@@ -115,6 +116,23 @@ export default async function AdminProductsPage({ params, searchParams }: AdminP
         rows={filtered}
         rowKey={(product) => product.id}
         emptyTitle={t("noProductsFound")}
+        emptyDescription={
+          // State 2 (filtered) vs state 6 (first product): "no products match"
+          // and "this store has no products" need different words and different
+          // next steps. The reset link is useless when nothing exists to reset.
+          filtered.length === 0 && allProducts.length === 0
+            ? t("firstProductHint")
+            : tCommon("resetFilters")
+        }
+        emptyAction={
+          filtered.length === 0 && allProducts.length === 0 ? (
+            <Button asChild variant="primary" size="sm">
+              <Link href={`/${locale}/admin/products/new`} data-testid="first-product-cta">
+                {t("firstProductCta")}
+              </Link>
+            </Button>
+          ) : undefined
+        }
         renderRow={(product) => {
           const variants = product.variants ?? [];
           const totalAvailable = variants.reduce(

@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { ProductEditTabs } from "./product-edit-tabs";
 import { ProductDetailsForm } from "./product-details-form";
 import { PromptsPanel } from "./prompts-panel";
+import { ProductImagesPanel } from "./product-images-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -141,6 +142,31 @@ export default async function EditProductPage({ params, searchParams }: EditProd
     typeCheckbox: t("typeCheckbox"),
   };
 
+  const imageLabels = {
+    sectionTitle: t("imagesSectionTitle"),
+    sectionHint: t("imagesSectionHint"),
+    savedBanner: t("imageUploaded"),
+    dropHere: t("imageDropHere"),
+    browse: t("imageBrowse"),
+    limits: t("imageLimits"),
+    altLabel: t("imageAltLabel"),
+    altPlaceholder: t("imageAltPlaceholder"),
+    upload: t("imageUpload"),
+    uploading: t("imageUploading"),
+    remove: t("remove"),
+    removeLabel: t("clearRejections"),
+    retry: t("imageRetry"),
+    emptyTitle: t("noFiles"),
+    emptyHint: t("noFilesHint"),
+    rejectType: t("imageRejectType"),
+    rejectSize: t("imageRejectSize"),
+    rejectCount: t("imageRejectCount"),
+    rejectEmpty: t("imageRejectEmpty"),
+    rejectDuplicate: t("imageRejectDuplicate"),
+    rejectAltLength: t("imageRejectAltLength"),
+    rejectUploadFailed: t("imageRejectUploadFailed"),
+  };
+
   const promptsLabels = {
     heading: t("promptsHeading"),
     description: t("promptsDescription"),
@@ -182,6 +208,24 @@ export default async function EditProductPage({ params, searchParams }: EditProd
                 categories={categoryRows}
                 initial={initial}
                 labels={detailsLabels}
+              />
+            ),
+          },
+          {
+            // State 10 lives here: the gallery is where images are dropped, and
+            // an image-less product says so instead of showing an empty frame.
+            id: "images",
+            label: t("imagesTab"),
+            node: (
+              <ProductImagesPanel
+                productId={product.id}
+                initialImages={(product.images ?? []).map((image) => ({
+                  id: image.id,
+                  url: image.url,
+                  altText: image.altText,
+                  sortOrder: image.sortOrder,
+                }))}
+                labels={imageLabels}
               />
             ),
           },

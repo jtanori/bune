@@ -9,6 +9,7 @@ import { formatMoney } from "@/modules/pricing/calculator";
 import { storeConfig } from "@/config/store.config";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { CartEmptyState } from "@/components/cart/cart-empty-state";
 
 export function CartDrawer() {
   const t = useTranslations("Cart");
@@ -107,18 +108,20 @@ export function CartDrawer() {
           {/* Items */}
           <div className="flex-1 overflow-y-auto px-6 py-4">
             {items.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center text-center py-12">
-                <p className="text-sm font-medium text-fg-muted">{t("empty")}</p>
-                <div className="mt-4 flex gap-3">
-                  <Button type="button" size="sm" onClick={closeCartDrawer}>
-                    {t("continueShopping")}
-                  </Button>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/${locale}/cart`} onClick={closeCartDrawer}>
-                      {t("viewFullCart")}
-                    </Link>
-                  </Button>
-                </div>
+              // State 3 (drawer variant): the same shared region as `/cart`, so
+              // the two surfaces cannot describe an empty basket differently.
+              <div className="flex h-full flex-col justify-center py-8">
+                <CartEmptyState
+                  data-testid="cart-drawer-empty"
+                  title={t("empty")}
+                  description={t("emptyHint")}
+                  continueShoppingLabel={t("continueShopping")}
+                  browseCatalogLabel={t("browseCatalog")}
+                  homeHref={`/${locale}`}
+                  catalogHref={`/${locale}/catalog`}
+                  onContinueShopping={closeCartDrawer}
+                  className="border-0 bg-transparent px-0"
+                />
               </div>
             ) : (
               <ul className="divide-y divide-border-subtle">

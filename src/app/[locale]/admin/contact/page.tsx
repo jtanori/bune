@@ -14,7 +14,7 @@ import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
 import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
-import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
+import { ContactInboxEmpty } from "./contact-inbox-empty";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -144,7 +144,19 @@ export default async function AdminContactPage({ params, searchParams }: AdminCo
       )}
 
       {messages.length === 0 ? (
-        <AdminEmptyState title={t("contactEmpty")} data-testid="contact-empty" />
+        <ContactInboxEmpty
+          filter={filter}
+          totals={totals}
+          allHref={`/${locale}/admin/contact?status=all`}
+          labels={{
+            firstRunTitle: t("contactEmpty"),
+            inboxZeroTitle: filter === "all" ? t("inboxZeroAll") : t("inboxZero"),
+            inboxZeroHint: filter === "all" ? t("inboxZeroAllHint") : t("inboxZeroHint"),
+            filteredTitle: t("contactEmpty"),
+            filteredHint: t("inboxFilteredNoneHint"),
+            viewAllLabel: t("viewAllMessages"),
+          }}
+        />
       ) : (
         <ul className="space-y-4">
           {messages.map((message) => (

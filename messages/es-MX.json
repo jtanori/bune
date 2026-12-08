@@ -85,7 +85,10 @@
     "newsletterPending": "Suscribiendo…",
     "newsletterInvalid": "Por favor, ingresa un correo electrónico válido.",
     "newsletterDuplicate": "Ya estás en la lista — ¡gracias por acompañarnos!",
-    "newsletterError": "Algo salió mal. Inténtalo de nuevo."
+    "newsletterError": "Algo salió mal. Inténtalo de nuevo.",
+    "featuredEmptyTitle": "El catálogo se está preparando",
+    "featuredEmptyHint": "Todavía no hay productos publicados. Vuelve a explorar el catálogo en un momento o navega por categoría abajo.",
+    "featuredEmptyCta": "Abrir el catálogo"
   },
   "Catalog": {
     "title": "Catálogo de Productos",
@@ -103,7 +106,12 @@
     "sortPriceDesc": "Precio: Mayor a Menor",
     "noResults": "Ningún producto coincide con los filtros seleccionados.",
     "resetFilters": "Restablecer Filtros",
-    "showingCount": "Mostrando {count} productos"
+    "showingCount": "Mostrando {count} productos",
+    "emptyFilteredTitle": "Ningún producto coincide con estos filtros",
+    "emptyFilteredHint": "Los filtros siguen aplicados. Límpialos para ver el catálogo completo o quita uno a la vez.",
+    "clearFilters": "Quitar todos los filtros",
+    "emptyCatalogTitle": "El catálogo está vacío",
+    "emptyCatalogHint": "Todavía no hay productos publicados. Cuando la tienda agregue uno aparecerá aquí automáticamente."
   },
   "Cart": {
     "title": "Carrito de Compras",
@@ -121,7 +129,9 @@
     "unlockedFreeShipping": "¡Desbloqueaste Envío Gratis!",
     "shippingTaxes": "Envío e impuestos calculados al finalizar la compra.",
     "viewFullCart": "Ver Carrito",
-    "update": "Actualizar cantidad"
+    "update": "Actualizar cantidad",
+    "emptyHint": "Aún no hay nada aquí. Cada producto que agregues aparece en este carrito y se conserva mientras navegas.",
+    "browseCatalog": "Ver el catálogo"
   },
   "Checkout": {
     "title": "Finalizar Compra",
@@ -426,7 +436,43 @@
     "revokeAllConfirm": "¿Cerrar todas las sesiones, incluida la tuya?",
     "revokeUserConfirm": "¿Cerrar todas las sesiones de {email}?",
     "lastOwnerRuleTitle": "Protección del owner",
-    "lastOwnerRule": "Las filas de owner son de solo lectura para administradores. El último owner activo no puede ser degradado."
+    "lastOwnerRule": "Las filas de owner son de solo lectura para administradores. El último owner activo no puede ser degradado.",
+    "inboxZero": "Bandeja en cero: nada espera tu respuesta",
+    "inboxZeroHint": "Todos los mensajes de esta vista están leídos o respondidos. Las consultas nuevas aparecen aquí y avisan a la tienda.",
+    "inboxZeroAll": "Todos los mensajes atendidos",
+    "inboxZeroAllHint": "La bandeja está despejada: no hay mensajes abiertos, sin leer ni sin responder.",
+    "inboxFilteredNone": "No hay mensajes en esta vista",
+    "inboxFilteredNoneHint": "Este estado no tiene mensajes. Otros estados todavía pueden tener mensajes.",
+    "viewAllMessages": "Ver todos los mensajes",
+    "noAlerts": "Sin alertas",
+    "noAlertsHint": "No hay trabajos fallidos ni pasos de configuración pendientes. Esta lista solo se llena cuando algo requiere atención humana.",
+    "failedJobsListHint": "Los trabajos fallidos aparecen aquí con su último error para poder reintentarlos.",
+    "queuesEmptyHint": "Todavía no se ha encolado nada. Un trabajo aparece aquí la primera vez que la tienda encola tareas en segundo plano.",
+    "firstProductTitle": "Agrega tu primer producto para abrir la tienda",
+    "firstProductHint": "El catálogo está vacío, así que los clientes aún no tienen qué comprar. Crea un producto; las variantes, el inventario y las imágenes vienen después.",
+    "firstProductCta": "Agregar el primer producto",
+    "noFiles": "Sin archivos adjuntos",
+    "noFilesHint": "Las imágenes y documentos adjuntos a este registro aparecen aquí.",
+    "imagesTab": "Imágenes",
+    "imagesSectionTitle": "Imágenes del producto",
+    "imagesSectionHint": "Arrastra fotos aquí o pega una captura. La primera imagen será la portada de la galería.",
+    "imageDropHere": "Arrastra y suelta imágenes aquí",
+    "imageBrowse": "o elige archivos",
+    "imageLimits": "PNG, JPEG, WebP o AVIF",
+    "imageAltLabel": "Texto alternativo para la próxima carga",
+    "imageAltPlaceholder": "Describe la imagen para lectores de pantalla",
+    "imageUpload": "Subir",
+    "imageUploading": "Subiendo…",
+    "imageRetry": "Reintentar",
+    "imageUploaded": "Imagen agregada a la galería.",
+    "imageRejectType": "Ese archivo no es una imagen. Usa PNG, JPEG, WebP o AVIF.",
+    "imageRejectSize": "Esa imagen supera los 5 MB.",
+    "imageRejectCount": "Este producto ya tiene el máximo de 10 imágenes.",
+    "imageRejectEmpty": "Ese archivo está vacío, no hay nada que subir.",
+    "imageRejectDuplicate": "Esa imagen ya está en la galería.",
+    "imageRejectAltLength": "El texto alternativo debe tener 255 caracteres o menos.",
+    "imageRejectUploadFailed": "La carga no terminó. La imagen no se guardó; inténtalo de nuevo.",
+    "clearRejections": "Descartar"
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",
@@ -468,7 +514,10 @@
     "disableMfa": "Desactivar Doble Factor",
     "fallbackBadge": "Generado desde plantilla (proveedor de IA no disponible)",
     "statusLabel": "Estado",
-    "mfaSecretLabel": "Secreto"
+    "mfaSecretLabel": "Secreto",
+    "noOrdersHint": "Los pedidos que realices aparecen aquí con su estado y un enlace al comprobante.",
+    "noDeliverablesHint": "Los archivos digitales generados para tus pedidos — PDFs e informes — se podrán descargar aquí.",
+    "noSessionsHint": "Las consultas que reserves aparecen aquí con el enlace de acceso y la opción de reprogramar."
   },
   "pdp": {
     "description": "Descripción y Detalles",
@@ -518,7 +567,11 @@
     "clearFilter": "Quitar filtro",
     "paginationSummary": "Página {page} de {totalPages}",
     "openMenu": "Abrir",
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "offlineTitle": "Sin conexión",
+    "offlineBody": "Se perdió la conexión. Esta página no puede cargar contenido nuevo hasta que vuelvas a estar en línea.",
+    "offlineRetry": "Reintentar",
+    "offlineRestored": "Ya estás en línea"
   },
   "Consent": {
     "bannerTitle": "Valoramos tu privacidad",
@@ -603,7 +656,10 @@
     "noSessions": "No hay sesiones programadas.",
     "sessionNotes": "Notas de la sesión",
     "markCompleted": "Marcar Completada",
-    "markNoShow": "Marcar Ausencia"
+    "markNoShow": "Marcar Ausencia",
+    "noSessionsHint": "Cuando un cliente reserve tiempo contigo aparecerá aquí con el enlace de la reunión y los controles de estado.",
+    "noAssignedOrdersHint": "Los pedidos que se te asignen aparecen aquí. El personal asigna trabajo desde la pantalla de pedidos.",
+    "exceptionsEmptyHint": "Las fechas bloqueadas aparecen aquí para que los clientes no puedan reservar sobre ellas."
   },
   "Booking": {
     "title": "Reservar una Consulta",
@@ -789,5 +845,8 @@
     "emailProviderHelp": "Qué transporte envía el correo transaccional. Las credenciales siguen viniendo de secretos; esto solo elige el adaptador.",
     "legalSmokeRoutesEnabledLabel": "Probar las rutas legales tras el despliegue",
     "legalSmokeRoutesEnabledHelp": "Cuando está activo, la comprobación posterior al despliegue solicita /privacy y /terms, de modo que una página legal rota haga fallar la publicación en lugar de salir a producción."
+  },
+  "Product": {
+    "noImage": "Aún no hay imagen del producto"
   }
 }

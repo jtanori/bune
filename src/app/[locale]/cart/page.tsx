@@ -5,6 +5,7 @@ import { cartService } from "@/modules/cart/service";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import { removeCartItemAction, updateCartItemAction } from "@/app/actions/commerce";
+import { CartEmptyState } from "@/components/cart/cart-empty-state";
 
 export const dynamic = "force-dynamic";
 
@@ -17,16 +18,20 @@ export default async function CartPage() {
   const items = cart?.items ?? [];
 
   if (items.length === 0) {
+    // State 3 — empty cart. The header stays (the page is still "Shopping Cart")
+    // so the region is a complete page rather than a bare message, and the
+    // summary/checkout CTA are gone: an empty basket has nothing to total.
     return (
-      <div className="max-w-2xl mx-auto py-16 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-slate-900">{t("title")}</h1>
-        <p className="text-slate-600">{t("empty")}</p>
-        <Link
-          href="/"
-          className="inline-block mt-4 px-6 py-2.5 text-sm font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition"
-        >
-          {t("continueShopping")}
-        </Link>
+      <div className="max-w-2xl mx-auto space-y-6 py-12">
+        <h1 className="text-3xl font-extrabold text-slate-900">{t("title")}</h1>
+        <CartEmptyState
+          title={t("empty")}
+          description={t("emptyHint")}
+          continueShoppingLabel={t("continueShopping")}
+          browseCatalogLabel={t("browseCatalog")}
+          homeHref="/"
+          catalogHref="/catalog"
+        />
       </div>
     );
   }

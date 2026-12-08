@@ -10,6 +10,7 @@ import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 
@@ -88,7 +89,13 @@ export default async function AdminJobsPage({ params }: AdminJobsPageProps) {
       {/* Per-queue health */}
       <AdminFormSection title={t("queueHealth")}>
         {summaries.length === 0 ? (
-          <p className="text-xs text-fg-muted">{t("noQueuesYet")}</p>
+          // State 9 — "no alerts" starts with an honest empty health panel: an
+          // all-zero list is a real answer ("nothing has run"), not a missing one.
+          <AdminEmptyState
+            data-testid="queue-health-empty"
+            title={t("noQueuesYet")}
+            description={t("queuesEmptyHint")}
+          />
         ) : (
           <div
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
@@ -153,6 +160,7 @@ export default async function AdminJobsPage({ params }: AdminJobsPageProps) {
           rows={failedJobs}
           rowKey={(job) => job.id}
           emptyTitle={t("noFailedJobs")}
+          emptyDescription={t("failedJobsListHint")}
           footer={<p className="text-2xs text-fg-muted">{t("retryNote")}</p>}
           renderRow={(job) => (
             <TableRow>
@@ -198,6 +206,7 @@ export default async function AdminJobsPage({ params }: AdminJobsPageProps) {
           rows={recentJobs}
           rowKey={(job) => job.id}
           emptyTitle={t("noQueuesYet")}
+          emptyDescription={t("queuesEmptyHint")}
           renderRow={(job) => (
             <TableRow>
               <TableCell className="font-mono text-xs">{job.queue}</TableCell>

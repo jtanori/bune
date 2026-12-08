@@ -698,7 +698,8 @@ implementation makes a decision this section left open, it is recorded here:
 | `LocaleSwitcher` / `ThemeSwitcher` | select/toggle + persistence |
 | `Stepper` | steps + current + completed |
 | `Breadcrumbs` | trail + current |
-| `FileUpload` | dropzone + file list + errors |
+| `FileUpload` | dropzone + file list + errors — implemented as `ImageDropzone` (§5.4.1, state 10) |
+| `CartEmptyState` | empty cart: explanation + continue shopping + browse catalog |
 | `DatePicker` / `Combobox` | future-ready; headless primitive |
 
 ### 4.4 Organisms
@@ -942,6 +943,46 @@ page-content surface and must not duplicate that global shell.
 | `ready` | Normal content |
 
 Route-level errors continue to use `error.tsx`/`not-found.tsx`; the surface state is for section-level failures (e.g., a failed list query).
+
+#### 5.4.1 The `empty` state is a taxonomy, not one message
+
+`empty` is the state most often implemented as `"Nothing here."` — which is why it is the state most
+often wrong. A region can be empty for reasons that need **different words and different next steps**,
+and telling them apart is the contract. Every route that can render `empty` must decide which of these
+it is:
+
+| Variant | When | Required content | Must not say |
+|---|---|---|---|
+| **first run** | The store has never had this data (no products, no messages, no orders). | What this region is for, and the action that creates the first item. | "Reset filters", "inbox zero" |
+| **filtered / no results** | Data exists; the current query excluded it. | The active filter acknowledged, plus a clear/reset action and the unfiltered path. | "You have no orders" |
+| **inbox zero / all caught up** | The work queue is clear and the history is not empty. | An affirmative statement that nothing is waiting. | Anything that reads as a failure |
+| **no tasks** | An assigned queue (a collaborator's sessions or orders) is empty. | Who fills it and how it arrives. | A create action the viewer cannot perform |
+| **no files** | A record has no attached files. | That attachments will appear here once added. | A download action |
+| **no alerts** | A monitoring list has nothing to report. | That an all-clear is a real result, and what would appear here. | A blank panel or a zero-row table with no copy |
+
+Rules:
+
+1. **Never collapse two variants into one string.** "No products match the filter" and "this store has
+   no products" are both `empty` and are not the same sentence.
+2. **Every variant keeps the region's heading.** An `empty` region replaces the *content*, not the
+   section title — a heading followed by nothing is the defect this replaces.
+3. **`EmptyState` carries at most two actions** (`action` + `secondaryAction`). A third means the
+   region is doing two jobs; split it. Both are caller-supplied real controls.
+4. **`empty` is not an error and must not be announced as one.** No `role="alert"`; use the atom's
+   default (silent) region, or `role="status"` via `Alert` for a *change* into an empty state.
+5. **An empty region is never a dead end**: at minimum it links one level up.
+
+State 5 (**offline**) is a shell state, not a surface state: `OfflineNotice` mounts once in the
+localized root layout, so every route inherits it. It must assume online on first paint, must not
+reload automatically (that destroys unsaved checkout or edit input), and announces politely with a
+real retry control.
+
+State 10 (**drop zone**) is a molecule with a pure rules module (`src/modules/catalog/image-upload.ts`).
+The browser's `File.type` is advisory: the component pre-flights type, size, count, duplicates, and
+alt-text length so the operator sees a named reason, and the server re-validates the bytes. A drop
+zone that accepts a file the API rejects is worse than no drop zone.
+
+`tests/unit/empty-states/` pins each variant's behaviour.
 
 ### 5.5 Slot standard
 

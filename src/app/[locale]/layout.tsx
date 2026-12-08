@@ -14,6 +14,7 @@ import { routing } from "@/i18n/routing";
 import { CartProvider } from "@/providers/cart-provider";
 import { CookieConsentProvider } from "@/providers/cookie-consent-provider";
 import { Header } from "@/components/layout/header";
+import { OfflineNotice } from "@/components/layout/offline-notice";
 import { Footer } from "@/components/layout/footer";
 import { PromoBar } from "@/components/layout/promo-bar";
 import { StatutoryIdentity } from "@/components/compliance/statutory-identity";
@@ -97,6 +98,9 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                     currentLocale: locale,
                   }}
                 />
+                {/* Connection state is a shell concern: it must appear on every
+                    route, and no route should have to remember it (state 5). */}
+                <OfflineNotice />
                 <main className="flex-1">{children}</main>
                 <StoreSlot
                   name="Footer"

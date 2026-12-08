@@ -5,6 +5,7 @@ import { updateOrderStatusAction } from "@/app/actions/portal";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
@@ -28,7 +29,12 @@ export default async function CollaboratorMyOrdersPage({
       data-testid="collaborator-orders"
     >
       {assignedOrders.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t("noAssignedOrders")}</p>
+        // State 4 — the collaborator's task queue is empty.
+        <AdminEmptyState
+          data-testid="my-orders-empty"
+          title={t("noAssignedOrders")}
+          description={t("noAssignedOrdersHint")}
+        />
       ) : (
         <div className="space-y-4">
           {assignedOrders.map((ord) => (
