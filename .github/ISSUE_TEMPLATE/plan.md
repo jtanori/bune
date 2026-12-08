@@ -13,6 +13,8 @@ docs/planning/ that has to be reconciled against GitHub later.
 If you are writing a spec file instead of filling this in, stop. Write it here.
 -->
 
+<!-- ISS-206 (#112) coordination: keep shared UI references aligned with the authoritative spec, catalog, and contributor guide. -->
+
 ## Context
 
 <!-- What prompted this? An audit, a bug, a conversation, a decision that needs recording. -->
@@ -25,6 +27,14 @@ If you are writing a spec file instead of filling this in, stop. Write it here.
 | Claim | How it was verified |
 | ----- | ------------------- |
 |       |                     |
+
+## UI component preflight (if applicable)
+
+- Design-system rules: `docs/specs/DESIGN-SYSTEM_SPEC.md`
+- Closest entry in `docs/specs/COMPONENT-CATALOG.md`:
+- Reuse / extend / create and reason:
+- Contributor guide: `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`
+- Inventory verification when changed: `npm run catalog:build` then `npm run catalog:check`
 
 ## The decision
 
@@ -56,6 +66,7 @@ If you are writing a spec file instead of filling this in, stop. Write it here.
 1.
 
 ## Service and tooling plan (when applicable)
+
 <!-- Identify app/browser, database, email, storage, jobs or provider dependencies,
      ports, startup/health checks and verification. Prefer existing local/Docker
      or provider test services. If unavailable, see docs/guides/SANDBOX-TOOLCHAINS.md;

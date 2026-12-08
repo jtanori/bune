@@ -12,14 +12,14 @@ Evidence: [`docs/planning/DESIGN-SYSTEM-AUDIT.md`](../planning/DESIGN-SYSTEM-AUD
 
 ## 1. Read me first (the six-link chain)
 
-| Order | Read | Why |
-|---|---|---|
-| 1 | `AGENTS.md` | operating rules and the Doc-Touch Matrix |
-| 2 | this guide | how to find the right layer and avoid duplicates |
-| 3 | `DESIGN-SYSTEM_SPEC.md` §2–§5 | the normative token/component/surface contract |
-| 4 | `COMPONENT-CATALOG.md` | what already exists, by layer and role |
-| 5 | `THEMING_SPEC.md` / `PAGES_SPEC.md` | the surface/slot you are changing |
-| 6 | the nearest component + its test | the local pattern to follow |
+| Order | Read                                | Why                                              |
+| ----- | ----------------------------------- | ------------------------------------------------ |
+| 1     | `AGENTS.md`                         | operating rules and the Doc-Touch Matrix         |
+| 2     | this guide                          | how to find the right layer and avoid duplicates |
+| 3     | `DESIGN-SYSTEM_SPEC.md` §2–§5       | the normative token/component/surface contract   |
+| 4     | `COMPONENT-CATALOG.md`              | what already exists, by layer and role           |
+| 5     | `THEMING_SPEC.md` / `PAGES_SPEC.md` | the surface/slot you are changing                |
+| 6     | the nearest component + its test    | the local pattern to follow                      |
 
 If you skip step 4, you will almost certainly duplicate something.
 
@@ -54,14 +54,15 @@ Route (page.tsx)                 data · auth · actions · redirects · metadat
 
 Two files, one source:
 
-| File | Role |
-|---|---|
-| `src/components/ui/manifest.ts` | machine-readable inventory; edited in the same PR as the component |
-| `docs/specs/COMPONENT-CATALOG.md` | **generated** human-readable catalog; never hand-edit |
+| File                              | Role                                                               |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `src/components/ui/manifest.ts`   | machine-readable inventory; edited in the same PR as the component |
+| `docs/specs/COMPONENT-CATALOG.md` | **generated** human-readable catalog; never hand-edit              |
 
 The catalog groups entries by layer (atom, molecule, organism, surface) and includes a
-**Planned / not yet built** section. If a capability is listed there, do not build an ad-hoc version:
-build the listed issue, or promote the capability with a new issue first.
+**Planned / not yet built and inline notes** section. A build candidate needs its listed issue (or a
+new promotion issue); an `inline only` note documents current composition and is not a request to
+extract a standalone component.
 
 Status meanings:
 
@@ -70,12 +71,13 @@ Status meanings:
 - `deprecated` — do not add new uses; see `replacedBy`.
 - `planned` — not built; build the issue, not a duplicate.
 
-Current state (2026-12-06): the atom library exists (`ISS-201`). `src/components/ui/` holds Button,
-IconButton, Input, Textarea, Select, Checkbox, Radio, Switch, Label, Field, Card, Badge, Alert,
-Spinner, Skeleton, Separator, VisuallyHidden, Money, the table primitives, EmptyState, ErrorState,
-and PageHeader, each with a manifest entry and unit tests under `tests/unit/components/`. The domain
-organisms and pages are **not** migrated yet (`ISS-202/203/204`), so they still show
-`migration pending` in the catalog. A page-local control is allowed only for a first use and must be
+Current state (2026-12-08): the component manifest has 81 built entries across 78 `.tsx` files
+(21 atoms, 19 molecules, 31 organisms, 10 surfaces). Five planned-catalog notes remain: four
+standalone build candidates and one inline-only SearchField note. Sixteen legacy palette-bearing
+entries are explicitly `migration pending`; two utility-only entries and three composition-only
+wrappers are not palette debt. Manifest coverage does **not** mean the visual migration is complete.
+The atom library (`ISS-201`) and admin/storefront compositions exist; consult the generated catalog
+for the actual status of each entry. A page-local control is allowed only for a first use and must be
 promoted (or deleted) on the second use.
 
 ---
@@ -101,11 +103,14 @@ Answer these before writing code. Paste the answers into the issue/PR.
 
 > Task: "Add a compact status pill to the admin orders list."
 
-- Search catalog → `Badge` exists (`ISS-201`); `AdminStatusBadge` is planned (`ISS-203`).
-- Do **not** add a second pill. Reuse `Badge` with a `tone`, or add the admin variant under
-  `ISS-203`; the admin surface owns the status vocabulary.
-- If a surface needs a shape `Badge` cannot express, record it as a promotion candidate in the issue
-  — do not put it in `ui/` without a manifest entry.
+- Search the catalog by role and synonym → `AdminStatusBadge` already exists as a stable atom; it
+  maps admin status vocabulary onto `Badge`, the shared visual pill.
+- Reuse `AdminStatusBadge` with the route's real status (for example `status="fulfilled"`). The
+  existing contract maps known statuses and falls back to neutral for unknown values; its unit test
+  already covers both cases.
+- Do **not** create `StatusPill`, a second admin pill, or a new `Badge` variant. Extend the shared
+  status map only when a real status is missing. Dry-run result: reuse `AdminStatusBadge`; no new
+  component, manifest entry, or catalog row.
 
 ---
 
@@ -117,13 +122,15 @@ Answer these before writing code. Paste the answers into the issue/PR.
 2. Add it to `src/themes/types.ts` and every preset in `src/themes/presets.ts` (light **and** dark).
 3. Emit the raw variable and its `-rgb` companion; map it in `tailwind.config.ts`.
 4. Add the pair to the contrast test if it carries text or a meaningful boundary.
-5. Run `npm run theme:css -- --check` (once `ISS-200` lands) and update spec §3.3.
+5. Run `npm run theme:check` and update spec §3.3.
 6. Never add a token that duplicates an existing role under a different name.
 
 ### 5.2 Add an atom / molecule / organism
 
 1. Classify with spec §2.1. If it fetches/authorizes/mutates, it is a route, not a component.
-2. Place it in `ui/` (atom), `patterns/` (molecule), `blocks/` (organism).
+2. Put it in the established `src/components/` area that owns the role. Shared atoms live under
+   `ui/`; molecule/organism files use the existing domain or surface folders. Do not create new
+   `patterns/` or `blocks/` directories just to mirror a layer name.
 3. API: `variant`/`size`/`tone`, boolean state props mapped to ARIA/data attrs, `asChild` for a single
    child, `cn()` merge, forwarded rest. Copy an existing atom: `src/components/ui/button.tsx` for CVA
    variants, `field.tsx` for id/ARIA ownership, `card.tsx` for explicit subcomponents.
@@ -180,16 +187,20 @@ Read spec §3.5–§3.6 before touching the provider or the generated CSS.
 
 ## 7. What CI enforces, and what review must catch
 
-CI can detect:
+The current component-specific gates enforce:
 
-- palette classes, hex, `dark:`, themeable inline styles;
-- raw interactive elements in `src/app/**` (after migration);
-- missing manifest entries, stale catalog, missing contrast pairs, orphan slots, size budgets;
-- stale generated theme CSS.
+- `tests/unit/components/atom-contract.test.ts` checks the atom-library import boundary, palette/hex,
+  `dark:`, and inline-style rules under `src/components/ui/`;
+- `tests/unit/component-catalog.test.ts` checks manifest metadata, every `src/components/**/*.tsx`
+  path, token-mode honesty, planned/built disjointness, required guide/template links, and exact
+  generated-file freshness;
+- `npm run catalog:check` checks the generated artifact directly; it is Gate 2b in
+  `scripts/verify.sh` and an explicit Gate 2c step in `.github/workflows/ci.yml`.
 
-CI **cannot** detect semantic duplication — a `PrimaryButton` that re-implements `Button`. That is a
-review control: a UI PR must name the closest catalog entry and state reuse/extend/create. A PR that
-cannot name one is rejected.
+These do not claim that all legacy palette usage, raw app controls, slot rules, or surface-size
+budgets are gated; that broader governance work remains with ISS-207. CI **cannot** detect semantic
+duplication — a `PrimaryButton` that re-implements `Button`. That is a review control: a UI PR must
+name the closest catalog entry and state reuse/extend/create. A PR that cannot name one is rejected.
 
 ---
 
@@ -199,7 +210,7 @@ cannot name one is rejected.
 - [ ] I searched the catalog by role and synonym; the closest existing component is: ______.
 - [ ] I am reusing / extending / creating (circle one); if creating, why no existing component fits.
 - [ ] My layer is: atom / molecule / organism / surface.
-- [ ] Manifest entry added/updated; `npm run catalog:build` regenerated.
+- [ ] Manifest entry added/updated; `npm run catalog:build` regenerated and `npm run catalog:check` passes.
 - [ ] Tokens only; no palette class, hex, `dark:`, or themeable inline style.
 - [ ] States: default / hover / focus / active / disabled / loading / error as applicable.
 - [ ] A11y: label, error association, keyboard, focus ring, contrast.
@@ -210,15 +221,15 @@ cannot name one is rejected.
 
 ## 9. Where decisions live
 
-| Question | File |
-|---|---|
-| What are the rules? | `docs/specs/DESIGN-SYSTEM_SPEC.md` |
-| What exists? | `docs/specs/COMPONENT-CATALOG.md` (generated) |
-| Why was this decided? | `docs/adr/ADR-034-component-surface-token-architecture.md` |
-| What is broken / planned? | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`) |
-| What work is queued? | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`) |
-| How do I run the audit? | `docs/planning/AUDIT-PROCEDURE.md` §1.7 |
-| How do I generate a theme/screen? | `docs/prompts/*` |
+| Question                          | File                                                       |
+| --------------------------------- | ---------------------------------------------------------- |
+| What are the rules?               | `docs/specs/DESIGN-SYSTEM_SPEC.md`                         |
+| What exists?                      | `docs/specs/COMPONENT-CATALOG.md` (generated)              |
+| Why was this decided?             | `docs/adr/ADR-034-component-surface-token-architecture.md` |
+| What is broken / planned?         | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`)            |
+| What work is queued?              | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`)         |
+| How do I run the audit?           | `docs/planning/AUDIT-PROCEDURE.md` §1.7                    |
+| How do I generate a theme/screen? | `docs/prompts/*`                                           |
 
 When code and the catalog disagree, regenerate the catalog and fix the manifest. When code and the
 spec disagree, the spec wins and the code is the finding.

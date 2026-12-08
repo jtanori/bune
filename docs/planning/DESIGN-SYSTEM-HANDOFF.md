@@ -131,3 +131,39 @@ behavioural findings to the other four audits instead of re-filing them.
 6. Gates at `error`; `npm run verify` green in CI.
 7. Catalog generated and current; `AGENTS.md`/`WORKFLOW.md`/templates point at it.
 8. Audit addendum records each `DS-*` resolution.
+
+---
+
+## 8. Current handoff — 2026-12-08 (component catalog integration)
+
+The catalog handoff has been completed on the active task branch; the original sprint sequence above
+is historical context, not a claim that EPIC-014 or ISS-206/207/210 is closed.
+
+- The manifest now covers all **78** `src/components/**/*.tsx` files with **81 built entries**: 21
+  atoms, 19 molecules, 31 organisms, and 10 surfaces. Its five planned-catalog rows are four
+  standalone build candidates plus one inline-only SearchField note.
+- Token status is explicit and generated from the manifest: 16 palette/migration-pending entries,
+  two utility-only entries, and three composition-only wrappers whose children/templates own their
+  styling. The remaining 60 entries record token arrays. The upstream `RevokeSessionsForm` entry
+  records `space-2` for its `mt-2` layout utility.
+- `FormField` was removed because `Field` covers its contract. `SearchField` stays an inline-only
+  note for `AdminFilterBar`. The compact status-pill dry run selects the existing `AdminStatusBadge`
+  over `Badge`; it adds no component.
+- `ProductDetailClient` is recorded as the stable PDP controller. `PdpBuyBox`, `PdpDetails`,
+  `PdpBooking`, `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault` are now in the
+  manifest. `PromoBar` and `CartDrawer` point to their typed locale-layout slots.
+- Shared issue/PR templates carry the ISS-206/#112 coordination note and link the spec, catalog, and
+  guide. `COMPONENT_BUILD_PROMPT.md`, the contributor guide, and spec §4.1 agree on existing-domain/
+  surface placement. `scripts/verify.sh` runs `npm run catalog:check` as Gate 2b, and CI runs it as
+  Gate 2c. This is a partial ISS-207/#113 contribution, not completion of its wider governance scope.
+- README.md and AGENTS.md references were checked; this handoff did not rewrite either file. ISS-210/#115
+  has local evidence recorded in the audit addendum and remains open until the PR merges.
+
+**Local verification:** `npm ci`; baseline `npm run test` (89 files / 1,211 tests); regenerated and
+checked the catalog; targeted catalog test (8 tests); post-change `npm run test` (90 files / 1,219
+tests); `npm run typecheck`; `npm run lint`; `npm run test:integration` (46 files / 215 tests using
+a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub); `npm run build`;
+`bash -n scripts/verify.sh`; and `git diff --check` all passed. README.md and AGENTS.md link checks
+also passed. Those integration service fallbacks do not establish CI parity with PostgreSQL 16,
+MinIO, or Mailpit. The full `scripts/verify.sh` sequence has not been run; no browser-suite or visual
+spot-check result is claimed. See the dated audit addendum for command-level evidence.

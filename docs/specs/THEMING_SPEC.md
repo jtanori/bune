@@ -152,7 +152,9 @@ decision and drifts from the focus/disabled/loading contract. The utilities abov
 consume, and are what a new atom should use.
 
 For the full inventory, mapping, accessibility rules, component conventions, and surface contracts, see
-`docs/specs/DESIGN-SYSTEM_SPEC.md`. Where documents disagree, that design-system spec wins.
+`docs/specs/DESIGN-SYSTEM_SPEC.md`. The generated `docs/specs/COMPONENT-CATALOG.md` records each
+component's token consumption from the manifest (for example, `ProductDetailClient` uses `space-12`);
+regenerate it when a component's token use changes. Where documents disagree, the design-system spec wins.
 
 ## Runtime activation (ISS-104)
 

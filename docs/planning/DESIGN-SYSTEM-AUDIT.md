@@ -36,7 +36,7 @@ These definitions are normative for the audit and for `docs/specs/DESIGN-SYSTEM_
 | **Component token** | A knob owned by one component (`button.primary.bg`, `table.row.height`). Must alias a semantic token. | Would another component misuse it? |
 | **Component** | A reusable UI unit with a typed prop contract, no route/data ownership. Subdivided into **atom**, **molecule**, **organism**. | Is it rendered in more than one composition, or does it encode a reusable interaction? |
 | **Atom** | One element or a trivial composite: Button, Input, Badge, Card surface, Field. | Can it render without any domain type? |
-| **Molecule** | 2–7 atoms forming one interaction: FormField, SearchField, PriceBlock, QuantityStepper, EmptyState, PaginationBar. | Does it have one job and a small prop surface? |
+| **Molecule** | 2–7 atoms forming one interaction: EmptyState, ErrorState, PageHeader, PriceBlock, QuantityStepper, PaginationBar. | Does it have one job and a small prop surface? |
 | **Organism** | A section with a stable, domain-agnostic contract: Header, Footer, ProductCard, CartDrawer, CheckoutSummary, AdminShell, DataTable. | Could a theme replace it without touching the page? |
 | **Surface** | A page-level composition with a named, versioned contract and replaceable regions. Two families: **Storefront screens** and **Portal surfaces** (admin, account, auth, setup, legal, error). | Does it own layout and region order, but not data/auth/business rules? |
 | **Region / slot** | A named, replaceable area inside a surface (Header, Hero, CheckoutSummary). | Can it be replaced independently while the surface keeps its contract? |
@@ -697,7 +697,86 @@ This addendum resolves the storefront findings without rewriting the baseline ev
   `catalog:check` pass. The PR's hosted Playwright E2E gate is under investigation; no full verification
   or visual spot-check completion is claimed here.
 
-### ISS-213 users-page session controls
+---
+
+## 15. Component catalog integration addendum — 2026-12-08
+
+This addendum supersedes the earlier **Gate reality check** only for the catalog-freshness check in
+`scripts/verify.sh`. The earlier statement was accurate when recorded: at that point, `catalog:check`
+was not wired into a verification script. The wider ISS-207/#113 governance work remains open.
+
+### Manifest and catalog reconciliation
+
+- The initial inventory audit reproduced the baseline: 77 `.tsx` files under `src/components`, 74
+  built entries across 71 unique files, six uncovered files, and six planned names.
+- After the upstream ISS-213 session-controls addition, the manifest has 81 built entries covering
+  all 78 component files: 21 atoms, 19 molecules, 31 organisms, and 10 surfaces. The six files
+  uncovered by the initial audit—`PdpBuyBox`, `PdpDetails`, `PdpBooking`, `SettingsForm`,
+  `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded, as is `RevokeSessionsForm`.
+  The unit contract compares source and manifest path sets without pinning inventory totals.
+- The catalog summary is derived from the manifest. It reports five planned-catalog notes (four
+  standalone build candidates and one inline-only `SearchField` note), 16 migration-pending entries,
+  two utility-only entries, three composition-only wrappers, and 60 entries with token arrays.
+- `FormField` was removed from the planned list because the built `Field` atom owns the label/control/
+  hint/error composition. `SearchField` remains only as the inline implementation in `AdminFilterBar`;
+  its catalog note is explicitly not a standalone build request.
+- `ProductDetailClient` is now a stable client controller, not an unsplit presentation shell;
+  its `gap-12` is recorded as `space-12`. The upstream `RevokeSessionsForm` records `space-2` for
+  `mt-2`. `PromoBar` and `CartDrawer` are documented as locale-layout `StoreSlot` regions.
+- The compact-status-pill dry run chooses stable `AdminStatusBadge` (an atom wrapping `Badge`) for an
+  admin order status. It does not add a `StatusPill` or any new component.
+
+### Gate and coordination status
+
+- `npm run catalog:check` is Gate 2b in `scripts/verify.sh` and an explicit Gate 2c step in
+  `.github/workflows/ci.yml`. Comments name ISS-207/#113 as the owner of the broader gate program.
+  This satisfies the catalog-freshness slice of ISS-207 AC-05 and supports ISS-210 AC-02; ISS-207's
+  broader palette, raw-element, slot, size, warn/error, and migration-evidence criteria remain open.
+- Shared issue/PR templates now point to the design-system spec, generated catalog, and contributor
+  guide and carry an ISS-206/#112 coordination note. `COMPONENT_BUILD_PROMPT.md` points to the guide;
+  §4.1 of `DESIGN-SYSTEM_SPEC.md`, the guide, and the prompt now agree on existing-domain/surface
+  placement rather than mirrored `patterns/` or `blocks/` directories. This is a shared-file handoff,
+  not a claim that ISS-206's unrelated prompt/docs acceptance criteria are complete.
+- `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references. This
+  handoff made no edits to either file; their current-main content was preserved without an ISS-210
+  rewrite.
+- ISS-210/#115 has the command-level and hosted evidence below. PR #143 is approved and its checks
+  are clean; the PR remains open, and #115 must remain open until that PR is merged.
+
+### Verification evidence
+
+| Command | Result |
+|---|---|
+| `npm ci` | PASS |
+| Baseline `npm run test` before edits | PASS — 89 files, 1,211 tests |
+| `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
+| `npm run catalog:check` | PASS — `[catalog] OK` |
+| Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; this is a wiring assertion, not CI execution |
+| Hosted verification run [47979361420](https://github.com/jtanori/com/actions/runs/47979361420), commit `e55589a` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks; CodeRabbit approved |
+| `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 9 tests |
+| `npm run test` after sync to `origin/main` at `6c67d45` | PASS — 92 files, 1,224 tests |
+| `npm run test:integration` before sync to `origin/main` at `6c67d45` | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
+| `npm run build` before sync to `origin/main` at `6c67d45` | PASS — Next.js production build |
+| `npm run typecheck` | PASS |
+| `npm run lint` | PASS — no ESLint warnings or errors |
+| After merging `origin/main` at `0281c42`, `npm run test` | PASS — 93 files, 1,271 tests |
+| After merging `origin/main` at `0281c42`, `npm run test:integration` | PASS — 48 files, 242 tests using local PostgreSQL 19 and S3rver sandbox services; not CI-parity evidence |
+| After merging `origin/main` at `0281c42`, `npm run build` | PASS — Next.js production build |
+| After merging `origin/main` at `0281c42`, `npm run typecheck`, `npm run lint`, and `npm run catalog:check` | PASS |
+| `bash -n scripts/verify.sh` | PASS |
+| `git diff --check` | PASS |
+| `rg -n 'DESIGN-SYSTEM-CONTRIBUTING|COMPONENT-CATALOG' README.md AGENTS.md` | PASS — refs present; no ISS-210 edits to either file |
+| `rg -n 'DESIGN-SYSTEM_SPEC|COMPONENT-CATALOG|DESIGN-SYSTEM-CONTRIBUTING|catalog:build|catalog:check|Closest entry' AGENTS.md docs/agent-workflow/WORKFLOW.md docs/agent-workflow/ISSUE-STANDARD.md .github/PULL_REQUEST_TEMPLATE.md .github/ISSUE_TEMPLATE/*.md` | PASS — references found across guidance and templates |
+
+The full `bash scripts/verify.sh` sequence was not run. Local integration runs used sandbox
+fallbacks (PostgreSQL 19 rather than CI's PostgreSQL 16 and S3rver rather than MinIO; the earlier
+run also used an HTTP-only Mailpit stub); they are not CI-parity evidence. No local browser-suite or
+visual spot-check result is claimed here. The pre-existing React warnings seen during the unit suite
+(`invalid` non-boolean DOM attribute and a submit-only `formAction`) did not fail tests.
+
+---
+
+## 16. ISS-213 users-page session controls
 
 The admin users page composes a catalogued `RevokeSessionsForm` with localized
 confirmation for per-user and global session revocation. Authorization and audit

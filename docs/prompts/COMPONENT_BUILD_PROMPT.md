@@ -6,6 +6,8 @@ exactly; do not invent a parallel one.
 
 READ FIRST
 - docs/specs/DESIGN-SYSTEM_SPEC.md (§2 layer model, §3 tokens, §4 components, §5 surfaces)
+- docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md (preflight, placement, and anti-duplication rules)
+- docs/specs/COMPONENT-CATALOG.md (the inventory of built and planned entries)
 - docs/planning/DESIGN-SYSTEM-AUDIT.md (the DS-* findings; do not reintroduce them)
 - The nearest existing atom/molecule/organism and its test
 - For admin session revocation, reuse RevokeSessionsForm; confirmation is not authorization,
@@ -27,7 +29,9 @@ Answer in one line each:
 6. What is its manifest entry: purpose, whenToUse, whenNotToUse, ownerSurface, tokens, a11y?
 
 IMPLEMENT
-- Location: src/components/ui (atom), patterns (molecule), blocks (organism), surfaces (surface).
+- Location: shared atoms live in src/components/ui; molecules, organisms, and surfaces go in the
+  existing domain or surface folder that owns the role. Do not create new patterns/ or blocks/
+  directories just to mirror a layer name.
 - File kebab-case; export PascalCase; one component per file (private subcomponents allowed).
 - Props: variant is mutually exclusive; size is sm|md|lg (+icon where relevant); tone is
   neutral|brand|success|warning|danger|info; state via boolean props mapped to ARIA/data attrs.

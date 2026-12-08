@@ -47,6 +47,16 @@ else
   exit 1
 fi
 
+# Gate 2b: Component catalog freshness (ISS-207 partial wiring; other governance gates remain separate)
+echo "--> Running Gate 2b: Component Catalog Freshness..."
+if npm run catalog:check; then
+  echo "    ✓ Component Catalog Freshness Passed"
+  log_report "| 2b. Component Catalog | Static | \`npm run catalog:check\` | PASS |"
+else
+  echo "    ❌ Component Catalog Freshness Failed"
+  exit 1
+fi
+
 # Gate 3: Unit Tests
 echo "--> Running Gate 3: Vitest Unit Suite..."
 if npm run test:unit; then
@@ -110,7 +120,7 @@ cat << 'FOOTER' >> "$REPORT_FILE"
 - **E2E Browser Coverage**: Storefront, Cart, Checkout, Auth, and Admin Backoffice journeys tested in headless Chromium.
 
 ~~~
-All 7 verification stages (Gates 1–6 and 6b) passed with zero mock substitution for real infrastructure claims.
+All 8 verification stages (Gates 1, 2, 2b, 3–6, and 6b) passed with zero mock substitution for real infrastructure claims.
 ~~~
 FOOTER
 
@@ -118,5 +128,5 @@ cp "$REPORT_FILE" reports/latest.md
 
 echo ""
 echo "=========================================================="
-echo "  🎉 ALL 7 VERIFICATION STAGES PASSED! Verification written to $REPORT_FILE (copied to reports/latest.md)"
+echo "  🎉 ALL 8 VERIFICATION STAGES PASSED! Verification written to $REPORT_FILE (copied to reports/latest.md)"
 echo "=========================================================="
