@@ -13,8 +13,8 @@ vi.mock("@/infrastructure/db/client", async () => {
 });
 vi.mock("@/modules/auth/service", () => ({ getCurrentUser: mocks.user }));
 vi.mock("next-intl/server", () => ({
-  getTranslations: async () => (key: string, args?: { page: number }) =>
-    args ? `${key} ${args.page}` : key,
+  getTranslations: async () => (key: string, args?: Record<string, unknown>) =>
+    args ? `${key} ${Object.values(args).join(" ")}` : key,
 }));
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("next/navigation", () => ({
@@ -49,6 +49,7 @@ import Sessions from "@/app/[locale]/admin/sessions/page";
 import AdminLoading from "@/app/[locale]/admin/_list-loading";
 import AdminError from "@/app/[locale]/admin/error";
 import {
+  MAX_PAGE,
   PAGE_SIZE,
   pageHref,
   pageNumber,
@@ -239,9 +240,14 @@ describe("route-owned pager and failure/loading boundary", () => {
       failedPage: "3",
       page: "2",
     });
-    expect(pageNumber("1000001")).toBe(1);
+    // Deep pages clamp to the measured bound (ADR-039) instead of accepting
+    // an unbounded offset; valid pages inside the bound are preserved.
+    expect(pageNumber("40000")).toBe(MAX_PAGE);
+    expect(pageNumber("40001")).toBe(MAX_PAGE);
+    expect(pageNumber("1000001")).toBe(MAX_PAGE);
     expect(pageNumber("2")).toBe(2);
     expect(PAGE_SIZE).toBe(25);
+    expect(MAX_PAGE).toBe(40_000);
   });
   it("renders real next/previous links with route query values", async () => {
     const html = renderToStaticMarkup(
@@ -250,6 +256,22 @@ describe("route-owned pager and failure/loading boundary", () => {
     expect(html).toContain('rel="next"');
     expect(html).toContain('rel="prev"');
     expect(html).toContain("q=needle&amp;type=digital&amp;page=3");
+  });
+  it("shows the visible depth cap instead of a next link at MAX_PAGE", async () => {
+    const html = renderToStaticMarkup(
+      await paginationFooter("en", "/en/admin/orders", {}, MAX_PAGE, true),
+    );
+    expect(html).toContain('data-testid="pagination-cap-page"');
+    expect(html).toContain('role="status"');
+    expect(html).toContain("40,000");
+    expect(html).toContain('rel="prev"');
+    expect(html).not.toContain('rel="next"');
+    // Genuinely the last page at the cap: no cap notice, still no next link.
+    const last = renderToStaticMarkup(
+      await paginationFooter("en", "/en/admin/orders", {}, MAX_PAGE, false),
+    );
+    expect(last).not.toContain("pagination-cap");
+    expect(last).not.toContain('rel="next"');
   });
   it("announces pending route data using the existing loading contract", async () => {
     const html = renderToStaticMarkup(await AdminLoading());

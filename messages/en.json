@@ -152,6 +152,7 @@
     "previousPage": "Previous",
     "nextPage": "Next",
     "pageNumber": "Page {page}",
+    "paginationCap": "Deepest page ({max}). Refine your search or filters to reach older records.",
     "listLoading": "Loading records…",
     "listError": "Records could not be loaded.",
     "listRetry": "Try again",

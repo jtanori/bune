@@ -40,6 +40,10 @@ export const users = pgTable(
       "users_role_check",
       sql`${table.role} in ('customer', 'collaborator', 'admin', 'owner')`
     ),
+    // Admin browse order is (created_at desc, id desc); role-filtered lists
+    // (customers) share the suffix. Measured for #144 / ISS-217, ADR-039.
+    index("idx_users_created_id").on(table.createdAt, table.id),
+    index("idx_users_role_created_id").on(table.role, table.createdAt, table.id),
   ]
 );
 
@@ -227,6 +231,12 @@ export const products = pgTable(
   (table) => [
     index("idx_products_category").on(table.categoryId),
     index("idx_products_slug").on(table.slug),
+    // Browse order (created_at desc, id desc). The type index deliberately
+    // omits is_archived so the equality prefix (product_type) still provides
+    // the sort order for type-filtered lists; archived is a post-filter.
+    // Measured for #144 / ISS-217, ADR-039.
+    index("idx_products_created_id").on(table.createdAt, table.id),
+    index("idx_products_type_created_id").on(table.productType, table.createdAt, table.id),
   ]
 );
 
@@ -254,6 +264,8 @@ export const productVariants = pgTable(
   (table) => [
     index("idx_product_variants_product").on(table.productId),
     index("idx_product_variants_sku").on(table.sku),
+    // Inventory browse orders by (sku asc, id asc); measured for #144, ADR-039.
+    index("idx_product_variants_sku_id").on(table.sku, table.id),
   ]
 );
 
@@ -402,6 +414,10 @@ export const orders = pgTable(
   (table) => [
     index("idx_orders_user").on(table.userId),
     index("idx_orders_number").on(table.orderNumber),
+    // Admin browse order (created_at desc, id desc); status-filtered lists
+    // share the suffix. Measured for #144 / ISS-217, ADR-039.
+    index("idx_orders_created_id").on(table.createdAt, table.id),
+    index("idx_orders_status_created_id").on(table.status, table.createdAt, table.id),
   ]
 );
 
@@ -515,7 +531,14 @@ export const jobs = pgTable(
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     ...timestamps,
   },
-  (table) => [index("idx_jobs_queue_status").on(table.queue, table.status)]
+  (table) => [
+    index("idx_jobs_queue_status").on(table.queue, table.status),
+    // Admin browse order (created_at desc, id desc); the failed list filters
+    // status and shares the suffix (queue stays a post-filter). Measured for
+    // #144 / ISS-217, ADR-039.
+    index("idx_jobs_created_id").on(table.createdAt, table.id),
+    index("idx_jobs_status_created_id").on(table.status, table.createdAt, table.id),
+  ]
 );
 
 export const deliverables = pgTable("deliverables", {
@@ -534,6 +557,8 @@ export const deliverables = pgTable("deliverables", {
   (table) => [
     index("idx_deliverables_order").on(table.orderId),
     index("idx_deliverables_user").on(table.userId),
+    // Admin browse order (created_at desc, id desc); measured for #144, ADR-039.
+    index("idx_deliverables_created_id").on(table.createdAt, table.id),
   ],
 );
 
@@ -732,6 +757,10 @@ export const bookings = pgTable("bookings", {
     index("idx_bookings_collaborator_start").on(table.collaboratorId, table.scheduledStartAt),
     index("idx_bookings_status_start").on(table.status, table.scheduledStartAt),
     index("idx_bookings_order").on(table.orderId),
+    // Sessions browse orders by (scheduled_start_at, id) ascending or
+    // descending; a two-column index serves both directions. Measured for
+    // #144 / ISS-217, ADR-039.
+    index("idx_bookings_start_id").on(table.scheduledStartAt, table.id),
   ],
 );
 
@@ -774,6 +803,10 @@ export const contactMessages = pgTable(
       sql`${table.notificationStatus} in ('pending', 'notified', 'failed', 'skipped')`,
     ),
     index("idx_contact_messages_status_created").on(table.status, table.createdAt),
+    // The inbox adds the unique id tie-break so the index provides the full
+    // browse order (created_at desc, id desc) per status. Measured for #144,
+    // ADR-039.
+    index("idx_contact_messages_status_created_id").on(table.status, table.createdAt, table.id),
     index("idx_contact_messages_email").on(table.email),
   ],
 );
@@ -791,5 +824,7 @@ export const newsletterSubscribers = pgTable(
   },
   (table) => [
     uniqueIndex("idx_newsletter_subscribers_email_lower").on(sql`lower(${table.email})`),
+    // Admin browse order (created_at desc, id desc); measured for #144, ADR-039.
+    index("idx_newsletter_created_id").on(table.createdAt, table.id),
   ]
 );
