@@ -66,6 +66,7 @@ If you are writing a spec file instead of filling this in, stop. Write it here.
 1.
 
 ## Service and tooling plan (when applicable)
+
 <!-- Identify app/browser, database, email, storage, jobs or provider dependencies,
      ports, startup/health checks and verification. Prefer existing local/Docker
      or provider test services. If unavailable, see docs/guides/SANDBOX-TOOLCHAINS.md;

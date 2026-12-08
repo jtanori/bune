@@ -725,14 +725,16 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 
 ### Gate and coordination status
 
-- `npm run catalog:check` is Gate 2b in `scripts/verify.sh`, with a comment naming ISS-207/#113 as
-  the owner of the broader gate program. This contributes to AC-05 only; it does not claim palette,
-  raw-element, slot, size, warn/error, or CI gate completion.
+- `npm run catalog:check` is Gate 2b in `scripts/verify.sh` and an explicit Gate 2c step in
+  `.github/workflows/ci.yml`. Comments name ISS-207/#113 as the owner of the broader gate program.
+  This satisfies the catalog-freshness slice of ISS-207 AC-05 and supports ISS-210 AC-02; ISS-207's
+  broader palette, raw-element, slot, size, warn/error, and migration-evidence criteria remain open.
 - Shared issue/PR templates now point to the design-system spec, generated catalog, and contributor
   guide and carry an ISS-206/#112 coordination note. This is a shared-file handoff, not a claim that
   ISS-206's unrelated prompt/docs acceptance criteria are complete.
-- `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references and were
-  not changed. The current references satisfy the handoff without rewriting either file.
+- `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references. This
+  handoff made no edits to either file; their current-main content was preserved without an ISS-210
+  rewrite.
 - ISS-210/#115 receives the command-level evidence below and remains open pending PR review/merge;
   do not close it before merge.
 
@@ -744,15 +746,21 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 | Baseline `npm run test` before edits | PASS — 89 files, 1,211 tests |
 | `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
 | `npm run catalog:check` | PASS — `[catalog] OK` |
+| `.github/workflows/ci.yml` Gate 2c | PASS — runs `npm run catalog:check`; the unit contract asserts the wiring |
 | `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 8 tests |
 | `npm run test -- tests/unit/component-catalog.test.ts` | PASS — command runs the full unit suite: 90 files, 1,219 tests |
 | Post-change `npm run test` | PASS — 90 files, 1,219 tests |
+| `npm run test:integration` | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
+| `npm run build` | PASS — Next.js production build |
 | `npm run typecheck` | PASS |
 | `npm run lint` | PASS — no ESLint warnings or errors |
 | `bash -n scripts/verify.sh` | PASS |
 | `git diff --check` | PASS |
-| `rg -n 'DESIGN-SYSTEM-CONTRIBUTING|COMPONENT-CATALOG' README.md AGENTS.md` | PASS — refs present; neither file changed |
+| `rg -n 'DESIGN-SYSTEM-CONTRIBUTING|COMPONENT-CATALOG' README.md AGENTS.md` | PASS — refs present; no ISS-210 edits to either file |
+| `rg -n 'DESIGN-SYSTEM_SPEC|COMPONENT-CATALOG|DESIGN-SYSTEM-CONTRIBUTING|catalog:build|catalog:check|Closest entry' AGENTS.md docs/agent-workflow/WORKFLOW.md docs/agent-workflow/ISSUE-STANDARD.md .github/PULL_REQUEST_TEMPLATE.md .github/ISSUE_TEMPLATE/*.md` | PASS — references found across guidance and templates |
 
-The full `bash scripts/verify.sh` sequence was not run. No local live-integration, production-build,
-browser-suite, or visual spot-check result is claimed here. The pre-existing React warnings seen during
-the unit suite (`invalid` non-boolean DOM attribute and a submit-only `formAction`) did not fail tests.
+The full `bash scripts/verify.sh` sequence was not run. The standalone integration run used documented
+sandbox fallbacks (PostgreSQL 19 rather than CI's PostgreSQL 16, S3rver rather than MinIO, and an
+HTTP-only Mailpit stub); it is not CI-parity evidence. No local browser-suite or visual spot-check
+result is claimed here. The pre-existing React warnings seen during the unit suite (`invalid`
+non-boolean DOM attribute and a submit-only `formAction`) did not fail tests.

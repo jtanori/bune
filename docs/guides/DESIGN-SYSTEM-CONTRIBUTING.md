@@ -12,14 +12,14 @@ Evidence: [`docs/planning/DESIGN-SYSTEM-AUDIT.md`](../planning/DESIGN-SYSTEM-AUD
 
 ## 1. Read me first (the six-link chain)
 
-| Order | Read | Why |
-|---|---|---|
-| 1 | `AGENTS.md` | operating rules and the Doc-Touch Matrix |
-| 2 | this guide | how to find the right layer and avoid duplicates |
-| 3 | `DESIGN-SYSTEM_SPEC.md` §2–§5 | the normative token/component/surface contract |
-| 4 | `COMPONENT-CATALOG.md` | what already exists, by layer and role |
-| 5 | `THEMING_SPEC.md` / `PAGES_SPEC.md` | the surface/slot you are changing |
-| 6 | the nearest component + its test | the local pattern to follow |
+| Order | Read                                | Why                                              |
+| ----- | ----------------------------------- | ------------------------------------------------ |
+| 1     | `AGENTS.md`                         | operating rules and the Doc-Touch Matrix         |
+| 2     | this guide                          | how to find the right layer and avoid duplicates |
+| 3     | `DESIGN-SYSTEM_SPEC.md` §2–§5       | the normative token/component/surface contract   |
+| 4     | `COMPONENT-CATALOG.md`              | what already exists, by layer and role           |
+| 5     | `THEMING_SPEC.md` / `PAGES_SPEC.md` | the surface/slot you are changing                |
+| 6     | the nearest component + its test    | the local pattern to follow                      |
 
 If you skip step 4, you will almost certainly duplicate something.
 
@@ -54,10 +54,10 @@ Route (page.tsx)                 data · auth · actions · redirects · metadat
 
 Two files, one source:
 
-| File | Role |
-|---|---|
-| `src/components/ui/manifest.ts` | machine-readable inventory; edited in the same PR as the component |
-| `docs/specs/COMPONENT-CATALOG.md` | **generated** human-readable catalog; never hand-edit |
+| File                              | Role                                                               |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `src/components/ui/manifest.ts`   | machine-readable inventory; edited in the same PR as the component |
+| `docs/specs/COMPONENT-CATALOG.md` | **generated** human-readable catalog; never hand-edit              |
 
 The catalog groups entries by layer (atom, molecule, organism, surface) and includes a
 **Planned / not yet built and inline notes** section. A build candidate needs its listed issue (or a
@@ -194,8 +194,8 @@ The current component-specific gates enforce:
 - `tests/unit/component-catalog.test.ts` checks manifest metadata, every `src/components/**/*.tsx`
   path, token-mode honesty, planned/built disjointness, required guide/template links, and exact
   generated-file freshness;
-- `npm run catalog:check` checks the generated artifact directly and is a sub-gate in
-  `scripts/verify.sh`.
+- `npm run catalog:check` checks the generated artifact directly; it is Gate 2b in
+  `scripts/verify.sh` and an explicit Gate 2c step in `.github/workflows/ci.yml`.
 
 These do not claim that all legacy palette usage, raw app controls, slot rules, or surface-size
 budgets are gated; that broader governance work remains with ISS-207. CI **cannot** detect semantic
@@ -221,15 +221,15 @@ name the closest catalog entry and state reuse/extend/create. A PR that cannot n
 
 ## 9. Where decisions live
 
-| Question | File |
-|---|---|
-| What are the rules? | `docs/specs/DESIGN-SYSTEM_SPEC.md` |
-| What exists? | `docs/specs/COMPONENT-CATALOG.md` (generated) |
-| Why was this decided? | `docs/adr/ADR-034-component-surface-token-architecture.md` |
-| What is broken / planned? | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`) |
-| What work is queued? | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`) |
-| How do I run the audit? | `docs/planning/AUDIT-PROCEDURE.md` §1.7 |
-| How do I generate a theme/screen? | `docs/prompts/*` |
+| Question                          | File                                                       |
+| --------------------------------- | ---------------------------------------------------------- |
+| What are the rules?               | `docs/specs/DESIGN-SYSTEM_SPEC.md`                         |
+| What exists?                      | `docs/specs/COMPONENT-CATALOG.md` (generated)              |
+| Why was this decided?             | `docs/adr/ADR-034-component-surface-token-architecture.md` |
+| What is broken / planned?         | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`)            |
+| What work is queued?              | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`)         |
+| How do I run the audit?           | `docs/planning/AUDIT-PROCEDURE.md` §1.7                    |
+| How do I generate a theme/screen? | `docs/prompts/*`                                           |
 
 When code and the catalog disagree, regenerate the catalog and fix the manifest. When code and the
 spec disagree, the spec wins and the code is the finding.

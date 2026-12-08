@@ -145,11 +145,16 @@ describe("component catalog contract", () => {
     }
   });
 
-  it("wires catalog freshness into verify with ISS-207 coordination", () => {
+  it("wires catalog freshness into local and CI verification with ISS-207 coordination", () => {
     const verify = readFileSync(resolve(ROOT, "scripts/verify.sh"), "utf8");
     expect(verify).toContain("Gate 2b: Component catalog freshness");
     expect(verify).toContain("npm run catalog:check");
     expect(verify).toContain("ISS-207");
+
+    const workflow = readFileSync(resolve(ROOT, ".github/workflows/ci.yml"), "utf8");
+    expect(workflow).toContain("Gate 2c - Component catalog freshness");
+    expect(workflow).toContain("run: npm run catalog:check");
+    expect(workflow).toContain("ISS-210 wires catalog freshness");
   });
 
   it("keeps planned notes disjoint from built entries and records current state", () => {

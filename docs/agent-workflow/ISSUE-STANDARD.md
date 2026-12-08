@@ -12,10 +12,12 @@ Every implementation issue must include:
   `docs/specs/COMPONENT-CATALOG.md`; and state whether the issue reuses it, extends it, or creates a
   new one with a reason (design-system spec §4.10)
 - If the UI issue changes the manifest or generated inventory, include `npm run catalog:build` and
-  `npm run catalog:check` in the verification plan; the latter is also part of `scripts/verify.sh`.
+  `npm run catalog:check` in the verification plan; the latter is Gate 2b in `scripts/verify.sh` and
+  an explicit Gate 2c step in `.github/workflows/ci.yml`.
 
 <!-- ISS-206 (#112) coordination: keep the shared issue/PR templates aligned with the authoritative
      design-system spec, generated catalog, and contributor guide. -->
+
 - Scope and explicit out-of-scope items
 - Dependencies (issues, services, credentials, decisions)
 - Expected behavior

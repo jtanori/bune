@@ -152,14 +152,16 @@ is historical context, not a claim that EPIC-014 or ISS-206/207/210 is closed.
   `PdpBooking`, `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault` are now in the
   manifest. `PromoBar` and `CartDrawer` point to their typed locale-layout slots.
 - Shared issue/PR templates carry the ISS-206/#112 coordination note and link the spec, catalog, and
-  guide. `scripts/verify.sh` runs `npm run catalog:check` as Gate 2b; this is a partial ISS-207/#113
-  contribution, not completion of its wider governance scope.
-- README.md and AGENTS.md references were checked and left unchanged. ISS-210/#115 has local evidence
-  recorded in the audit addendum and remains open until the PR merges.
+  guide. `scripts/verify.sh` runs `npm run catalog:check` as Gate 2b, and CI runs it as Gate 2c; this
+  is a partial ISS-207/#113 contribution, not completion of its wider governance scope.
+- README.md and AGENTS.md references were checked; this handoff did not rewrite either file. ISS-210/#115
+  has local evidence recorded in the audit addendum and remains open until the PR merges.
 
 **Local verification:** `npm ci`; baseline `npm run test` (89 files / 1,211 tests); regenerated and
-checked the catalog; targeted catalog test (8 tests); `npm run test -- tests/unit/component-catalog.test.ts`
-(90 files / 1,219 tests); `npm run typecheck`; `npm run lint`; `bash -n scripts/verify.sh`; and
-`git diff --check` all passed. README.md and AGENTS.md link checks also passed. The full
-`scripts/verify.sh` sequence was not run; no local live-integration, production-build, or browser-suite
-result is claimed. See the dated audit addendum for command-level evidence.
+checked the catalog; targeted catalog test (8 tests); post-change `npm run test` (90 files / 1,219
+tests); `npm run typecheck`; `npm run lint`; `npm run test:integration` (46 files / 215 tests using
+a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub); `npm run build`;
+`bash -n scripts/verify.sh`; and `git diff --check` all passed. README.md and AGENTS.md link checks
+also passed. Those integration service fallbacks do not establish CI parity with PostgreSQL 16,
+MinIO, or Mailpit. The full `scripts/verify.sh` sequence has not been run; no browser-suite or visual
+spot-check result is claimed. See the dated audit addendum for command-level evidence.
