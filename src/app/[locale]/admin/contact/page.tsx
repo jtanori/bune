@@ -123,9 +123,12 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
         <ContactInboxEmpty
           filter={filter}
           totals={totals}
+          outOfRange={page > 1}
           allHref={`/${locale}/admin/contact?status=all`}
           labels={{
             firstRunTitle: t("contactEmpty"),
+            pageEmptyTitle: t("inboxPageEmpty"),
+            pageEmptyHint: t("inboxPageEmptyHint"),
             inboxZeroTitle: filter === "all" ? t("inboxZeroAll") : t("inboxZero"),
             inboxZeroHint: filter === "all" ? t("inboxZeroAllHint") : t("inboxZeroHint"),
             filteredTitle: t("contactEmpty"),

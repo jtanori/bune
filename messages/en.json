@@ -479,7 +479,9 @@
     "imageRejectEmpty": "That file is empty, so there is nothing to upload.",
     "imageRejectDuplicate": "That image is already in the gallery.",
     "imageRejectAltLength": "Alt text must be 255 characters or fewer.",
-    "imageRejectUploadFailed": "The upload did not finish. The image was not saved — try again.",
+    "imageRejectUploadFailed": "The upload result could not be confirmed. Check the gallery before retrying — the image may already be there.",
+    "inboxPageEmpty": "This page is empty",
+    "inboxPageEmptyHint": "There are no messages on this page. Go back to the first page to see them.",
     "clearRejections": "Dismiss"
   },
   "Auth": {

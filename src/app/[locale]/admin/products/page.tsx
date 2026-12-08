@@ -85,6 +85,8 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
         <AdminFilterBar
           data-testid="products-filter"
           submitLabel={t("filter")}
+          resetHref={`/${locale}/admin/products`}
+          resetLabel={tCommon("resetFilters")}
           controls={[
             {
               kind: "search",
@@ -145,7 +147,15 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
                 {t("firstProductCta")}
               </Link>
             </Button>
-          ) : undefined
+          ) : (
+            // §5.4.1: a filtered-empty region that only describes the escape in
+            // prose is a dead end. The description names it, so the link is it.
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/${locale}/admin/products`} data-testid="products-reset-filters">
+                {tCommon("resetFilters")}
+              </Link>
+            </Button>
+          )
         }
         renderRow={(product) => {
           const variants = product.variants ?? [];

@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 interface CatalogPageProps {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{
-    q?: string;
+    q?: string | string[];
     category?: string;
     inStock?: string;
     sort?: string;
@@ -68,11 +68,13 @@ function SearchGlyph() {
 export default async function CatalogPage({ params, searchParams }: CatalogPageProps) {
   const { locale } = await params;
   const searchParamsObj = await searchParams;
-  const { q: rawQ = "", category = "", inStock = "", sort = "featured" } = searchParamsObj;
+  const { q: repeatedQ, category = "", inStock = "", sort = "featured" } = searchParamsObj;
   // Normalize once: the filter below and `hasActiveFilters` must agree, or a
   // whitespace-only `q` excludes every product while the empty region claims
   // the catalog itself is empty (and withholds the clear-filters link).
-  const q = rawQ.trim();
+  // `?q=a&q=b` arrives as an array — take the last value, as a form would, and
+  // never call `.trim()` on it (the declared type only describes the common case).
+  const q = (Array.isArray(repeatedQ) ? (repeatedQ.at(-1) ?? "") : (repeatedQ ?? "")).trim();
   const t = await getTranslations({ locale, namespace: "Catalog" });
 
   // ISS-113 facet filters: every `attr_<key>=<value>` param narrows the grid to

@@ -126,6 +126,8 @@ describe("1 — inbox zero", () => {
   /** What the route passes for `?status=all` (its copy differs from `open`). */
   const labelsForAll = {
     firstRunTitle: en.Admin.contactEmpty,
+    pageEmptyTitle: en.Admin.inboxPageEmpty,
+    pageEmptyHint: en.Admin.inboxPageEmptyHint,
     inboxZeroTitle: en.Admin.inboxZeroAll,
     inboxZeroHint: en.Admin.inboxZeroAllHint,
     filteredTitle: en.Admin.contactEmpty,
@@ -185,6 +187,25 @@ describe("1 — inbox zero", () => {
     expect(openHtml).toContain(en.Admin.inboxZero);
     // Inbox zero is not an error and must not be announced as one.
     expect(html).not.toContain('role="alert"');
+  });
+
+  it("never calls a page past the end an empty inbox", () => {
+    // `?status=all&page=2` with one message: rows exist, this page has none.
+    // Classifying from the totals alone would render "all messages handled"
+    // while a message is still waiting.
+    const html = render(
+      <ContactInboxEmpty
+        filter="all"
+        totals={totals({ open: 1, total: 1 })}
+        allHref="/en/admin/contact?status=all"
+        labels={labelsForAll}
+        outOfRange
+      />,
+    );
+    expect(html).toContain('data-inbox-state="out-of-range"');
+    expect(html).toContain(en.Admin.inboxPageEmpty);
+    expect(html).not.toContain(en.Admin.inboxZeroAll);
+    expect(html).toContain('href="/en/admin/contact?status=all"');
   });
 
   it("gives the filtered-empty region a link back to the whole inbox", () => {

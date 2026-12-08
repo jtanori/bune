@@ -30,6 +30,8 @@ export type ContactInboxEmptyKind = "first-run" | "inbox-zero" | "filtered";
 
 export interface ContactInboxLabels {
   firstRunTitle: string;
+  pageEmptyTitle: string;
+  pageEmptyHint: string;
   inboxZeroTitle: string;
   inboxZeroHint: string;
   filteredTitle: string;
@@ -44,6 +46,11 @@ export interface ContactInboxEmptyProps {
   totals: Record<ContactStatus | "total", number>;
   /** Locale-prefixed href for the unfiltered inbox. */
   allHref: string;
+  /**
+   * The requested page is past the last row. Distinct from every empty-inbox
+   * truth: rows exist, this page just has none.
+   */
+  outOfRange?: boolean;
   labels: ContactInboxLabels;
 }
 
@@ -67,7 +74,30 @@ export function classifyContactInboxEmpty(
   return "filtered";
 }
 
-export function ContactInboxEmpty({ filter, totals, allHref, labels }: ContactInboxEmptyProps) {
+export function ContactInboxEmpty({
+  filter,
+  totals,
+  allHref,
+  labels,
+  outOfRange = false,
+}: ContactInboxEmptyProps) {
+  // A page past the end is not an empty inbox. Without this branch, one open
+  // message plus `?status=all&page=2` renders "All messages handled" while the
+  // message is still waiting, which is exactly the claim an inbox must not lie
+  // about. It offers the way back rather than a create action.
+  if (outOfRange) {
+    return (
+      <AdminEmptyState
+        data-testid="contact-page-out-of-range"
+        data-inbox-state="out-of-range"
+        title={labels.pageEmptyTitle}
+        description={labels.pageEmptyHint}
+        createLabel={labels.viewAllLabel}
+        createHref={allHref}
+      />
+    );
+  }
+
   const kind = classifyContactInboxEmpty(filter, totals);
 
   if (kind === "first-run") {
