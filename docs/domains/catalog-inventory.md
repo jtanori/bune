@@ -48,6 +48,26 @@ ISS-115 semantics (implemented):
 - Reads are defensive: a stored selection whose option/value no longer exists is skipped
   (writes are gated by validation, so this only happens after merchant deletions).
 
+## Admin create form (ISS-170)
+
+The create route requires `catalog:manage` before reading categories; its action
+checks the same capability before validation or writes. In addition to the legacy
+single-variant fields it accepts `productType`, `categoryId`, `productAttributes`,
+`metadata`, `images`, and `options`. The last four use JSON text; the schema validates
+object/array shapes and option rules before the transactional catalog service runs.
+Blank values use schema defaults, while malformed or schema-invalid JSON is rejected
+instead of silently discarded. The action also accepts `attributes` as an alias and
+`productMetadata`, `productImages`, and `productOptions` as aliases. This form does
+not configure booking duration, buffer, or assignee mode. Example values for the four
+JSON fields are:
+
+```json
+{"material":"cotton"}
+{"erpId":"123"}
+[{"url":"https://example.com/product.jpg","altText":"Product","sortOrder":0}]
+[{"name":"Size","type":"select","required":true,"values":[{"value":"Small","priceDeltaInCents":0}]}]
+```
+
 ## Concurrency-safe reservations
 
 `modules/inventory/service.ts` locks rows with `SELECT ... FOR UPDATE`, sorting variant IDs deterministically

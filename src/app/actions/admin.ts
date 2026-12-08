@@ -6,10 +6,7 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { catalogService } from "@/modules/catalog/service";
 import { isUniqueViolation } from "@/modules/catalog/errors";
-import {
-  CreateProductSchema,
-  type UpdateProductInput,
-} from "@/modules/catalog/types";
+import { CreateProductSchema, type UpdateProductInput } from "@/modules/catalog/types";
 
 /** Parse a JSON hidden field into an array, tolerating empty/invalid input. */
 function parseJsonArray<T>(raw: FormDataEntryValue | null): T[] {
@@ -33,6 +30,17 @@ function parseJsonObject(raw: FormDataEntryValue | null): Record<string, string>
     return {};
   } catch {
     return {};
+  }
+}
+
+/** Parse optional create-form JSON without silently discarding malformed input. */
+function parseOptionalCreateJson(raw: FormDataEntryValue | null): unknown {
+  if (raw === null || (typeof raw === "string" && raw.trim() === "")) return undefined;
+  if (typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
   }
 }
 
@@ -67,7 +75,13 @@ export async function createProductAction(formData: FormData): Promise<void> {
     slug: String(formData.get("productSlug") || "").trim(),
     description: String(formData.get("productDescription") || "").trim(),
     productType: String(formData.get("productType") || "physical"),
-    attributes: parseJsonObject(formData.get("productAttributes")),
+    categoryId: String(formData.get("categoryId") || "").trim() || undefined,
+    attributes: parseOptionalCreateJson(
+      formData.get("productAttributes") ?? formData.get("attributes"),
+    ),
+    metadata: parseOptionalCreateJson(formData.get("metadata") ?? formData.get("productMetadata")),
+    images: parseOptionalCreateJson(formData.get("images") ?? formData.get("productImages")),
+    options: parseOptionalCreateJson(formData.get("options") ?? formData.get("productOptions")),
     variants: [
       {
         name: String(formData.get("productVariantName") || "Default").trim() || "Default",

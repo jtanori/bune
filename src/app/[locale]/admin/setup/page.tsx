@@ -1,4 +1,6 @@
+import React from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
@@ -44,10 +46,10 @@ export default async function SetupPage({
   return (
     <div className="mx-auto max-w-3xl space-y-8" data-testid="setup-wizard">
       <header className="space-y-2">
-        <h1 className="text-2xl font-extrabold text-zinc-900">{t("title")}</h1>
-        <p className="text-sm text-zinc-600">{t("intro")}</p>
+        <h1 className="text-2xl font-extrabold text-fg-default">{t("title")}</h1>
+        <p className="text-sm text-fg-muted">{t("intro")}</p>
         {state.complete && (
-          <p className="text-sm font-medium text-emerald-700" data-testid="setup-complete">
+          <p className="text-sm font-medium text-status-success-fg" data-testid="setup-complete">
             {t("complete")}
           </p>
         )}
@@ -60,21 +62,23 @@ export default async function SetupPage({
             data-testid={`setup-step-${stepState.id}`}
             data-complete={stepState.complete}
             className={`rounded-xl border p-5 ${
-              stepState.complete ? "border-emerald-200 bg-emerald-50/40" : "border-zinc-200 bg-white"
+              stepState.complete
+                ? "border-status-success-border bg-status-success-bg"
+                : "border-border-subtle bg-surface-card"
             }`}
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="font-bold text-zinc-900">
+                <h2 className="font-bold text-fg-default">
                   {index + 1}. {stepState.title}
                 </h2>
-                <p className="mt-1 text-sm text-zinc-600">{stepState.detail}</p>
+                <p className="mt-1 text-sm text-fg-muted">{stepState.detail}</p>
               </div>
               <span
                 className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${
                   stepState.complete
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-zinc-100 text-zinc-600"
+                    ? "bg-status-success-bg text-status-success-fg"
+                    : "bg-surface-muted text-fg-muted"
                 }`}
               >
                 {stepState.complete ? t("done") : t("pending")}
@@ -87,7 +91,7 @@ export default async function SetupPage({
             {stepState.id === "ownership" && !stepState.complete && (
               <Link
                 href={`/${locale}/owner-setup`}
-                className="mt-4 inline-flex rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
+                className="mt-4 inline-flex rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-fg-on-brand"
                 data-testid="setup-claim-owner"
               >
                 {t("claimOwner")}
@@ -96,26 +100,22 @@ export default async function SetupPage({
 
             {stepState.id === "disclaimer" && !stepState.complete && (
               <div className="mt-4 space-y-4">
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                  <h3 className="font-semibold text-amber-900">{LEGAL_DISCLAIMER.title}</h3>
-                  <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-amber-900">
+                <div className="rounded-lg border border-status-warning-border bg-status-warning-bg p-4">
+                  <h3 className="font-semibold text-status-warning-fg">{LEGAL_DISCLAIMER.title}</h3>
+                  <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-status-warning-fg">
                     {LEGAL_DISCLAIMER.points.map((point) => (
                       <li key={point}>{point}</li>
                     ))}
                   </ul>
-                  <p className="mt-3 text-xs font-mono text-amber-800">
+                  <p className="mt-3 text-xs font-mono text-status-warning-fg">
                     {t("disclaimerVersion")}: {LEGAL_DISCLAIMER.version}
                   </p>
                 </div>
                 <form action={acceptDisclaimerAction}>
                   <input type="hidden" name="locale" value={locale} />
-                  <button
-                    type="submit"
-                    className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-                    data-testid="setup-accept-disclaimer"
-                  >
+                  <Button type="submit" data-testid="setup-accept-disclaimer">
                     {t("acceptDisclaimer")}
-                  </button>
+                  </Button>
                 </form>
               </div>
             )}
@@ -124,7 +124,7 @@ export default async function SetupPage({
               <div className="mt-4 flex flex-wrap gap-2">
                 <Link
                   href={`/${locale}/admin/settings/legal`}
-                  className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800"
+                  className="rounded-md border border-border-default px-4 py-2 text-sm font-medium text-fg-default"
                   data-testid="setup-open-legal"
                 >
                   {t("openLegalEditors")}
@@ -132,13 +132,9 @@ export default async function SetupPage({
                 {!stepState.complete && (
                   <form action={reviewEditorsAction}>
                     <input type="hidden" name="locale" value={locale} />
-                    <button
-                      type="submit"
-                      className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-                      data-testid="setup-review-done"
-                    >
+                    <Button type="submit" data-testid="setup-review-done">
                       {t("markReviewed")}
-                    </button>
+                    </Button>
                   </form>
                 )}
               </div>
@@ -146,18 +142,18 @@ export default async function SetupPage({
 
             {stepState.id === "configuration" && (
               <div className="mt-4 space-y-4" data-testid="setup-configuration">
-                <p className="text-sm text-zinc-700">{state.configuration.detail}</p>
-                <p className="text-sm text-zinc-700">{t("configurationSeeding")}</p>
+                <p className="text-sm text-fg-default">{state.configuration.detail}</p>
+                <p className="text-sm text-fg-default">{t("configurationSeeding")}</p>
                 {state.configuration.generatedDeliverablesEnabled ? (
                   <p
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+                    className="rounded-lg border border-status-success-border bg-status-success-bg p-3 text-sm text-status-success-fg"
                     data-testid="setup-generated-enabled"
                   >
                     {t("configurationDeliverablesOn")}
                   </p>
                 ) : (
                   <p
-                    className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700"
+                    className="rounded-lg border border-border-subtle bg-surface-muted p-3 text-sm text-fg-default"
                     data-testid="setup-generated-off"
                   >
                     {t("configurationDeliverablesOff")}
@@ -166,7 +162,7 @@ export default async function SetupPage({
                 <div className="flex flex-wrap gap-2">
                   <Link
                     href={`/${locale}/admin/settings/configuration`}
-                    className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800"
+                    className="rounded-md border border-border-default px-4 py-2 text-sm font-medium text-fg-default"
                     data-testid="setup-open-configuration"
                   >
                     {t("openConfiguration")}
@@ -174,13 +170,9 @@ export default async function SetupPage({
                   {!stepState.complete && (
                     <form action={reviewConfigurationAction}>
                       <input type="hidden" name="locale" value={locale} />
-                      <button
-                        type="submit"
-                        className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
-                        data-testid="setup-configuration-reviewed"
-                      >
+                      <Button type="submit" data-testid="setup-configuration-reviewed">
                         {t("markConfigurationReviewed")}
-                      </button>
+                      </Button>
                     </form>
                   )}
                 </div>
@@ -189,32 +181,30 @@ export default async function SetupPage({
 
             {stepState.id === "live" && !stepState.complete && (
               <div className="mt-4 space-y-4" data-testid="setup-golive">
-                <p className="text-sm text-zinc-700">{t("liveMeans")}</p>
+                <p className="text-sm text-fg-default">{t("liveMeans")}</p>
                 {state.warnings.length > 0 ? (
                   <>
-                    <p className="text-sm font-medium text-amber-800">{t("warningsHeading")}</p>
+                    <p className="text-sm font-medium text-status-warning-fg">
+                      {t("warningsHeading")}
+                    </p>
                     <ul
-                      className="list-disc space-y-1 pl-5 text-sm text-amber-800"
+                      className="list-disc space-y-1 pl-5 text-sm text-status-warning-fg"
                       data-testid="setup-warnings"
                     >
                       {state.warnings.map((warning) => (
                         <li key={warning}>{warning}</li>
                       ))}
                     </ul>
-                    <p className="text-sm text-zinc-600">{t("goLiveAnyway")}</p>
+                    <p className="text-sm text-fg-muted">{t("goLiveAnyway")}</p>
                   </>
                 ) : (
-                  <p className="text-sm text-emerald-700">{t("noWarnings")}</p>
+                  <p className="text-sm text-status-success-fg">{t("noWarnings")}</p>
                 )}
                 <form action={goLiveAction}>
                   <input type="hidden" name="locale" value={locale} />
-                  <button
-                    type="submit"
-                    className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white"
-                    data-testid="setup-go-live"
-                  >
+                  <Button type="submit" data-testid="setup-go-live">
                     {t("goLive")}
-                  </button>
+                  </Button>
                 </form>
               </div>
             )}
@@ -223,7 +213,7 @@ export default async function SetupPage({
       </ol>
 
       {step === "done" && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+        <p className="rounded-lg border border-status-success-border bg-status-success-bg p-4 text-sm text-status-success-fg">
           {t("liveNow")}
         </p>
       )}
