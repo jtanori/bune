@@ -6,7 +6,28 @@ import { desc } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { updateUserRoleAction } from "@/app/actions/portal";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TableCell, TableRow } from "@/components/ui/table";
 
+/**
+ * Users & roles (ISS-203).
+ *
+ * Route responsibilities stay here: `users:manage` gate, the user query, the
+ * `owners:manage` capability check, and the `updateUserRoleAction` wiring. The
+ * surface only renders rows.
+ *
+ * The target-role `<select>` keeps literal `value="customer|collaborator|
+ * admin|owner"` options: that is the *target* of a governed action, not an
+ * authority check (`tests/unit/role-source-static.test.ts` allowlists
+ * `formData.get("role")` in the action, and no `role === "..."` comparison is
+ * added here).
+ */
 export default async function AdminUsersPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const actor = await getCurrentUser();
@@ -18,77 +39,71 @@ export default async function AdminUsersPage({ params }: { params: Promise<{ loc
   const allUsers = await db.select().from(users).orderBy(desc(users.createdAt));
   const canManageOwners = can(actor.role, "owners:manage");
 
+  const columns = [
+    { id: "email", header: t("email") },
+    { id: "role", header: t("role") },
+    { id: "mfa", header: t("mfa") },
+    { id: "actions", header: t("updateRole"), align: "end" as const },
+  ];
+
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
-      <h2 className="text-xl font-bold text-zinc-900">{t("users")}</h2>
-      <p className="mt-1 text-xs text-zinc-500">{t("usersSubtitle")}</p>
-      <p className="mt-2 text-xs text-zinc-500">
-        Owner rows are read-only for admins. The last active owner cannot be demoted.
-      </p>
+    <AdminTemplate
+      title={t("users")}
+      description={t("usersSubtitle")}
+      state={allUsers.length === 0 ? "empty" : "ready"}
+      stateLabels={{ empty: t("usersSubtitle") }}
+      data-testid="admin-users"
+    >
+      <AdminFormSection flush>
+        <AdminDataTable
+          caption={t("users")}
+          columns={columns}
+          rows={allUsers}
+          rowKey={(row) => row.id}
+          emptyTitle={t("users")}
+          emptyDescription={t("usersSubtitle")}
+          renderRow={(row) => (
+            <TableRow>
+              <TableCell className="font-medium">{row.email}</TableCell>
+              <TableCell>
+                <AdminStatusBadge
+                  status={row.role}
+                  tone={row.role === "owner" ? "brand" : "neutral"}
+                  className="capitalize"
+                />
+              </TableCell>
+              <TableCell className="text-xs text-fg-muted">
+                {row.mfaEnabled ? t("mfaOn") : t("mfaOff")}
+              </TableCell>
+              <TableCell>
+                {row.role === "owner" && !canManageOwners ? (
+                  <span className="text-xs text-fg-muted">{t("ownerReadOnly")}</span>
+                ) : (
+                  <form
+                    action={updateUserRoleAction}
+                    className="flex flex-wrap items-center justify-end gap-2"
+                  >
+                    <input type="hidden" name="userId" value={row.id} />
+                    <Select name="role" defaultValue={row.role} size="sm" aria-label={t("role")}>
+                      <option value="customer">customer</option>
+                      <option value="collaborator">collaborator</option>
+                      <option value="admin">admin</option>
+                      {canManageOwners && <option value="owner">owner</option>}
+                    </Select>
+                    <Button type="submit" variant="secondary" size="sm">
+                      {t("updateRole")}
+                    </Button>
+                  </form>
+                )}
+              </TableCell>
+            </TableRow>
+          )}
+        />
+      </AdminFormSection>
 
-      <div className="mt-6 overflow-x-auto">
-        <table className="min-w-full divide-y divide-zinc-200 text-sm">
-          <thead>
-            <tr className="text-left text-xs font-bold uppercase text-zinc-500">
-              <th className="py-3 pr-4">Email</th>
-              <th className="px-4 py-3">{t("role")}</th>
-              <th className="px-4 py-3">MFA</th>
-              <th className="py-3 pl-4">{t("updateRole")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {allUsers.map((u) => {
-              const targetIsOwner = u.role === "owner";
-              const readOnlyOwner = targetIsOwner && !canManageOwners;
-
-              return (
-                <tr key={u.id}>
-                  <td className="py-3 pr-4 font-medium text-zinc-900">{u.email}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={
-                        targetIsOwner
-                          ? "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-amber-900"
-                          : "rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-zinc-800"
-                      }
-                    >
-                      {u.role}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-zinc-500">
-                    {u.mfaEnabled ? "Enabled" : "Off"}
-                  </td>
-                  <td className="py-3 pl-4">
-                    {readOnlyOwner ? (
-                      <span className="text-xs text-zinc-500">Owner — read-only</span>
-                    ) : (
-                      <form action={updateUserRoleAction} className="flex items-center gap-2">
-                        <input type="hidden" name="userId" value={u.id} />
-                        <select
-                          name="role"
-                          defaultValue={u.role}
-                          className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs"
-                        >
-                          <option value="customer">customer</option>
-                          <option value="collaborator">collaborator</option>
-                          <option value="admin">admin</option>
-                          {canManageOwners && <option value="owner">owner</option>}
-                        </select>
-                        <button
-                          type="submit"
-                          className="rounded bg-zinc-900 px-3 py-1 text-xs font-semibold text-white hover:bg-zinc-800"
-                        >
-                          {t("updateRole")}
-                        </button>
-                      </form>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <AdminFormSection title={t("lastOwnerRuleTitle")} tone="muted">
+        <p className="text-sm text-fg-muted">{t("lastOwnerRule")}</p>
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

@@ -25,9 +25,19 @@ import {
 import { LegalActionForm } from "@/components/compliance/legal-action-form";
 import { DocumentEditor } from "@/components/compliance/document-editor";
 import { ReadinessPanel } from "@/components/compliance/readiness-panel";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
+import { Alert } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import {
+  LegalDocumentsSection,
+  LegalIdentitySection,
+  LegalJurisdictionSection,
+} from "./legal-sections";
 
 export const dynamic = "force-dynamic";
-const inputClass = "mt-1 block w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm";
 
 export default async function LegalSettingsPage({
   params,
@@ -96,239 +106,92 @@ export default async function LegalSettingsPage({
       : editor.history;
 
   return (
-    <div className="space-y-6" data-testid="legal-editor">
-      <header>
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="mt-2 max-w-3xl text-sm text-zinc-600">{t("intro")}</p>
-      </header>
-      <nav aria-label={t("tabs")} className="flex flex-wrap gap-2 border-b pb-4">
-        {tabs.map((name) => (
-          <Link
-            key={name}
-            href={`${base}?tab=${name}`}
-            aria-current={tab === name ? "page" : undefined}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === name ? "bg-zinc-900 text-white" : "border bg-white"}`}
-          >
-            {t(name)}
-          </Link>
-        ))}
-      </nav>
+    <AdminTemplate
+      title={t("title")}
+      description={t("intro")}
+      data-testid="legal-editor"
+      toolbar={
+        <AdminTabNav
+          label={t("tabs")}
+          items={tabs.map((name) => ({
+            id: name,
+            label: t(name),
+            href: `${base}?tab=${name}`,
+            current: tab === name,
+          }))}
+        />
+      }
+    >
       {!settings ? (
-        <div className="rounded-xl border bg-white p-6">
-          <p className="mb-4">{t("initializeHint")}</p>
+        <AdminFormSection>
+          <p>{t("initializeHint")}</p>
           <LegalActionForm
             action={initializeLegalAction}
             label={t("initialize")}
             testId="legal-initialize-form"
           />
-        </div>
+        </AdminFormSection>
       ) : (
         <>
           {tab === "identity" && (
-            <section className="max-w-3xl rounded-xl border bg-white p-6">
-              <h2 className="mb-4 text-xl font-semibold">{t("identity")}</h2>
-              <LegalActionForm
-                key={settings.revision}
-                action={saveLegalIdentityAction}
-                label={t("saveIdentity")}
-                testId="legal-identity-form"
-              >
-                <input type="hidden" name="expectedRevision" value={settings.revision} />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {LEGAL_IDENTITY_FIELDS.map((field) => (
-                    <label className="block text-sm font-medium" key={field} htmlFor={field}>
-                      {fieldLabels[field]}{" "}
-                      {required.includes(field) && <span aria-hidden="true">*</span>}
-                      <input
-                        id={field}
-                        name={field}
-                        defaultValue={settings[field] ?? ""}
-                        required={required.includes(field)}
-                        maxLength={
-                          field === "website" || field === "consumerAuthorityUrl" ? 2048 : 500
-                        }
-                        type={
-                          field.endsWith("Email")
-                            ? "email"
-                            : field === "website" || field === "consumerAuthorityUrl"
-                              ? "url"
-                              : field === "phone"
-                                ? "tel"
-                                : "text"
-                        }
-                        className={inputClass}
-                      />
-                    </label>
-                  ))}
-                </div>
-              </LegalActionForm>
-            </section>
+            <LegalIdentitySection
+              settings={settings}
+              required={required}
+              fieldLabels={fieldLabels}
+              formKey={settings.revision}
+              labels={{ identity: t("identity"), save: t("saveIdentity") }}
+            />
           )}
           {tab === "jurisdiction" && (
-            <section className="max-w-3xl space-y-5 rounded-xl border bg-white p-6">
-              <h2 className="text-xl font-semibold">{t("jurisdiction")}</h2>
-              <LegalActionForm
-                key={settings.revision}
-                action={saveLegalJurisdictionAction}
-                label={t("saveJurisdiction")}
-                testId="legal-jurisdiction-form"
-              >
-                <input type="hidden" name="expectedRevision" value={settings.revision} />
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked disabled readOnly />
-                  {t("baseAlways")}
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="mx"
-                    defaultChecked={settings.jurisdictionPacks.includes("mx")}
-                  />
-                  {t("mexico")}
-                </label>
-                <p className="text-sm text-zinc-600">{t("packHint")}</p>
-                <label className="block text-sm font-medium">
-                  {t("mode")}
-                  <select
-                    name="complianceMode"
-                    defaultValue={settings.complianceMode}
-                    className={inputClass}
-                  >
-                    <option value="demo">{t("demo")}</option>
-                    <option value="live">{t("live")}</option>
-                  </select>
-                </label>
-                <p className="text-sm text-amber-800">{t("modeHint")}</p>
-              </LegalActionForm>
-              <h3 className="font-semibold">{t("mxRequirements")}</h3>
-              <ul className="list-inside list-disc text-sm">
-                {MX_REQUIRED_FIELDS.map((field) => (
-                  <li key={field}>
-                    <Link className="underline" href={`${base}?tab=identity#${field}`}>
-                      {fieldLabels[field]}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <LegalJurisdictionSection
+              settings={settings}
+              fieldLabels={fieldLabels}
+              base={base}
+              formKey={settings.revision}
+              labels={{
+                jurisdiction: t("jurisdiction"),
+                baseAlways: t("baseAlways"),
+                mexico: t("mexico"),
+                packHint: t("packHint"),
+                mode: t("mode"),
+                demo: t("demo"),
+                live: t("live"),
+                modeHint: t("modeHint"),
+                mxRequirements: t("mxRequirements"),
+                save: t("saveJurisdiction"),
+              }}
+            />
           )}
           {tab === "documents" && (
-            <div className="grid items-start gap-6 lg:grid-cols-[16rem_1fr]">
-              <nav aria-label={t("documents")} className="space-y-2 rounded-xl border bg-white p-4">
-                {documents.map((document) => (
-                  <Link
-                    key={document.id}
-                    href={`${base}?tab=documents&document=${document.id}`}
-                    aria-current={selected?.id === document.id ? "page" : undefined}
-                    className={`block rounded-lg p-2 text-sm ${selected?.id === document.id ? "bg-zinc-100 font-bold" : "hover:bg-zinc-50"}`}
-                  >
-                    {document.pack} · {document.locale}
-                    <br />
-                    {document.documentKey} · v{document.version} · {document.status}
-                  </Link>
-                ))}
-              </nav>
-              {selected && (
-                <section className="space-y-6 rounded-xl border bg-white p-6">
-                  <h2 className="text-lg font-semibold">
-                    {selected.pack}/{selected.documentKey}/{selected.locale}@{selected.version} ·{" "}
-                    {selected.status}
-                  </h2>
-                  {selected.status === "archived" ? (
-                    <div data-testid="legal-archived-content" className="space-y-4">
-                      <p>{t("restoreHint")}</p>
-                      <LegalActionForm
-                        action={restoreLegalDocumentAction}
-                        label={t("restore")}
-                        testId="legal-restore-form"
-                      >
-                        <input type="hidden" name="documentId" value={selected.id} />
-                        <input type="hidden" name="expectedVersion" value={selected.version} />
-                      </LegalActionForm>
-                    </div>
-                  ) : (
-                    <DocumentEditor
-                      key={`${selected.id}-${selected.version}`}
-                      documentId={selected.id}
-                      version={selected.version}
-                      content={{
-                        title: selected.title,
-                        summary: selected.summary,
-                        sections: selected.sections,
-                      }}
-                      identity={resolveLegalIdentity(settings, {}, "live")}
-                      locale={legalLocale(selected.locale)}
-                    />
-                  )}
-                  <div className="border-t pt-6">
-                    <h3 className="mb-3 font-semibold">{t("publication")}</h3>
-                    <p className="mb-4 text-sm text-zinc-600">{t("publishHint")}</p>
-                    {selected.status === "draft" && (
-                      <LegalActionForm
-                        key={`publish-${selected.id}-${selected.version}`}
-                        action={publishLegalDocumentAction}
-                        label={t("publish")}
-                        testId="legal-publish-form"
-                      >
-                        <input type="hidden" name="documentId" value={selected.id} />
-                        <input type="hidden" name="expectedVersion" value={selected.version} />
-                        <label className="flex items-start gap-2 text-sm">
-                          <input type="checkbox" name="reviewed" required className="mt-1" />
-                          {t("reviewAttestation")}
-                        </label>
-                      </LegalActionForm>
-                    )}
-                  </div>
-                  {selected.status !== "archived" && (
-                    <div className="border-t pt-6">
-                      <p className="mb-4 text-sm text-red-700">{t("archiveHint")}</p>
-                      <LegalActionForm
-                        key={`archive-${selected.id}-${selected.version}`}
-                        action={archiveLegalDocumentAction}
-                        label={t("archive")}
-                        testId="legal-archive-form"
-                      >
-                        <input type="hidden" name="documentId" value={selected.id} />
-                        <input type="hidden" name="expectedVersion" value={selected.version} />
-                        <label className="flex items-center gap-2 text-sm">
-                          <input type="checkbox" required />
-                          {t("confirmArchive")}
-                        </label>
-                      </LegalActionForm>
-                    </div>
-                  )}
-                  <section data-testid="legal-version-history" className="space-y-3 border-t pt-6">
-                    <h3 className="font-semibold">{t("history")}</h3>
-                    <p className="text-sm text-zinc-600">{t("historyHint")}</p>
-                    {!history.length && <p className="text-sm">{t("noHistory")}</p>}
-                    {history.map((version) => (
-                      <details key={version.id} className="rounded border p-3">
-                        <summary className="cursor-pointer text-sm">
-                          v{version.version} · {version.status} ·{" "}
-                          {(version.reviewedAt ?? version.createdAt).toISOString()}
-                        </summary>
-                        <div className="mt-3 space-y-3">
-                          <h4 className="font-bold">{version.title}</h4>
-                          <p>{version.summary}</p>
-                          {version.sections.map((section) => (
-                            <section key={section.id}>
-                              <h5 className="font-semibold">{section.title}</h5>
-                              <p className="whitespace-pre-wrap">{section.body}</p>
-                            </section>
-                          ))}
-                        </div>
-                      </details>
-                    ))}
-                  </section>
-                </section>
-              )}
-            </div>
+            <LegalDocumentsSection
+              documents={documents}
+              selected={selected}
+              history={history}
+              identity={resolveLegalIdentity(settings, {}, "live")}
+              locale={legalLocale(selected?.locale ?? "en")}
+              base={base}
+              labels={{
+                documents: t("documents"),
+                restoreHint: t("restoreHint"),
+                restore: t("restore"),
+                publication: t("publication"),
+                publishHint: t("publishHint"),
+                publish: t("publish"),
+                reviewAttestation: t("reviewAttestation"),
+                archiveHint: t("archiveHint"),
+                archive: t("archive"),
+                confirmArchive: t("confirmArchive"),
+                history: t("history"),
+                historyHint: t("historyHint"),
+                noHistory: t("noHistory"),
+              }}
+            />
           )}
           {tab === "readiness" && (
             <ReadinessPanel locale={locale} report={await readComplianceReport()} />
           )}
         </>
       )}
-    </div>
+    </AdminTemplate>
   );
 }

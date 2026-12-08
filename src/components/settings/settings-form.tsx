@@ -3,6 +3,13 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { saveSettingsAction, type SettingsActionState } from "@/app/actions/settings";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 
 export interface SettingsFormField {
   key: string;
@@ -41,9 +48,12 @@ export function SettingsForm({
   settings: SettingsFormField[];
   labels: SettingsFormLabels;
 }) {
-  const [state, submit, pending] = useActionState<SettingsActionState, FormData>(saveSettingsAction, {
-    status: "idle",
-  });
+  const [state, submit, pending] = useActionState<SettingsActionState, FormData>(
+    saveSettingsAction,
+    {
+      status: "idle",
+    },
+  );
   const router = useRouter();
 
   useEffect(() => {
@@ -51,112 +61,135 @@ export function SettingsForm({
   }, [state, router]);
 
   return (
-    <form action={submit} className="mt-6 space-y-4" data-testid="settings-form">
+    <form action={submit} className="flex flex-col gap-4" data-testid="settings-form">
       {settings.map((field) => {
         const invalid = state.status === "error" && state.fields?.includes(field.key);
         const id = `setting-${field.key}`;
         return (
-          <div
+          <AdminFormSection
             key={field.key}
-            className="rounded-xl border border-zinc-200 bg-white p-5"
+            // The section heading names the row; the control below is labelled
+            // by a real `<label>` (the `Field` wrapper) because a heading is not
+            // an accessible name. `title` stays for the visual heading and
+            // `field.label` is repeated on the control on purpose.
+            title={field.label}
+            description={field.help}
             data-testid={`setting-row-${field.key}`}
             data-source={field.source}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <label htmlFor={id} className="font-semibold text-zinc-900">
-                {field.label}
-              </label>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                  field.source === "stored"
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-zinc-100 text-zinc-600"
-                }`}
-                data-testid={`setting-source-${field.key}`}
-              >
-                {field.sourceLabel}
+            actions={
+              <span data-testid={`setting-source-${field.key}`}>
+                <AdminStatusBadge
+                  status={field.source}
+                  tone={field.source === "stored" ? "success" : "neutral"}
+                  label={field.sourceLabel}
+                />
               </span>
-            </div>
-            <p className="mt-1 text-sm text-zinc-600">{field.help}</p>
-
-            <div className="mt-3">
-              {typeof field.value === "boolean" ? (
-                // A select, not a checkbox: an unchecked checkbox submits
-                // nothing and a paired hidden input would clobber a checked one,
-                // which is exactly the ambiguity that lets a paid module be
-                // switched on or off by accident.
-                <select
-                  id={id}
-                  name={field.key}
-                  defaultValue={field.value ? "true" : "false"}
-                  data-testid={`setting-toggle-${field.key}`}
-                  className="block w-full max-w-xs rounded-lg border border-zinc-300 bg-white p-2.5 text-sm"
-                >
-                  <option value="true">On</option>
-                  <option value="false">Off</option>
-                </select>
-              ) : field.options ? (
-                <select
-                  id={id}
-                  name={field.key}
-                  defaultValue={String(field.value)}
-                  className="block w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm"
-                >
-                  {field.options.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <input
-                    id={id}
+            }
+          >
+            {/* Render-callback form: the control is not a direct child of
+                `Field` (it is selected by a ternary and, for scalars, sits in a
+                flex row with its unit), so cloning association props onto
+                "the child" would land them on a wrapper `div` and leave the
+                input with no `aria-describedby`/`aria-invalid`. Taking the
+                props explicitly puts them on the control in every branch. */}
+            {/*
+              NOT `required`: these controls are validated by the server action,
+              which is what renders the rejection copy. A native `required`
+              attribute makes the browser refuse to submit an out-of-range value
+              at all, so the server never sees it and the test asserting the
+              rejection has nothing to find. A settings value has a fallback,
+              so it is never "missing" — only wrong.
+            */}
+            <Field label={field.label} htmlFor={id}>
+              {(control) =>
+                typeof field.value === "boolean" ? (
+                  // A select, not a checkbox: an unchecked checkbox submits
+                  // nothing and a paired hidden input would clobber a checked
+                  // one, which is exactly the ambiguity that lets a paid module
+                  // be switched on or off by accident.
+                  <Select
+                    {...control}
                     name={field.key}
-                    defaultValue={String(field.value)}
-                    inputMode={typeof field.value === "number" ? "decimal" : "text"}
-                    className="block w-full max-w-md rounded-lg border border-zinc-300 bg-white p-2.5 text-sm"
-                  />
-                  {field.unit && <span className="text-xs text-zinc-500">{field.unit}</span>}
-                </div>
-              )}
-            </div>
+                    defaultValue={field.value ? "true" : "false"}
+                    data-testid={`setting-toggle-${field.key}`}
+                    className="max-w-xs"
+                  >
+                    <option value="true">On</option>
+                    <option value="false">Off</option>
+                  </Select>
+                ) : field.options ? (
+                  <Select {...control} name={field.key} defaultValue={String(field.value)}>
+                    {field.options.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      {...control}
+                      name={field.key}
+                      defaultValue={String(field.value)}
+                      inputMode={typeof field.value === "number" ? "decimal" : "text"}
+                      className="max-w-xs"
+                    />
+                    {field.unit && <span className="text-xs text-fg-muted">{field.unit}</span>}
+                  </div>
+                )
+              }
+            </Field>
 
             {field.safeDefaultOff && (
-              <p className="mt-2 text-xs font-medium text-amber-800">{labels.explain}</p>
+              <Alert tone="warning" live="off">
+                {labels.explain}
+              </Alert>
             )}
             {field.invalid && (
-              <p className="mt-2 text-xs font-medium text-red-700" data-testid={`setting-invalid-${field.key}`}>
+              <p
+                role="alert"
+                className="text-xs font-medium text-status-error"
+                data-testid={`setting-invalid-${field.key}`}
+              >
                 {labels.invalid}
               </p>
             )}
             {invalid && (
-              <p className="mt-2 text-xs font-medium text-red-700" data-testid={`setting-rejected-${field.key}`}>
+              <p
+                role="alert"
+                className="text-xs font-medium text-status-error"
+                data-testid={`setting-rejected-${field.key}`}
+              >
                 {labels.invalid}
               </p>
             )}
-          </div>
+          </AdminFormSection>
         );
       })}
 
-      <div className="flex items-center gap-3">
-        <button
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
           type="submit"
-          disabled={pending}
+          variant="primary"
+          size="sm"
+          loading={pending}
           data-testid="settings-save"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
           {pending ? labels.pending : labels.save}
-        </button>
+        </Button>
         {state.status === "success" && (
-          <span className="text-sm font-medium text-emerald-700" data-testid="settings-saved">
+          <span className="text-sm font-medium text-status-success" data-testid="settings-saved">
             {labels.saved}
           </span>
         )}
         {state.status === "error" && state.code !== "invalid" && (
-          <span className="text-sm font-medium text-red-700" data-testid="settings-error">
+          <p
+            role="alert"
+            className="text-sm font-medium text-status-error"
+            data-testid="settings-error"
+          >
             {labels.invalid}
-          </span>
+          </p>
         )}
       </div>
     </form>

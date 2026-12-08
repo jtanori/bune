@@ -10,6 +10,13 @@ import {
   type ContactStatus,
 } from "@/modules/contact/service";
 import { updateContactStatusAction } from "@/app/actions/contact";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -90,140 +97,122 @@ export default async function AdminContactPage({ params, searchParams }: AdminCo
   };
 
   return (
-    <div className="space-y-6" data-testid="admin-contact">
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">{t("contact")}</h1>
-        <p className="mt-1 text-xs text-slate-500">{t("contactSubtitle")}</p>
-      </div>
-
+    <AdminTemplate
+      title={t("contact")}
+      description={t("contactSubtitle")}
+      data-testid="admin-contact"
+      toolbar={
+        <AdminTabNav
+          label={t("contact")}
+          items={[
+            {
+              id: "open",
+              label: `${t("contactStatusOpen")} (${totals.open})`,
+              href: `/${locale}/admin/contact`,
+              current: filter === "open",
+              testId: "contact-filter-open",
+            },
+            ...CONTACT_STATUSES.filter((status): status is ContactStatus => status !== "open").map(
+              (status) => ({
+                id: status,
+                label: `${statusLabel(status)} (${totals[status]})`,
+                href: `/${locale}/admin/contact?status=${status}`,
+                current: filter === status,
+                testId: `contact-filter-${status}`,
+              }),
+            ),
+            {
+              id: "all",
+              label: `${t("contactFilterAll")} (${totals.total})`,
+              href: `/${locale}/admin/contact?status=all`,
+              current: filter === "all",
+              testId: "contact-filter-all",
+            },
+          ]}
+        />
+      }
+    >
       {updated && (
-        <p
-          data-testid="contact-updated"
-          role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
-        >
+        <Alert tone="success" data-testid="contact-updated">
           {t("contactUpdated")}
-        </p>
+        </Alert>
       )}
       {errorMessage && (
-        <p
-          data-testid="contact-error"
-          role="alert"
-          className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-800"
-        >
+        <Alert tone="danger" live="assertive" data-testid="contact-error">
           {errorMessage}
-        </p>
+        </Alert>
       )}
 
-      <nav
-        className="flex flex-wrap items-center gap-2 text-xs font-semibold"
-        aria-label={t("contact")}
-      >
-        <Link
-          href={`/${locale}/admin/contact`}
-          data-testid="contact-filter-open"
-          className={`rounded-md px-3 py-1.5 ${filter === "open" ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}
-        >
-          {t("contactStatusOpen")} ({totals.open})
-        </Link>
-        {CONTACT_STATUSES.filter((status): status is ContactStatus => status !== "open").map(
-          (status) => (
-            <Link
-              key={status}
-              href={`/${locale}/admin/contact?status=${status}`}
-              data-testid={`contact-filter-${status}`}
-              className={`rounded-md px-3 py-1.5 ${filter === status ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}
-            >
-              {statusLabel(status)} ({totals[status]})
-            </Link>
-          ),
-        )}
-        <Link
-          href={`/${locale}/admin/contact?status=all`}
-          data-testid="contact-filter-all"
-          className={`rounded-md px-3 py-1.5 ${filter === "all" ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}
-        >
-          {t("contactFilterAll")} ({totals.total})
-        </Link>
-      </nav>
-
       {messages.length === 0 ? (
-        <p
-          data-testid="contact-empty"
-          className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500"
-        >
-          {t("contactEmpty")}
-        </p>
+        <AdminEmptyState title={t("contactEmpty")} data-testid="contact-empty" />
       ) : (
         <ul className="space-y-4">
           {messages.map((message) => (
-            <li
-              key={message.id}
-              data-testid={`contact-row-${message.id}`}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-slate-900">
-                    {message.subject || t("contactDetail")}
-                    {message.orderNumber ? ` · ${message.orderNumber}` : ""}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {message.name} ·{" "}
-                    <a href={`mailto:${message.email}`} className="underline">
-                      {message.email}
-                    </a>{" "}
-                    · {new Date(message.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC
-                  </p>
+            <li key={message.id} data-testid={`contact-row-${message.id}`}>
+              <AdminFormSection>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-fg-default">
+                      {message.subject || t("contactDetail")}
+                      {message.orderNumber ? ` · ${message.orderNumber}` : ""}
+                    </p>
+                    <p className="mt-1 text-xs text-fg-muted">
+                      {message.name} ·{" "}
+                      <a href={`mailto:${message.email}`} className="underline">
+                        {message.email}
+                      </a>{" "}
+                      · {new Date(message.createdAt).toISOString().slice(0, 16).replace("T", " ")}{" "}
+                      UTC
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AdminStatusBadge status={message.status} label={statusLabel(message.status)} />
+                    {message.notificationStatus === "failed" ? (
+                      <AdminStatusBadge
+                        status="notification_failed"
+                        tone="warning"
+                        label={t("contactNotificationFailed")}
+                        data-testid="contact-notification-failed"
+                      />
+                    ) : (
+                      <span className="text-2xs text-fg-subtle">
+                        {t("contactNotificationStatus")}: {message.notificationStatus}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide">
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
-                    {statusLabel(message.status)}
-                  </span>
-                  {message.notificationStatus === "failed" ? (
-                    <span
-                      data-testid="contact-notification-failed"
-                      className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800"
-                    >
-                      {t("contactNotificationFailed")}
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-slate-50 px-2 py-0.5 text-slate-500">
-                      {t("contactNotificationStatus")}: {message.notificationStatus}
-                    </span>
-                  )}
+
+                <p
+                  data-testid={`contact-body-${message.id}`}
+                  className="whitespace-pre-wrap rounded-control bg-surface-sunken p-3 text-sm text-fg-default"
+                >
+                  {message.body}
+                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  {transitionsFor(message.status).map((transition) => (
+                    <form key={transition.value} action={updateContactStatusAction}>
+                      <input type="hidden" name="locale" value={locale} />
+                      <input type="hidden" name="id" value={message.id} />
+                      <input type="hidden" name="status" value={transition.value} />
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        size="sm"
+                        data-testid={`contact-transition-${transition.value}-${message.id}`}
+                      >
+                        {transition.label}
+                      </Button>
+                    </form>
+                  ))}
                 </div>
-              </div>
-
-              <p
-                data-testid={`contact-body-${message.id}`}
-                className="mt-4 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm text-slate-700"
-              >
-                {message.body}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {transitionsFor(message.status).map((transition) => (
-                  <form key={transition.value} action={updateContactStatusAction}>
-                    <input type="hidden" name="locale" value={locale} />
-                    <input type="hidden" name="id" value={message.id} />
-                    <input type="hidden" name="status" value={transition.value} />
-                    <button
-                      type="submit"
-                      data-testid={`contact-transition-${transition.value}-${message.id}`}
-                      className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      {transition.label}
-                    </button>
-                  </form>
-                ))}
-              </div>
+              </AdminFormSection>
             </li>
           ))}
         </ul>
       )}
 
-      <p className="text-xs text-slate-400">{t("contactSpamNote")}</p>
-    </div>
+      <p className="text-xs text-fg-subtle">{t("contactSpamNote")}</p>
+    </AdminTemplate>
   );
 }

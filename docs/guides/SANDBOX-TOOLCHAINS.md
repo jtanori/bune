@@ -12,7 +12,7 @@ sandbox, where `npx playwright install` and Docker are not available.
 > rediscovering it.
 >
 > **The rule this file encodes:** a failed `playwright install` or a missing
-> `psql` is an *environment setup problem*, not a reason to weaken a test, skip
+> `psql` is an _environment setup problem_, not a reason to weaken a test, skip
 > a gate, or accept that a failure "only happens in CI". Install the binary.
 
 ## 0. What the sandbox actually allows
@@ -20,12 +20,12 @@ sandbox, where `npx playwright install` and Docker are not available.
 Outbound access is limited to `github.com`, `codeload.github.com`,
 `api.github.com`, `registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org`.
 
-| Need | Blocked? | Working route |
-|---|---|---|
-| Chromium for Playwright | `cdn.playwright.dev` → `ECONNRESET` | `@sparticuz/chromium` from npm |
-| PostgreSQL server | Docker unavailable | `@embedded-postgres/linux-x64` from npm |
-| `psql` / `createdb` | **not shipped** by embedded-postgres | `postgres` (the JS client) |
-| `gh run view --log`, artifact downloads | `*.blob.core.windows.net` TLS-closed | read the run page in a browser |
+| Need                                    | Blocked?                             | Working route                           |
+| --------------------------------------- | ------------------------------------ | --------------------------------------- |
+| Chromium for Playwright                 | `cdn.playwright.dev` → `ECONNRESET`  | `@sparticuz/chromium` from npm          |
+| PostgreSQL server                       | Docker unavailable                   | `@embedded-postgres/linux-x64` from npm |
+| `psql` / `createdb`                     | **not shipped** by embedded-postgres | `postgres` (the JS client)              |
+| `gh run view --log`, artifact downloads | `*.blob.core.windows.net` TLS-closed | read the run page in a browser          |
 
 Two consequences worth internalising:
 
@@ -113,26 +113,36 @@ LD_LIBRARY_PATH=/tmp/libs/lib /tmp/chromium --version
 ### Point Playwright at it
 
 Do not edit `playwright.config.ts` for a sandbox. Use a local, uncommitted
-config that extends the real one:
+config. Make it **standalone**, not a spread of the real one:
 
 ```ts
 // playwright.local.config.ts  — GITIGNORED, never commit
-import base from "./playwright.config";
+import { defineConfig, devices } from "@playwright/test";
 
-export default {
-  ...base,
+export default defineConfig({
+  testDir: "./tests/e2e",
+  timeout: 60_000,
+  fullyParallel: false,
+  retries: 0,
+  workers: 1,
+  reporter: [["list"]],
   use: {
-    ...base.use,
+    baseURL: "http://localhost:3000",
+    trace: "off",
+    screenshot: "off",
+    video: "off", // @sparticuz/chromium ships no ffmpeg binary
     launchOptions: {
       executablePath: "/tmp/chromium",
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
     },
-    // @sparticuz/chromium does not provide Playwright's ffmpeg binary.
-    // Disable video artifact capture locally; browser assertions remain unchanged.
-    video: "off",
   },
-};
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+});
 ```
+
+Spreading `playwright.config.ts` (`{ ...base, use: { ...base.use, … } }`) also
+inherits its `webServer` block, and that changes what the config does — see
+§4 for why. The standalone form above is the one this guide's recipes assume.
 
 ```bash
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
@@ -248,8 +258,95 @@ LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
   --config=playwright.local.config.ts
 ```
 
-The suite's `webServer` uses `reuseExistingServer: !process.env.CI`, so a
-server you started by hand is reused rather than fought with.
+**The local config starts no server.** `playwright.local.config.ts` has no
+`webServer` block — it only supplies `launchOptions` (the extracted Chromium)
+and turns off video/trace/screenshots. So with the standalone config you must
+start the app yourself, always, regardless of `CI`:
+
+```bash
+npm run build
+npx next start -p 3000
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
+```
+
+This is the difference between the two configs, and it is why the recipe above
+is standalone. `webServer` — and therefore `reuseExistingServer: !process.env.CI`
+— exists only in the repo's `playwright.config.ts`. A spread of it inherits
+`webServer`, so a config built that way behaves like the base one: if `CI=true`
+and your hand-started app answers the health URL, Playwright rejects it. If you
+run the base config against a server you started by hand, `CI` must be unset or
+the run aborts immediately:
+
+```
+Error: http://localhost:3000/api/health is already used, make sure that
+       nothing is running on the port/url or set reuseExistingServer:true
+```
+
+**`baseURL` defaults to port 3000 in both configs** (`PLAYWRIGHT_TEST_BASE_URL`
+overrides it). The local config hardcodes it, so on any other port pass the
+variable — there is no readiness probe to fight with, but the tests would
+otherwise drive the wrong server:
+
+```bash
+npx next start -p 3004
+PLAYWRIGHT_TEST_BASE_URL=http://localhost:3004 \
+LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts
+```
+
+If you move the app off 3000, `NEXT_PUBLIC_APP_URL` must move with it, and it
+has to be set **before `npm run build`** — it is inlined into the build.
+
+### Put the CI env in one file you can re-source
+
+Every command below needs the `env:` block from `ci.yml`. Write it once to
+`/tmp/ci-env.sh`; because `/tmp` does not survive a reset (§0), recreate it at
+the start of any session where it is missing:
+
+```bash
+cat > /tmp/ci-env.sh <<'SH'
+export DATABASE_URL=postgres://commerce@localhost:5433/commerce
+export DATABASE_URL_UNPOOLED=$DATABASE_URL
+export S3_ENDPOINT=http://127.0.0.1:9002
+export S3_REGION=us-east-1
+export S3_ACCESS_KEY_ID=S3RVER            # s3rver's default; CI uses MinIO creds
+export S3_SECRET_ACCESS_KEY=S3RVER
+export S3_BUCKET_NAME=commerce-deliverables
+export SMTP_HOST=localhost
+export SMTP_PORT=1026
+export MAILPIT_URL=http://127.0.0.1:8026
+export EMAIL_PROVIDER=mailpit
+export STRIPE_WEBHOOK_SECRET=whsec_test_ci_secret
+export CONEKTA_WEBHOOK_SECRET=whsec_conekta_ci_secret
+export ORDER_PROOF_SECRET=ci-only-order-proof-secret-not-a-production-value
+export BETTER_AUTH_SECRET=ci-only-session-signing-secret-not-a-production-value
+export NEXT_PUBLIC_APP_URL=http://localhost:3000
+SH
+```
+
+Verify the file exists before sourcing it — `. /tmp/ci-env.sh` on a missing
+file fails the whole command chain and the build then runs with no env at all,
+which is the failure mode described below.
+
+### Rebuild after every source change, with the same env
+
+`next start` serves the **compiled** `.next` output, so an edit to `src/` is
+invisible until `npm run build` runs again. Worse, a build made **without** the
+`env:` block from `ci.yml` bakes in missing secrets and produces a wave of
+failures that look like regressions but are the environment:
+
+```bash
+# every time, or the run lies to you
+# PORT must match NEXT_PUBLIC_APP_URL (set in the script above) and the
+# PLAYWRIGHT_TEST_BASE_URL you pass to the tests.
+test -f /tmp/ci-env.sh || echo "MISSING /tmp/ci-env.sh — recreate it above"
+PORT=3000
+test -f /tmp/ci-env.sh && . /tmp/ci-env.sh \
+  && NEXT_PUBLIC_APP_URL="http://localhost:$PORT" npm run build \
+  && npx next start -p "$PORT"
+```
+
+If a suite that was passing suddenly fails broadly after a small source change,
+check the build env before reading a single assertion.
 
 ### Reproduce CI's environment literally
 

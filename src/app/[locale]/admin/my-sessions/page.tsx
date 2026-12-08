@@ -3,6 +3,13 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { isStaff } from "@/modules/auth/permissions";
 import { collaboratorService } from "@/modules/collaborators/service";
 import { updateBookingSessionStatusAction } from "@/app/actions/portal";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 
 export default async function CollaboratorSessionsPage({
   params,
@@ -18,64 +25,69 @@ export default async function CollaboratorSessionsPage({
   const sessions = await collaboratorService.getCollaboratorSessions(user.id);
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
-      <h2 className="text-xl font-bold text-zinc-900">{t("mySessions")}</h2>
-      <p className="mt-1 text-xs text-zinc-500">{t("sessionsSubtitle")}</p>
-
+    <AdminTemplate title={t("mySessions")} description={t("sessionsSubtitle")} headingLevel="h1">
       {sessions.length === 0 ? (
-        <p className="mt-6 text-sm text-zinc-500">{t("noSessions")}</p>
+        <AdminEmptyState title={t("noSessions")} />
       ) : (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-4">
           {sessions.map((s) => (
-            <div key={s.id} className="rounded-lg border border-zinc-200 p-4">
+            <AdminFormSection key={s.id}>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="font-mono text-sm font-bold text-zinc-900">{s.bookingNumber}</p>
-                  <p className="text-xs text-zinc-600">
+                  <p className="font-mono text-sm font-semibold text-fg-default">
+                    {s.bookingNumber}
+                  </p>
+                  <p className="text-xs text-fg-muted">
                     {new Date(s.scheduledStartAt).toUTCString()} ({s.durationMinutes} min)
                   </p>
-                  <p className="text-xs text-zinc-500">
-                    Customer: {s.customerName || s.customerEmail || "Customer"} · Status: <strong>{s.status}</strong>
+                  <p className="text-xs text-fg-muted">
+                    Customer: {s.customerName || s.customerEmail || "Customer"} · Status:{" "}
+                    <AdminStatusBadge status={s.status} />
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {s.meetingUrl && (
-                    <a
-                      href={s.meetingUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
-                    >
-                      {tBooking("joinVideoCall")}
-                    </a>
+                    <Button asChild variant="primary" size="sm">
+                      <a href={s.meetingUrl} target="_blank" rel="noreferrer">
+                        {tBooking("joinVideoCall")}
+                      </a>
+                    </Button>
                   )}
                   {s.voiceOnlyUrl && (
-                    <a
-                      href={s.voiceOnlyUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-                    >
-                      {tBooking("joinVoiceOnly")}
-                    </a>
+                    <Button asChild variant="outline" size="sm">
+                      <a href={s.voiceOnlyUrl} target="_blank" rel="noreferrer">
+                        {tBooking("joinVoiceOnly")}
+                      </a>
+                    </Button>
                   )}
                 </div>
               </div>
 
-              <form action={updateBookingSessionStatusAction} className="mt-3 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+              <form
+                action={updateBookingSessionStatusAction}
+                className="flex flex-wrap items-center gap-2 border-t-control border-border-subtle pt-3"
+              >
                 <input type="hidden" name="bookingId" value={s.id} />
-                <input
+                <Input
                   type="text"
                   name="collaboratorNotes"
+                  size="sm"
                   defaultValue={s.collaboratorNotes ?? ""}
                   placeholder={t("sessionNotes")}
-                  className="flex-1 rounded border border-zinc-300 px-2.5 py-1 text-xs"
+                  aria-label={t("sessionNotes")}
+                  className="min-w-40 flex-1"
                 />
                 {/* Option list mirrors the booking state machine (F7): collaborators
                     may only complete or no-show; other transitions are denied
                     server-side, so they are not offered. The current status stays
                     selectable as a no-op when it is not one of the two targets. */}
-                <select name="status" defaultValue={s.status} className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs">
+                <Select
+                  name="status"
+                  size="sm"
+                  defaultValue={s.status}
+                  aria-label={t("sessions")}
+                  className="w-max"
+                >
                   {isStaff(user.role) ? (
                     <>
                       <option value="confirmed">confirmed</option>
@@ -92,15 +104,15 @@ export default async function CollaboratorSessionsPage({
                       <option value="no_show">{t("markNoShow")}</option>
                     </>
                   )}
-                </select>
-                <button type="submit" className="rounded bg-zinc-900 px-3 py-1 text-xs font-semibold text-white">
-                  Save
-                </button>
+                </Select>
+                <Button type="submit" variant="primary" size="sm">
+                  {t("saveProfile")}
+                </Button>
               </form>
-            </div>
+            </AdminFormSection>
           ))}
         </div>
       )}
-    </div>
+    </AdminTemplate>
   );
 }
