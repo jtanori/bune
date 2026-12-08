@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-L01, DS-L02
 - **GitHub**: #112
-- **Status**: Ready (all dependencies met) — the catalog, manifest, and generated docs it must match landed in PR #123 (set 2026-12-06; the line was missing, so the tracker read this as open work).
+- **Status**: Implemented (unverified) — prompts and documents rewritten on `arena/6bedfb9b-com`, 2026-12-08. Static/unit evidence is in `reports/ISS-206-LOCAL-EVIDENCE.md`; `npm run verify` (Docker + browser) has not run in this sandbox, so the issue stays open until CI green is linked. See _Implementation record_ below.
 
 ## Problem
 
@@ -74,10 +74,46 @@ grep -rn "all ten.*implement\|10/10.*screen" docs README.md
 - `docs/prompts/*` (all six)
 - `README.md` docs index
 
+## Implementation record (2026-12-08)
+
+**Delivered.** Six prompts rewritten with one shared preamble (AC-01); pack/field names restricted to
+the shipped `ThemePack`/`ThemePreset` shapes (AC-02); `THEMING_SPEC.md` rewritten with a shipped-status
+table and screen/slot/screen-status honesty (AC-03); README theming + accessibility claims corrected and
+all six prompts, the catalog, the guide, and the audit indexed (AC-05); ADR-016 amended, ADR-030 and the
+`AGENTS.md` matrix updated, `docs/adr/README.md` and `AUDIT-PROCEDURE.md` §7 corrected.
+
+**AC-04 could not be executed as written.** `docs/planning/PROCESS-INTEGRATION.md` does not exist in the
+repository or in its history, and no file of that name is referenced anywhere. The Verification block of
+this spec was run instead; its outputs are in `reports/ISS-206-LOCAL-EVIDENCE.md`. Two of its four greps
+are *expected-empty* checks and are reported with `exit=1` on purpose:
+
+| Check | Result |
+|---|---|
+| `grep -l "DESIGN-SYSTEM_SPEC" docs/prompts/*.md` | 6/6 files |
+| `grep -l "COMPONENT-CATALOG" docs/prompts/*.md` | 6/6 files |
+| `grep -rn "four audits" docs/planning/AUDIT-PROCEDURE.md` | no hits (exit 1) — the phrase is now "the four behavioural audit documents" |
+| `grep -rn "all ten.*implement\|10/10.*screen" docs README.md` | only this spec's own Verification block |
+
+**Dry-run review.** `reports/ISS-206-DRY-RUN-REVIEW.md` (review only; no component built).
+
+**Coordination with ISS-210.** `README.md`, `AGENTS.md`, and `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`
+are ISS-210-owned surfaces; this change edited all three. The edits are additive and restricted to
+design-system status/link accuracy — no catalog generation, manifest content, template wording, or
+Doc-Touch row semantics were changed. `README.md` had one open competing writer at the time: PR #140
+(`arena/f863c2fe-com`) edits only the final "Sessions" paragraph, which this change does not touch, so
+the two merge without conflict. ISS-210's remaining scope (manifest promotion of
+`commerce-screen-defaults.tsx` / `surface-state.tsx`, templates, `tests/unit/component-catalog.test.ts`)
+is unchanged and still its owner's.
+
+**Left as findings, not fixed here** (recorded in `DESIGN-SYSTEM-AUDIT.md` §16): missing
+`scripts/audit/design-system.ts`; silent unknown `THEME_PACKS` ids; two unmanifested surface files;
+absent integration/e2e design-system tests; `toFixed` money in the editorial sample pack; the dangling
+`PROCESS-INTEGRATION.md` reference; repo-wide `format:check` red (`ISS-214`).
+
 ## Completion checklist
 
-- [ ] All acceptance criteria pass with captured evidence
-- [ ] `npm run verify` green (or CI green with the run linked)
+- [x] Acceptance criteria pass with captured evidence (AC-01/02/03/05; AC-04's file does not exist — see above)
+- [ ] `npm run verify` green (or CI green with the run linked) — needs Docker + a browser
 - [ ] No tests, types, or lint weakened to pass
 - [ ] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached

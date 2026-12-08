@@ -1,6 +1,30 @@
 # Design System Audit Prompt
 
 ~~~text
+SHARED PREAMBLE — read before anything else
+1. This repository is Commerce Starter. The working rules are
+   docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
+   docs/specs/DESIGN-SYSTEM_SPEC.md §2–§5 (normative); the inventory of what already
+   exists is docs/specs/COMPONENT-CATALOG.md (generated from src/components/ui/manifest.ts).
+2. Tokens only: the 64 required semantic colors of §3.3 (light and dark), plus the type,
+   space, shape, elevation, motion, layout, geometry and density families. No palette class,
+   no hex, no dark: variant, no themeable style={{}}.
+3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
+   or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
+   and a regenerated catalog in the same change.
+4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
+   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
+   the shared template wrapping route-authored markup. Do not describe that as ten
+   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
+   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+5. Never change: unchecked required terms/privacy with policy links outside the labels and
+   aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
+   statutory identity and draft/integrity warnings outside replaceable screens; collaborator
+   revenue opacity; authz, validation, tests, types, lint, or CSP.
+6. Evidence: paste the exact command and its real output. Report
+   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
+   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+
 You are re-running the design-system audit. It is a static, reproducible measurement of the
 distance between the repository's theming/component claims and its code. It is NOT a visual review
 and NOT a behavioural audit.
@@ -9,32 +33,44 @@ READ FIRST
 - docs/planning/AUDIT-PROCEDURE.md (§0 pin, §1.5 severity, §1.6 stop, §1.7 design-system, §4 format)
 - docs/specs/DESIGN-SYSTEM_SPEC.md (the contract being measured)
 - docs/planning/DESIGN-SYSTEM-AUDIT.md (prior findings DS-*; this run supersedes by revision)
-- The four behavioural audits (GLOBAL/STOREFRONT/DASHBOARD/ACCOUNT) so you do not re-file their work.
+- The four behavioural audit documents (GLOBAL / STOREFRONT / DASHBOARD / ACCOUNT) plus this one, the
+  fifth, so you do not re-file their work: docs/planning/{GLOBAL,STOREFRONT,DASHBOARD,ACCOUNT}-AUDIT.md
 
 PIN
   git rev-parse --short HEAD
   git rev-parse --abbrev-ref HEAD
 Record both in the report header. An audit without a revision is a rumour.
 
-INVENTORY
-  find src/components -name '*.tsx' | wc -l
-  find 'src/app/[locale]' -name 'page.tsx' | wc -l
-  find 'src/app/[locale]/admin' -name '*.tsx' | wc -l
-  wc -l 'src/app/[locale]/admin/layout.tsx'
+INVENTORY (these are the numbers that exist today; re-measure, do not copy them)
+  find src/app/'[locale]' -name 'page.tsx' | wc -l        # 44
+  find src/app/'[locale]'/admin -name '*.tsx' | wc -l     # 35
+  find src/components/ui -name '*.tsx' | wc -l            # 22 atoms
+  wc -l src/app/'[locale]'/admin/layout.tsx               # 153 lines in a shell, not 148
+There is no src/app/[locale]/admin/layout.tsx "hardcoded shell" any more: it is AdminShell.
 
 MEASURE (paste command + summary + file:line)
-1. Token vocabularies: variables defined in tailwind.config.ts, src/app/globals.css, presets.ts,
-   and used in TSX. Name any that are undefined or invalid.
-2. Adoption: palette-class occurrences and files; var(--…) in TSX; hardcoded shell; theme-aware
-   components still hardcoding.
+1. Token vocabularies: variables defined in tailwind.config.ts, src/app/globals.css (the temporary
+   legacy aliases), presets.ts, and used in TSX. Name any that are undefined or invalid.
+2. Adoption: palette-class occurrences and files (a comment-stripped census, not a raw grep —
+   prose names forbidden classes legitimately); var(--…) in TSX; hardcoded shell; theme-aware
+   components still hardcoding. Current baseline to beat: 350 palette classes in 27 files, 0
+   var(--…) in TSX, 0 dark:.
 3. Modes: data-theme/data-mode/data-density applied? dark: count? inline <style>? setThemeId consumers?
+   Note that ThemeSwitcher does not exist yet, so setThemeId has no consumer.
 4. Components: raw button/input/select/textarea/table/dialog; duplicated class strings; page-local
-   components; files over 250 lines; missing atoms.
-5. Surfaces/slots: declared screen contracts vs implementations vs page-local fallbacks; declared
-   slot names vs <StoreSlot> usages; orphan props; regions without contracts.
+   components; files over 250 lines; missing atoms. Known open: src/app/[locale]/products/[slug]/
+   page.tsx is 283 lines, product-details-form.tsx 636, legal-sections.tsx 370.
+5. Surfaces/slots: declared screen contracts vs implementations vs fallbacks — count them honestly:
+   10 keys, 10 default templates, 2 bundled pack overrides (ISS-204 open). Declared slot names vs
+   <StoreSlot> usages; orphan props; regions without contracts; note that PortalSlotName is still
+   a future type and that AuthTemplate/AccountSurface are not screen contracts.
 6. Token gaps: shadows, radii, type sizes, arbitrary values, inline styles, container widths;
-   confirm the legacy `ThemePreset.layout` field stays absent, `layoutTokens` is visual-only, and inspect `allowRuntimeThemePreview` only if it is reintroduced.
-7. Governance: tests for tokens/contrast/palette; lint rules; manifest; verify wiring.
+   confirm the legacy `ThemePreset.layout` field stays absent, `layoutTokens` is visual-only, and
+   inspect `allowRuntimeThemePreview` only if it is reintroduced (it is currently gone).
+7. Governance: tests for tokens/contrast/palette; lint rules; manifest; verify wiring. State plainly
+   that catalog:check and theme:check pass locally but run in neither scripts/verify.sh nor ci.yml,
+   and that tests/integration/surfaces/*, tests/e2e/theme-matrix.spec.ts, tests/unit/component-catalog
+   .test.ts and scripts/audit/design-system.ts do not exist (ISS-207).
 
 SEVERITY (AUDIT-PROCEDURE §1.5, unchanged)
 C = data loss / wrong money / wrong access / core flow cannot complete.
@@ -46,14 +82,20 @@ If you cannot name the user-visible consequence, it is not C or H.
 RULES
 - Findings use stable DS-* IDs. The GitHub ISS number is only a tracker handle.
 - Cite file:line for every claim. Lexical counts are stated as counts, not rendered-pixel claims.
-- Do not re-file behavioural/security/data findings owned by the other four audits; cross-reference.
+- Do not re-file behavioural/security/data findings owned by the other four audit documents
+  (`GLOBAL`, `STOREFRONT`, `DASHBOARD`, `ACCOUNT`); cross-reference them by ID (§5 of the procedure).
+- Do not claim WCAG conformance for the shipped UI: 33 token contrast pairs are tested per preset
+  and mode, but no screen-level accessibility audit exists.
 - Stop at decision-readiness: consequence + fix + effort. Deeper design belongs in the fix spec.
-- Out of scope: vendored code, `src/themes` runtime internals (audit the contract), production,
+- Out of scope: vendored code, src/themes runtime internals (audit the contract), production,
   licence review, pixel diffs.
 
 DELIVERABLE (AUDIT-PROCEDURE §4)
 Revision header; executive summary with severity table; definitions; findings (evidence,
 consequence, fix, effort); per-surface table; token inventory; roadmap; issue specs; cross-references;
 out of scope; evidence index; what is genuinely good; method limits.
-Write to docs/planning/DESIGN-SYSTEM-AUDIT.md. Do not mark remediation Done; this is an audit.
+Write to docs/planning/DESIGN-SYSTEM-AUDIT.md under a NEW dated addendum. The file currently ends at
+§15; number yours §16+ and do not renumber history. (The 2026-12-07 Stream C addendum was renumbered
+from a duplicate §14 to §15 on 2026-12-08 — cite headings, not line numbers.)
+Do not mark remediation Done; this is an audit.
 ~~~

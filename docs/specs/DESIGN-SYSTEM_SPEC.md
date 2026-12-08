@@ -567,7 +567,9 @@ Every preset/pack must satisfy:
 - text pairs ≥ 4.5:1 (`fg-default`/`surface-page`, `fg-muted`/`surface-page`, `fg-default`/`surface-card`, `fg-muted`/`surface-card`, `fg-on-brand`/`brand-primary`, `*-fg`/`*-bg`);
 - UI/large-text pairs ≥ 3:1 (`border-default`/`surface-page`, `focus-ring`/`surface-page`, `border-interactive`/`surface-page`);
 - status pairs validated for each status;
-- automated in `tests/unit/design-tokens.test.ts`; a failing pair blocks the build.
+- automated in `tests/unit/design-tokens.test.ts` (`REQUIRED_THEME_CONTRAST_PAIRS`, **33 pairs**) for
+  every bundled preset in both modes; a failing pair fails the unit suite. A *pack* is checked when it
+  is validated (`validateThemePreset` / `theme:import`), not by the bundled-preset test.
 
 **What must become a token**
 
@@ -578,7 +580,7 @@ Every preset/pack must satisfy:
 | A radius/shadow used by a component family | semantic shape/elevation token |
 | A duration/easing used by more than one transition | motion token |
 | A page width/gutter repeated across surfaces | layout token |
-| A control/table/card geometry repeated across components | component token |
+| A control/table/card geometry repeated across components | geometry token in `density.comfortable`/`density.compact` (component *colour* tokens may only alias a semantic colour) |
 | A one-off decorative value used once | not a token; keep it local or delete it |
 | Copy, labels, URLs, nav items, policy values | not a token (config/i18n) |
 
@@ -936,6 +938,11 @@ The localized root layout owns shared chrome and overlays (`PromoBar`, `Header`,
 statutory identity, and `CartDrawer`). It also wraps account/admin routes, so `StorefrontTemplate` is a
 page-content surface and must not duplicate that global shell.
 
+Regions marked *(pack)* are rendered only by a screen-pack implementation; the built-in default
+template renders the route's own markup inside one page-content region. Only `LandingScreen` and
+`CatalogScreen` currently have a bundled pack implementation (ISS-204 open), so the region lists below
+are the **contracted target**, not a claim about the eight default screens.
+
 | Surface | Regions (in order) |
 |---|---|
 | Storefront template | `main` page-content region; route-owned state/content |
@@ -964,7 +971,11 @@ page-content surface and must not duplicate that global shell.
 | `unauthorized` | Login/return action; no data leak |
 | `ready` | Normal content |
 
-Route-level errors continue to use `error.tsx`/`not-found.tsx`; the surface state is for section-level failures (e.g., a failed list query).
+Route-level errors continue to use `error.tsx`/`not-found.tsx` (both render `ErrorTemplate`); the surface
+state is for section-level failures (e.g., a failed list query). `SurfaceStateBoundary` implements the
+vocabulary and the explicit-null rule, but **no route currently passes `state` or `stateContent`** — the
+per-route state wiring is open ISS-204 scope, and the absence of a screen-level accessibility audit means
+`loading`/`error` semantics are reviewed, not proven.
 
 #### 5.4.1 The `empty` state is a taxonomy, not one message
 
@@ -1012,9 +1023,9 @@ A **slot** is a named replaceable region with a typed props contract and a defau
 
 **Rules**
 
-1. Slot names are a closed union (`StorefrontSlotName` + future `PortalSlotName`); adding one requires updating this spec and the usage test.
+1. Slot names are a closed union (`StorefrontSlotName`, 14 members today) plus a future `PortalSlotName` that does **not** exist yet; adding a name requires updating this spec, `SlotPropsMap`, the usage test, and — for portal slots — introducing that type deliberately.
 2. Every declared slot name must have at least one `<StoreSlot>` usage or an explicit `reserved` annotation; no orphan contracts. `PromoBar` and `CartDrawer` are registered, typed slots in the localized root layout.
-3. Default implementations are real components in `src/components/surfaces` or the existing domain folder that owns the region, not inline page markup.
+3. Default implementations are real components in `src/components/surfaces`, `ui/`, or the domain folder that owns them (`layout/`, `catalog/`, `pdp/`, `cart/`), not inline page markup. `src/components/blocks/` does not exist yet.
 4. Slot props are serializable; `on*` callbacks only for explicitly client slots.
 5. Slots must not fetch, read env/DB, or call route actions directly.
 6. Slot fallback must render a complete region (including its empty/error state), not `null`, unless the region is intentionally omitted.
@@ -1057,34 +1068,33 @@ A refactor must not move these into a surface or component.
 
 ### 6.1 Pack schema (v1)
 
+The **shipped** validator (`src/themes/pack-loader.ts`) accepts exactly this:
+
 ```ts
-export interface ThemePackV1 {
-  schemaVersion: "1.0";
-  id: string;                 // kebab-case, unique
-  name: string;
-  version: string;            // semver
+export interface ThemePack {          // implemented
+  name: string;                       // required, non-empty
+  version: string;                    // required, non-empty
   description?: string;
   author?: string;
-  compatibility: { starter: string }; // semver range
-  tokens: {
-    light: SemanticColorTokens;  // every required color token
-    dark: SemanticColorTokens;
-  };
-  typography: TypographyTokens;
-  shape: ShapeTokens;
-  elevation: ElevationTokens;
-  motion: MotionTokens;
-  layout: LayoutTokens;
-  slots?: Partial<Record<StorefrontSlotName | PortalSlotName, ComponentType<any>>>;
-  screens?: Partial<CommerceScreensPack["screens"]>;
-  fonts?: Array<{ family: string; src: string; weight?: string; style?: string }>;
+  preset?: ThemePreset;               // full §2 token contract; validated by validateThemePreset
+  slots?: Partial<{ [K in StorefrontSlotName]: ComponentType<SlotPropsMap[K]> }>;
 }
 ```
 
-- `id`, `version`, `compatibility`, and `tokens` are required.
-- Unknown top-level keys are rejected; vendor extensions go under `x-{vendor}`.
-- Slot/screen keys must be valid union members (existing validation extended).
-- A pack that ships components must also ship tokens; a token-only pack is valid.
+Screens travel in a separate `CommerceScreensPack` (`src/themes/screen-registry.tsx`:
+`name`, `version`, `description?`, `author?`, `screens`), not inside `ThemePack`.
+
+**Aspirational v1 schema — not implemented; do not put these fields in a pack.** Earlier revisions of
+this spec described `schemaVersion`, `id`, `compatibility`, top-level `tokens.light/.dark`,
+`typography`/`shape`/`elevation`/`motion`/`layout`, `screens`, and `fonts`. None of them is read by the
+code: the id lives on `preset.id`, the token families live on `ThemePreset`, and `fonts` has no loader.
+A pack that carries them passes the current validator because unknown keys are ignored — which is a
+validator gap (ISS-207), not support. Unknown-key rejection, `compatibility` ranges, font loading, and
+portal slot keys are future work; adding them is a spec change plus a validator change in one PR.
+
+- A pack with neither `preset` nor any `slots` validates with a warning; a token-only pack is valid.
+- Slot keys must be members of `StorefrontSlotName`; an unknown key is an error.
+- A pack that ships slot components should also ship its `preset`, or it inherits someone else's tokens.
 
 ### 6.2 What a theme can and cannot change
 
@@ -1098,12 +1108,18 @@ export interface ThemePackV1 {
 
 ### 6.3 Validation and activation
 
-1. `npm run theme:import -- <path>` validates schema, required tokens, contrast, slot/screen keys, and compatibility.
-2. The importer writes `src/themes/packs/<id>/index.ts` + `tokens.ts` (and `tokens.css` if generated separately) and registers the pack in the static manifest.
-3. `npm run theme:css` regenerates the CSS; `--check` fails if stale.
-4. Server activation reads `activeThemeConfig.themePacks` / `THEME_PACKS`; the selected pack id becomes `data-theme`.
+1. `npm run theme:import -- <path>` loads the module and validates `name`, `version`, the full
+   `preset` (all required colors, both modes, the 33 contrast pairs) and that every `slots` key is a
+   real `StorefrontSlotName` with a component value. It does **not** write files, register the pack,
+   check screens, or validate a `compatibility` range.
+2. Bundling is an explicit code change: add the pack to `BUNDLED_THEME_PACKS` in
+   `src/themes/activate.ts`, its preset to `BUNDLED_THEME_PRESETS` (`preset-catalog.ts`), and its id to
+   `BUNDLED_THEME_OPTIONS` (`types.ts`).
+3. `npm run theme:css` regenerates the CSS; `theme:check` fails if stale or over the gzip budget.
+4. Server activation reads `activeThemeConfig.themePacks` / `THEME_PACKS` — a **bundled name**, not a
+   disk path. An unknown name is ignored without a warning today; do not depend on it failing loudly.
 5. Precedence: pack tokens > preset tokens > default preset. Slot/screen overrides are last-registered-wins, validated.
-6. Unknown/invalid pack → default theme + a server warning; never a blank page.
+6. Unknown/invalid cookie or configured preset id → default theme + a server warning; never a blank page.
 
 ### 6.4 Legal and checkout invariants (non-negotiable)
 
@@ -1134,7 +1150,7 @@ This map anticipates components the repository does not need yet but will likely
 | Money / Price / Kbd / Avatar / Progress / Separator / AspectRatio / VisuallyHidden | Atom | Now/Next | Own |
 | Table primitives | Atom | Now | Own; semantic table |
 | EmptyState / ErrorState / PageHeader / Breadcrumbs | Molecule | Now | Own |
-| PriceBlock / QuantityStepper | Molecule | Now | Own |
+| PriceBlock / QuantityStepper | Molecule | Next (ISS-204) | Own; currently inline in `PdpBuyBox` |
 | SearchField (inline-only note) | Molecule | Inline only | Keep the existing AdminFilterBar composition; do not build standalone without a distinct multi-consumer contract |
 | Tabs / Accordion / Tooltip / Popover / DropdownMenu / Dialog / Sheet / AlertDialog | Atom/Molecule | Next | `Wrap` Radix/Headless UI |
 | Command palette (`⌘K`) | Organism | Later | `Wrap` cmdk/Radix |
@@ -1166,7 +1182,12 @@ This map anticipates components the repository does not need yet but will likely
 
 ### 8.1 Static gates (`scripts/audit/design-system.ts`)
 
-Run in `scripts/verify.sh` (static phase, no Docker):
+**Status 2026-12-08: the broad gate does not exist yet.** `scripts/audit/design-system.ts` is not in
+the tree. The catalog-freshness slice **is** wired as Gate 2b in `scripts/verify.sh` and Gate 2c in
+`ci.yml`; `theme:check` remains local. The table below is the target contract owned by ISS-207; do not
+cite the unwired rows as existing gates.
+
+Target: run in `scripts/verify.sh` (static phase, no Docker):
 
 | Gate | Rule | Initial mode |
 |---|---|---|
@@ -1184,12 +1205,29 @@ Run in `scripts/verify.sh` (static phase, no Docker):
 
 ### 8.2 Unit/integration tests
 
-- `tests/unit/design-tokens.test.ts` — completeness, contrast, alias resolution, `-rgb` generation, unknown token rejection.
-- `tests/unit/components/*.test.tsx` — atom/molecule contracts.
-- `tests/integration/surfaces/*.test.tsx` — surface states + slot overrides.
-- `tests/e2e/theme-matrix.spec.ts` — one surface × 3 themes × 2 modes × 2 densities (smoke).
-- `tests/unit/component-catalog.test.ts` — manifest completeness/fields, generated catalog freshness, no orphan files, deprecated→replacedBy.
-- Existing theme fallback/override tests remain.
+Exists today (names are runnable as written):
+
+- `tests/unit/design-tokens.test.ts` — token completeness for every preset/density, the 33 contrast
+  pairs per preset per mode, alias resolution, `-rgb` generation, unknown-token rejection.
+- `tests/unit/components/*.test.tsx` — atom/molecule contracts, import boundary, manifest coverage of
+  every `src/components/ui/*.tsx` file, planned-vs-shipped consistency.
+- `tests/unit/commerce-screen-defaults.test.tsx` — every `CommerceScreen` key renders its default
+  surface without moving route content; state boundary; registered pack wins.
+- `tests/unit/storefront-slot-usage.test.ts` — every `StorefrontSlotName` has a `<StoreSlot>` usage or
+  an `@slot-reserved` annotation.
+- `tests/unit/surfaces/palette-gate.test.ts` — zero palette classes / hex / `dark:` in the
+  admin+account+auth files that stream owns, plus the admin page size budget.
+- `tests/e2e/theme-token-contract.spec.ts` — cookie-driven attributes, computed token values, no
+  injected `<style>` (needs a browser).
+- `npm run catalog:check` — Gate 2b in `scripts/verify.sh` and Gate 2c in CI.
+- `npm run theme:check` — local freshness check; not yet wired into `verify` (ISS-207).
+- `tests/unit/component-catalog.test.ts` — manifest/source coverage, metadata, token-mode honesty,
+  planned/built disjointness, generated-catalog freshness, and guidance/template links.
+
+Planned, **not present** (do not cite them as passing):
+
+- `tests/integration/surfaces/*.test.tsx` — surface states + slot overrides for all 10 screens (ISS-204/207).
+- `tests/e2e/theme-matrix.spec.ts` — one surface × 3 themes × 2 modes × 2 densities (ISS-207).
 
 ### 8.3 Review checklist (PR)
 

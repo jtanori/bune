@@ -1,13 +1,37 @@
 # Component Build Prompt
 
 ~~~text
+SHARED PREAMBLE — read before anything else
+1. This repository is Commerce Starter. The working rules are
+   docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
+   docs/specs/DESIGN-SYSTEM_SPEC.md §2–§5 (normative); the inventory of what already
+   exists is docs/specs/COMPONENT-CATALOG.md (generated from src/components/ui/manifest.ts).
+2. Tokens only: the 64 required semantic colors of §3.3 (light and dark), plus the type,
+   space, shape, elevation, motion, layout, geometry and density families. No palette class,
+   no hex, no dark: variant, no themeable style={{}}.
+3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
+   or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
+   and a regenerated catalog in the same change.
+4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
+   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
+   the shared template wrapping route-authored markup. Do not describe that as ten
+   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
+   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+5. Never change: unchecked required terms/privacy with policy links outside the labels and
+   aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
+   statutory identity and draft/integrity warnings outside replaceable screens; collaborator
+   revenue opacity; authz, validation, tests, types, lint, or CSP.
+6. Evidence: paste the exact command and its real output. Report
+   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
+   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+
 You are adding or changing a UI component in this repository. Follow the design-system contract
 exactly; do not invent a parallel one.
 
 READ FIRST
 - docs/specs/DESIGN-SYSTEM_SPEC.md (§2 layer model, §3 tokens, §4 components, §5 surfaces)
 - docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md (preflight, placement, and anti-duplication rules)
-- docs/specs/COMPONENT-CATALOG.md (the inventory of built and planned entries)
+- docs/specs/COMPONENT-CATALOG.md and src/components/ui/manifest.ts (the inventory of record and its machine-readable source)
 - docs/planning/DESIGN-SYSTEM-AUDIT.md (the DS-* findings; do not reintroduce them)
 - The nearest existing atom/molecule/organism and its test
 - For admin session revocation, reuse RevokeSessionsForm; confirmation is not authorization,
@@ -36,19 +60,27 @@ IMPLEMENT
 - Props: variant is mutually exclusive; size is sm|md|lg (+icon where relevant); tone is
   neutral|brand|success|warning|danger|info; state via boolean props mapped to ARIA/data attrs.
 - Merge className last with cn() (clsx + tailwind-merge). Forward ...rest. Support asChild for a
-  single child when the component can be a link/button.
+  single child when the component can be a link/button (copy clone-slot.ts, do not re-invent it).
+- Variant utilities use the names tailwind.config.ts actually generates: border-border-subtle,
+  bg-surface-card, text-status-error-fg, ring-focus, ring-offset-focus-offset. A class such as
+  `border-border-default` for a *colour* is valid; `bg-status-success` (solid) only pairs with
+  `text-fg-on-status`.
 - Tokens only: bg-surface-card, text-fg-default, border-border-default, rounded-control,
-  shadow-elevation-sm, text-sm, etc. No palette classes, no hex, no dark:, no themeable style={{}}.
+  shadow-xs, text-sm, etc. No palette classes, no hex, no dark:, no themeable style={{}}.
 - Native element first. Add ARIA only to fill gaps. Icon-only buttons require aria-label;
   decorative icons are aria-hidden.
-- Focus: visible focus-visible ring using the focus token; never remove focus without a replacement.
+- Focus: visible focus-visible ring using the focus token (see control-styles.ts); never remove
+  focus without a replacement.
+- Data hooks: data-slot + data-variant/data-size/data-state (and data-tone where tone exists) are
+  always present for styling/testing.
 - Errors: aria-invalid + aria-describedby, adjacent localized message. Loading: aria-busy and
-  activation blocked without losing focus.
+  activation blocked without losing focus (`loading` must not set the native `disabled` attribute —
+  Button and IconButton keep focus by blocking activation instead).
 - Accessibility: AA contrast from tokens, keyboard operable, >=24px targets, reduced-motion safe.
 - Server/client: server by default; add "use client" only for state/effects/handlers/browser APIs.
   Never import @/modules, @/app, @/infrastructure, server-only, env, or the DB into a client atom.
 - i18n: atoms receive strings; they do not call useTranslations. Money uses integer minor units and
-  the shared formatter.
+  the shared formatter (src/lib/money.ts).
 - Size: split a component over 250 lines; extract a surface/organism from a page over 250 lines.
 
 STATES (every data-bearing component)
@@ -69,15 +101,17 @@ TEST (co-located or tests/unit/components)
   data-slot/data-state; ARIA associations; keyboard path for interactive components.
 - Add a manifest entry (name, layer, file, purpose, whenToUse, whenNotToUse, status, ownerSurface,
   tokens, a11y, since) and regenerate `docs/specs/COMPONENT-CATALOG.md` with `npm run catalog:build`.
-  Coverage is machine-checkable; a component absent from the manifest fails the gate.
+  tests/unit/components/atom-contract.test.ts fails when a src/components/ui/*.tsx file has no
+  manifest entry, when an entry names a missing file, or when a "planned" entry's file already exists.
 
 VERIFY
   npx tsc --noEmit
   npm run lint
   npm run test -- <the new test>
-  npm run verify
-Report Verified / Implemented (unverified) / Failed / Blocked with the command output. Do not weaken
-tests/types/lint; do not mark Done without evidence.
+  npm run catalog:check
+Report Verified / Implemented (unverified) / Failed / Blocked with the command output. `npm run
+verify` (build + Docker integration + Playwright) may be unavailable outside CI; record those stages
+as SKIPPED with the reason. Do not weaken tests/types/lint; do not mark Done without evidence.
 ~~~
 
 ## Admin list integration constraint (ISS-203)

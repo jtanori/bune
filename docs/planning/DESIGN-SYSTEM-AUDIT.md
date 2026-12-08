@@ -675,7 +675,10 @@ a fix must exclude them, not regenerate around them.
 
 ---
 
-## 14. Implementation addendum — 2026-12-07 (ISS-204 / Stream C)
+## 15. Implementation addendum — 2026-12-07 (ISS-204 / Stream C)
+
+> Renumbered from a second `## 14.` on 2026-12-08; two sections shared one number, so a citation had
+> to name a line rather than a section. The text below is unchanged.
 
 This addendum resolves the storefront findings without rewriting the baseline evidence in DS-M02/DS-M03.
 
@@ -699,7 +702,7 @@ This addendum resolves the storefront findings without rewriting the baseline ev
 
 ---
 
-## 15. Component catalog integration addendum — 2026-12-08
+## 16. Component catalog integration addendum — 2026-12-08
 
 This addendum supersedes the earlier **Gate reality check** only for the catalog-freshness check in
 `scripts/verify.sh`. The earlier statement was accurate when recorded: at that point, `catalog:check`
@@ -709,14 +712,15 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 
 - The initial inventory audit reproduced the baseline: 77 `.tsx` files under `src/components`, 74
   built entries across 71 unique files, six uncovered files, and six planned names.
-- After the upstream ISS-213 session-controls addition, the manifest has 81 built entries covering
-  all 78 component files: 21 atoms, 19 molecules, 31 organisms, and 10 surfaces. The six files
-  uncovered by the initial audit—`PdpBuyBox`, `PdpDetails`, `PdpBooking`, `SettingsForm`,
-  `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded, as is `RevokeSessionsForm`.
+- After the upstream ISS-213 session-controls addition and the later state components, the manifest
+  has 84 built entries covering all 81 component files: 21 atoms, 21 molecules, 32 organisms, and 10
+  surfaces. The six files uncovered by the initial audit—`PdpBuyBox`, `PdpDetails`, `PdpBooking`,
+  `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded, as is
+  `RevokeSessionsForm`.
   The unit contract compares source and manifest path sets without pinning inventory totals.
 - The catalog summary is derived from the manifest. It reports five planned-catalog notes (four
   standalone build candidates and one inline-only `SearchField` note), 16 migration-pending entries,
-  two utility-only entries, three composition-only wrappers, and 60 entries with token arrays.
+  two utility-only entries, three composition-only wrappers, and 63 entries with token arrays.
 - `FormField` was removed from the planned list because the built `Field` atom owns the label/control/
   hint/error composition. `SearchField` remains only as the inline implementation in `AdminFilterBar`;
   its catalog note is explicitly not a standalone build request.
@@ -740,8 +744,7 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 - `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references. This
   handoff made no edits to either file; their current-main content was preserved without an ISS-210
   rewrite.
-- ISS-210/#115 has the command-level and hosted evidence below. PR #143 is approved and its checks
-  are clean; the PR remains open, and #115 must remain open until that PR is merged.
+- ISS-210/#115 has the command-level and hosted evidence below. PR #143 merged and #115 is closed.
 
 ### Verification evidence
 
@@ -776,12 +779,14 @@ visual spot-check result is claimed here. The pre-existing React warnings seen d
 
 ---
 
-## 16. ISS-213 users-page session controls
+## 17. ISS-213 users-page session controls
 
 The admin users page composes a catalogued `RevokeSessionsForm` with localized
 confirmation for per-user and global session revocation. Authorization and audit
 remain server-owned; this adds no theme slot or new surface contract. Global
-revocation deletes existing sessions, not sign-ins already in progress.
+revocation deletes existing sessions, not sign-ins already in progress. Containment
+linearization for already-authorized revocation actions landed in #149 / ADR-038; the
+separate sign-in issuance race remains.
 
 ## PR #141 follow-up: admin list state ownership
 
@@ -791,7 +796,8 @@ Products/orders/customers no longer inherit list loading into detail routes; cus
 existence resolves before history streams. Focused production browser verification
 passes six tests covering paging, client loading, generic errors, transient recovery,
 missing-detail HTTP 404 and existing-detail HTTP 200. This is focused evidence, not
-a substitute for full release verification. Deep-offset cost remains unmeasured (#144).
+a substitute for full release verification. Deep-offset cost is now measured and bounded at
+40,000 pages with the browse indexes (#144 / ADR-039).
 
 PR #141 final review: Users capability denial moved before the list boundary and
 route loading removed. Isolated production-browser negative control returned 200;
@@ -802,3 +808,61 @@ inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Thei
 route guard resolves before the page-local loading boundary; segment loading
 must not wrap denial. Preserve existing redirect destinations (inventory: login;
 other capability denials: admin), data queries, scoped pagination and frozen props.
+
+## 18. Implementation addendum — 2026-12-08 (ISS-206 prompts and docs rewrite)
+
+This addendum closes `DS-L01` and the documentation half of `DS-L02` by rewriting the six prompts and
+the documents that described a contract the code does not have. Nothing here re-opens the baseline
+evidence in §3–§11; where a claim was aspirational it is now labelled aspirational, not deleted.
+
+### What changed
+
+| Document | Before | After |
+|---|---|---|
+| `docs/prompts/*` (6 files) | No shared preamble; `THEME_EXTRACTION` asked for `secondary`/`background`/`surface` tokens and a `ThemePackV1` with `schemaVersion`/`compatibility`; `THEME_IMPORT` was 12 lines with no token/contrast/CSS rule; no component-build or audit prompt | All six open with one shared preamble (spec + catalog + tokens-only + honest ISS-204 status + invariants + evidence rules); pack shape is the shipped `src/themes/pack-loader.ts` one; import/registration/CSS/contrast/verification steps match the scripts; `COMPONENT_BUILD` and `DESIGN_SYSTEM_AUDIT` exist |
+| `docs/specs/THEMING_SPEC.md` | Taught inline `style={{ var(--…) }}`; described a flat `ThemePreset`; claimed slot/screen completeness | Rewritten: shipped `ThemePreset` shape, component-colour-tokens-are-aliases rule, utility names that exist, runtime/activation facts, §1.1 shipped-status table, §5.2 honest screen status |
+| `docs/specs/DESIGN-SYSTEM_SPEC.md` | §6.1 described an unimplemented `ThemePackV1`; §8.1 presented a non-existent gate as current; §8.2 cited missing tests | §6.1 separates the shipped interface from the aspirational one and says so; §8.1 is labelled the ISS-207 target; §8.2 lists what exists vs. what does not; §3.7 states 33 pairs; §5.4/§5.5 state `PortalSlotName` is future and `stateContent` is unused |
+| `README.md` | Claimed every storefront screen plus portal surfaces, only the 2-step pipeline, WCAG conformance | Per-layer counts that are true (14 slots, 10 contracts, 2 pack overrides), explicit ISS-204/205/207 status block, non-conformance statement, six prompts + catalog/guide/audit indexed |
+| `docs/adr/README.md`, `ADR-016`, `ADR-030`, `ADR-034` | ADR-016 still taught `globals.css` editing; ADR-034 §6 described a gate as if wired | ADR-016 amended in place; ADR-034 status/gate text states what exists; ADR-030 and `AGENTS.md` name the guide and six prompts in the Doc-Touch row |
+| `docs/planning/AUDIT-PROCEDURE.md` | "the five audits" with no note on what the fifth is; an orphan table row | §7 states the design-system audit is the fifth document and names the four behavioural ones; table repaired |
+| `docs/guides/*` | `INTEGRATION_GUIDE` taught a removed `allowRuntimeThemePreview` flag; `CONTRIBUTING` pointed at `patterns/`/`blocks/` that do not exist and at `PortalSlotName` | Both corrected; both link the runnable prompts |
+
+### Checks
+
+`grep -l "DESIGN-SYSTEM_SPEC" docs/prompts/*.md` and `grep -l "COMPONENT-CATALOG" docs/prompts/*.md`
+each return all six files. `grep -rn "four audits" docs/planning/AUDIT-PROCEDURE.md` returns nothing.
+The issue's overclaim grep returns only the ISS-206 spec itself (which defines the pattern) and this
+addendum's quotation of the old wording; no shipped document makes the claim any more. `npm run test`, `npx tsc --noEmit`, `npm run lint`, `npm run catalog:check` and
+`npm run theme:check` pass on this branch.
+
+### Still open, recorded rather than fixed
+
+1. **`scripts/audit/design-system.ts` does not exist.** The catalog-freshness slice is wired as Gate 2b
+   in `verify.sh` and Gate 2c in CI; the broader palette/raw-element/slot/contrast/size and warn→error
+   gates remain ISS-207/#113 work. The spec and ADR-034 say so instead of implying green.
+2. **Unknown pack ids are silent.** `activateThemePacks()` ignores a `THEME_PACKS` name that is not in
+   `BUNDLED_THEME_PACKS`; there is no "default + warning" path as the spec's §6.3 once claimed, and the
+   documentation no longer promises one.
+3. **Manifest coverage is now complete** for the six previously-unrecorded components, including
+   `commerce-screen-defaults.tsx` and `surface-state.tsx`; the catalog contract test enforces the
+   source/manifest path sets.
+4. **`tests/integration/surfaces/*` and `tests/e2e/theme-matrix.spec.ts` are still absent**;
+   `tests/unit/component-catalog.test.ts` now exists and is wired into the unit suite. §8.2 lists the
+   remaining gaps as planned, and the prompts tell agents not to cite them.
+5. **The editorial-reference screens pack formats money with `toFixed`**, against the integer-minor-units
+   rule. It is sample code; the STEP_1 prompt explicitly tells agents not to copy it. Fixing it is a
+   pack change, not a docs change.
+6. **`PROCESS-INTEGRATION.md` §12**, cited by the ISS-206 acceptance criterion, does not exist in the
+   repository or its history. The Verification block of the issue is what was run; the dry-run review
+   below records the dangling reference instead of inventing the file.
+7. **`format:check` is still red repo-wide** (`ISS-214`); the files touched here were not reformatted
+   wholesale, and `COMPONENT-CATALOG.md` / `themes.css` remain generated.
+
+### Dry-run review of the component-build prompt
+
+`reports/ISS-206-DRY-RUN-REVIEW.md` walks the rewritten `COMPONENT_BUILD_PROMPT.md` against a trivial
+atom (a divider). Result: the preflight finds the existing `Separator` before any file is written, the
+API/utility/test rules match shipped atoms, and every utility named in the six prompts and both specs
+resolves in `tailwind.config.ts` (103 candidates checked, 0 invented). Recorded gaps: `Separator` has no
+override-ordering assertion, and `commerce-screen-defaults.tsx` / `surface-state.tsx` still lack manifest
+entries (ISS-210's integration owner). Neither was patched here — both are component work, not docs.

@@ -1,6 +1,6 @@
 # ADR-034: Component, Surface, and Token Architecture
 
-- **Status:** Proposed
+- **Status:** Proposed — implemented by ISS-200…ISS-205 / ISS-210 as of 2026-12-08; formal acceptance is still the design-system owner's decision (spec §8.4 item 1). This ADR does not claim the migration is complete: ISS-204 (storefront screen-pack extraction) and ISS-205 (token adoption) remain open.
 - **Date:** 2026-12-06
 - **Amends:** [ADR-016](./ADR-016-design-tokens-theme.md) (design tokens and theme architecture). ADR-016's *intent* stands; its vocabulary and its "edit CSS variables in `globals.css`" consequence are superseded here.
 - **Related:** `docs/specs/DESIGN-SYSTEM_SPEC.md` (the normative standard this ADR accepts), `docs/planning/DESIGN-SYSTEM-AUDIT.md` (evidence `DS-H01`…`DS-L03`), `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, `docs/specs/ADMIN_SPEC.md`, ADR-030 (documentation sync), ISS-160 (Next 16 / Tailwind 4), ISS-161 (CSP), ISS-162 (ISR/CDN).
@@ -65,7 +65,7 @@ Adopt **one token contract, one component taxonomy, and one surface/region contr
 
 ### 6. Governance
 
-`scripts/audit/design-system.ts` (run in `scripts/verify.sh`) enforces: no palette classes, no raw interactive elements in `src/app/**` (allowlisted during migration), no `dark:`, no themeable inline styles, token completeness + contrast, generated-CSS freshness, component manifest coverage, slot usage, and surface size budgets. Gates land **warn-first**, then flip to **error** after migration. PR review checklist and Definition of Done live in `DESIGN-SYSTEM_SPEC.md` §8.
+**Planned, not yet built (ISS-207).** `scripts/audit/design-system.ts` (to be run in `scripts/verify.sh`) will enforce: no palette classes, no raw interactive elements in `src/app/**` (allowlisted during migration), no `dark:`, no themeable inline styles, token completeness + contrast, generated-CSS freshness, component manifest coverage, slot usage, and surface size budgets. Gates land **warn-first**, then flip to **error** after migration. Today only the token/contrast unit suite, `theme:check`, `catalog:check`, and the per-stream tests exist, and none of the CLIs is wired into `scripts/verify.sh` or CI. PR review checklist and Definition of Done live in `DESIGN-SYSTEM_SPEC.md` §8.
 
 ---
 

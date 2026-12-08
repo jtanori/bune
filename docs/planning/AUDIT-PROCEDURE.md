@@ -361,6 +361,12 @@ needs design, say so and write the plan (that is what `ISS-15x`/`16x` are).
 | Post-merge delta (§3) | every merge to `main` | PR author |
 | Settings (categories 13–14, §2A) | automatically, on every push (`Gate 2b`); manual pass when a setting's *home* is in question | whoever adds or reclassifies a setting |
 
+The design-system audit is the **fifth** document, not a fourth surface audit: it measures the
+theming/component contract, and the four behavioural audit documents above (GLOBAL, STOREFRONT,
+DASHBOARD, ACCOUNT) own authz, money, flow, and data findings that it must cross-reference rather
+than re-file (§5). `docs/prompts/DESIGN_SYSTEM_AUDIT_PROMPT.md`
+is the runnable form of §1.7.
+
 Keep a one-line log at the bottom of each audit: `date · revision · verdict`.
 
 ---

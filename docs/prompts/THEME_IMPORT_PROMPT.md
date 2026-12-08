@@ -1,34 +1,72 @@
 # Theme Import Prompt for Commerce Starter
 
 ~~~text
+SHARED PREAMBLE — read before anything else
+1. This repository is Commerce Starter. The working rules are
+   docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
+   docs/specs/DESIGN-SYSTEM_SPEC.md §2–§5 (normative); the inventory of what already
+   exists is docs/specs/COMPONENT-CATALOG.md (generated from src/components/ui/manifest.ts).
+2. Tokens only: the 64 required semantic colors of §3.3 (light and dark), plus the type,
+   space, shape, elevation, motion, layout, geometry and density families. No palette class,
+   no hex, no dark: variant, no themeable style={{}}.
+3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
+   or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
+   and a regenerated catalog in the same change.
+4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
+   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
+   the shared template wrapping route-authored markup. Do not describe that as ten
+   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
+   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+5. Never change: unchecked required terms/privacy with policy links outside the labels and
+   aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
+   statutory identity and draft/integrity warnings outside replaceable screens; collaborator
+   revenue opacity; authz, validation, tests, types, lint, or CSP.
+6. Evidence: paste the exact command and its real output. Report
+   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
+   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+
 You are integrating a ThemePack into Commerce Starter.
 
 READ FIRST
 - docs/specs/DESIGN-SYSTEM_SPEC.md (§3.5 mode/runtime, §3.6 pipeline, §6 packs)
+- docs/specs/COMPONENT-CATALOG.md (a slot override must not re-implement an existing component)
 - docs/specs/THEMING_SPEC.md (activation and precedence)
-- src/themes/activate.ts, src/themes/pack-loader.ts, src/config/store.config.ts
+- src/themes/pack-loader.ts, src/themes/activate.ts, src/themes/preset-catalog.ts,
+  src/themes/types.ts (BUNDLED_THEME_OPTIONS is the closed allowlist), src/config/store.config.ts
+- src/themes/packs/atelier-sample/index.ts (the only bundled pack; it ships `preset` + 2 slots)
 
 STEPS
-1. Place the pack at src/themes/packs/<id>/ (index.ts + tokens.ts). Keep the id kebab-case and unique.
-2. Validate and register:
+1. Place the pack at src/themes/packs/<id>/index.ts. Keep the id kebab-case and unique
+   (the validator's THEME_ID pattern is ^[a-z0-9]+(-[a-z0-9]+)*$).
+2. Validate the module:
      npm run theme:import -- src/themes/packs/<id>/index.ts
-   The importer must check schema, required tokens, light+dark completeness, contrast, slot/screen
-   keys, and starter compatibility. Treat any warning as a defect to fix, not to suppress.
-3. Regenerate CSS:
+   The importer checks the ThemePack shape, the full required color set in light+dark, the 33
+   contrast pairs, slot names against StorefrontSlotName, and component-token aliases. Treat any
+   warning as a defect to fix, not to suppress. It does not write, register, or emit anything.
+3. Wire the pack into the static bundle (this is the step the importer cannot do for you):
+   - add its preset to BUNDLED_THEME_PRESETS in src/themes/preset-catalog.ts;
+   - add { id, name } to BUNDLED_THEME_OPTIONS in src/themes/types.ts (closed cookie allowlist);
+   - add the pack to BUNDLED_THEME_PACKS in src/themes/activate.ts so activateThemePacks() can
+     register it (and its `slots`, if any).
+   THEME_PACKS / activeThemeConfig.themePacks select a *bundled* pack by name; a name that is not
+   in the map is ignored, not loaded from disk.
+4. Regenerate and check the CSS:
      npm run theme:css
-     npm run theme:css -- --check     # must be clean
-4. Activate without code changes:
-   - Set `activeThemeConfig.activeTheme` to the pack id in src/config/store.config.ts, OR
-   - add it to `activeThemeConfig.themePacks` / THEME_PACKS for multi-pack deployments.
-   The server resolves the active pack and renders `data-theme="<id>"` on <html>. Do not add an
+     npm run theme:check        # deterministic freshness + gzip budget (15 KB + 5 KB per extra pack)
+5. Activate with configuration, not component edits:
+   - set `activeThemeConfig.activeTheme` to the pack's preset id in src/config/store.config.ts, or
+   - add the pack name to `activeThemeConfig.themePacks` (or the THEME_PACKS env var) for a
+     multi-pack deployment.
+   The server resolves the active preset and renders `data-theme="<id>"` on <html>. Do not add an
    inline <style>, a client script, or a `dark:` class toggle.
-5. Confirm the switch is visible on a preset-driven surface (buttons, inputs, cards, body text).
-   A pack that validates but changes no pixel is not integrated.
+6. Confirm the switch is visible on a preset-driven surface (buttons, inputs, cards, body text).
+   A pack that validates but changes no pixel is not integrated. Capture what you saw.
 
 RUNTIME CONTRACT
-- <html data-theme data-mode data-density> is the single source of truth, rendered from cookies.
+- <html data-theme data-mode data-density> is the single source of truth, rendered from cookies
+  (commerce_theme, commerce_theme_mode, commerce_theme_density) against closed allowlists.
 - ThemeProvider is a switcher context only; it must not generate CSS or read localStorage in render.
-- Unknown/invalid pack -> default theme + server warning; never a blank page.
+- Unknown/invalid cookie or configured id -> default theme + server warning; never a blank page.
 
 MUST PRESERVE
 - Legal: unchecked required terms/privacy controls, links outside labels + aria-describedby,
@@ -36,8 +74,14 @@ MUST PRESERVE
 - Checkout: checkoutAction / /api/v1/checkout only; no direct order persistence.
 - Collaborator revenue opacity: no totalInCents/subtotalInCents to collaborators.
 
-VERIFY
-  npm run theme:css -- --check
-  npm run verify
-Paste the results. If a gate fails, fix the cause. Do not edit the gate, the spec, or a test to pass.
+VERIFY (paste results)
+  npm run theme:import -- src/themes/packs/<id>/index.ts
+  npm run theme:check
+  npm run typecheck
+  npm run lint
+  npm run test -- tests/unit/theme-pack.test.ts tests/unit/design-tokens.test.ts
+State the visible result (which surface changed) and report
+Verified / Implemented (unverified) / Failed / Blocked. If a gate fails, fix the cause; do not edit
+the gate, the spec, or a test to pass. `npm run verify` additionally needs Docker + a browser and
+will not complete in a sandbox that lacks them — record that as SKIPPED, not green.
 ~~~

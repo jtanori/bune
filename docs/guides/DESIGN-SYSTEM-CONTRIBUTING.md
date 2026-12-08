@@ -71,8 +71,8 @@ Status meanings:
 - `deprecated` — do not add new uses; see `replacedBy`.
 - `planned` — not built; build the issue, not a duplicate.
 
-Current state (2026-12-08): the component manifest has 81 built entries across 78 `.tsx` files
-(21 atoms, 19 molecules, 31 organisms, 10 surfaces). Five planned-catalog notes remain: four
+Current state (2026-12-08): the component manifest has 84 built entries across 81 `.tsx` files
+(21 atoms, 21 molecules, 32 organisms, 10 surfaces). Five planned-catalog notes remain: four
 standalone build candidates and one inline-only SearchField note. Sixteen legacy palette-bearing
 entries are explicitly `migration pending`; two utility-only entries and three composition-only
 wrappers are not palette debt. Manifest coverage does **not** mean the visual migration is complete.
@@ -122,11 +122,15 @@ Answer these before writing code. Paste the answers into the issue/PR.
 2. Add it to `src/themes/types.ts` and every preset in `src/themes/presets.ts` (light **and** dark).
 3. Emit the raw variable and its `-rgb` companion; map it in `tailwind.config.ts`.
 4. Add the pair to the contrast test if it carries text or a meaningful boundary.
-5. Run `npm run theme:check` and update spec §3.3.
+5. Run `npm run theme:css` then `npm run theme:check`, and update spec §3.3 if the vocabulary changed.
 6. Never add a token that duplicates an existing role under a different name.
 
 ### 5.2 Add an atom / molecule / organism
 
+0. Preflight: search `docs/specs/COMPONENT-CATALOG.md` by role and synonym and name the closest
+   entry. Reuse it, extend it (variant/size/tone/slot), or state why nothing fits — a new file is the
+   last option, not the first. The runnable version of this recipe is
+   [`docs/prompts/COMPONENT_BUILD_PROMPT.md`](../prompts/COMPONENT_BUILD_PROMPT.md).
 1. Classify with spec §2.1. If it fetches/authorizes/mutates, it is a route, not a component.
 2. Put it in the established `src/components/` area that owns the role. Shared atoms live under
    `ui/`; molecule/organism files use the existing domain or surface folders. Do not create new
@@ -150,7 +154,8 @@ Answer these before writing code. Paste the answers into the issue/PR.
 
 ### 5.4 Add a slot
 
-1. Add the name to the closed union (`StorefrontSlotName` / `PortalSlotName`).
+1. Add the name to the closed union (`StorefrontSlotName`; `PortalSlotName` does not exist yet and
+   would have to be introduced deliberately as a contract change).
 2. Add typed props (serializable; `on*` only for explicitly client slots).
 3. Provide a real default component, not inline page markup.
 4. Add a usage test: every declared slot has at least one `<StoreSlot>` usage or a `reserved` note.
@@ -158,8 +163,15 @@ Answer these before writing code. Paste the answers into the issue/PR.
 
 ### 5.5 Add or import a theme pack
 
-Follow `docs/prompts/THEME_EXTRACTION_PROMPT.md` and `THEME_IMPORT_PROMPT.md`. Tokens + light/dark +
-contrast are mandatory. No inline `<style>`, no theme script, no `dark:` toggle.
+Follow [`THEME_EXTRACTION_PROMPT.md`](../prompts/THEME_EXTRACTION_PROMPT.md) and
+[`THEME_IMPORT_PROMPT.md`](../prompts/THEME_IMPORT_PROMPT.md) (screens:
+[`STEP_1`](../prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md) →
+[`STEP_2`](../prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md)). Tokens + light/dark +
+contrast are mandatory. The pack shape is the shipped one in `src/themes/pack-loader.ts`
+(`name`, `version`, `description?`, `author?`, `preset?`, `slots?`); there is no `schemaVersion`,
+`compatibility`, or `fonts` field yet. `theme:import` validates only — the pack is visible only after it
+is added to `BUNDLED_THEME_PACKS`/`BUNDLED_THEME_PRESETS`/`BUNDLED_THEME_OPTIONS` and CSS is regenerated.
+No inline `<style>`, no theme script, no `dark:` toggle.
 
 ### 5.6 Deprecate a component or token
 
@@ -221,15 +233,17 @@ name the closest catalog entry and state reuse/extend/create. A PR that cannot n
 
 ## 9. Where decisions live
 
-| Question                          | File                                                       |
-| --------------------------------- | ---------------------------------------------------------- |
-| What are the rules?               | `docs/specs/DESIGN-SYSTEM_SPEC.md`                         |
-| What exists?                      | `docs/specs/COMPONENT-CATALOG.md` (generated)              |
-| Why was this decided?             | `docs/adr/ADR-034-component-surface-token-architecture.md` |
-| What is broken / planned?         | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`)            |
-| What work is queued?              | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`)         |
-| How do I run the audit?           | `docs/planning/AUDIT-PROCEDURE.md` §1.7                    |
-| How do I generate a theme/screen? | `docs/prompts/*`                                           |
+| Question | File |
+|---|---|
+| What are the rules? | `docs/specs/DESIGN-SYSTEM_SPEC.md` |
+| What exists? | `docs/specs/COMPONENT-CATALOG.md` (generated) |
+| Why was this decided? | `docs/adr/ADR-034-component-surface-token-architecture.md` |
+| What is broken / planned? | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`) |
+| What work is queued? | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`) |
+| How do I run the audit? | `docs/planning/AUDIT-PROCEDURE.md` §1.7 |
+| How do I generate a theme/screen? | `docs/prompts/THEME_*`, `STEP_*` |
+| How do I add/change one component? | `docs/prompts/COMPONENT_BUILD_PROMPT.md` |
+| What is actually shipped vs. contracted? | `docs/specs/THEMING_SPEC.md` §1.1 (ISS-204 is open) |
 
 When code and the catalog disagree, regenerate the catalog and fix the manifest. When code and the
 spec disagree, the spec wins and the code is the finding.

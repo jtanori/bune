@@ -1,6 +1,30 @@
 # Step 1: Generate Custom Commerce Screens Prompt
 
 ~~~text
+SHARED PREAMBLE — read before anything else
+1. This repository is Commerce Starter. The working rules are
+   docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
+   docs/specs/DESIGN-SYSTEM_SPEC.md §2–§5 (normative); the inventory of what already
+   exists is docs/specs/COMPONENT-CATALOG.md (generated from src/components/ui/manifest.ts).
+2. Tokens only: the 64 required semantic colors of §3.3 (light and dark), plus the type,
+   space, shape, elevation, motion, layout, geometry and density families. No palette class,
+   no hex, no dark: variant, no themeable style={{}}.
+3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
+   or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
+   and a regenerated catalog in the same change.
+4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
+   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
+   the shared template wrapping route-authored markup. Do not describe that as ten
+   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
+   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+5. Never change: unchecked required terms/privacy with policy links outside the labels and
+   aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
+   statutory identity and draft/integrity warnings outside replaceable screens; collaborator
+   revenue opacity; authz, validation, tests, types, lint, or CSP.
+6. Evidence: paste the exact command and its real output. Report
+   Verified / Implemented (unverified) / Failed / Blocked. When a gate cannot run
+   (no Docker, no browser), record SKIPPED with the reason — never PASS.
+
 You are an expert frontend and design-systems engineer. You are producing a Commerce Screens Pack
 for this repository, matching this project's aesthetic using Commerce Starter's contracts.
 
@@ -8,45 +32,68 @@ READ FIRST (in order)
 1. docs/specs/DESIGN-SYSTEM_SPEC.md — tokens, components, surfaces, packs.
 2. docs/specs/COMPONENT-CATALOG.md — what already exists; reuse it instead of re-creating it.
 3. docs/specs/PAGES_SPEC.md — page/route contracts and region maps.
-4. src/themes/screen-contracts.ts and src/themes/screen-props.ts — exact prop types.
-5. src/themes/slot-contracts.ts and src/themes/types.ts — slot names and props.
+4. src/themes/screen-contracts.ts + src/themes/screen-props.ts — the exact prop types, and
+   `CommerceScreenPropsMap`, the full key set.
+5. src/themes/slot-contracts.ts + src/themes/types.ts — slot names and props.
 6. docs/prompts/THEME_EXTRACTION_PROMPT.md — produce ./commerce-screens/tokens.ts the same way.
 
 GOAL
-Create a self-contained `./commerce-screens/` directory with customized screens and tokens that
-match this project's exact aesthetic and satisfy the surface contract. Screens are presentation:
-they receive serializable data and a locale and render regions; they do not fetch, authorize, or
-mutate.
+Create a self-contained `./commerce-screens/` directory whose screens match this project's exact
+aesthetic and satisfy the surface contract. Screens are presentation: they receive serializable
+data and a locale and render regions; they do not fetch, authorize, or mutate.
 
 STRUCTURE
 ./commerce-screens/
-  tokens.ts                      ThemePreset/ThemePackV1 matching the source project
-  screens/LandingScreen.tsx      regions: hero, featured, categories, trust, story, faq, newsletter
-  screens/CatalogScreen.tsx      regions: header, toolbar, filters, grid, pagination, empty
-  screens/ProductDetailScreen.tsx regions: media, buybox, details, booking, related
-  screens/CheckoutScreen.tsx     regions: form, summary, consent, submit, error
-  screens/OrderConfirmationScreen.tsx regions: status, items, totals, delivery, actions
-  screens/AboutScreen.tsx        InstitutionalPageScreenProps
+  index.ts                       CommerceScreensPack: name, version, description?, author?, screens
+  tokens.ts                      optional ThemePack `preset` for the matching token set
+  screens/LandingScreen.tsx      LandingScreenProps: locale, heroBadge?, featuredProducts?, categories?
+  screens/CatalogScreen.tsx      CatalogScreenProps: locale, products, searchQuery?, selectedCategory?, totalCount
+  screens/ProductDetailScreen.tsx ProductDetailScreenProps: locale, product (id, slug, title, description,
+                                 priceInCents, currency, productType?, variants?, images?)
+  screens/CheckoutScreen.tsx     CheckoutScreenProps: locale, items, subtotalInCents, currency,
+                                 stripePublicKey?, conektaPublicKey?
+  screens/OrderConfirmationScreen.tsx OrderConfirmationScreenProps: locale, orderNumber, totalInCents,
+                                 currency, status, items
+  screens/AboutScreen.tsx        InstitutionalPageScreenProps: locale, title, description?, contentHtml?, children?
   screens/ContactScreen.tsx      InstitutionalPageScreenProps
   screens/FaqScreen.tsx          InstitutionalPageScreenProps
-  screens/TermsScreen.tsx        InstitutionalPageScreenProps (safe children)
-  screens/PrivacyScreen.tsx      InstitutionalPageScreenProps (safe children)
-  index.ts                       CommerceScreensPack: name, version, description, screens
+  screens/TermsScreen.tsx        InstitutionalPageScreenProps (safe rendered children)
+  screens/PrivacyScreen.tsx      InstitutionalPageScreenProps (safe rendered children)
+
+The props map is intentionally lean: regions named in DESIGN-SYSTEM_SPEC §5.3 (hero, featured,
+categories, trust, story, faq, newsletter; toolbar, filters, grid, pagination; media, buybox,
+details, booking, related; form, summary, consent, submit, error; status, items, totals, delivery,
+actions) are *compositions inside the screen*, not extra props. Use the props you are given and
+render the regions from them; never invent a prop the type does not declare.
+
+REGISTRATION (how a pack becomes visible)
+- `registerCommerceScreensPack(pack)` (src/themes/screen-registry.tsx) registers screens in-process.
+- The only production path is BUNDLED_SCREEN_PACKS in src/themes/activate.ts, selected by
+  `activeThemeConfig.themePacks` or THEME_PACKS. A screens pack on disk that is not in that map is
+  never loaded. Registration in a Playwright spec does not mutate the Next server registry.
+- A screen with no registered override renders CommerceScreenDefault: StorefrontTemplate for most,
+  CheckoutTemplate for checkout, LegalTemplate for terms/privacy. That default is the contract you
+  are replacing; a pack screen must render at least as much.
 
 RULES
-- Screen names and props MUST match CommerceScreenName / CommerceScreenPropsMap. No extra props.
-- Every surface renders ready/loading/empty/error/unauthorized states it can encounter. An empty
-  region is a bug; render an explanation + action.
-- Build from atoms/molecules first (Button, Input, Field, Card, Badge, Alert, Money, EmptyState,
-  PageHeader). Check `COMPONENT-CATALOG.md` first: if the atom already exists in the repository,
-  reuse/import it. Only if it does not exist may you create a local `./commerce-screens/ui/` atom,
-  and you must mark it for promotion in Step 2 (never keep two vocabularies).
+- Screen names and props MUST match CommerceScreenName / CommerceScreenPropsMap. No extra props,
+  no domain objects, no callbacks in a server-rendered screen.
+- Every screen renders the states it can encounter (ready/loading/empty/error/unauthorized) with an
+  explanation + action; an empty region is a bug. Take the state from props you actually receive or
+  from route-authored children; do not fabricate a state the route cannot produce.
+- Build from atoms and molecules first (Button, Input, Field, Card, Badge, Alert, Money, EmptyState,
+  ErrorState, PageHeader, and the surfaces' templates). Check `COMPONENT-CATALOG.md` first: if the
+  component already exists, import it. Only if it does not exist may you create a local
+  `./commerce-screens/ui/` atom, and you must mark it for promotion in Step 2 (never keep two
+  vocabularies).
 - Tokens only: no palette classes, no hex, no dark: variants, no themeable inline styles. Use the
-  semantic utilities (bg-surface-card, text-fg-muted, border-border-subtle, …).
+  semantic utilities (bg-surface-card, text-fg-muted, border-border-subtle, text-status-error-fg, …).
+- Money is integer minor units: render through the shared formatter (`Money` or `@/lib/money`),
+  never `toFixed` or a float. Note that the bundled `editorial-reference` pack in this repository
+  violates this rule — do not copy it.
 - Accessibility: labelled controls, aria-invalid + aria-describedby errors, visible focus ring,
-  keyboard operation, semantic landmarks, 24x24 minimum targets, AA contrast.
+  keyboard operation, semantic landmarks, 24x24 minimum targets, AA contrast from tokens.
 - i18n: receive strings via props where the contract provides them; do not hardcode English copy.
-- Money: integer minor units; format with the shared formatter; never floats/toFixed.
 - Keep each file under 250 lines; extract components when it grows.
 
 NON-NEGOTIABLE INVARIANTS
@@ -54,11 +101,15 @@ NON-NEGOTIABLE INVARIANTS
   labels, associated via aria-describedby; reading a policy must not toggle consent. Submit through
   the provided checkout action/endpoint; never persist orders directly.
 - Terms/Privacy overrides receive safe rendered children; preserve document, version, and date.
-  Do not inject DB content as raw HTML. Do not suppress draft/review/integrity warnings.
+  Do not inject DB content as raw HTML. Do not suppress draft/review/integrity warnings — they render
+  outside your screen and must stay outside it.
 - Do not render revenue to collaborators; keep totals out of operational-only views.
 - Do not implement payment-gateway backend logic.
 
 VERIFY
   npm run screens:import -- ./commerce-screens/index.ts
-Then hand off to STEP_2 for wiring. Paste the command result. Do not claim success without it.
+  npx tsc --noEmit
+The importer validates name, version, and that `screens` is a component map; it does not typecheck
+props. `tsc` is what proves CommerceScreenPropsMap compliance. Paste both results. Then hand off to
+STEP_2 for wiring. Do not claim success without them.
 ~~~
