@@ -1,3 +1,7 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter, searchPattern } from "../_pagination";
+import { products } from "@/infrastructure/db/schema";
+import { and, eq, ilike, or } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -18,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 interface AdminProductsPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; type?: string; archived?: string }>;
+  searchParams: Promise<{ q?: string; type?: string; archived?: string; page?: string }>;
 }
 
 const PRODUCT_TYPES = ["physical", "digital", "booking", "service"] as const;
@@ -28,35 +32,46 @@ const PRODUCT_TYPES = ["physical", "digital", "booking", "service"] as const;
  * isArchived, per-variant stock summary with low-stock highlight, and links to
  * the edit screen. Admin-only (`catalog:manage`).
  */
-export default async function AdminProductsPage({ params, searchParams }: AdminProductsPageProps) {
+async function AdminProductsPage({ params, searchParams }: AdminProductsPageProps) {
   const { locale } = await params;
-  const { q = "", type = "", archived = "" } = await searchParams;
-  const actor = await getCurrentUser();
-  if (!actor || !can(actor.role, "catalog:manage")) {
-    redirect(`/${locale}/admin`);
-  }
+  const query = await searchParams;
+  const { q = "", type = "", archived = "" } = query;
+  const page = pageNumber(query.page);
 
   const t = await getTranslations({ locale, namespace: "Admin" });
   const tCommon = await getTranslations({ locale, namespace: "common" });
   const threshold = storeConfig.inventory.lowStockThreshold;
 
-  const allProducts = await db.query.products.findMany({
-    with: {
-      variants: { with: { inventoryLevel: true } },
-    },
-    orderBy: (p, { desc }) => [desc(p.createdAt)],
+  const needle = q.trim();
+  const result = await db.query.products.findMany({
+    where: and(
+      type ? eq(products.productType, type) : undefined,
+      archived === "1" || archived === "0" ? eq(products.isArchived, archived === "1") : undefined,
+      needle
+        ? or(
+            ilike(products.title, searchPattern(needle)),
+            ilike(products.slug, searchPattern(needle)),
+          )
+        : undefined,
+    ),
+    with: { variants: { with: { inventoryLevel: true } } },
+    orderBy: (p, { desc }) => [desc(p.createdAt), desc(p.id)],
+    limit: PAGE_SIZE + 1,
+    offset: (page - 1) * PAGE_SIZE,
   });
-
-  const needle = q.trim().toLowerCase();
-  const filtered = allProducts.filter((product) => {
-    if (type && product.productType !== type) return false;
-    if (archived === "1" && !product.isArchived) return false;
-    if (archived === "0" && product.isArchived) return false;
-    if (needle && !`${product.title} ${product.slug}`.toLowerCase().includes(needle)) {
-      return false;
-    }
-    return true;
-  });
+  const filtered = result.slice(0, PAGE_SIZE);
+  // State 2 vs state 6 needs a fact the paginated page cannot supply: whether the
+  // store has *any* product. `filtered.length === 0` only says this page is
+  // empty. One existence probe is cheaper than counting the catalog.
+  const [anyProduct] = await db.select({ id: products.id }).from(products).limit(1);
+  const storeIsEmpty = !anyProduct;
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/products`,
+    query,
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   return (
     <AdminTemplate
@@ -114,18 +129,17 @@ export default async function AdminProductsPage({ params, searchParams }: AdminP
           { id: "actions", header: t("actions"), align: "end" },
         ]}
         rows={filtered}
+        footer={footer}
         rowKey={(product) => product.id}
         emptyTitle={t("noProductsFound")}
         emptyDescription={
           // State 2 (filtered) vs state 6 (first product): "no products match"
           // and "this store has no products" need different words and different
           // next steps. The reset link is useless when nothing exists to reset.
-          filtered.length === 0 && allProducts.length === 0
-            ? t("firstProductHint")
-            : tCommon("resetFilters")
+          storeIsEmpty ? t("firstProductHint") : tCommon("resetFilters")
         }
         emptyAction={
-          filtered.length === 0 && allProducts.length === 0 ? (
+          storeIsEmpty ? (
             <Button asChild variant="primary" size="sm">
               <Link href={`/${locale}/admin/products/new`} data-testid="first-product-cta">
                 {t("firstProductCta")}
@@ -192,4 +206,15 @@ export default async function AdminProductsPage({ params, searchParams }: AdminP
       />
     </AdminTemplate>
   );
+}
+
+const AuthorizedList = withListBoundary(AdminProductsPage);
+
+export default async function AuthorizedAdminProductsPage(
+  props: Parameters<typeof AdminProductsPage>[0],
+) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "catalog:manage")) redirect(`/${locale}/admin`);
+  return <AuthorizedList {...props} />;
 }

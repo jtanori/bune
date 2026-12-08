@@ -38,3 +38,13 @@ weekly windows in `collaborator_availability`; exceptions in `availability_excep
 ## Tests
 
 `tests/unit/permissions.test.ts` (3), `tests/integration/collaborators.test.ts` (2).
+
+## Admin query windows (ISS-203)
+
+Assigned-order, assigned-booking and availability-exception list services accept an
+optional window, defaulting to limit 2,147,483,647 and offset 0 for existing callers.
+Admin browse routes request 26 rows for 25 visible rows plus lookahead. Orders sort
+by createdAt then ID descending; bookings by scheduledStartAt then ID descending;
+exceptions by startsAt then ID descending. Assignment predicates remain in SQL
+before limit/offset, and collaborator results retain operational-only money opacity.
+Weekly availability remains a complete seven-day editor, not a paginated list.

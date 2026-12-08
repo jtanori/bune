@@ -1,3 +1,5 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter } from "../_pagination";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/infrastructure/db/client";
 import { productVariants } from "@/infrastructure/db/schema";
@@ -14,28 +16,37 @@ import { TableCell, TableRow } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminInventoryPage({
+async function AdminInventoryPage({
   params,
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; page?: string }>;
 }) {
   const { locale } = await params;
-  const { error } = await searchParams;
-  const user = await getCurrentUser();
-  if (!user || !can(user.role, "inventory:manage")) {
-    redirect(`/${locale}/login`);
-  }
+  const query = await searchParams;
+  const { error } = query;
+  const page = pageNumber(query.page);
   const t = await getTranslations("Admin");
 
-  const variants = await db.query.productVariants.findMany({
+  const result = await db.query.productVariants.findMany({
     with: {
       product: true,
       inventoryLevel: true,
     },
-    orderBy: (v, { asc }) => [asc(v.sku)],
+    orderBy: (v, { asc }) => [asc(v.sku), asc(v.id)],
+    limit: PAGE_SIZE + 1,
+    offset: (page - 1) * PAGE_SIZE,
   });
+
+  const variants = result.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/inventory`,
+    query,
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   return (
     <AdminTemplate
@@ -63,6 +74,7 @@ export default async function AdminInventoryPage({
           { id: "adjust", header: t("adjustStock"), align: "center" },
         ]}
         rows={variants}
+        footer={footer}
         rowKey={(variant) => variant.id}
         emptyTitle={t("noProductsFound")}
         renderRow={(variant) => (
@@ -105,4 +117,15 @@ export default async function AdminInventoryPage({
       />
     </AdminTemplate>
   );
+}
+
+const AuthorizedList = withListBoundary(AdminInventoryPage);
+
+export default async function AuthorizedAdminInventoryPage(
+  props: Parameters<typeof AdminInventoryPage>[0],
+) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "inventory:manage")) redirect(`/${locale}/login`);
+  return <AuthorizedList {...props} />;
 }

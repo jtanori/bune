@@ -1,9 +1,11 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter, searchPattern } from "../_pagination";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { db } from "@/infrastructure/db/client";
 import { orders, users } from "@/infrastructure/db/schema";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ilike, or, sql } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { assignOrderAction, updateOrderStatusAction } from "@/app/actions/portal";
@@ -23,7 +25,7 @@ const STATUS_OPTIONS = ["pending_payment", "paid", "fulfilled", "cancelled"] as 
 
 interface AdminOrdersPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }
 
 /**
@@ -31,13 +33,11 @@ interface AdminOrdersPageProps {
  * number, customer email), each row linking to the immutable-snapshot detail
  * page. Admin-only (`orders:view_all`).
  */
-export default async function AdminOrdersPage({ params, searchParams }: AdminOrdersPageProps) {
+async function AdminOrdersPage({ params, searchParams }: AdminOrdersPageProps) {
   const { locale } = await params;
-  const { q = "", status = "" } = await searchParams;
-  const actor = await getCurrentUser();
-  if (!actor || !can(actor.role, "orders:view_all")) {
-    redirect(`/${locale}/admin`);
-  }
+  const query = await searchParams;
+  const { q = "", status = "" } = query;
+  const page = pageNumber(query.page);
 
   const t = await getTranslations({ locale, namespace: "Admin" });
   const tCommon = await getTranslations({ locale, namespace: "common" });
@@ -50,21 +50,34 @@ export default async function AdminOrdersPage({ params, searchParams }: AdminOrd
     })
     .from(orders)
     .leftJoin(users, eq(orders.userId, users.id))
-    .orderBy(desc(orders.createdAt));
+    .where(
+      and(
+        status ? eq(orders.status, status) : undefined,
+        q.trim()
+          ? or(
+              ilike(orders.orderNumber, searchPattern(q)),
+              ilike(sql`coalesce(${users.email}, ${orders.guestEmail}, '')`, searchPattern(q)),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(orders.createdAt), desc(orders.id))
+    .limit(PAGE_SIZE + 1)
+    .offset((page - 1) * PAGE_SIZE);
 
   const staffUsers = await db
     .select({ id: users.id, email: users.email, role: users.role })
     .from(users)
     .where(inArray(users.role, ["collaborator" as any, "admin" as any, "owner" as any]));
 
-  const needle = q.trim().toLowerCase();
-  const filtered = rows.filter((row) => {
-    const order = row.order;
-    if (status && order.status !== status) return false;
-    if (!needle) return true;
-    const customer = (row.customerEmail ?? order.guestEmail ?? "").toLowerCase();
-    return order.orderNumber.toLowerCase().includes(needle) || customer.includes(needle);
-  });
+  const filtered = rows.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/orders`,
+    query,
+    page,
+    rows.length > PAGE_SIZE,
+  );
 
   return (
     <AdminTemplate
@@ -107,6 +120,7 @@ export default async function AdminOrdersPage({ params, searchParams }: AdminOrd
           { id: "view", header: t("view"), align: "end" },
         ]}
         rows={filtered}
+        footer={footer}
         rowKey={(row) => row.order.id}
         emptyTitle={t("noOrdersFound")}
         emptyDescription={tCommon("resetFilters")}
@@ -186,4 +200,15 @@ export default async function AdminOrdersPage({ params, searchParams }: AdminOrd
       />
     </AdminTemplate>
   );
+}
+
+const AuthorizedList = withListBoundary(AdminOrdersPage);
+
+export default async function AuthorizedAdminOrdersPage(
+  props: Parameters<typeof AdminOrdersPage>[0],
+) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "orders:view_all")) redirect(`/${locale}/admin`);
+  return <AuthorizedList {...props} />;
 }

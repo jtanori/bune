@@ -1,3 +1,6 @@
+import { withListBoundary } from "../_list-boundary";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
+import { PAGE_SIZE, pageNumber, paginationFooter, type ListQuery } from "../_pagination";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { collaboratorService } from "@/modules/collaborators/service";
@@ -5,14 +8,15 @@ import { updateOrderStatusAction } from "@/app/actions/portal";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
-import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
-export default async function CollaboratorMyOrdersPage({
+async function CollaboratorMyOrdersPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<ListQuery>;
 }) {
   const { locale } = await params;
   const user = await getCurrentUser();
@@ -20,7 +24,20 @@ export default async function CollaboratorMyOrdersPage({
 
   if (!user) return null;
 
-  const assignedOrders = await collaboratorService.getAssignedOrdersForCollaborator(user.id);
+  const query = await searchParams;
+  const page = pageNumber(query.page);
+  const result = await collaboratorService.getAssignedOrdersForCollaborator(user.id, {
+    limit: PAGE_SIZE + 1,
+    offset: (page - 1) * PAGE_SIZE,
+  });
+  const assignedOrders = result.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/my-orders`,
+    query,
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   return (
     <AdminTemplate
@@ -81,6 +98,9 @@ export default async function CollaboratorMyOrdersPage({
           ))}
         </div>
       )}
+      {footer}
     </AdminTemplate>
   );
 }
+
+export default withListBoundary(CollaboratorMyOrdersPage);

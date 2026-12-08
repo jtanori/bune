@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import AdminLoading from "../_list-loading";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
@@ -31,13 +33,8 @@ function formatTokens(value: number): string {
  * bar, the alert threshold and the top spenders. Read-only; requires
  * `jobs:manage` (the same capability that governs the deliverable queue).
  */
-export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPageProps) {
+async function LlmCostsContent({ params }: AdminLlmCostsPageProps) {
   const { locale } = await params;
-
-  const actor = await getCurrentUser();
-  if (!actor || !can(actor.role, "jobs:manage")) {
-    redirect(`/${locale}/admin`);
-  }
 
   const t = await getTranslations({ locale, namespace: "Admin" });
   const spend = await aiDeliverablesService.getLlmSpendSummary();
@@ -175,5 +172,16 @@ export default async function AdminLlmCostsPage({ params }: AdminLlmCostsPagePro
         />
       </AdminFormSection>
     </AdminTemplate>
+  );
+}
+
+export default async function AdminLlmCostsPage(props: AdminLlmCostsPageProps) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "jobs:manage")) redirect(`/${locale}/admin`);
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <LlmCostsContent {...props} />
+    </Suspense>
   );
 }

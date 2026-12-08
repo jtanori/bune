@@ -152,7 +152,9 @@ decision and drifts from the focus/disabled/loading contract. The utilities abov
 consume, and are what a new atom should use.
 
 For the full inventory, mapping, accessibility rules, component conventions, and surface contracts, see
-`docs/specs/DESIGN-SYSTEM_SPEC.md`. Where documents disagree, that design-system spec wins.
+`docs/specs/DESIGN-SYSTEM_SPEC.md`. The generated `docs/specs/COMPONENT-CATALOG.md` records each
+component's token consumption from the manifest (for example, `ProductDetailClient` uses `space-12`);
+regenerate it when a component's token use changes. Where documents disagree, the design-system spec wins.
 
 ### 5.1 Empty, zero, and offline regions (ISS-217)
 
@@ -255,3 +257,20 @@ explicitly not reviewed live consent. Mandatory acceptance/order validation also
 runs on replay, but current readiness/version resolution is only for a new order;
 settled/pending replays keep original consent even after legal becomes unready.
 Update keyboard and visual tests when replacing checkout.
+
+## Admin pagination/state boundaries (ISS-203)
+
+Theme and screen packs remain presentation-only: do not move authorization,
+filter parsing, paging queries, or detail existence checks into a pack. Keep the
+route-owned table footer and loading/error/empty contracts intact. Loading is a
+list-local boundary, not an ancestor fallback that streams before a detail 404.
+These changes add no theme token, screen slot, or frozen surface prop.
+
+Users-list packs must preserve the pre-stream route capability check and may not
+wrap that decision in a loading boundary; denied requests retain HTTP redirects.
+
+The same pre-stream capability rule applies to products, orders, customers,
+inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Their
+route guard resolves before the page-local loading boundary; segment loading
+must not wrap denial. Preserve existing redirect destinations (inventory: login;
+other capability denials: admin), data queries, scoped pagination and frozen props.

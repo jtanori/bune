@@ -53,7 +53,7 @@ export class CollaboratorService {
 
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     const defaultName =
-      fallbackName || (user?.email ? user.email.split("@")[0] ?? "Collaborator" : "Collaborator");
+      fallbackName || (user?.email ? (user.email.split("@")[0] ?? "Collaborator") : "Collaborator");
 
     const [created] = await db
       .insert(collaboratorProfiles)
@@ -103,7 +103,7 @@ export class CollaboratorService {
       bio?: string;
       timezone: string;
       isAcceptingBookings: boolean;
-    }
+    },
   ) {
     await this.ensureCollaboratorProfile(userId, input.displayName);
     const [updated] = await db
@@ -141,22 +141,24 @@ export class CollaboratorService {
           startMinutes: w.startMinutes,
           endMinutes: w.endMinutes,
           isActive: w.isActive,
-        }))
+        })),
       );
     }
   }
 
-  async getExceptions(collaboratorId: string) {
+  async getExceptions(collaboratorId: string, window?: { limit: number; offset: number }) {
     return db
       .select()
       .from(availabilityExceptions)
       .where(eq(availabilityExceptions.collaboratorId, collaboratorId))
-      .orderBy(desc(availabilityExceptions.startsAt));
+      .orderBy(desc(availabilityExceptions.startsAt), desc(availabilityExceptions.id))
+      .limit(window?.limit ?? 2147483647)
+      .offset(window?.offset ?? 0);
   }
 
   async addException(
     collaboratorId: string,
-    input: { startsAt: Date; endsAt: Date; type: "blocked" | "custom_open"; reason?: string }
+    input: { startsAt: Date; endsAt: Date; type: "blocked" | "custom_open"; reason?: string },
   ) {
     const [created] = await db
       .insert(availabilityExceptions)
@@ -177,8 +179,8 @@ export class CollaboratorService {
       .where(
         and(
           eq(availabilityExceptions.id, exceptionId),
-          eq(availabilityExceptions.collaboratorId, collaboratorId)
-        )
+          eq(availabilityExceptions.collaboratorId, collaboratorId),
+        ),
       );
   }
 
@@ -186,20 +188,22 @@ export class CollaboratorService {
    * Returns strictly operational order data for orders assigned to this collaborator.
    * No monetary fields (subtotalInCents/totalInCents) or unassigned orders are returned.
    */
-  async getAssignedOrdersForCollaborator(collaboratorId: string): Promise<OperationalAssignedOrder[]> {
+  async getAssignedOrdersForCollaborator(
+    collaboratorId: string,
+    window?: { limit: number; offset: number },
+  ): Promise<OperationalAssignedOrder[]> {
     const assignedOrders = await db
       .select()
       .from(orders)
       .where(eq(orders.assignedToUserId, collaboratorId))
-      .orderBy(desc(orders.createdAt));
+      .orderBy(desc(orders.createdAt), desc(orders.id))
+      .limit(window?.limit ?? 2147483647)
+      .offset(window?.offset ?? 0);
 
     const results: OperationalAssignedOrder[] = [];
 
     for (const ord of assignedOrders) {
-      const items = await db
-        .select()
-        .from(orderItems)
-        .where(eq(orderItems.orderId, ord.id));
+      const items = await db.select().from(orderItems).where(eq(orderItems.orderId, ord.id));
 
       const addresses = await db
         .select()
@@ -233,7 +237,7 @@ export class CollaboratorService {
   async assignOrder(
     actor: { id: string; role: string },
     orderId: string,
-    collaboratorId: string | null
+    collaboratorId: string | null,
   ) {
     assertCan(actor, "orders:assign");
 
@@ -252,7 +256,7 @@ export class CollaboratorService {
   async updateAssignedOrderStatus(
     actor: { id: string; role: string },
     orderId: string,
-    nextStatus: "paid" | "fulfilled" | "cancelled"
+    nextStatus: "paid" | "fulfilled" | "cancelled",
   ) {
     assertCan(actor, "orders:update_assigned");
 
@@ -277,12 +281,17 @@ export class CollaboratorService {
     return updated!;
   }
 
-  async getCollaboratorSessions(collaboratorId: string) {
+  async getCollaboratorSessions(
+    collaboratorId: string,
+    window?: { limit: number; offset: number },
+  ) {
     return db
       .select()
       .from(bookings)
       .where(eq(bookings.collaboratorId, collaboratorId))
-      .orderBy(desc(bookings.scheduledStartAt));
+      .orderBy(desc(bookings.scheduledStartAt), desc(bookings.id))
+      .limit(window?.limit ?? 2147483647)
+      .offset(window?.offset ?? 0);
   }
 }
 

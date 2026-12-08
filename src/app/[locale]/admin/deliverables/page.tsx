@@ -1,3 +1,5 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter, type ListQuery } from "../_pagination";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/infrastructure/db/client";
@@ -22,6 +24,7 @@ export const dynamic = "force-dynamic";
 
 interface AdminDeliverablesPageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<ListQuery>;
 }
 
 /**
@@ -31,18 +34,19 @@ interface AdminDeliverablesPageProps {
  * `orders:view_all`; the re-enqueue button only renders for actors that also
  * hold `jobs:manage`.
  */
-export default async function AdminDeliverablesPage({ params }: AdminDeliverablesPageProps) {
+async function AdminDeliverablesPage({
+  params,
+  searchParams,
+  canRetry,
+}: AdminDeliverablesPageProps & { canRetry: boolean }) {
   const { locale } = await params;
-
-  const actor = await getCurrentUser();
-  if (!actor || !can(actor.role, "orders:view_all")) {
-    redirect(`/${locale}/admin`);
-  }
-  const canRetry = can(actor.role, "jobs:manage");
+  const query = await searchParams;
+  const page = pageNumber(query.page);
+  const failedPage = pageNumber(query.failedPage);
 
   const t = await getTranslations({ locale, namespace: "Admin" });
 
-  const [rows, failedGenerationJobs] = await Promise.all([
+  const [result, failedResult] = await Promise.all([
     db
       .select({
         deliverable: deliverables,
@@ -50,15 +54,38 @@ export default async function AdminDeliverablesPage({ params }: AdminDeliverable
       })
       .from(deliverables)
       .leftJoin(orders, eq(deliverables.orderId, orders.id))
-      .orderBy(desc(deliverables.createdAt))
-      .limit(100),
+      .orderBy(desc(deliverables.createdAt), desc(deliverables.id))
+      .limit(PAGE_SIZE + 1)
+      .offset((page - 1) * PAGE_SIZE),
     db
       .select()
       .from(jobs)
       .where(and(eq(jobs.queue, "deliverables"), eq(jobs.status, "failed")))
-      .orderBy(desc(jobs.createdAt))
-      .limit(50),
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+      .limit(PAGE_SIZE + 1)
+      .offset((failedPage - 1) * PAGE_SIZE),
   ]);
+
+  const rows = result.slice(0, PAGE_SIZE);
+  const failedGenerationJobs = failedResult.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/deliverables`,
+    query,
+    page,
+    result.length > PAGE_SIZE,
+    "page",
+    t("generatedDeliverables"),
+  );
+  const failedFooter = await paginationFooter(
+    locale,
+    `/${locale}/admin/deliverables`,
+    query,
+    failedPage,
+    failedResult.length > PAGE_SIZE,
+    "failedPage",
+    t("failedGenerations"),
+  );
 
   return (
     <AdminTemplate
@@ -81,6 +108,7 @@ export default async function AdminDeliverablesPage({ params }: AdminDeliverable
             { id: "actions", header: t("actions"), align: "end" },
           ]}
           rows={rows}
+          footer={footer}
           rowKey={({ deliverable }) => deliverable.id}
           emptyTitle={t("noDeliverablesYet")}
           renderRow={({ deliverable, orderNumber }) => {
@@ -196,7 +224,17 @@ export default async function AdminDeliverablesPage({ params }: AdminDeliverable
             ))}
           </ul>
         )}
+        {failedFooter}
       </AdminFormSection>
     </AdminTemplate>
   );
+}
+
+const AuthorizedList = withListBoundary(AdminDeliverablesPage);
+
+export default async function AuthorizedAdminDeliverablesPage(props: AdminDeliverablesPageProps) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "orders:view_all")) redirect(`/${locale}/admin`);
+  return <AuthorizedList {...props} canRetry={can(actor.role, "jobs:manage")} />;
 }

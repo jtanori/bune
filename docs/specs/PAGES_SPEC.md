@@ -84,6 +84,9 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Slots:** The media gallery resolves through `<StoreSlot name="PdpMediaGallery">` on the server and is passed into
   the client PDP component as a node; the stock badge stays client-side. Booking products render
   `<StoreSlot name="BookingSlotPicker">` with `{ variantId, durationMinutes }`, falling back to the existing picker.
+- **Component inventory:** The generated `docs/specs/COMPONENT-CATALOG.md` records shared component
+  layer, ownership, and token consumption. For example, `ProductDetailClient`'s root `gap-12` maps to
+  the `space-12` token; this is styling metadata, not a page-specific layout override.
 - **Sale pricing & specs (ISS-113):** The price block renders a `pdp.sale` badge and a strikethrough
   compare-at price when the selected variant's `compare_at_price_in_cents` is strictly above its
   price (display-only; the cart charges `priceInCents`). Public `products.attributes` render as a
@@ -385,3 +388,27 @@ actions.
   path. A theme cannot bypass server validation. Consent does not enable marketing.
 
 Review and deployment procedure: `docs/guides/LEGAL-COMPLIANCE.md`.
+
+## Admin browse pagination and detail status (ISS-203 / PR #141)
+
+Admin browse lists use route-owned, filter-preserving server pagination: 25 visible
+rows plus one lookahead, deterministic ID tie-breakers, and independent `page` /
+`failedPage` windows for jobs and deliverables. See the route inventory and explicit
+bounded-preview/editor exceptions in `docs/planning/ISS-203-LIST-INVENTORY.md`
+and the AC-02 closeout evidence. Changing a filter resets its page. Pager links
+disable prefetch so pending client navigation reaches the route's loading boundary.
+
+List pages own Suspense boundaries; do not put inherited loading fallbacks above
+customer, order or product detail lookups. Authorization and existence checks must
+finish before streaming to preserve HTTP 404. Customer history streams only after
+the customer lookup. Generic translated error recovery refreshes server data and
+resets the boundary in a transition, without exposing SQL or private data.
+
+The Users route likewise resolves `users:manage` before returning its list boundary;
+it has no inherited loading fallback, so collaborator denial retains HTTP 307.
+
+The same pre-stream capability rule applies to products, orders, customers,
+inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Their
+route guard resolves before the page-local loading boundary; segment loading
+must not wrap denial. Preserve existing redirect destinations (inventory: login;
+other capability denials: admin), data queries, scoped pagination and frozen props.

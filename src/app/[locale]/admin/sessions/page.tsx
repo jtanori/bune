@@ -1,3 +1,5 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter } from "../_pagination";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/infrastructure/db/client";
@@ -18,6 +20,7 @@ type WhenFilter = "upcoming" | "past" | "all";
 interface AdminSessionsPageProps {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{
+    page?: string;
     when?: string;
     collaborator?: string;
     status?: string;
@@ -34,14 +37,11 @@ interface AdminSessionsPageProps {
  * (`bookings:manage_all`); operational fields only — no monetary data
  * (DASH-P23-AC-04).
  */
-export default async function AdminSessionsPage({ params, searchParams }: AdminSessionsPageProps) {
+async function AdminSessionsPage({ params, searchParams }: AdminSessionsPageProps) {
   const { locale } = await params;
-  const { when: whenRaw, collaborator = "", status = "", from = "", to = "" } = await searchParams;
-
-  const actor = await getCurrentUser();
-  if (!actor || !can(actor.role, "bookings:manage_all")) {
-    redirect(`/${locale}/admin`);
-  }
+  const query = await searchParams;
+  const page = pageNumber(query.page);
+  const { when: whenRaw, collaborator = "", status = "", from = "", to = "" } = query;
 
   const t = await getTranslations({ locale, namespace: "Admin" });
   const when: WhenFilter = whenRaw === "past" || whenRaw === "all" ? whenRaw : "upcoming";
@@ -61,13 +61,25 @@ export default async function AdminSessionsPage({ params, searchParams }: AdminS
     conditions.push(lte(bookings.scheduledStartAt, toDate));
   }
 
-  const rows = await db
+  const result = await db
     .select({ booking: bookings, collaboratorEmail: users.email })
     .from(bookings)
     .leftJoin(users, eq(bookings.collaboratorId, users.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(when === "upcoming" ? asc(bookings.scheduledStartAt) : desc(bookings.scheduledStartAt))
-    .limit(200);
+    .orderBy(
+      when === "upcoming" ? asc(bookings.scheduledStartAt) : desc(bookings.scheduledStartAt),
+      asc(bookings.id),
+    )
+    .limit(PAGE_SIZE + 1)
+    .offset((page - 1) * PAGE_SIZE);
+  const rows = result.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/sessions`,
+    { ...query, when },
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   const collaborators = await db
     .select({ id: users.id, email: users.email })
@@ -146,6 +158,7 @@ export default async function AdminSessionsPage({ params, searchParams }: AdminS
       }
     >
       <SessionsTable
+        footer={footer}
         rows={rows}
         locale={locale}
         collaborators={collaborators}
@@ -174,4 +187,15 @@ export default async function AdminSessionsPage({ params, searchParams }: AdminS
       />
     </AdminTemplate>
   );
+}
+
+const AuthorizedList = withListBoundary(AdminSessionsPage);
+
+export default async function AuthorizedAdminSessionsPage(
+  props: Parameters<typeof AdminSessionsPage>[0],
+) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "bookings:manage_all")) redirect(`/${locale}/admin`);
+  return <AuthorizedList {...props} />;
 }
