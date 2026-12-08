@@ -55,9 +55,10 @@ export const activeThemeConfig = {
   themePacks: ["atelier-sample"],
 };
 ~~~
-With `themePacks: []` the sample preset never registers, `getActiveThemePreset()` falls back to
-`minimal-mono`, and the configured default fails the allowlist with a server warning. Every other
-bundled preset is always registered and needs only `activeTheme`.
+With `themePacks: []` the sample preset is never registered and `getActiveThemePreset()` returns
+`minimal-mono`; because it returns a *valid* preset, the layout's invalid-config warning does not fire —
+the fallback is silent. Select the pack, then confirm the rendered `data-theme` is `atelier-sample`.
+Every other bundled preset is always registered and needs only `activeTheme`.
 To import a pack instead of using a bundled preset, follow
 [`THEME_IMPORT_PROMPT.md`](../prompts/THEME_IMPORT_PROMPT.md); `theme:import` validates but does not
 register, so bundling is the reviewed step.

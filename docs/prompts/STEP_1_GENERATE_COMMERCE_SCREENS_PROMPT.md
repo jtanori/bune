@@ -61,7 +61,8 @@ STRUCTURE
   screens/CheckoutScreen.tsx     CheckoutScreenProps: locale, items, subtotalInCents, currency,
                                  stripePublicKey?, conektaPublicKey?
   screens/OrderConfirmationScreen.tsx OrderConfirmationScreenProps: locale, orderNumber, totalInCents,
-                                 currency, status, items
+                                 currency, status, items  (see CONTENT LIMIT: do not ship this
+                                 override; the route's deliverable downloads are not in the props)
   screens/AboutScreen.tsx        InstitutionalPageScreenProps: locale, title, description?, contentHtml?, children?
   screens/ContactScreen.tsx      InstitutionalPageScreenProps
   screens/FaqScreen.tsx          InstitutionalPageScreenProps
@@ -83,11 +84,12 @@ their content:
 |---|---|---|
 | `AboutScreen`, `ContactScreen`, `FaqScreen` | The page body: About's values grid, the contact form, and the translated FAQ Q&A are passed as `fallback` (`<CommerceScreen … fallback={content} />`). `InstitutionalPageScreenProps` carries `title`, `description`, `contentHtml?`, `children?` — and `toInstitutionalScreenProps` fills none of the last two, so an override loses the body. | Leave unoverridden until the contract carries the content (ISS-204) |
 | `TermsScreen`, `PrivacyScreen` | `children` are passed (rendered legal content), so an override can render them — but it must keep draft/integrity warnings outside itself. | Overridable, invariants apply |
+| `OrderConfirmationScreen` | AI-deliverable download buttons (`DeliverableDownloadButton`, keyed by deliverable id, with the ISS-157 fallback badge) are rendered in route markup, and `OrderConfirmationScreenProps` carries no deliverable ids. An override drops buyers' download links. | Leave unoverridden until the contract carries deliverables |
 
-For About/Contact/FAQ, "override" would mean an empty-but-pretty screen or inventing content — both
-are regressions. Do not write a screen that claims to replace them; say so in the handoff and leave the
-default in place. Adding e.g. `faqItems` to the contract is a reviewed contract change, not a pack
-decision.
+For About/Contact/FAQ/OrderConfirmation, "override" would mean an empty-but-pretty screen that silently
+removes the page's actual function — a regression, not a theme. Do not write a screen that claims to
+replace them; say so in the handoff and leave the default in place. Adding `faqItems` or
+`deliverables` to the contract is a reviewed contract change (ISS-204), not a pack decision.
 
 REGISTRATION (how a pack becomes visible)
 - `registerCommerceScreensPack(pack)` (src/themes/screen-registry.tsx) registers screens in-process.

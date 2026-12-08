@@ -877,6 +877,13 @@ which is why the audit prompt now says to read the next unused number.
 11. **A screen-pack `tokens.ts` registers nothing.** `CommerceScreensPack` has no token channel, so the
     STEP_1/STEP_2 prompts now require the theme-import workflow for the matching preset. Worth knowing
     before the next pack is attempted.
+12. **`OrderConfirmationScreen` cannot be overridden without removing downloads.**
+    `OrderConfirmationScreenProps` carries no deliverable ids, but the order route renders
+    `DeliverableDownloadButton` per visible deliverable (with the ISS-157 fallback badge) in its
+    `fallback`. The prompts forbid that override until the contract grows a deliverables field (ISS-204).
+13. **`cyber-modern` uses `#047857` in light and `#10b981` in dark for `brandPrimary`.** Not a bug — the
+    dark set is intentionally brighter — but it is the kind of pair a reader assumes is a typo, so
+    THEMING_SPEC now states both explicitly.
 
 ### Dry-run review of the component-build prompt
 

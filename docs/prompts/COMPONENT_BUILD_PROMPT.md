@@ -113,7 +113,7 @@ VERIFY
   npm run verify                  # the full gate; AGENTS.md requires it before reporting complete
 Report Verified / Implemented (unverified) / Failed / Blocked with the command output. When
 `npm run verify` cannot run (no Docker, no browser), "SKIPPED" alone is not evidence: run every gate
-that can run individually (`npm run build`, `npm run test:unit`, `theme:check`, `check-evidence-hygiene`)
+that can run individually (`npm run build`, `npm run test:unit`, `theme:check`, `npm run evidence:check`)
 and paste each result, then require the branch's GitHub Actions run — the `Full System Verification`
 job runs integration, Playwright, and the themed E2E gate. Until that run is linked the honest status
 is `Implemented (unverified)`. Do not weaken tests/types/lint; do not mark Done without evidence.

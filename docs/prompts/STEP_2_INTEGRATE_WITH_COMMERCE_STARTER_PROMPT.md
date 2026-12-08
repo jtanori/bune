@@ -61,9 +61,14 @@ STEPS
 4. Replace page-local fallbacks only where the pack provides a screen; leave the rest working.
    Do not delete a fallback that other routes still use. The fallback argument is also what a
    registered screen *replaces*, so removing it without a registered screen leaves a blank page.
-   **Do not register About/Contact/FAQ overrides**: their bodies (values grid, contact form,
-   translated Q&A) exist only in route markup and in `fallback`, which an override never receives.
-   Registering one renders an empty institutional page. That is ISS-204 contract work, not wiring.
+   **Keep the `fallback` prop on every route, even when the pack provides that screen.** It is the
+   only thing that renders if the pack is deselected, a different pack without that screen is
+   activated, or the registry is cleared in a test. Removing it makes a route blank under a config
+   change.
+   **Do not register About/Contact/FAQ/OrderConfirmation overrides**: their bodies (values grid,
+   contact form, translated Q&A, AI-deliverable download buttons) exist only in route markup and in
+   `fallback`, which an override never receives. Registering one renders an empty institutional page or
+   removes a buyer's downloads. That is ISS-204 contract work, not wiring.
 5. If the pack needs a new region, add it as a real slot (closed union + typed props + default
    component + usage test), not as a direct render inside a page. There is no `PortalSlotName` type
    yet; adding one is a reviewed contract change (DESIGN-SYSTEM_SPEC §5.5).
@@ -93,7 +98,7 @@ automated check that a pack preserves the legal/checkout invariants — say what
 which test would have caught a regression.
 
 When `npm run verify` cannot run (no Docker, no browser), run everything that can run
-(`npm run build`, `npm run test:unit`, `catalog:check`, `theme:check`, `check-evidence-hygiene`) and
+(`npm run build`, `npm run test:unit`, `catalog:check`, `theme:check`, `npm run evidence:check`) and
 paste it, then require the branch's GitHub Actions `Full System Verification` run for integration and
 Playwright. Report `Implemented (unverified)` until that run is linked; skipped stages alone are never
 `Verified`. Do not weaken tests/types/lint to pass.

@@ -85,9 +85,11 @@ all six prompts, the catalog, the guide, and the audit indexed (AC-05); ADR-016 
 **AC-04 cannot be executed as written.** `docs/planning/PROCESS-INTEGRATION.md` does not exist in the
 repository or in its history, and no file of that name is referenced anywhere in the tree. The
 Verification block of this spec was run instead; its outputs are in `reports/ISS-206-LOCAL-EVIDENCE.md`.
-Two of its four greps are *expected-empty* checks and are reported with `exit=1` on purpose. **The
-criterion needs an owner decision**: either amend AC-04 to point at this Verification block (the
-intent — cross-file consistency greps — is satisfied), or supply the missing document.
+Of the four greps, one is an *expected-empty* check (`four audits`, `exit=1`); the other three match by
+design — the two prompt searches must find all six files, and the overclaim search necessarily matches
+its own pattern in this spec. **The criterion needs an owner decision**: either amend AC-04 to point
+at this Verification block (the intent — cross-file consistency greps — is satisfied), or supply the
+missing document.
 
 | Check | Result |
 |---|---|

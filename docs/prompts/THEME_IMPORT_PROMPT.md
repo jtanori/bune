@@ -55,11 +55,16 @@ STEPS
      npm run theme:css
      npm run theme:check        # deterministic freshness + gzip budget (15 KB + 5 KB per extra pack)
 5. Activate with configuration, not component edits:
-   - set `activeThemeConfig.activeTheme` to the pack's preset id in src/config/store.config.ts, or
-   - add the pack name to `activeThemeConfig.themePacks` (or the THEME_PACKS env var) for a
-     multi-pack deployment.
-   The server resolves the active preset and renders `data-theme="<id>"` on <html>. Do not add an
-   inline <style>, a client script, or a `dark:` class toggle.
+   - **required for a pack preset:** add the pack name to `activeThemeConfig.themePacks` in
+     src/config/store.config.ts (or the THEME_PACKS env var). This is what registers the pack's
+     preset; without it `getThemePreset()` never sees it.
+   - then set `activeThemeConfig.activeTheme` to the pack's preset id, **or** rely on the selected
+     pack's preset as the default (`getActiveThemePreset()` returns the first selected pack that
+     declares one).
+   Setting `activeTheme` alone does not activate a pack: `BUNDLED_THEME_PRESETS` only supplies CSS
+   generation, and an unregistered preset resolves silently to `minimal-mono`.
+   The server renders `data-theme="<id>"` on <html>. Do not add an inline <style>, a client script, or
+   a `dark:` class toggle.
 6. Confirm the switch is visible on a preset-driven surface (buttons, inputs, cards, body text).
    A pack that validates but changes no pixel is not integrated. Capture what you saw.
 
@@ -94,7 +99,7 @@ the gate, the spec, or a test to pass.
 
 When `npm run verify` cannot run (no Docker, no browser), it is not sufficient to mark it SKIPPED:
 run every gate that *can* run individually (`typecheck`, `lint`, `test:unit`, `npm run build`,
-`catalog:check`, `theme:check`, `check-evidence-hygiene`) and paste each result, then require the
+`catalog:check`, `theme:check`, `npm run evidence:check`) and paste each result, then require the
 branch's GitHub Actions run — the `Full System Verification` job covers integration, Playwright, and
 the themed E2E gate. Report `Implemented (unverified)` until that run is linked; never `Verified` on
 the strength of skipped stages alone.
