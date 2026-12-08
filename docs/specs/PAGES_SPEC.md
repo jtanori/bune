@@ -230,8 +230,8 @@ that shared page contract. Routes own capability checks, data, query windows and
 state decisions; `AdminDataTable`, `AdminFilterBar`, `AdminEmptyState`, `AdminFormSection`,
 `AdminStatCard` and `AdminStatusBadge` are presentation contracts. Lists expose
 loading/error/empty recovery, a route-owned pagination footer and stable table
-semantics. Full page, density and collaborator revenue contracts are specified in
-[`ADMIN_SPEC.md`](./ADMIN_SPEC.md).
+semantics. Page structure, density and collaborator revenue contracts are specified
+in [`ADMIN_SPEC.md`](./ADMIN_SPEC.md).
 
 Density is root-scoped (`<html data-density="comfortable|compact">`), with a
 `DensitySwitch` in admin-shell utilities. Selecting Compact updates the root
@@ -416,8 +416,11 @@ rows plus one lookahead, deterministic ID tie-breakers, and independent `page` /
 `MAX_PAGE = 40_000` (offset ≤ 999,975); malformed, repeated, non-positive or unsafe
 values normalize to page 1. At the cap, when the lookahead proves more rows exist,
 a labelled `role="status"` notice replaces Next. This is an explicit depth limit,
-not a successful empty result; refine search/filters to reach older records.
-A true beyond-last page below the cap keeps the normal empty state and Previous.
+not a successful empty result. On lists with search/filters, refine the query to
+reach older records. The users list currently has no such control; if it grows
+beyond the cap, later users are unreachable through that offset list, so add a
+filter or cursor pagination before approaching the bound. A true beyond-last
+page below the cap keeps the normal empty state and Previous.
 The bound and 13 measured browse indexes are documented in
 [ADR-039](../adr/ADR-039-admin-pagination-work-bound.md); the performance budget
 comes from a local PostgreSQL 16.16 benchmark and is not a production-latency

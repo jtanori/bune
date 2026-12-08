@@ -143,8 +143,11 @@ filters in SQL before the window. Pagination links preserve locale and applied
 filters; filter forms/tabs restart at page 1. Malformed, repeated, non-positive,
 or unsafe page values normalize to page 1. Valid page values beyond
 `MAX_PAGE = 40_000` (offset ≤ 999,975) clamp to the cap. At the cap, a
-`role="status"` notice replaces Next only when the lookahead proves more rows;
-operators can narrow search/filters to reach older records. A request beyond the
+`role="status"` notice replaces Next only when the lookahead proves more rows.
+On lists with search/filters, operators can narrow the query to reach older
+records. The users list currently has no such control; if it grows beyond the
+cap, later users are not reachable through that offset list, so add a route-owned
+filter or cursor pagination before approaching the bound. A request beyond the
 actual last page but within the cap shows the ordinary empty state and Previous.
 The measured work bound and 13 browse indexes are recorded in
 [ADR-039](../adr/ADR-039-admin-pagination-work-bound.md); its PostgreSQL 16.16

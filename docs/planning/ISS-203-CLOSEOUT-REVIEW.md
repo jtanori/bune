@@ -2,21 +2,20 @@
 
 ## Current disposition
 
-**Local acceptance review is complete on the current main-derived worktree; CI for
-this branch's added density-toggle regression test is pending.** Admin surface
-implementation was integrated through PRs #134, #138 and #141; PR #151 / ADR-039
-later bounded and measured admin pagination, and PR #142 updated the surrounding
-design-system documentation. This turn adds a browser assertion for the actual
-DensitySwitch interaction and refresh persistence, plus shared page-template
-wrappers for product creation and setup. Keep #109 open until CI exercises this
-branch and the owner confirms closeout. Deep-offset measurement is resolved by
-[ADR-039](../adr/ADR-039-admin-pagination-work-bound.md) and closed issue
-[#144](https://github.com/jtanori/com/issues/144).
+**Local acceptance review and current branch CI pass; PR #154 remains open for
+owner closeout review.** Admin surface implementation was integrated through PRs
+#134, #138 and #141; PR #151 / ADR-039 later bounded and measured admin
+pagination, and PR #142 updated the surrounding design-system documentation.
+This branch adds a browser assertion for the actual DensitySwitch interaction and
+refresh persistence, plus shared page-template wrappers for product creation and
+setup. #109 remains open; no issue state was changed. Deep-offset measurement is
+resolved by [ADR-039](../adr/ADR-039-admin-pagination-work-bound.md) and closed
+issue [#144](https://github.com/jtanori/com/issues/144).
 
 The initial review of merged PRs #134/#138 found AC-02 incomplete despite passing
 component tests. The historical findings and corrections are retained below;
 the current worktree evidence is in the [final re-verification
-addendum](#current-worktree-re-verification-2026-12-08). See the [complete
+addendum](#current-worktree-re-verification--2026-12-08). See the [complete
 inventory and explicit exceptions](./ISS-203-LIST-INVENTORY.md).
 
 Historical base reviewed: `6af03b59fba18fcc7f3a17c08c1f0f21f21ffbd0`; earlier
@@ -24,15 +23,15 @@ implementation evidence was for `arena/54afbce6-com`, not the original merged CI
 
 ## Acceptance matrix
 
-| Criterion                                            | Result                  | Evidence / qualification                                                                                                                                                                                                                                                 |
-| ---------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| AC-01 — one shell, prop-supplied role-aware nav      | PASS                    | One shell in the admin layout; all 24 screen pages use `AdminTemplate` (product-create/setup wrappers have unit assertions; bookings is a redirect alias). Routes keep authorization; shell fixture and import-boundary tests pass.                                      |
-| AC-02 — list states, pagination, stable table        | LOCAL PASS — CI pending | Actual pager loading, query-specific independent offsets, transient retry recovery and missing-detail HTTP 404 now pass. See follow-up verification below; historical green CI is not new-head evidence.                                                                 |
-| AC-03 — collaborators never receive totals/subtotals | PASS                    | Collaborator operational DTO mapping and route guards preserved. New paginated DTO tests assert assignment scope and absence of `totalInCents`/`subtotalInCents`; existing collaborator integration and ops browser tests pass. Slots alone would not establish opacity. |
-| AC-04 — global compact density                       | PASS                    | Existing provider/root attribute/token path unchanged; surface and browser theme-token tests pass.                                                                                                                                                                       |
-| AC-05 — fixture/slot tests                           | PASS                    | Surface suite: 65 admin/account contract tests, 18 static/integration-contract checks, 5 setup badge tests; 88 total.                                                                                                                                                    |
-| AC-06 — zero palette utilities across combined scope | PASS                    | Combined gate includes all admin TSX, login/register, account and supporting components without Stream A exclusions. New boundary/pager/queue-health files are included; palette, hex and dark-variant checks pass.                                                      |
-| AC-07 — page size/extraction                         | PASS                    | Every checked page remains within 250 lines. Queue-health markup extracted to a route-adjacent presentation organism rather than weakening the gate.                                                                                                                     |
+| Criterion                                            | Result | Evidence / qualification                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AC-01 — one shell, prop-supplied role-aware nav      | PASS   | One shell in the admin layout; all 24 screen pages use `AdminTemplate` (product-create/setup wrappers have unit assertions; bookings is a redirect alias). Routes keep authorization; shell fixture and import-boundary tests pass.                                      |
+| AC-02 — list states, pagination, stable table        | PASS   | Actual pager loading, query-specific independent offsets, transient retry recovery and missing-detail HTTP 404 pass locally and in current PR #154 Full System Verification (run 48173108111). See pagination cap limitations in ADR-039 and the current evidence below. |
+| AC-03 — collaborators never receive totals/subtotals | PASS   | Collaborator operational DTO mapping and route guards preserved. New paginated DTO tests assert assignment scope and absence of `totalInCents`/`subtotalInCents`; existing collaborator integration and ops browser tests pass. Slots alone would not establish opacity. |
+| AC-04 — global compact density                       | PASS   | Existing provider/root attribute/token path unchanged; surface and browser theme-token tests pass.                                                                                                                                                                       |
+| AC-05 — fixture/slot tests                           | PASS   | Surface suite: 65 admin/account contract tests, 18 static/integration-contract checks, 5 setup badge tests; 88 total.                                                                                                                                                    |
+| AC-06 — zero palette utilities across combined scope | PASS   | Combined gate includes all admin TSX, login/register, account and supporting components without Stream A exclusions. New boundary/pager/queue-health files are included; palette, hex and dark-variant checks pass.                                                      |
+| AC-07 — page size/extraction                         | PASS   | Every checked page remains within 250 lines. Queue-health markup extracted to a route-adjacent presentation organism rather than weakening the gate.                                                                                                                     |
 
 ## Implementation decisions
 
@@ -232,8 +231,8 @@ the measured page-depth bound and indexes.
   Mailpit and MinIO failures. `.env.local` remained absent and untouched.
 - For the real DB integration and production-browser gates, a fresh disposable
   embedded PostgreSQL 19.0 cluster ran on loopback port 5543. The new `commerce`
-  database was migrated and seeded. Mailpit HTTP stub (8026), s3rver
-  S3-compatible stub (9002) and npm-distributed Chromium 158.0.8127.0 were used.
+  database was migrated and seeded. Mailpit HTTP stub (8026), an S3-compatible
+  service stub (9002), and npm-distributed Chromium 158.0.8127.0 were used.
   These establish real SQL/browser behavior, but are not PostgreSQL 16, Mailpit /
   SMTP, MinIO, or CI-browser parity. No shared or production database was used.
 - The first grouped Playwright attempt omitted the database environment from the
@@ -271,9 +270,11 @@ the measured page-depth bound and indexes.
 | `git diff --check`                                                                                                                                                                    | PASS                                                                                                                                                                                      |
 
 `npm run verify` was not invoked as one monolithic command: its default Playwright
-config expects the browser download blocked in this sandbox. The equivalent type,
-lint, catalog, unit, live-integration, build and full browser gates were run
-individually; browser runs used the documented standalone configuration.
+config expects the browser download blocked in this sandbox. Type, lint, catalog,
+unit, live-integration, build and the no-pack browser suite were run individually
+with the documented standalone configuration. The dedicated themed-override E2E
+gate was **not run locally**; the full current PR CI run below passed Gate 6b with
+`THEME_PACKS=atelier-sample`.
 
 ### CI and issue state
 
@@ -281,10 +282,17 @@ Merged PR #141's full verification run [47977601286](https://github.com/jtanori/
 and PR #151's run [48000733124](https://github.com/jtanori/com/actions/runs/48000733124)
 concluded successfully. The current `main` push run [48163157115](https://github.com/jtanori/com/actions/runs/48163157115)
 passed migration, schema, dependency and secret checks, but its full-system job
-was skipped on `main` by the release-gate condition. No CI run is attached to
-`arena/55dd4c6c-com` yet, so none covers this worktree's page-template changes or
-new E2E assertion. #109 remains open until a CI run covers this branch and the
-owner accepts closeout; no issue state was changed here.
+was skipped on `main` by the release-gate condition.
+
+PR [#154](https://github.com/jtanori/com/pull/154) branch CI run
+[48173108111](https://github.com/jtanori/com/actions/runs/48173108111), on code
+commit `6bd710e`, completed successfully. Full System Verification passed type,
+lint, settings/catalog, unit, live integration, production build, standard and
+themed Playwright, and evidence-hygiene gates. Migration rehearsal/phase, schema
+drift, dependency audit, secret scan, issue linkage, and Vercel preview also
+passed. This run covers the density test and shared-template page changes; later
+documentation corrections are tracked separately. #109 remains open for owner
+closeout review, and no issue state was changed here.
 
 Existing non-fatal React warnings remain: `invalid={false}` on AdminFilterBar and
 the submit-only `formAction` warning in Button tests. The first default full-unit

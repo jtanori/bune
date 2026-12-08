@@ -54,8 +54,11 @@ to ≈0.0/4.2/48.6 ms at the three probe offsets.
 2. **Visible restriction, never silent.** When the current page is `MAX_PAGE` and the
    lookahead row proves more records exist, the shared footer renders a
    `role="status"` notice (`pagination-cap-*`, en + es-MX) instead of a Next link:
-   deeper pages are refused out loud, and every older row remains reachable through the
-   existing search and filters. No list, export, or KPI is truncated by this bound.
+   deeper pages are refused out loud. Lists with search/filters can narrow the query
+   to reach older rows. The `/admin/users` list currently has no such control; if it
+   approaches the cap, add a route-owned filter or cursor pagination before rows
+   beyond the bound are needed. This is an explicit list limitation, not silent data
+   deletion; exports and KPIs are not truncated by the browse cap.
 3. **Measured indexes ship as an additive expand migration** (`drizzle/0011_keen_proudstar.sql`,
    13 btree indexes): `orders (created_at, id)` and `(status, created_at, id)`;
    `products (created_at, id)` and `(product_type, created_at, id)`;
@@ -91,8 +94,10 @@ to ≈0.0/4.2/48.6 ms at the three probe offsets.
   (see `scripts/bench/README.md`). The benchmark's `idx_bench_*` candidates exist only in
   the disposable database; production receives the `idx_*` names from the migration.
 - If a real workload legitimately needs to browse past 1,000,000 matching rows in one
-  list, the cap notice is the designed path (filters), and keyset/cursor pagination is
-  the pre-agreed escalation.
+  list, filtered lists can narrow the query and keyset/cursor pagination is the
+  pre-agreed escalation. The unfiltered `/admin/users` list has no narrowing control;
+  add one or move that list to cursor pagination before its row count approaches the
+  cap. The local benchmark used 250,000 users, so it did not reach this boundary.
 
 ## Alternatives considered
 

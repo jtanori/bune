@@ -915,6 +915,6 @@ alias. The product-create and setup wrappers have focused unit assertions. The
 `tests/e2e/admin.spec.ts` now clicks Compact and asserts the root attribute,
 cookie and persisted state after reload, rather than inferring switch behavior
 only from server-rendered theme cookies. Per-gate counts, environment fidelity
-limits and the pending branch-CI note are in
+limits and PR #154 CI evidence are in
 [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md). This addendum does
-not mark GitHub issue #109 Done; the new test still needs a CI run on its branch.
+not mark GitHub issue #109 Done; the issue remains open for owner closeout review.

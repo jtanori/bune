@@ -18,12 +18,13 @@ not be silently absorbed by later work.
   surface/admin pagination suite passed (136 tests / 4 files). Existing React
   warnings for `invalid={false}` and submit-only `formAction` are non-fatal.
 - Docker-backed local services are unavailable. Followed the sandbox guide for
-  later integration/browser verification with an isolated embedded PostgreSQL
-  database and local Mailpit HTTP / s3rver stubs; those results and fidelity
-  limits are in the [ISS-203 closeout report](./ISS-203-CLOSEOUT-REVIEW.md).
-  No shared or production database was used. The full `npm run verify` wrapper
-  was not used because its Playwright config cannot select the documented local
-  Chromium fallback; its gates were run individually.
+  integration/browser verification with an isolated embedded PostgreSQL database
+  and local Mailpit HTTP / S3-compatible stubs; results and fidelity limits are
+  in the [ISS-203 closeout report](./ISS-203-CLOSEOUT-REVIEW.md). No shared or
+  production database was used. The full `npm run verify` wrapper was not used
+  because its Playwright config cannot select the documented local Chromium
+  fallback. The themed override E2E gate was not run locally; PR #154's hosted
+  Full System Verification later passed the themed gate (run 48173108111).
 
 ## ISS-200 pre-change baseline (`4f1e543`)
 
