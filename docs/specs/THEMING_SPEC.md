@@ -178,9 +178,11 @@ switch a CSS-variable swap rather than a component rewrite:
 Rules that follow from the token contract:
 
 - A new state gets no new color. "Offline" and "rejected" are `warning` tones and "all clear" is a
-  `success` tone; a state that needs a fifth meaning needs a token discussion, not a hex. Only the
-  utilities listed above exist — `bg-surface-subtle` and `text-status-danger-fg` are **not** in
-  `tailwind.config.ts`, so copying them from a table produces no styles.
+  `success` tone; a state that needs a fifth meaning needs a token discussion, not a hex. The table
+  above covers these regions only and is not the utility inventory — `text-status-success-fg`, for
+  one, is defined and used by `ProductImagesPanel` without appearing here. Two names that look
+  plausible but are **not** in `tailwind.config.ts` are `bg-surface-subtle` and
+  `text-status-danger-fg`; check the config before using a utility you did not see in a component.
 - Density is still server-selected. These regions use `p-card`, `gap-inline`, and `text-2xs` rather
   than fixed pixel padding so `data-density` keeps working.
 - Nothing in these regions is theme-specific. `dark:` variants and `style={{}}` remain forbidden, so
