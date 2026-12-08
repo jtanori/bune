@@ -162,6 +162,7 @@
     "previousPage": "Anterior",
     "nextPage": "Siguiente",
     "pageNumber": "Página {page}",
+    "paginationCap": "Página más profunda ({max}). Refina tu búsqueda o los filtros para llegar a los registros más antiguos.",
     "listLoading": "Cargando registros…",
     "listError": "No se pudieron cargar los registros.",
     "listRetry": "Intentar de nuevo",
