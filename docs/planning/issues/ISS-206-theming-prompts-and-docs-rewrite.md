@@ -104,6 +104,19 @@ Contact overrides losing fallback-only content, and unannotated pack exports not
 was fixed differently (the prompts now require `npm run verify` **and** a CI run rather than accepting
 skipped stages), one was fixed by making the audit prompt read the next unused section number.
 
+A second pass raised eight more, all verified against the code and fixed:
+
+| Finding | What the code actually does | Fix |
+|---|---|---|
+| `cyber-modern` light primary wrong | light is `#047857`, dark is `#10b981` | palette corrected |
+| Standalone preset listed only in `BUNDLED_THEME_PRESETS` | `getThemePreset()` reads `THEME_PRESETS` + registered packs only; `tests/unit/theming.test.ts:19` pins the core keys | §4 step 3 added |
+| Screen packs registered in the theme registry | `BUNDLED_THEME_PACKS` and `BUNDLED_SCREEN_PACKS` are separate | runtime section names both |
+| Unknown `activeTheme` "produces a warning" | `getThemePreset()` returns `minimal-mono` first, so the layout logs nothing | docs state the silent fallback |
+| Import "validates component values" | `null` is an object and passes the slot check | §6.3 states the shallow check |
+| Dry-run link `../prompts/…` from `reports/` | resolves under `reports/prompts/` | `../docs/prompts/…` |
+| Dry-run says `border-width-1` | `Separator` emits `border-t-control`/`border-l-control` | `border-width-control` |
+| Dry-run says decorative renders a div with `role` | `!decorative` renders `<hr>`; decorative is `aria-hidden` | wording corrected |
+
 **Coordination with ISS-210.** `README.md`, `AGENTS.md`, and `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`
 are ISS-210-owned surfaces; this change edited all three. The edits are additive and restricted to
 design-system status/link accuracy — no catalog generation, manifest content, template wording, or

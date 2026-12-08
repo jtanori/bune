@@ -143,8 +143,9 @@ actually changes.
 ### 3.3 `cyber-modern` (Cyber Technical)
 - **Aesthetic:** High-contrast technical precision for developer tools, AI deliverables, and engineering
   consultancies.
-- **Palette (light):** page `#f8fafc`, card `#ffffff`, inverse `#0f172a`, primary `#10b981` (emerald),
-  focus ring `#0284c7` (sky). **Dark:** page `#090d16`, card `#0f172a`, inverse `#f8fafc`.
+- **Palette (light):** page `#f8fafc`, card `#ffffff`, inverse `#0f172a`, primary `#047857` (emerald
+  700), focus ring `#0284c7` (sky). **Dark:** page `#090d16`, card `#0f172a`, inverse `#f8fafc`,
+  primary `#10b981` (emerald 500 — the dark set is intentionally brighter, not a tint of the light one).
 - **Typography:** monospace display stack (`JetBrains Mono` after the system mono stack) with an
   `Inter` body stack.
 - **Geometry:** sharp, engineered corners (`0.125rem`–`0.375rem`).
@@ -169,10 +170,18 @@ allowlist. Adding a preset therefore requires all of the following in one change
    add it to `BUNDLED_THEME_PACKS` (`src/themes/activate.ts`). The generator fails when the first two
    lists drift; a pack absent from the third is never activated, because `THEME_PACKS` selects a
    *bundled* name and does not load from disk.
-3. Run `npm run theme:css`, then `npm run theme:check`; both preset validation and the gzip budget
+3. **A standalone preset must also be reachable at runtime.** `getThemePreset()` reads only
+   `THEME_PRESETS` (`src/themes/presets.ts`) plus presets registered by an activated pack — it does
+   *not* read `BUNDLED_THEME_PRESETS`. A preset that exists only in the catalog therefore generates CSS
+   and appears in the switcher while `activeTheme` silently resolves to `minimal-mono`. Keep standalone
+   presets in `THEME_PRESETS` and update `tests/unit/theming.test.ts:19`, which pins the core registry
+   keys. (A pack preset is different: it is reachable when the pack is named in `BUNDLED_THEME_PACKS`
+   *and* selected via `themePacks`/`THEME_PACKS`.)
+4. Run `npm run theme:css`, then `npm run theme:check`; both preset validation and the gzip budget
    must pass.
-4. `theme:import` validates a pack module; it does not write files, register it, or emit CSS. Do not
-   set `activeThemeConfig.activeTheme` to an ID that has not been generated and allowlisted.
+5. `theme:import` validates a pack module; it does not write files, register it, or emit CSS. Do not
+   set `activeThemeConfig.activeTheme` to an ID that has not been generated, allowlisted, and registered
+   in a lookup the runtime actually reads (step 3).
 
 ## 5. Using Semantic Tokens in Components
 
@@ -248,15 +257,25 @@ Rules that follow from the token contract:
 `src/app/layout.tsx` imports `globals.css` and the generated theme CSS once. The locale layout resolves
 `commerce_theme`, `commerce_theme_mode`, and `commerce_theme_density` from cookies against closed
 allowlists (`src/lib/theme-cookie.ts`) and renders `data-theme`, `data-mode`, and `data-density` on
-`<html>`. Invalid values fall back safely and produce a server warning. The client `ThemeProvider`
+`<html>`. Invalid **cookie** values fall back safely and produce a server warning; an invalid configured
+`activeTheme` does not, because `getThemePreset()` maps it to `minimal-mono` before the layout can see it.
+The client `ThemeProvider`
 updates the same attributes and persists only validated values. No token values are fetched or injected
 at runtime.
 
-`activateThemePacks()` registers only statically bundled packs listed in `BUNDLED_THEME_PACKS`
-(`src/themes/activate.ts`), selected by `activeThemeConfig.themePacks` or the `THEME_PACKS` env var:
-`{ "atelier-sample": … }` (tokens + 2 slots) and `{ "editorial-reference": … }` (2 screens). The
-selected token preset must already have generated CSS and an allowlisted ID. Screen packs do not
-implicitly add a token preset.
+`activateThemePacks()` registers only statically bundled packs, selected by `activeThemeConfig.themePacks`
+or the `THEME_PACKS` env var. There are **two registries** in `src/themes/activate.ts`, and a name is
+looked up in both:
+
+- `BUNDLED_THEME_PACKS` — `ThemePack`s (token preset + optional slot overrides). Today:
+  `{ "atelier-sample": … }` (tokens + 2 slots).
+- `BUNDLED_SCREEN_PACKS` — `CommerceScreensPack`s (screen overrides only, no token channel). Today:
+  `{ "editorial-reference": … }` (LandingScreen + CatalogScreen).
+
+Putting a screens pack in `BUNDLED_THEME_PACKS` (or vice versa) compiles but registers nothing, because
+the loop reads each name out of the registry for its own type. The selected token preset must already
+have generated CSS and an allowlisted ID, and a pack preset only becomes the default when its pack is
+selected here. Screen packs do not implicitly add a token preset.
 
 `globals.css` still carries a temporary block of legacy aliases (`--background`, `--primary`,
 `--text-muted`, …) pointing at the semantic tokens so downstream copies do not break mid-migration. New

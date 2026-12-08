@@ -6,7 +6,7 @@
 
 # ISS-206 — COMPONENT_BUILD_PROMPT dry-run review
 
-**Task:** run the rewritten [`docs/prompts/COMPONENT_BUILD_PROMPT.md`](../prompts/COMPONENT_BUILD_PROMPT.md)
+**Task:** run the rewritten [`docs/prompts/COMPONENT_BUILD_PROMPT.md`](../docs/prompts/COMPONENT_BUILD_PROMPT.md)
 against a trivial atom, **review only**. No component is created by this document. The prompt is judged
 by whether an agent following it would land in the right layer, name the right inventory entry, use
 token names that exist, and report honest status.
@@ -29,12 +29,12 @@ preflight must catch.
 | Classify (2) | Does it fetch/authorize/mutate? → route | No |
 | Classify (3) | Second real use? | Yes — `AdminShell` uses `<Separator>` in three places, so promotion to `ui/` was correct rather than page-local |
 | Classify (4) | Typed prop contract | `orientation?: "horizontal" \| "vertical"`, `decorative?: boolean` (renders `role="separator"`/`aria-orientation` only when semantic) |
-| Classify (5) | Which tokens? | `border-subtle`, `border-width-1`; nothing else |
+| Classify (5) | Which tokens? | `border-subtle` and `border-width-control` (the component emits `border-t-control`/`border-l-control`); `border-width-1` is a different theme field and is not used |
 | Classify (6) | Manifest entry fields | name/layer/file/purpose/whenToUse/whenNotToUse/status/ownerSurface/tokens/a11y/since — all present on the shipped entry (`ownerSurface: ["global"]`, nested in cards/lists/toolbars) |
 | Implement (location) | `ui/` for atoms; `patterns/`/`blocks/` do not exist yet, create deliberately | Entry lives in `ui/`; the prompt's caveat is accurate |
 | Implement (props) | `variant` mutually exclusive, `size` sm/md/lg, `tone`, `cn()` last, `...rest`, `asChild` when it can be a link | `Separator` has no variant/size/tone because it has no colour role — the prompt says “where relevant”, so the omission is correct rather than a deviation |
-| Implement (utilities) | Use generated names; `border-border-default` valid, `bg-status-success` only with `text-fg-on-status` | The prompt's examples all resolve in `tailwind.config.ts`; the atom uses `border-subtle` |
-| Implement (a11y) | Native first; decorative vs semantic; focus never removed | `<div role="separator">` only when `!decorative`; no focusable content, so no ring needed |
+| Implement (utilities) | Use generated names; `border-border-default` valid, `bg-status-success` only with `text-fg-on-status` | The prompt's examples all resolve in `tailwind.config.ts`; the atom uses `border-subtle` and `border-control` |
+| Implement (a11y) | Native first; decorative vs semantic; focus never removed | `!decorative` renders a real `<hr role="separator" aria-orientation>`; the decorative default is an `aria-hidden` `<div>`; no focusable content, so no ring needed |
 | Implement (server/client) | Server by default | No `"use client"` |
 | Test | Renders, variants, className merge, ref/rest, `data-slot` | `tests/unit/components/display.test.tsx` covers decorative default (`aria-hidden`, not an `<hr>`), semantic mode (`<hr role="separator" aria-orientation="horizontal">`), and vertical orientation; `data-slot` present in both paths |
 | Manifest + catalog | Add entry, run `npm run catalog:build` | Entry exists; `npm run catalog:check` → `[catalog] OK` |

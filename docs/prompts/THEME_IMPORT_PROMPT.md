@@ -67,7 +67,9 @@ RUNTIME CONTRACT
 - <html data-theme data-mode data-density> is the single source of truth, rendered from cookies
   (commerce_theme, commerce_theme_mode, commerce_theme_density) against closed allowlists.
 - ThemeProvider is a switcher context only; it must not generate CSS or read localStorage in render.
-- Unknown/invalid cookie or configured id -> default theme + server warning; never a blank page.
+- Unknown/invalid cookie value -> validated default + a server warning; never a blank page. Unknown
+  `activeTheme` is resolved by `getThemePreset()` to `minimal-mono` with no warning, so a preset that is
+  not registered fails silently — verify the switch, do not trust the config.
 - The default preset is resolved by `getActiveThemePreset()`: it walks `THEME_PACKS`/`themePacks` and
   returns the first bundled pack that declares a `preset`, otherwise the core preset named by
   `activeTheme`. A pack preset therefore has to be *activated by name* to become the default — listing

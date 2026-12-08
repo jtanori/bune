@@ -1110,8 +1110,11 @@ portal slot keys are future work; adding them is a spec change plus a validator 
 
 1. `npm run theme:import -- <path>` loads the module and validates `name`, `version`, the full
    `preset` (all required colors, both modes, the 33 contrast pairs) and that every `slots` key is a
-   real `StorefrontSlotName` with a component value. It does **not** write files, register the pack,
-   check screens, or validate a `compatibility` range.
+   real `StorefrontSlotName` whose value is a function or object. That value check is shallow:
+   `null` is an object, so `{ HeroSection: null }` passes import and then renders the fallback instead
+   of the override; a prop mismatch is caught only by `tsc` against an annotated `ThemePack`. The
+   importer does **not** write files, register the pack, check screens, or validate a
+   `compatibility` range.
 2. Bundling is an explicit code change: add the pack to `BUNDLED_THEME_PACKS` in
    `src/themes/activate.ts`, its preset to `BUNDLED_THEME_PRESETS` (`preset-catalog.ts`), and its id to
    `BUNDLED_THEME_OPTIONS` (`types.ts`).
@@ -1119,7 +1122,10 @@ portal slot keys are future work; adding them is a spec change plus a validator 
 4. Server activation reads `activeThemeConfig.themePacks` / `THEME_PACKS` — a **bundled name**, not a
    disk path. An unknown name is ignored without a warning today; do not depend on it failing loudly.
 5. Precedence: pack tokens > preset tokens > default preset. Slot/screen overrides are last-registered-wins, validated.
-6. Unknown/invalid cookie or configured preset id → default theme + a server warning; never a blank page.
+6. Unknown/invalid **cookie** value → validated default + a server warning; never a blank page.
+   Unknown **configured** `activeTheme` is different: `getActiveThemePreset()` resolves through
+   `getThemePreset()`, which silently returns `minimal-mono`, so the layout sees a valid id and logs
+   nothing. Selecting an unregistered preset is a silent fallback today (ISS-207 owns a warning).
 
 ### 6.4 Legal and checkout invariants (non-negotiable)
 
