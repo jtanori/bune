@@ -9,7 +9,8 @@ labels: ["type:feature", "status:ready"]
 
 ## References
 <!-- ADRs, domain specs, or product contract sections -->
-<!-- UI work: docs/specs/DESIGN-SYSTEM_SPEC.md + docs/specs/COMPONENT-CATALOG.md -->
+<!-- UI work: docs/specs/DESIGN-SYSTEM_SPEC.md, docs/specs/COMPONENT-CATALOG.md, and docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md -->
+<!-- ISS-206 (#112) coordination: keep these shared references aligned when the design-system docs move. -->
 
 ## Scope & Exclusions
 - In scope:
@@ -18,11 +19,12 @@ labels: ["type:feature", "status:ready"]
 ## Acceptance Criteria
 - [ ] `AC-01`: 
 - [ ] `AC-02`: 
-- [ ] `AC-03` (UI only): existing catalog component reused/extended, or new component registered in the manifest and catalog
+- [ ] `AC-03` (UI only): name the closest catalog component; reuse/extend it, or register a new component with a reason
 
 ## Verification Plan
 - Level: Static / Unit / Integration / E2E
 - Command: `npm run ...`
+- Catalog command (when UI inventory changes): `npm run catalog:build` then `npm run catalog:check`
 - Environment: Local Docker / Sandbox
 
 ## Security Considerations

@@ -9,6 +9,7 @@
 
 export type ComponentLayer = "atom" | "molecule" | "organism" | "surface";
 export type ComponentStatus = "stable" | "beta" | "deprecated";
+export type ComponentTokenMode = "migration-pending" | "utility-only" | "composition-only";
 
 export interface ComponentManifestEntry {
   name: string;
@@ -20,6 +21,8 @@ export interface ComponentManifestEntry {
   status: ComponentStatus;
   ownerSurface: string[];
   tokens: string[];
+  /** Required when `tokens` is empty; distinguishes debt from non-visual wrappers. */
+  tokenMode?: ComponentTokenMode;
   a11y: string[];
   since: string;
   replacedBy?: string;
@@ -29,13 +32,16 @@ export interface PlannedComponent {
   name: string;
   layer: ComponentLayer;
   purpose: string;
+  currentState: string;
   issue: string;
+  /** `inline-note` documents current composition; it is not a standalone build request. */
+  disposition: "build-candidate" | "inline-note";
 }
 
 /**
- * Existing components. Most are pre-atom domain organisms and still use palette
- * classes; they are recorded here so the catalog is useful before the migration
- * (ISS-202/203/204). `tokens: []` is an honest migration marker, not a pass.
+ * Existing components are recorded here so the catalog is useful before and
+ * throughout the migration (ISS-202/203/204). Empty token lists are classified
+ * explicitly by `tokenMode`; they are never inferred from age or `since`.
  */
 export const componentManifest: ComponentManifestEntry[] = [
   {
@@ -74,7 +80,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Admin booking controls; those have different authorization.",
     status: "stable",
     ownerSurface: ["account", "booking"],
-    tokens: [],
+    tokens: ["brand-primary", "brand-primary-fg", "fg-muted", "status-error"],
     a11y: ["button semantics", "confirmation flow review pending"],
     since: "pre-ISS-200",
   },
@@ -83,11 +89,28 @@ export const componentManifest: ComponentManifestEntry[] = [
     layer: "organism",
     file: "src/components/cart/CartDrawer.tsx",
     purpose: "Sliding cart with lines, totals, free-shipping progress, and checkout CTA.",
-    whenToUse: "Storefront cart overlay.",
-    whenNotToUse: "Checkout summary; checkout owns its own totals/consent regions.",
+    whenToUse:
+      "Storefront shell cart overlay, rendered by the locale layout through the typed CartDrawer slot.",
+    whenNotToUse:
+      "Checkout summary; checkout owns its own totals/consent regions. Do not mount directly in page content; use the CartDrawer slot.",
     status: "stable",
     ownerSurface: ["cart"],
-    tokens: [],
+    tokens: [
+      "overlay-backdrop",
+      "surface-card",
+      "surface-muted",
+      "surface-hover",
+      "surface-sunken",
+      "fg-default",
+      "fg-muted",
+      "border-subtle",
+      "status-success",
+      "status-error",
+      "radius-control",
+      "radius-pill",
+      "shadow-overlay",
+      "max-w-dialog-md",
+    ],
     a11y: ["dialog review pending", "focus trap pending"],
     since: "pre-ISS-200",
   },
@@ -101,6 +124,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["catalog"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["link semantics", "image alt review pending"],
     since: "pre-ISS-200",
   },
@@ -114,6 +138,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["catalog"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["link semantics", "image alt review pending"],
     since: "pre-ISS-200",
   },
@@ -126,7 +151,17 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Public legal rendering; use LegalDocumentView.",
     status: "stable",
     ownerSurface: ["admin-legal"],
-    tokens: [],
+    tokens: [
+      "fg-muted",
+      "fg-default",
+      "border-subtle",
+      "status-error",
+      "status-warning-border",
+      "status-warning-bg",
+      "status-warning-fg",
+      "radius-control",
+      "space-card",
+    ],
     a11y: ["labelled fields pending", "owner-only boundary"],
     since: "pre-ISS-200",
   },
@@ -139,7 +174,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Customer consent; use LegalConsent.",
     status: "stable",
     ownerSurface: ["admin-legal"],
-    tokens: [],
+    tokens: ["status-error", "status-success"],
     a11y: ["button semantics", "confirmation review pending"],
     since: "pre-ISS-200",
   },
@@ -152,7 +187,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Public legal pages.",
     status: "stable",
     ownerSurface: ["admin-legal"],
-    tokens: [],
+    tokens: ["border-subtle", "radius-card", "fg-muted", "fg-link", "fg-link-hover", "space-card"],
     a11y: ["status semantics pending"],
     since: "pre-ISS-200",
   },
@@ -165,7 +200,17 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "A theme pack or client component.",
     status: "stable",
     ownerSurface: ["legal", "global"],
-    tokens: [],
+    tokens: [
+      "fg-link",
+      "fg-link-hover",
+      "border-subtle",
+      "surface-muted",
+      "space-page-x",
+      "max-w-wide",
+      "fg-default",
+      "fg-muted",
+      "status-warning",
+    ],
     a11y: ["definition list semantics", "must remain server-rendered"],
     since: "pre-ISS-200",
   },
@@ -179,6 +224,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["global"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["dialog/region review pending", "keyboard review pending"],
     since: "pre-ISS-200",
   },
@@ -192,6 +238,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["global", "legal"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["button semantics"],
     since: "pre-ISS-200",
   },
@@ -205,6 +252,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["checkout"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["aria-describedby", "links outside label", "reading must not toggle"],
     since: "pre-ISS-200",
   },
@@ -218,6 +266,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["global"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["dialog focus trap review pending"],
     since: "pre-ISS-200",
   },
@@ -231,6 +280,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["global"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["link name", "decorative image alt"],
     since: "pre-ISS-200",
   },
@@ -243,7 +293,18 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Admin shell; use the admin sidebar/topbar.",
     status: "stable",
     ownerSurface: ["global", "legal"],
-    tokens: [],
+    tokens: [
+      "border-subtle",
+      "surface-card",
+      "max-w-page",
+      "space-page-x",
+      "brand-primary",
+      "fg-on-brand",
+      "fg-default",
+      "fg-muted",
+      "fg-subtle",
+      "radius-control",
+    ],
     a11y: ["landmark contentinfo", "link review pending"],
     since: "pre-ISS-200",
   },
@@ -256,7 +317,25 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Admin shell.",
     status: "stable",
     ownerSurface: ["global"],
-    tokens: [],
+    tokens: [
+      "border-subtle",
+      "surface-card",
+      "header-height",
+      "max-w-page",
+      "space-page-x",
+      "fg-muted",
+      "fg-default",
+      "status-success",
+      "surface-hover",
+      "surface-sunken",
+      "surface-muted",
+      "brand-primary",
+      "brand-primary-hover",
+      "fg-on-brand",
+      "border-default",
+      "radius-control",
+      "radius-pill",
+    ],
     a11y: ["landmark banner", "mobile nav focus review pending"],
     since: "pre-ISS-200",
   },
@@ -265,11 +344,13 @@ export const componentManifest: ComponentManifestEntry[] = [
     layer: "organism",
     file: "src/components/layout/promo-bar.tsx",
     purpose: "Promotional message bar.",
-    whenToUse: "Storefront shell; register through the PromoBar slot (ISS-204).",
-    whenNotToUse: "Rendered directly inside Header (current defect, DS-M03).",
+    whenToUse:
+      "Global storefront chrome rendered by the locale layout through the typed PromoBar slot.",
+    whenNotToUse:
+      "Do not nest it inside Header or page content; register it through the PromoBar slot.",
     status: "beta",
     ownerSurface: ["global"],
-    tokens: [],
+    tokens: ["surface-inverse", "fg-inverse", "space-page-x"],
     a11y: ["region name pending"],
     since: "pre-ISS-200",
   },
@@ -282,7 +363,20 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Admin availability editing; that is a different surface.",
     status: "stable",
     ownerSurface: ["pdp", "booking"],
-    tokens: [],
+    tokens: [
+      "radius-card",
+      "border-default",
+      "surface-card",
+      "fg-default",
+      "fg-muted",
+      "status-error",
+      "brand-primary",
+      "brand-primary-hover",
+      "fg-on-brand",
+      "surface-muted",
+      "radius-control",
+      "radius-pill",
+    ],
     a11y: ["grid keyboard review pending", "timezone label pending"],
     since: "pre-ISS-200",
   },
@@ -295,23 +389,111 @@ export const componentManifest: ComponentManifestEntry[] = [
     whenNotToUse: "Catalog card media.",
     status: "stable",
     ownerSurface: ["pdp"],
-    tokens: [],
+    tokens: [
+      "radius-card",
+      "border-subtle",
+      "surface-muted",
+      "fg-subtle",
+      "status-success",
+      "status-error",
+      "fg-on-status",
+      "shadow-xs",
+      "radius-pill",
+    ],
     a11y: ["image alt review pending"],
     since: "pre-ISS-200",
+  },
+  {
+    name: "PdpBuyBox",
+    layer: "organism",
+    file: "src/components/pdp/pdp-buy-box.tsx",
+    purpose:
+      "Product identity, price, variant/customization controls, quantity, and add-to-cart action.",
+    whenToUse: "The primary purchase region on a product detail page.",
+    whenNotToUse:
+      "Media, booking, or supplemental product facts; use the corresponding PDP region component.",
+    status: "stable",
+    ownerSurface: ["pdp", "cart"],
+    tokens: [
+      "fg-default",
+      "fg-muted",
+      "fg-subtle",
+      "surface-card",
+      "border-default",
+      "border-subtle",
+      "brand-primary",
+      "status-error",
+      "status-error-bg",
+      "status-success",
+      "font-display",
+      "tracking-heading",
+      "radius-control",
+      "radius-card",
+      "space-card",
+      "focus-ring",
+    ],
+    a11y: [
+      "variant choices expose pressed state",
+      "quantity and custom-option controls are labelled",
+      "unavailable add-to-cart states are disabled",
+    ],
+    since: "ISS-204",
+  },
+  {
+    name: "PdpDetails",
+    layer: "organism",
+    file: "src/components/pdp/pdp-details.tsx",
+    purpose: "Product specifications, trust content, and supplemental disclosure sections.",
+    whenToUse: "Product detail facts or the supplemental details region.",
+    whenNotToUse: "Price, variant selection, cart actions, or booking availability.",
+    status: "stable",
+    ownerSurface: ["pdp"],
+    tokens: ["fg-default", "fg-muted", "border-subtle", "space-6", "space-8", "text-xs", "text-sm"],
+    a11y: [
+      "specifications use a definition list",
+      "disclosures expose aria-expanded state",
+      "trust content remains visible text",
+    ],
+    since: "ISS-204",
+  },
+  {
+    name: "PdpBooking",
+    layer: "organism",
+    file: "src/components/pdp/pdp-booking.tsx",
+    purpose:
+      "Named PDP layout region for the optional booking picker; booking behavior stays in its supplied child.",
+    whenToUse: "Composing the booking picker into the product detail buy box.",
+    whenNotToUse:
+      "Fetching availability or reserving a session; use the route action and booking picker.",
+    status: "stable",
+    ownerSurface: ["pdp", "booking"],
+    tokens: [],
+    tokenMode: "composition-only",
+    a11y: [
+      "child owns labels and interaction semantics",
+      "region wrapper does not change reading order",
+    ],
+    since: "ISS-204",
   },
   {
     name: "ProductDetailClient",
     layer: "organism",
     file: "src/components/pdp/product-detail-client.tsx",
-    purpose: "Interactive PDP shell: media, options, stock, quantity, cart, and booking.",
-    whenToUse: "Product detail page until split.",
+    purpose:
+      "Client-side PDP controller for variant/custom-option state and cart submission; composes the named presentation regions.",
+    whenToUse:
+      "Product detail routes that need client-side variant selection, custom-option validation, and add-to-cart.",
     whenNotToUse:
-      "Any new surface; split into PdpMediaGallery/PdpBuyBox/PdpDetails/PdpBooking (ISS-204).",
-    status: "beta",
+      "Presentation-only regions; use PdpMediaGallery, PdpBuyBox, PdpDetails, or PdpBooking directly.",
+    status: "stable",
     ownerSurface: ["pdp"],
     tokens: [],
-    a11y: ["oversized (458 lines)", "option semantics review pending"],
-    since: "pre-ISS-200",
+    tokenMode: "utility-only",
+    a11y: [
+      "presentation regions own their labels and semantics",
+      "server revalidates option selections and pricing",
+    ],
+    since: "ISS-204",
   },
   {
     name: "BrandStory",
@@ -323,6 +505,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["landing"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["heading order review pending"],
     since: "pre-ISS-200",
   },
@@ -336,6 +519,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["contact"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["form labels pending"],
     since: "pre-ISS-200",
   },
@@ -349,6 +533,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["landing", "faq"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["disclosure semantics review pending"],
     since: "pre-ISS-200",
   },
@@ -362,6 +547,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["landing", "catalog"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["link semantics"],
     since: "pre-ISS-200",
   },
@@ -375,6 +561,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["landing"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["heading order", "image alt pending"],
     since: "pre-ISS-200",
   },
@@ -388,6 +575,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["legal"],
     tokens: [],
+    tokenMode: "utility-only",
     a11y: ["landmark/heading review pending"],
     since: "pre-ISS-200",
   },
@@ -401,6 +589,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["legal"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["TOC/anchor review pending"],
     since: "pre-ISS-200",
   },
@@ -414,6 +603,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["legal", "institutional"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["landmark review pending"],
     since: "pre-ISS-200",
   },
@@ -427,6 +617,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["landing", "newsletter"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["form labels pending"],
     since: "pre-ISS-200",
   },
@@ -440,6 +631,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["landing"],
     tokens: [],
+    tokenMode: "migration-pending",
     a11y: ["list semantics"],
     since: "pre-ISS-200",
   },
@@ -934,6 +1126,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     status: "stable",
     ownerSurface: ["global"],
     tokens: [],
+    tokenMode: "utility-only",
     a11y: [
       "sr-only keeps the node in the accessibility tree",
       "never a substitute for a visible label",
@@ -1261,6 +1454,24 @@ export const componentManifest: ComponentManifestEntry[] = [
     since: "ISS-203",
   },
   {
+    name: "SettingsForm",
+    layer: "organism",
+    file: "src/components/settings/settings-form.tsx",
+    purpose: "Admin settings editor that shows each value's source and submits validated changes.",
+    whenToUse: "The owner/admin settings screen when editing registry-backed settings.",
+    whenNotToUse:
+      "Arbitrary forms or authorization decisions; use Field and let the route/action enforce access.",
+    status: "stable",
+    ownerSurface: ["admin-settings"],
+    tokens: ["fg-muted", "status-error", "status-success"],
+    a11y: [
+      "each setting control has a real label",
+      "server-action errors use role=alert",
+      "source and safe-default state are visible text",
+    ],
+    since: "ISS-182",
+  },
+  {
     name: "AdminStatCard",
     layer: "molecule",
     file: "src/components/surfaces/admin/admin-stat-card.tsx",
@@ -1497,6 +1708,46 @@ export const componentManifest: ComponentManifestEntry[] = [
     a11y: ["actions are real controls supplied by the route", "text is centred but stays readable"],
     since: "ISS-204",
   },
+
+  {
+    name: "SurfaceStateBoundary",
+    layer: "molecule",
+    file: "src/components/surfaces/surface-state.tsx",
+    purpose:
+      "Selects route-authored state content and exposes loading/error semantics for a surface region.",
+    whenToUse: "A surface region needs a shared loading, empty, error, or unauthorized boundary.",
+    whenNotToUse:
+      "Choosing authorization or data state; the route owns those decisions and supplies state content.",
+    status: "stable",
+    ownerSurface: ["global", "storefront", "admin"],
+    tokens: [],
+    tokenMode: "composition-only",
+    a11y: [
+      "aria-busy while loading",
+      "error state is a labelled region when errorLabelledBy is supplied",
+    ],
+    since: "ISS-204",
+  },
+  {
+    name: "CommerceScreenDefault",
+    layer: "surface",
+    file: "src/components/surfaces/commerce-screen-defaults.tsx",
+    purpose:
+      "Built-in default surface composition for each registered commerce screen when no theme-pack override exists.",
+    whenToUse:
+      "A commerce route needs its typed default surface while retaining route-authored content.",
+    whenNotToUse:
+      "Moving data fetching, authorization, legal warnings, or commerce behavior into a screen component.",
+    status: "stable",
+    ownerSurface: ["storefront", "checkout", "legal"],
+    tokens: [],
+    tokenMode: "composition-only",
+    a11y: [
+      "delegates structure and state semantics to the selected template",
+      "preserves route content in source order",
+    ],
+    since: "ISS-204",
+  },
 ];
 
 /**
@@ -1505,43 +1756,51 @@ export const componentManifest: ComponentManifestEntry[] = [
  * ad-hoc duplicate or build a `Later` capability without an issue.
  */
 export const plannedComponents: PlannedComponent[] = [
-  // Atoms and the three state/header molecules were built by ISS-201; the rest
-  // of the molecule set is required by the migration issues that consume them.
-  {
-    name: "FormField",
-    layer: "molecule",
-    purpose: "Field composition for forms (Field + Label + control + hint + error).",
-    issue: "ISS-202",
-  },
   {
     name: "SearchField",
     layer: "molecule",
-    purpose: "Input + icon + clear + submit.",
-    issue: "ISS-202",
+    purpose:
+      "A compact search control is documented as an inline composition, not a new standalone component.",
+    currentState:
+      "AdminFilterBar composes Field with Input type=search; reuse that inline control and do not extract SearchField without a distinct multi-consumer contract.",
+    issue: "ISS-202 (inline-only note; no standalone build requested)",
+    disposition: "inline-note",
   },
   {
     name: "PriceBlock",
     layer: "molecule",
-    purpose: "Price + compare-at + discount badge.",
+    purpose: "Reusable price, compare-at price, and sale-label composition.",
+    currentState:
+      "PdpBuyBox currently owns price and sale presentation; no standalone PriceBlock file exists.",
     issue: "ISS-204",
+    disposition: "build-candidate",
   },
   {
     name: "QuantityStepper",
     layer: "molecule",
-    purpose: "Minus/input/plus quantity control.",
+    purpose: "Reusable decrement/input/increment quantity control.",
+    currentState:
+      "PdpBuyBox composes the current quantity control from Button and Input; do not duplicate it for a single consumer.",
     issue: "ISS-204",
+    disposition: "build-candidate",
   },
   {
     name: "PaginationBar",
     layer: "molecule",
-    purpose: "Prev/next, page numbers, page size.",
+    purpose: "Reusable previous/next, page-number, and page-size navigation.",
+    currentState:
+      "AdminDataTable exposes a route-supplied pagination footer; no shared PaginationBar component is built.",
     issue: "ISS-203",
+    disposition: "build-candidate",
   },
   {
     name: "ThemeSwitcher",
     layer: "molecule",
-    purpose: "Theme/mode/density switcher gated by config.",
+    purpose: "User-facing theme, mode, or density preference control gated by configuration.",
+    currentState:
+      "The root layout resolves theme/mode/density from server settings; no user-facing ThemeSwitcher component exists.",
     issue: "ISS-203",
+    disposition: "build-candidate",
   },
 ];
 

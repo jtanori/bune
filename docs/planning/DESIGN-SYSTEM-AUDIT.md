@@ -696,3 +696,63 @@ This addendum resolves the storefront findings without rewriting the baseline ev
 - Local verification on the refreshed branch: typecheck, lint, all unit tests, `theme:check`, and
   `catalog:check` pass. The PR's hosted Playwright E2E gate is under investigation; no full verification
   or visual spot-check completion is claimed here.
+
+---
+
+## 15. Component catalog integration addendum — 2026-12-08
+
+This addendum supersedes the earlier **Gate reality check** only for the catalog-freshness check in
+`scripts/verify.sh`. The earlier statement was accurate when recorded: at that point, `catalog:check`
+was not wired into a verification script. The wider ISS-207/#113 governance work remains open.
+
+### Manifest and catalog reconciliation
+
+- The inventory audit reproduced the baseline: 77 `.tsx` files under `src/components`, 74 built
+  entries across 71 unique files, six uncovered files, and six planned names.
+- The manifest now has 80 built entries covering all 77 unique files: 21 atoms, 18 molecules, 31
+  organisms, and 10 surfaces. The six uncovered files—`PdpBuyBox`, `PdpDetails`, `PdpBooking`,
+  `SettingsForm`, `SurfaceStateBoundary`, and `CommerceScreenDefault`—are recorded.
+- The catalog summary is derived from the manifest. It reports five planned-catalog notes (four
+  standalone build candidates and one inline-only `SearchField` note), 16 migration-pending entries,
+  three utility-only entries, three composition-only wrappers, and 58 entries with token arrays.
+- `FormField` was removed from the planned list because the built `Field` atom owns the label/control/
+  hint/error composition. `SearchField` remains only as the inline implementation in `AdminFilterBar`;
+  its catalog note is explicitly not a standalone build request.
+- `ProductDetailClient` is now a stable client controller, not an unsplit presentation shell.
+  `PromoBar` and `CartDrawer` are documented as locale-layout `StoreSlot` regions.
+- The compact-status-pill dry run chooses stable `AdminStatusBadge` (an atom wrapping `Badge`) for an
+  admin order status. It does not add a `StatusPill` or any new component.
+
+### Gate and coordination status
+
+- `npm run catalog:check` is Gate 2b in `scripts/verify.sh`, with a comment naming ISS-207/#113 as
+  the owner of the broader gate program. This contributes to AC-05 only; it does not claim palette,
+  raw-element, slot, size, warn/error, or CI gate completion.
+- Shared issue/PR templates now point to the design-system spec, generated catalog, and contributor
+  guide and carry an ISS-206/#112 coordination note. This is a shared-file handoff, not a claim that
+  ISS-206's unrelated prompt/docs acceptance criteria are complete.
+- `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references and were
+  not changed. The current references satisfy the handoff without rewriting either file.
+- ISS-210/#115 receives the command-level evidence below and remains open pending PR review/merge;
+  do not close it before merge.
+
+### Verification evidence
+
+| Command | Result |
+|---|---|
+| `npm ci` | PASS |
+| Baseline `npm run test` before edits | PASS — 89 files, 1,211 tests |
+| `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
+| `npm run catalog:check` | PASS — `[catalog] OK` |
+| `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 8 tests |
+| `npm run test -- tests/unit/component-catalog.test.ts` | PASS — command runs the full unit suite: 90 files, 1,219 tests |
+| Post-change `npm run test` | PASS — 90 files, 1,219 tests |
+| `npm run typecheck` | PASS |
+| `npm run lint` | PASS — no ESLint warnings or errors |
+| `bash -n scripts/verify.sh` | PASS |
+| `git diff --check` | PASS |
+| `rg -n 'DESIGN-SYSTEM-CONTRIBUTING|COMPONENT-CATALOG' README.md AGENTS.md` | PASS — refs present; neither file changed |
+
+The full `bash scripts/verify.sh` sequence was not run. No local live-integration, production-build,
+browser-suite, or visual spot-check result is claimed here. The pre-existing React warnings seen during
+the unit suite (`invalid` non-boolean DOM attribute and a submit-only `formAction`) did not fail tests.

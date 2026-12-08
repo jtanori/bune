@@ -1,6 +1,7 @@
 ## Description
 
 <!-- What changed, and why. Link the issue this closes. -->
+<!-- ISS-206 (#112) coordination: keep shared UI prompts aligned with the spec, generated catalog, and contributor guide. -->
 
 Closes #
 
@@ -19,8 +20,8 @@ Closes #
 - [ ] `npm run doctor` passes (all services healthy)
 - [ ] No mocks used for infrastructure claims
 - [ ] Documentation updated
-- [ ] UI: closest `COMPONENT-CATALOG.md` entry named; reused/extended, or new with a reason
-- [ ] UI: manifest updated and `npm run catalog:build` regenerated (no drift)
+- [ ] UI: read `docs/specs/DESIGN-SYSTEM_SPEC.md` and `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`; name the closest entry in `docs/specs/COMPONENT-CATALOG.md`; reuse/extend it, or create with a reason
+- [ ] UI: manifest updated and `npm run catalog:build` regenerated; `npm run catalog:check` passes
 - [ ] UI: no palette classes, hex, `dark:`, or themeable inline styles
 - [ ] UI: states (empty/loading/error/disabled) and a11y (label/error/focus) covered
 - [ ] UI: surface/region/slot contract preserved; legal/checkout invariants untouched
