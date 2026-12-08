@@ -245,3 +245,35 @@ found`). After `npm ci`, Gates 1–3 pass: typecheck, lint, **493 unit tests / 6
   changed files.
 - Gate 4 (integration), Gate 5 (build), and Gate 6 (Playwright) are not runnable locally without
   the Docker services; they remain CI's evidence. This is the same limitation recorded for ISS-200.
+
+## ISS-144 pre-benchmark baseline (`8f83de4`)
+
+- Active branch: `arena/9f4cb7cd-com`, clean at start, based on the merged PR #143 commit
+  `8f83de44ee79fbbc528ed08105d689078b587e0d`. Node 22.22.3 / npm 10.9.8; Linux x86_64,
+  2 vCPU, 3.8 GiB RAM, 20 GiB filesystem. No Docker executable or database/service listener
+  was present; `.env.local` is absent.
+- `npm run setup` exits 1 at `docker not found`, before creating `.env.local`; the file remains absent.
+  `npm run doctor` exits 1 with 7 expected local infrastructure/configuration failures: Docker,
+  daemon, `.env.local`, PostgreSQL container/host port 5433, Mailpit 8026, and MinIO 9002.
+- `npm ci` passes (476 packages installed; npm reports 15 existing audit findings: 12 moderate,
+  1 high, 2 critical). Baseline `npm run test:unit` passes **93 files / 1,271 tests**;
+  `npm run typecheck`, `npm run lint`, and `npm run catalog:check` pass. The existing React
+  warnings (`invalid` non-boolean DOM prop and submit-only `formAction`) remain non-fatal.
+- `npm run verify` was not run: `scripts/verify.sh` truncates the existing tracked
+  `reports/FINAL_RELEASE_REPORT.md` at startup. The existing report was preserved. This is a
+  baseline safety limitation, not an implementation test result; hosted CI remains required.
+- PR #141 was merged into main at `0281c42`, so its admin pagination correctness changes are
+  present. Current route page size is 25 with a maximum accepted page of 1,000,000 (offset
+  24,999,975). The app schema has no composite `(created_at, id)` ordering index for the product,
+  order, job, or deliverable admin list queries; existing indexes cover other access paths.
+- At the baseline checkpoint, no benchmark database or seed data had yet been applied. The
+  subsequent disposable PostgreSQL 19.0.0-beta.20 runs used loopback port 5543 and a dedicated
+  `iss144_bench` database. The initial UI-route run measured 14 paginated shapes plus the queue
+  summary; a follow-up, after the owner expanded #144, measured 9 staff/admin API offset shapes
+  and 2 collaborator base-load queries. The follow-up's prior `/tmp` cluster was not present in
+  the continuation workspace, so it used a newly initialized disposable cluster and deterministic
+  reseed before the API-only image/assignment extension. Reproducible commands, assumptions,
+  measurements, and limitations are recorded in `reports/ISS-144-PG19-EXPLORATORY-BENCHMARK.md`.
+  The API raw plans and data remain under `/tmp`, not Git. The synthetic cardinalities are not a
+  production profile; no latency/work budget has been agreed, and PostgreSQL 19 results are not
+  target PostgreSQL 16 evidence.
