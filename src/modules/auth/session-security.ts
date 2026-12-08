@@ -1,0 +1,56 @@
+import { and, eq, gt, sql } from "drizzle-orm";
+import { db } from "@/infrastructure/db/client";
+import { adminAuditLog, sessions, users } from "@/infrastructure/db/schema";
+import { assertCan } from "@/modules/auth/permissions";
+import type { CurrentUser } from "./service";
+
+// A single database-wide, one-hour bucket bounds write amplification even for random
+// attacker-controlled tokens. The transaction lock serializes checks across
+// processes and works with transaction-pooling database connections.
+export async function recordSessionRejection(reason: "revoked_or_rotated" | "unknown"): Promise<void> {
+  try {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(1936028517, 1)`);
+      const [recent] = await tx.select({ id: adminAuditLog.id }).from(adminAuditLog).where(and(
+        eq(adminAuditLog.action, "security.session_rejected"),
+        gt(adminAuditLog.createdAt, sql`now() - interval '1 hour'`),
+      )).limit(1);
+      if (!recent) {
+        await tx.insert(adminAuditLog).values({
+          actorUserId: null, action: "security.session_rejected", entityType: "session",
+          entityId: null, after: { reason },
+        });
+      }
+    });
+  } catch (error) {
+    // Authentication remains fail-closed, but a logging outage must not turn a
+    // rejected credential into a 500. Never include the credential in logs.
+    console.error("Unable to record session rejection", error instanceof Error ? error.name : "error");
+  }
+}
+
+/** Atomically delete sessions and record the actual affected count. */
+export async function revokeSessions(actor: CurrentUser | null, targetUserId?: string): Promise<number> {
+  assertCan(actor, "users:manage");
+  if (!actor) throw new Error("Forbidden");
+  if (targetUserId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+    throw new Error("Invalid user ID");
+  }
+  return db.transaction(async (tx) => {
+    if (targetUserId !== undefined) {
+      const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, targetUserId)).limit(1);
+      if (!target) throw new Error("User not found");
+    }
+    const deleted = targetUserId === undefined
+      ? await tx.delete(sessions).returning({ id: sessions.id })
+      : await tx.delete(sessions).where(eq(sessions.userId, targetUserId)).returning({ id: sessions.id });
+    await tx.insert(adminAuditLog).values({
+      actorUserId: actor.id,
+      action: targetUserId === undefined ? "sessions.revoked_all" : "sessions.revoked_user",
+      entityType: targetUserId === undefined ? "sessions" : "user",
+      entityId: targetUserId ?? null,
+      after: { count: deleted.length },
+    });
+    return deleted.length;
+  });
+}

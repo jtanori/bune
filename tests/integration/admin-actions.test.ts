@@ -46,6 +46,8 @@ vi.mock("next/cache", async () => (await import("../helpers/settings-cache-mock"
 
 import { updateProductAction, archiveProductAction } from "@/app/actions/admin";
 import {
+  revokeUserSessionsAction,
+  revokeAllSessionsAction,
   updateOrderStatusAction,
   assignBookingAction,
   retryJobAction,
@@ -627,5 +629,16 @@ describe("Integration: collaborator availability save guard", () => {
     expect(await scheduleOf()).toEqual([[2, 480, 750]]);
 
     await db.delete(users).where(eq(users.id, collaboratorId));
+  });
+});
+
+
+describe("Session revocation server action authorization", () => {
+  it("rejects collaborator and anonymous callers for both actions", async () => {
+    for (const actor of [COLLAB, null]) {
+      getCurrentUserMock.mockResolvedValue(actor);
+      await expect(revokeUserSessionsAction(formData({ userId: "00000000-0000-0000-0000-000000000001" }))).rejects.toThrow(/users:manage/);
+      await expect(revokeAllSessionsAction()).rejects.toThrow(/users:manage/);
+    }
   });
 });

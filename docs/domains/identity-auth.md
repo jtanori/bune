@@ -28,6 +28,19 @@ Registration, credential login, session cookie issuance/validation, MFA settings
   fields), `httpOnly`, `sameSite=lax`, 30-day expiry (`Secure` in production).
 - `getCurrentUser()` resolves the token through `sessions` + `users` and rejects inactive/missing
   users and expired rows.
+- Administrators with `users:manage` can revoke a user's sessions or all sessions
+  on the users page. Global revocation includes the acting administrator. Each
+  deletion and `sessions` audit event (actor and deleted count) commit together.
+  Revocation does not change user or owner roles and does not rotate the signing key.
+- `inspectSessionToken` distinguishes a missing credential, `unknown` (no active
+  matching row, including expired, inactive, or deleted sessions), and
+  `revoked_or_rotated` (unverifiable credential, including forged or old signatures).
+  Those categories cannot prove why a credential failed. A missing cookie is silent;
+  rejected credentials produce at most one `security.session_rejected` audit row
+  per hour across the database, serialized with a transaction-scoped advisory lock.
+  The signal stores only the category, never the token; audit failures are logged
+  without credentials and do not authenticate the request. The global throttle
+  limits noise but can suppress other reasons during that hour.
 - The cookie contains no identity fields and no role. `getCurrentUser()` is the only authority;
   the admin layout calls it and rejects inactive/expired sessions. There is no trusted cookie JSON.
 - The actor's role is never read from a request body, form field, header, JWT claim, or client
