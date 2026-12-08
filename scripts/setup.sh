@@ -14,8 +14,8 @@ command -v node >/dev/null || { err "node not found (need >= 20)"; exit 1; }
 [ "$(node -p "process.versions.node.split('.')[0]")" -ge 20 ] \
   || { err "node >= 20 required, found $(node -v)"; exit 1; }
 command -v npm >/dev/null || { err "npm not found"; exit 1; }
-command -v docker >/dev/null || { err "docker not found"; exit 1; }
-docker compose version >/dev/null 2>&1 || { err "docker compose plugin missing"; exit 1; }
+command -v docker >/dev/null || { err "docker not found; for restricted environments see docs/guides/SANDBOX-TOOLCHAINS.md"; exit 1; }
+docker compose version >/dev/null 2>&1 || { err "docker compose plugin missing; see docs/guides/SANDBOX-TOOLCHAINS.md for fallback options"; exit 1; }
 info "tools ok (node $(node -v), npm $(npm -v))"
 
 # 2. Environment file - never overwrite an existing one
@@ -28,7 +28,10 @@ fi
 
 # 3. Local infrastructure
 info "starting local infrastructure (postgres, mailpit, minio)"
-docker compose up -d
+if ! docker compose up -d; then
+  err "docker compose could not start; if Docker is unavailable see docs/guides/SANDBOX-TOOLCHAINS.md"
+  exit 1
+fi
 
 # 4. Wait for postgres
 info "waiting for postgres"

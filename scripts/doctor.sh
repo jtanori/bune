@@ -21,6 +21,9 @@ tcp_open() {
   (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null
 }
 
+echo "== doctor: service setup guidance =="
+echo "  Prefer existing local/Docker or provider test services. If unavailable, see docs/guides/SANDBOX-TOOLCHAINS.md."
+echo "  This doctor checks Docker/Compose services; it does not certify sandbox stubs."
 echo "== doctor: toolchain =="
 if command -v node >/dev/null; then
   V="$(node -p "process.versions.node")"
