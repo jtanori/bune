@@ -10,21 +10,19 @@
 
 ## Dependency decision
 
-ISS-203's implementation is already merged in PRs [#134](https://github.com/jtanori/com/pull/134) and [#138](https://github.com/jtanori/com/pull/138); its remaining task is an acceptance review and closeout. That review does **not** block the independent documentation/catalog/security work in the first wave.
+ISS-203's implementation is merged in PRs [#134](https://github.com/jtanori/com/pull/134) and [#138](https://github.com/jtanori/com/pull/138). The 2026-12-08 acceptance review is complete: AC-02 remains a blocker; AC-01 and AC-03–AC-07 pass. This does **not** block the independent documentation/catalog/security work in the first wave. See [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md).
 
 ISS-204 consumes the surface patterns from ISS-203, which are present in the base. Review those contracts before making changes that depend on them. ISS-205 should coordinate its token migration with ISS-204. Full ISS-207 completion follows the ISS-204/205/206 artifacts. ISS-208 must be paired with F-C03: same PR or explicitly ordered.
 
 ## First wave — start in parallel
 
-### [ ] ISS-203 acceptance review — [#109](https://github.com/jtanori/com/issues/109)
+### [x] ISS-203 acceptance review — [#109](https://github.com/jtanori/com/issues/109)
 
-**Mode:** Review/verification first; no broad implementation work.
+**Result:** Review complete; **not ready to close**. AC-02 fails on route-level pagination/loading/error integration. See [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md) for the AC matrix, evidence, and implementation handoff.
 
-- Review merged PRs #134 and #138 against AC-01 through AC-07.
-- Focus on AC-02 (list states/table contract) and AC-06 (zero palette utilities across the combined admin/auth scope).
-- Run `npx vitest run tests/unit/surfaces` and `npm run catalog:check`; inspect the CI evidence from the merged PRs.
-- Record a per-AC `Verified / Implemented (unverified) / Failed / Blocked` matrix. If a criterion fails, propose a focused fix rather than reopening the surface design.
-- Update the canonical issue/spec status only when the evidence supports it; leave GitHub closure for the accepted closeout.
+- Surface suite: 88 passed across 3 files; `npm run catalog:check`: PASS (reported local results).
+- Merged CI workflows #134 and #138 passed the required static, unit, integration, build, E2E, and themed E2E gates.
+- The other first-wave lanes may proceed; keep GitHub #109 open until AC-02 evidence is complete.
 
 ### [ ] ISS-206 prompts and theming documentation — [#112](https://github.com/jtanori/com/issues/112)
 
@@ -52,9 +50,13 @@ ISS-204 consumes the surface patterns from ISS-203, which are present in the bas
 
 ## Next wave — sequence and coordinate
 
+### [ ] ISS-203 AC-02 remediation — [#109](https://github.com/jtanori/com/issues/109)
+
+This is now the active closeout blocker. Use the implementation-agent handoff in [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md). Keep #109 open until the route inventory, pagination, loading/error states, and per-route evidence are complete.
+
 ### [ ] ISS-204 storefront templates/default screens/slots — [#110](https://github.com/jtanori/com/issues/110)
 
-After the ISS-203 contract review, implement the ten contracted default screens, resolve `PromoBar`/`CartDrawer` slot usage, split the PDP client, and cover states/slots with tests. Preserve legal, consent, checkout, and collaborator-revenue invariants.
+The ISS-203 surface patterns are merged, but its review exposed an AC-02 route-integration gap. Before duplicating list controls, coordinate with the AC-02 implementation agent on the shared pagination/state pattern. Then implement the ten contracted default screens, resolve `PromoBar`/`CartDrawer` slot usage, split the PDP client, and cover states/slots with tests. Preserve legal, consent, checkout, and collaborator-revenue invariants.
 
 ### [ ] ISS-205 token adoption and density — [#111](https://github.com/jtanori/com/issues/111)
 

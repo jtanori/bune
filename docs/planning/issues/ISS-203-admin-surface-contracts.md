@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-H02, DS-M01 (page-local components)
 - **GitHub**: #109
-- **Status**: Backlog (blocked) — depends on ISS-202, which is required and not started. The atoms from PR #123 are in place, but the admin pages this issue re-shells are the same five files ISS-202 migrates, so re-shelling them first means doing the work twice. Released when ISS-202 merges.
+- **Status**: In progress (closeout blocked on AC-02). The surface implementation landed in PR #134; the ISS-202 dependency landed in PR #138 and is closed. Review on 2026-12-08 passed AC-01 and AC-03–AC-07 but found list pagination/loading/error integration incomplete. See [`ISS-203-CLOSEOUT-REVIEW.md`](../ISS-203-CLOSEOUT-REVIEW.md); do not close #109 until AC-02 has evidence.
 
 ## Problem
 
@@ -80,7 +80,7 @@ npm run lint
 ## Completion checklist
 
 - [ ] All acceptance criteria pass with captured evidence
-- [ ] `npm run verify` green (or CI green with the run linked)
+- [x] CI evidence attached: required verification workflows passed in [run 47943040901](https://github.com/jtanori/com/actions/runs/47943040901) and [run 47959658855](https://github.com/jtanori/com/actions/runs/47959658855). Local `npm run verify` remains to be run after AC-02 remediation.
 - [ ] No tests, types, or lint weakened to pass
 - [ ] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached
