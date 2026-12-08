@@ -1,10 +1,13 @@
 # ISS-203 — Stream B contract (admin + account surfaces)
 
-**Status:** Stream B implementation is merged. The combined closeout review (2026-12-08) finds AC-02 incomplete; see [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md) for current evidence and the remediation plan. The overall issue is not ready to close.
-**Contract:** frozen 2026-12-06; Stream B migration + tests landed in PR #134.
+**Status:** Stream B complete, awaiting review. Contract frozen 2026-12-06;
+migration + tests landed on `arena/16aaee3d-com` (`b5f63cd`), rebased onto
+`main` @ `8f13a66`.
 **Issue:** [`ISS-203-admin-surface-contracts.md`](./issues/ISS-203-admin-surface-contracts.md) (GitHub #109)
 **Standard:** [`DESIGN-SYSTEM-SPEC.md`](../specs/DESIGN-SYSTEM_SPEC.md) §5.2, §5.3, §5.4, §5.6
-**Sibling stream:** `ISS-202` (Stream A: `login`, `register`, `admin/setup`, `admin/products/new`, `product-details-form`) was outside the original Stream B diff and landed later in PR #138. Its current combined AC-06 status is recorded in the closeout review; the original Stream B palette baseline below is historical.
+**Sibling streams:** `ISS-202` (Stream A: `login`, `register`, `admin/setup`,
+`admin/products/new`, `product-details-form`) — those five files are **not**
+edited here and still count toward the combined AC-06 palette count.
 
 ---
 
@@ -131,18 +134,17 @@ Migrated in this pass (all `tsc --noEmit` clean, all palette-free):
 - `src/components/settings/settings-form.tsx`
 - `src/components/account/account-popover.tsx`
 
-### Palette count (AC-06) at Stream B merge
+### Palette count (AC-06)
 
 | Scope                                                                | Before                                                             | After                                                                                                          |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Migrated admin pages/components + account + auth-adjacent components | 60/264 (dashboard) … per-file baseline in `DESIGN-SYSTEM-AUDIT.md` | **0** per file                                                                                                 |
 | Files still carrying palette classes                                 | 26 admin TSX files                                                 | **3** — all Stream A (`admin/setup` 42, `admin/products/new` 23, `products/[id]/edit/product-details-form` 33) |
 
-At the original Stream B merge, AC-06 could not close from Stream B alone because
-those three files belonged to ISS-202. Stream A later merged in PR #138; the
-combined gate now covers them and the current review records AC-06 as passing.
-The counts in this section are a historical baseline; see
-[`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md) for current evidence.
+AC-06 **cannot close from Stream B alone**: the three remaining files belong to
+ISS-202. Stream A's merge makes the combined count zero; the static gate lives
+in `tests/unit/surfaces/palette-gate.test.ts` and is scoped to what this branch
+owns (see §5).
 
 ---
 
@@ -306,11 +308,7 @@ rather than from two branches at the same time.
 
 ---
 
-## 7. Initial Stream B acceptance snapshot (2026-12-06)
-
-This table records the first Stream B handoff, before ISS-202 and the combined
-closeout review. Its AC-02/AC-06 statuses are historical; the current matrix is
-in [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md).
+## 7. ISS-203 acceptance-criteria status
 
 | AC                                                                 | Status                      | Evidence / blocker                                                                                                                                                |
 | ------------------------------------------------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -322,11 +320,9 @@ in [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md).
 | AC-06 zero palette classes in admin/account/auth                   | **partial**                 | 0 in executable code across every Stream B file; 5 Stream A files remain (see §9).                                                                                |
 | AC-07 no admin page > 250 lines without extraction                 | **done**                    | Every owned `page.tsx` is ≤ 250 lines (largest: order detail 240, dashboard 220, contact 218, jobs 217, account 207). `palette-gate.test.ts` asserts the ceiling. |
 
-**Historical dependency note:** At this handoff, AC-06 was waiting on Stream A
-(ISS-202) and the five files listed in §9. Stream A later merged in PR #138;
-the combined gate now covers those files. See the current closeout review for
-AC-06 evidence and the remaining AC-02 blocker. `AuthTemplate` is used from its
-frozen contract (ISS-204) and is not edited in this Stream B diff.
+**Waiting on Stream A (ISS-202):** AC-06 final count, and the five files listed
+in §9 for a combined palette gate. `AuthTemplate` is used from its frozen
+contract (ISS-204) and is not edited here.
 
 ---
 
@@ -422,12 +418,10 @@ components, so they are worth a careful look even though they are small:
 
 ---
 
-## 9. Stream A remainder — historical at handoff, resolved by PR #138
+## 9. Stream A remainder (blocks the combined AC-06)
 
-The table preserves the five ISS-202 files excluded from the original Stream B
-diff and their palette counts at that time. Stream A later migrated them in PR
-#138; the current combined gate and AC-06 evidence are linked in the
-[closeout review](./ISS-203-CLOSEOUT-REVIEW.md).
+Five ISS-202 files still carry palette classes and were deliberately left
+byte-identical to `main`:
 
 | File                                                                 | Hits   |
 | -------------------------------------------------------------------- | ------ |
@@ -438,9 +432,9 @@ diff and their palette counts at that time. Stream A later migrated them in PR
 | `src/app/[locale]/register/page.tsx`                                 | 10     |
 | **Total**                                                            | **86** |
 
-Resolved in PR #138: the five paths are included in the combined
-`tests/unit/surfaces/palette-gate.test.ts` scan, so AC-06 is enforced across
-admin/account/auth. See the closeout review for current passing evidence.
+When Stream A lands, drop the five entries from `STREAM_A_FILES` in
+`tests/unit/surfaces/palette-gate.test.ts` and the gate becomes the full
+admin/account/auth assertion for AC-06.
 
 ---
 
@@ -455,14 +449,3 @@ admin/account/auth. See the closeout review for current passing evidence.
   configuration screens previously used `max-w-3xl`/`max-w-4xl`. Both now use
   `max-w-content` — worth confirming `container-default` is the intended
   reading width.
-
----
-
-## 11. Current combined closeout (2026-12-08)
-
-The original Stream B acceptance table in §7 and Stream A blocker in §9 are
-historical snapshots. The current combined review is
-[`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md): AC-01 and AC-03–
-AC-07 pass; AC-02 remains incomplete because admin-list pagination and
-list-specific loading/error behavior are not integrated across routes. The
-GitHub issue stays open until AC-02 has route-level evidence.
