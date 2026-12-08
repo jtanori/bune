@@ -15,6 +15,42 @@ sandbox, where `npx playwright install` and Docker are not available.
 > `psql` is an _environment setup problem_, not a reason to weaken a test, skip
 > a gate, or accept that a failure "only happens in CI". Install the binary.
 
+## Start here: choose services before implementing
+
+1. Identify the services needed by the issue and the tests that exercise them.
+   Check existing processes, ports, environment and test configuration first;
+   coordinate before changing shared resources. Prefer a working local/Docker
+   stack or a real provider's test environment. For the standard stack follow
+   [Quick Start](../../README.md#quick-start): `npm run setup` and
+   `npm run doctor`. Doctor checks Compose, so its failures remain meaningful
+   even if alternative services are running.
+2. If Docker, a local browser/database, or the necessary service is unavailable,
+   use the relevant fallback sections below. Install only what is needed. Record
+   actual services, ports, commands, results and limitations in the issue evidence;
+   request real-service/CI verification when a fallback cannot establish it.
+3. Check the target before any migration or seed: use only an explicitly owned,
+   disposable test database and test credentials; never point these recipes at
+   production or shared data. Do not overwrite `.env.local`. Check port ownership
+   before starting anything; stop only processes you started. Compose volumes and
+   `/tmp` test data persist until removed/reset: do not delete shared volumes or
+   data as a cleanup shortcut.
+
+### Service map
+
+| Need | Preferred local/test setup and check | Fallback when unavailable / evidence |
+| --- | --- | --- |
+| Test website | `npm run dev` for development; for E2E `npm run build` then `npm run test:e2e` (Playwright starts `npm run start`). Check `http://localhost:3000/api/health`. | Section 4 covers a manually started production build and its Playwright configuration. Rebuild after changes. |
+| Browser | Install Playwright Chromium normally (`npx playwright install chromium`); run `npm run test:e2e`. | Section 1 uses an npm-distributed Chromium and a local config when the normal download is blocked; record the browser/version and differences from CI. |
+| PostgreSQL | Compose `db` on host port 5433; `docker compose exec -T db pg_isready -U commerce -d commerce`. Setup runs migrations/seeds only against its guarded local target. | Sections 2–3 run real embedded PostgreSQL and prepare a disposable database. Migrate/seed only after verifying the URL and ownership. |
+| Email | Compose Mailpit HTTP UI/API on 8026 and SMTP capture on 1026; check `curl -fsS http://localhost:8026/api/v1/info`. The app's non-production mail path uses HTTP, not SMTP. | Section 5's HTTP-only stub supports a limited API; it does **not** test Mailpit or SMTP delivery. Production provider behavior requires a suitable real provider test environment. |
+| Object storage | Compose MinIO S3 API on 9002, console on 9003; check `curl -fsS http://localhost:9002/minio/health/live`. | Section 5's s3rver is S3-compatible for exercised paths, not MinIO or cloud-provider parity. |
+| Jobs, webhooks and external providers | Inspect the issue, tests, `.env.example`, and relevant integration/operations docs for prerequisites, credentials and safe provider test modes; run only authorized test workflows. | No general substitute is promised here. Record missing coverage and obtain real integration or CI evidence rather than treating mocks as provider proof. |
+
+`npm run test:unit`, `npm run test:integration`, and `npm run test:e2e` have
+different prerequisites; consult the tests and `scripts/verify.sh` before
+selecting a gate. The full verification and evidence requirements remain in
+[VERIFICATION-STANDARD.md](../agent-workflow/VERIFICATION-STANDARD.md).
+
 ## 0. What the sandbox actually allows
 
 Outbound access is limited to `github.com`, `codeload.github.com`,
@@ -247,8 +283,8 @@ is not one.
 
 ## 4. Running the E2E suite against the real production build
 
-This is the configuration that matches Gate 6, and therefore the only one whose
-result predicts CI:
+Use a production build for Gate 6-like E2E coverage. The fallback browser and
+service substitutes can differ from CI, so a local pass does not establish CI parity:
 
 ```bash
 npm run build

@@ -3,6 +3,22 @@
 Operating rules for AI coding agents working in this repository.
 The core principle of this project: **evidence over assertions**.
 
+## Issue-start service and tooling check
+
+Before planning or starting any issue that needs a running app, browser, database,
+email, storage, jobs, or another integration, read
+[`docs/guides/SANDBOX-TOOLCHAINS.md`](docs/guides/SANDBOX-TOOLCHAINS.md)
+for the service map, setup, health checks, and evidence limits. Record required
+services, ports, startup method, and verification in the issue or handoff. Run
+`npm run doctor` when establishing the baseline; it diagnoses the normal local
+Docker stack, not the sandbox substitutes.
+
+**Prefer the existing local/Docker or real provider test environment.** Use the
+sandbox binary/stub recipes only when those methods are unavailable. A stub is
+not evidence of Mailpit SMTP, MinIO, or provider behavior; do not weaken tests or
+claim parity. Never overwrite `.env.local` or initialize, migrate, seed, or reset
+an unverified database. See the guide's safety and cleanup notes first.
+
 ## Read before modifying anything
 
 1. `README.md` - what this project is, CLI commands, and repository structure
