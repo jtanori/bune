@@ -519,6 +519,40 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           },
         },
       },
+      "/api/v1/admin/products/{id}/images/{imageId}": {
+        delete: {
+          tags: ["Admin"],
+          summary: "Detach a product image",
+          description:
+            "Requires `catalog:manage`. Deletes the stored object, removes the row, and compacts the remaining sort order under the same per-product lock as upload.",
+          security: bearerSecurity,
+          parameters: [pathParam("id", "Product id"), pathParam("imageId", "Image id")],
+          responses: {
+            204: { description: "Image detached" },
+            ...authResponses,
+            ...errorResponses(["404", "Image not found"], ["503", "Object storage unavailable"]),
+          },
+        },
+      },
+      "/api/v1/products/{id}/images/{imageId}": {
+        get: {
+          tags: ["Storefront"],
+          summary: "Read a product image",
+          description:
+            "Stable public image path. Streams the private storage object; the bucket key is never exposed.",
+          parameters: [pathParam("id", "Product id"), pathParam("imageId", "Image id")],
+          responses: {
+            200: {
+              description: "Image bytes",
+              content: { "image/*": { schema: { type: "string", format: "binary" } } },
+            },
+            ...errorResponses(
+              ["404", "Image not found"],
+              ["503", "Object storage unavailable"],
+            ),
+          },
+        },
+      },
       "/api/v1/admin/inventory/{variantId}/adjust": {
         post: {
           tags: ["Admin"],
@@ -1129,7 +1163,8 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           type: "object",
           properties: {
             id: { type: "string", format: "uuid" },
-            url: { type: "string", description: "Storage key for the image" },
+            url: { type: "string", description: "Stable public image path; the storage key is private" },
+            name: { type: "string", description: "Display filename derived from the storage key" },
             altText: { type: ["string", "null"] },
             sortOrder: { type: "integer" },
           },

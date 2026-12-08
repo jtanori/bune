@@ -21,6 +21,7 @@ import type { PdpSlotProps } from "@/themes/slot-contracts";
 import { absoluteUrl } from "@/modules/seo/site-url";
 import { buildPageMetadata } from "@/modules/seo/metadata";
 import { productPageJsonLd, serializeJsonLd } from "@/modules/seo/json-ld";
+import { productImageUrl } from "@/modules/catalog/image-upload";
 
 interface ProductPageProps {
   params: Promise<{
@@ -53,7 +54,7 @@ export async function generateMetadata({
   if (!product || product.isArchived) return {};
 
   const imageRows = await db
-    .select({ url: productImages.url })
+    .select({ id: productImages.id, url: productImages.url })
     .from(productImages)
     .where(eq(productImages.productId, product.id))
     .orderBy(productImages.sortOrder);
@@ -63,7 +64,7 @@ export async function generateMetadata({
     path: `/products/${slug}`,
     title: product.title,
     description: product.description,
-    images: imageRows.map((image) => image.url),
+    images: imageRows.map((image) => productImageUrl(product.id, image.id, image.url)),
   });
 }
 
@@ -154,7 +155,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     currency: firstVariant?.currency ?? "USD",
     productType: product.productType as PdpSlotProps["product"]["productType"],
     images: images.map((image) => ({
-      url: image.url,
+      url: productImageUrl(product.id, image.id, image.url),
       altText: image.altText ?? product.title,
     })),
   };
@@ -207,7 +208,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
     product: {
       title: product.title,
       description: product.description,
-      images: images.map((image) => image.url),
+      images: images.map((image) =>
+      absoluteUrl(productImageUrl(product.id, image.id, image.url)),
+    ),
       offers: enrichedVariants.map((variant) => ({
         priceInCents: variant.priceInCents,
         currency: variant.currency,

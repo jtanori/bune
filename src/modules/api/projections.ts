@@ -4,6 +4,7 @@ import type { orderService } from "@/modules/orders/service";
 import type { CartSummary } from "@/modules/cart/types";
 import type { DeliverableRecord } from "@/modules/deliverables/types";
 import type { OperationalAssignedOrder } from "@/modules/collaborators/service";
+import { productImageUrl } from "@/modules/catalog/image-upload";
 
 type ProductListRow = Awaited<ReturnType<typeof catalogService.listProducts>>[number];
 type ProductDetailRow = NonNullable<Awaited<ReturnType<typeof catalogService.getProductBySlug>>>;
@@ -33,7 +34,7 @@ export function toProductSummary(product: ProductListRow | ProductDetailRow) {
       : null,
     images: (product.images ?? []).map((image) => ({
       id: image.id,
-      url: image.url,
+      url: productImageUrl(product.id, image.id, image.url),
       altText: image.altText,
       sortOrder: image.sortOrder,
     })),
