@@ -27,11 +27,15 @@ function sourceWithoutComments(file: string): string {
     .replace(/^\s*\/\/.*$/gm, "");
 }
 
+function isComponentTsxFile(name: string): boolean {
+  return name.endsWith(".tsx") && !/\.(?:test|spec)\.tsx$/.test(name);
+}
+
 function componentTsxFiles(directory = COMPONENTS_ROOT): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const absolute = resolve(directory, entry.name);
     if (entry.isDirectory()) return componentTsxFiles(absolute);
-    return entry.isFile() && entry.name.endsWith(".tsx")
+    return entry.isFile() && isComponentTsxFile(entry.name)
       ? [relative(ROOT, absolute).split(sep).join("/")]
       : [];
   });
@@ -46,6 +50,12 @@ function hasSemanticTokenClass(entry: ComponentManifestEntry): boolean {
 }
 
 describe("component catalog contract", () => {
+  it("excludes co-located test and spec files from the component inventory", () => {
+    expect(isComponentTsxFile("button.tsx")).toBe(true);
+    expect(isComponentTsxFile("button.test.tsx")).toBe(false);
+    expect(isComponentTsxFile("button.spec.tsx")).toBe(false);
+  });
+
   it("matches the generated catalog exactly and derives summary counts from the manifest", () => {
     const generated = renderCatalog();
     const layerSummary = LAYERS.map(

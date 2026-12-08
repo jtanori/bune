@@ -752,9 +752,9 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 | `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
 | `npm run catalog:check` | PASS — `[catalog] OK` |
 | Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; this is a wiring assertion, not CI execution |
-| Hosted verification run [47975125488](https://github.com/jtanori/com/actions/runs/47975125488), commit `c59c616` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks |
-| `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 8 tests |
-| `npm run test` after syncing origin/main | PASS — 92 files, 1,223 tests |
+| Hosted verification run [47976822452](https://github.com/jtanori/com/actions/runs/47976822452), commit `d2090f0` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks |
+| `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 9 tests |
+| `npm run test` after syncing origin/main | PASS — 92 files, 1,224 tests |
 | `npm run test:integration` before syncing origin/main | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
 | `npm run build` before syncing origin/main | PASS — Next.js production build |
 | `npm run typecheck` | PASS |
