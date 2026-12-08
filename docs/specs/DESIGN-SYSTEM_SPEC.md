@@ -7,6 +7,11 @@
 
 ---
 
+**ISS-213 admin session controls:** The users route composes the catalogued
+`RevokeSessionsForm` around the existing Button and a localized native confirmation.
+The server action owns authorization and mutation. This is not a new surface or
+shared dialog contract; see `PAGES_SPEC.md` for the scope and revocation limit.
+
 ## 1. Purpose
 
 This standard defines four things so that a merchant can change the look of the product **without editing components**, and so that every agent adds UI the same way:

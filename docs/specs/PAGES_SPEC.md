@@ -178,7 +178,7 @@ identity resolution, seeding and the owner editor/consent scope.
     - `/admin/products/new`: Create `physical`, `digital`, `booking`, or `service` products with a category, initial variant/stock, and optional JSON attributes, metadata, images, and purchase-time options. Booking duration, buffer, and assignee configuration are not provided by this form.
     - `/admin/orders`: All store orders with specialist assignment dropdown.
     - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
-    - `/admin/users`: User directory and role management (`customer` | `collaborator` | `admin`).
+    - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.
     - `/admin/jobs`: Durable PostgreSQL job queue inspector.
 
 ---

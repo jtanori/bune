@@ -5,6 +5,7 @@ import { users, sessions } from "@/infrastructure/db/schema";
 import { type UserRole } from "@/modules/auth/permissions";
 import { hashPassword, verifyPassword } from "./password";
 import { signSessionToken, verifySessionToken } from "@/modules/auth/session-token";
+import { recordSessionRejection } from "@/modules/auth/session-security";
 
 /**
  * Roles that may be created through registration.
@@ -114,11 +115,11 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  * only thing that has to be right for a token to be considered at all, and a
  * `BETTER_AUTH_SECRET` rotation invalidates every issued token at once.
  */
-export async function createSessionToken(userId: string): Promise<string> {
+export async function createSessionToken(userId: string, database: typeof db = db): Promise<string> {
   const sid = randomBytes(32).toString("hex");
   const token = signSessionToken(sid);
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  await db.insert(sessions).values({ userId, token: sid, expiresAt });
+  await database.insert(sessions).values({ userId, token: sid, expiresAt });
   return token;
 }
 
@@ -133,19 +134,24 @@ export function sessionLookupKey(token: string): string | null {
 }
 
 export async function validateSessionToken(token: string): Promise<UserDTO | null> {
-  if (!token) return null;
-
   const sid = sessionLookupKey(token);
-  if (!sid) return null;
+  if (!sid) {
+    await recordSessionRejection("revoked_or_rotated");
+    return null;
+  }
 
   const session = await db.query.sessions.findFirst({
     where: eq(sessions.token, sid),
     with: { user: true },
   });
 
-  if (!session || !session.user) return null;
+  if (!session || !session.user || !session.user.isActive) {
+    await recordSessionRejection("unknown");
+    return null;
+  }
   if (session.expiresAt < new Date()) {
-    await db.delete(sessions).where(eq(sessions.id, session.id));
+    await db.delete(sessions).where(eq(sessions.token, sid));
+    await recordSessionRejection("unknown");
     return null;
   }
 

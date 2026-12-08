@@ -8,6 +8,8 @@ READ FIRST
 - docs/specs/DESIGN-SYSTEM_SPEC.md (§2 layer model, §3 tokens, §4 components, §5 surfaces)
 - docs/planning/DESIGN-SYSTEM-AUDIT.md (the DS-* findings; do not reintroduce them)
 - The nearest existing atom/molecule/organism and its test
+- For admin session revocation, reuse RevokeSessionsForm; confirmation is not authorization,
+  and the server action must retain its capability check and audit.
 
 CLASSIFY BEFORE YOU CODE
 Preflight (no duplicates):

@@ -6,6 +6,10 @@
 
 ---
 
+The admin users-page session revocation form (ISS-213) uses the existing Button
+and native confirmation; it introduces no theme token, slot, or screen override.
+Its authorization and session behavior remain server-owned.
+
 ## 1. Architectural Overview
 
 Visual token values and replaceable UI regions are separate parts of the theming system. Token presets

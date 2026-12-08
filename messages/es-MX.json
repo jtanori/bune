@@ -419,6 +419,12 @@
     "densityComfortable": "Cómoda",
     "densityCompact": "Compacta",
     "ownerReadOnly": "Owner — solo lectura",
+    "sessionsTitle": "Revocación de sesiones",
+    "revokeAllDescription": "Cerrar todas las sesiones incluye la tuya. Los inicios de sesión que ya estén en curso aún pueden crear una sesión nueva; repite la revocación si es necesario.",
+    "revokeAllSessions": "Cerrar todas las sesiones",
+    "revokeUserSessions": "Cerrar sesiones del usuario",
+    "revokeAllConfirm": "¿Cerrar todas las sesiones, incluida la tuya?",
+    "revokeUserConfirm": "¿Cerrar todas las sesiones de {email}?",
     "lastOwnerRuleTitle": "Protección del owner",
     "lastOwnerRule": "Las filas de owner son de solo lectura para administradores. El último owner activo no puede ser degradado."
   },

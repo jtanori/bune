@@ -29,7 +29,7 @@ export function readBearerToken(request: NextRequest): string | null {
  */
 export async function resolveApiUser(request: NextRequest): Promise<ApiUser | null> {
   const token = readBearerToken(request) ?? request.cookies.get(SESSION_COOKIE_NAME)?.value ?? null;
-  if (!token) return null;
+  if (token === null) return null;
   return getUserForSessionToken(token);
 }
 
