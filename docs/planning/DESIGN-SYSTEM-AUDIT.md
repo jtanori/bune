@@ -740,8 +740,8 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 - `README.md` and `AGENTS.md` were checked for their design-system guide/catalog references. This
   handoff made no edits to either file; their current-main content was preserved without an ISS-210
   rewrite.
-- ISS-210/#115 receives the command-level evidence below and remains open pending PR review/merge;
-  do not close it before merge.
+- ISS-210/#115 has the command-level and hosted evidence below. PR #143 is approved and its checks
+  are clean; the PR remains open, and #115 must remain open until that PR is merged.
 
 ### Verification evidence
 
@@ -752,7 +752,7 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 | `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
 | `npm run catalog:check` | PASS — `[catalog] OK` |
 | Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; this is a wiring assertion, not CI execution |
-| Hosted verification run [47976822452](https://github.com/jtanori/com/actions/runs/47976822452), commit `d2090f0` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks |
+| Hosted verification run [47979361420](https://github.com/jtanori/com/actions/runs/47979361420), commit `e55589a` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks; CodeRabbit approved |
 | `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 9 tests |
 | `npm run test` after sync to `origin/main` at `6c67d45` | PASS — 92 files, 1,224 tests |
 | `npm run test:integration` before sync to `origin/main` at `6c67d45` | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
