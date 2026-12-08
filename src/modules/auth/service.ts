@@ -23,19 +23,19 @@ export type SessionValidation =
 
 /** Deleted/unknown, expired and inactive sessions cannot be distinguished after
  * deletion; invalid signatures may be forged or signed with a rotated key. */
-export async function inspectSessionToken(token: string | null | undefined): Promise<SessionValidation> {
+export async function inspectSessionToken(token: string | null | undefined, database: typeof db = db): Promise<SessionValidation> {
   if (token == null) return { status: "missing", user: null };
   const sid = sessionLookupKey(token);
   if (!sid) {
-    await recordSessionRejection("revoked_or_rotated");
+    await recordSessionRejection("revoked_or_rotated", database);
     return { status: "revoked_or_rotated", user: null };
   }
-  const [row] = await db.select({ id: users.id, email: users.email, role: users.role })
+  const [row] = await database.select({ id: users.id, email: users.email, role: users.role })
     .from(sessions).innerJoin(users, eq(sessions.userId, users.id))
     .where(and(eq(sessions.token, sid), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)))
     .limit(1);
   if (!row) {
-    await recordSessionRejection("unknown");
+    await recordSessionRejection("unknown", database);
     return { status: "unknown", user: null };
   }
   return { status: "valid", user: { id: row.id, email: row.email, role: row.role as UserRole } };

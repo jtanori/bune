@@ -4,15 +4,21 @@ import { adminAuditLog, sessions, users } from "@/infrastructure/db/schema";
 import { assertCan } from "@/modules/auth/permissions";
 import type { CurrentUser } from "./service";
 
-// A single database-wide, one-hour bucket bounds write amplification even for random
-// attacker-controlled tokens. The transaction lock serializes checks across
-// processes and works with transaction-pooling database connections.
-export async function recordSessionRejection(reason: "revoked_or_rotated" | "unknown"): Promise<void> {
+// Two fixed database-wide buckets bound write amplification for arbitrary
+// credentials. Try-locks avoid queueing a burst behind the writer. If that
+// writer rolls back, concurrent attempts skipped during its transaction are
+// not recorded; a subsequent rejection can try again.
+export async function recordSessionRejection(reason: "revoked_or_rotated" | "unknown", database: typeof db = db): Promise<void> {
   try {
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(1936028517, 1)`);
+    await database.transaction(async (tx) => {
+      const bucket = reason === "revoked_or_rotated" ? 1 : 2;
+      const [lock] = await tx.execute<{ acquired: boolean }>(
+        sql`select pg_try_advisory_xact_lock(1936028517, ${bucket}) as acquired`,
+      );
+      if (!lock?.acquired) return;
       const [recent] = await tx.select({ id: adminAuditLog.id }).from(adminAuditLog).where(and(
         eq(adminAuditLog.action, "security.session_rejected"),
+        sql`${adminAuditLog.after}->>'reason' = ${reason}`,
         gt(adminAuditLog.createdAt, sql`now() - interval '1 hour'`),
       )).limit(1);
       if (!recent) {
@@ -30,13 +36,13 @@ export async function recordSessionRejection(reason: "revoked_or_rotated" | "unk
 }
 
 /** Atomically delete sessions and record the actual affected count. */
-export async function revokeSessions(actor: CurrentUser | null, targetUserId?: string): Promise<number> {
+export async function revokeSessions(actor: CurrentUser | null, targetUserId?: string, database: typeof db = db): Promise<number> {
   assertCan(actor, "users:manage");
   if (!actor) throw new Error("Forbidden");
   if (targetUserId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
     throw new Error("Invalid user ID");
   }
-  return db.transaction(async (tx) => {
+  return database.transaction(async (tx) => {
     if (targetUserId !== undefined) {
       const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, targetUserId)).limit(1);
       if (!target) throw new Error("User not found");

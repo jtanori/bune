@@ -115,11 +115,11 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  * only thing that has to be right for a token to be considered at all, and a
  * `BETTER_AUTH_SECRET` rotation invalidates every issued token at once.
  */
-export async function createSessionToken(userId: string): Promise<string> {
+export async function createSessionToken(userId: string, database: typeof db = db): Promise<string> {
   const sid = randomBytes(32).toString("hex");
   const token = signSessionToken(sid);
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  await db.insert(sessions).values({ userId, token: sid, expiresAt });
+  await database.insert(sessions).values({ userId, token: sid, expiresAt });
   return token;
 }
 
