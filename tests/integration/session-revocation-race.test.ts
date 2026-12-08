@@ -65,17 +65,19 @@ describe("session revocation containment ordering", () => {
       releaseBarrier = resolve;
     });
 
-    const action = revokeSessions({
-      actor: { id: admin.id, email: admin.email, role: "admin" },
-      actorToken: adminToken,
-      database: db,
-      testHooks: {
-        beforeLock: async () => {
-          atBarrier();
-          await barrier;
+    const action = expect(
+      revokeSessions({
+        actor: { id: admin.id, email: admin.email, role: "admin" },
+        actorToken: adminToken,
+        database: db,
+        testHooks: {
+          beforeLock: async () => {
+            atBarrier();
+            await barrier;
+          },
         },
-      },
-    });
+      }),
+    ).rejects.toThrow("Forbidden");
 
     await barrierReached;
 
@@ -90,7 +92,7 @@ describe("session revocation containment ordering", () => {
     }, db);
 
     releaseBarrier();
-    await expect(action).rejects.toThrow("Forbidden");
+    await action;
 
     expect((await inspectSessionToken(targetToken, db)).status).toBe("valid");
     const audit = await db
@@ -117,18 +119,20 @@ describe("session revocation containment ordering", () => {
       releaseBarrier = resolve;
     });
 
-    const action = revokeSessions({
-      actor: { id: admin.id, email: admin.email, role: "admin" },
-      actorToken: adminToken,
-      targetUserId: target.id,
-      database: db,
-      testHooks: {
-        beforeLock: async () => {
-          atBarrier();
-          await barrier;
+    const action = expect(
+      revokeSessions({
+        actor: { id: admin.id, email: admin.email, role: "admin" },
+        actorToken: adminToken,
+        targetUserId: target.id,
+        database: db,
+        testHooks: {
+          beforeLock: async () => {
+            atBarrier();
+            await barrier;
+          },
         },
-      },
-    });
+      }),
+    ).rejects.toThrow("Forbidden");
 
     await barrierReached;
 
@@ -141,7 +145,7 @@ describe("session revocation containment ordering", () => {
     });
 
     releaseBarrier();
-    await expect(action).rejects.toThrow("Forbidden");
+    await action;
 
     expect((await inspectSessionToken(targetToken, db)).status).toBe("valid");
     const audit = await db
@@ -242,12 +246,14 @@ describe("session revocation containment ordering", () => {
 
     // This containment waits for the global action. The global action deletes
     // the owner's session too, so the containment must fail closed afterward.
-    const containment = revokeSessions({
-      actor: { id: owner.id, email: owner.email, role: "owner" },
-      actorToken: ownerToken,
-      targetUserId: admin.id,
-      database: db,
-    });
+    const containment = expect(
+      revokeSessions({
+        actor: { id: owner.id, email: owner.email, role: "owner" },
+        actorToken: ownerToken,
+        targetUserId: admin.id,
+        database: db,
+      }),
+    ).rejects.toThrow("Forbidden");
     await waitForAdvisoryWaiter();
 
     releaseBarrier();
@@ -261,7 +267,7 @@ describe("session revocation containment ordering", () => {
       .where(and(eq(adminAuditLog.actorUserId, admin.id), eq(adminAuditLog.action, "sessions.revoked_all")));
     expect(audit?.after).toEqual({ count });
 
-    await expect(containment).rejects.toThrow("Forbidden");
+    await containment;
   });
 
   it("rejects an expired presented session inside the transaction", async () => {
