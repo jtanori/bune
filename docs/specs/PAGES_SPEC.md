@@ -175,7 +175,7 @@ identity resolution, seeding and the owner editor/consent scope.
     - `/admin/my-profile`: Specialist display name, bio, and specialties editor.
   - **Administrator Views (`role === "admin"`):**
     - `/admin`: Store KPIs, revenue metrics, and inventory adjustment controls.
-    - `/admin/products/new`: Create `physical`, `digital`, or `booking` products (with duration, buffer, and assignee mode).
+    - `/admin/products/new`: Create `physical`, `digital`, `booking`, or `service` products with a category, initial variant/stock, and optional JSON attributes, metadata, images, and purchase-time options. Booking duration, buffer, and assignee configuration are not provided by this form.
     - `/admin/orders`: All store orders with specialist assignment dropdown.
     - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
     - `/admin/users`: User directory and role management (`customer` | `collaborator` | `admin`).

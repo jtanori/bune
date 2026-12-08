@@ -1,3 +1,15 @@
+import React from "react";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/modules/auth/service";
+import { can } from "@/modules/auth/permissions";
+import { db } from "@/infrastructure/db/client";
+import { categories } from "@/infrastructure/db/schema";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert } from "@/components/ui/alert";
 import { getTranslations } from "next-intl/server";
 import { createProductAction } from "@/app/actions/admin";
 
@@ -9,142 +21,131 @@ interface NewProductPageProps {
 export default async function NewProductPage({ params, searchParams }: NewProductPageProps) {
   const { locale } = await params;
   const { error, success } = await searchParams;
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "catalog:manage")) redirect(`/${locale}/login`);
+  const categoryRows = await db
+    .select({ id: categories.id, name: categories.name })
+    .from(categories);
   const t = await getTranslations({ locale, namespace: "Admin" });
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="text-2xl font-extrabold text-neutral-900">{t("newProduct")}</h1>
+      <h1 className="text-2xl font-extrabold text-fg-default">{t("newProduct")}</h1>
 
       {success === "created" && (
-        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+        <Alert tone="success" className="mt-4">
           {t("productCreated")}
-        </div>
+        </Alert>
       )}
 
       {error && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
-          Error: {error}
-        </div>
+        <Alert tone="danger" live="assertive" className="mt-4">
+          {error === "invalid_input"
+            ? t("createInvalidInput")
+            : error === "duplicate_slug"
+              ? t("createDuplicate")
+              : `Error: ${error}`}
+        </Alert>
       )}
 
       <form action={createProductAction} className="mt-6 space-y-5">
         <input type="hidden" name="locale" value={locale} />
 
-        <div>
-          <label htmlFor="productTitle" className="block text-sm font-medium text-neutral-700">
-            {t("productTitle")}
-          </label>
-          <input
-            id="productTitle"
-            name="productTitle"
-            type="text"
-            required
-            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
-          />
-        </div>
+        <Field htmlFor="productTitle" label={t("productTitle")} required>
+          <Input id="productTitle" name="productTitle" type="text" required />
+        </Field>
 
-        <div>
-          <label htmlFor="productSlug" className="block text-sm font-medium text-neutral-700">
-            {t("productSlug")}
-          </label>
-          <input
-            id="productSlug"
-            name="productSlug"
-            type="text"
-            required
-            pattern="[a-z0-9-]+"
-            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
-          />
-        </div>
+        <Field htmlFor="productSlug" label={t("productSlug")} required>
+          <Input id="productSlug" name="productSlug" type="text" required pattern="[a-z0-9-]+" />
+        </Field>
 
-        <div>
-          <label htmlFor="productDescription" className="block text-sm font-medium text-neutral-700">
-            {t("productDescription")}
-          </label>
-          <textarea
-            id="productDescription"
-            name="productDescription"
-            rows={3}
-            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
-          />
+        <Field htmlFor="productDescription" label={t("productDescription")}>
+          <Textarea id="productDescription" name="productDescription" rows={3} />
+        </Field>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field htmlFor="productType" label={t("productType")}>
+            <Select id="productType" name="productType" defaultValue="physical">
+              {["physical", "digital", "booking", "service"].map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field htmlFor="categoryId" label={t("category")}>
+            <Select id="categoryId" name="categoryId" defaultValue="">
+              <option value="">{t("noCategory")}</option>
+              {categoryRows.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
+        <Field
+          htmlFor="productAttributes"
+          label={t("createAttributesJson")}
+          hint={t("createAttributesHint")}
+        >
+          <Textarea id="productAttributes" name="productAttributes" rows={3} />
+        </Field>
+        <Field htmlFor="metadata" label={t("createMetadataJson")} hint={t("createMetadataHint")}>
+          <Textarea id="metadata" name="metadata" rows={3} />
+        </Field>
+        <Field htmlFor="images" label={t("createImagesJson")} hint={t("createImagesHint")}>
+          <Textarea id="images" name="images" rows={3} />
+        </Field>
+        <Field htmlFor="options" label={t("createOptionsJson")} hint={t("createOptionsHint")}>
+          <Textarea id="options" name="options" rows={4} />
+        </Field>
 
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="productVariantName" className="block text-sm font-medium text-neutral-700">
-              {t("productVariantName")}
-            </label>
-            <input
+          <Field htmlFor="productVariantName" label={t("productVariantName")}>
+            <Input
               id="productVariantName"
               name="productVariantName"
               type="text"
               defaultValue="Default"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
-          </div>
-          <div>
-            <label htmlFor="productSku" className="block text-sm font-medium text-neutral-700">
-              {t("productSku")}
-            </label>
-            <input
-              id="productSku"
-              name="productSku"
-              type="text"
-              required
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
-            />
-          </div>
+          </Field>
+          <Field htmlFor="productSku" label={t("productSku")} required>
+            <Input id="productSku" name="productSku" type="text" required />
+          </Field>
         </div>
 
         <div className="grid grid-cols-3 gap-4">
-          <div>
-            <label htmlFor="productPrice" className="block text-sm font-medium text-neutral-700">
-              {t("productPrice")}
-            </label>
-            <input
+          <Field htmlFor="productPrice" label={t("productPrice")} required>
+            <Input
               id="productPrice"
               name="productPrice"
               type="number"
               min="1"
               required
               defaultValue="2999"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
-          </div>
-          <div>
-            <label htmlFor="productCurrency" className="block text-sm font-medium text-neutral-700">
-              {t("productCurrency")}
-            </label>
-            <select
-              id="productCurrency"
-              name="productCurrency"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
-            >
+          </Field>
+          <Field htmlFor="productCurrency" label={t("productCurrency")}>
+            <Select id="productCurrency" name="productCurrency">
               <option value="USD">USD</option>
               <option value="MXN">MXN</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="productInitialStock" className="block text-sm font-medium text-neutral-700">
-              {t("productInitialStock")}
-            </label>
-            <input
+            </Select>
+          </Field>
+          <Field htmlFor="productInitialStock" label={t("productInitialStock")}>
+            <Input
               id="productInitialStock"
               name="productInitialStock"
               type="number"
               min="0"
               defaultValue="10"
-              className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 shadow-sm focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus"
             />
-          </div>
+          </Field>
         </div>
 
-        <button
-          type="submit"
-          className="w-full rounded-xl bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Button type="submit" className="w-full">
           {t("createProductButton")}
-        </button>
+        </Button>
       </form>
     </div>
   );

@@ -12,12 +12,8 @@ import { componentManifest, plannedComponents } from "@/components/ui/manifest";
  * ISS-203 static gates (AC-06 palette, AC-07 size) and the surface import
  * boundary (AC-01/§5.2 rule 5).
  *
- * Scope is exactly what Stream B owns. The five ISS-202 files (`login`,
- * `register`, `admin/setup`, `admin/products/new`,
- * `admin/products/[id]/edit/product-details-form`) are excluded by name and
- * listed as the known remainder in
- * `docs/planning/ISS-203-STREAM-B-CONTRACT.md` §7: they still count toward the
- * *combined* AC-06, which closes when Stream A lands its migration.
+ * Includes the Stream A auth and admin forms now that their atom migration is
+ * integrated, so the gate covers the combined ISS-202/203 scope.
  */
 
 const ROOT = process.cwd();
@@ -28,15 +24,6 @@ const ACCOUNT_APP = path.join(ROOT, "src/app/[locale]/account");
 const ACCOUNT_COMPONENTS = path.join(ROOT, "src/components/account");
 const COMPLIANCE_COMPONENTS = path.join(ROOT, "src/components/compliance");
 const SETTINGS_COMPONENTS = path.join(ROOT, "src/components/settings");
-
-/** Files owned by Stream A (ISS-202). Not edited or gated from this branch. */
-const STREAM_A_FILES = new Set([
-  "src/app/[locale]/login/page.tsx",
-  "src/app/[locale]/register/page.tsx",
-  "src/app/[locale]/admin/setup/page.tsx",
-  "src/app/[locale]/admin/products/new/page.tsx",
-  "src/app/[locale]/admin/products/[id]/edit/product-details-form.tsx",
-]);
 
 const PALETTE =
   /(?:^|[\s"'`:])(?:bg|text|border|ring|divide|outline|from|to|via|fill|stroke|accent|caret|decoration|placeholder|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:\d{2,3})(?![\w-])/g;
@@ -73,13 +60,13 @@ function ownedFiles(): string[] {
     ...walk(SURFACES_ADMIN),
     ...walk(SURFACES_ACCOUNT),
     ...walk(ADMIN_APP),
+    ...walk(path.join(ROOT, "src/app/[locale]/login")),
+    ...walk(path.join(ROOT, "src/app/[locale]/register")),
     ...walk(ACCOUNT_APP),
     ...walk(ACCOUNT_COMPONENTS),
     ...walk(COMPLIANCE_COMPONENTS),
     ...walk(SETTINGS_COMPONENTS),
-  ]
-    .filter((file) => !STREAM_A_FILES.has(rel(file)))
-    .sort();
+  ].sort();
 }
 
 describe("AC-06 — zero palette classes", () => {
@@ -391,9 +378,7 @@ describe("e2e selector contract (ISS-203 migration guard)", () => {
 });
 
 describe("route responsibilities stay in the route (§5.7)", () => {
-  const PAGE_FILES = walk(ADMIN_APP).filter(
-    (file) => file.endsWith("page.tsx") && !STREAM_A_FILES.has(rel(file)),
-  );
+  const PAGE_FILES = walk(ADMIN_APP).filter((file) => file.endsWith("page.tsx"));
 
   it("keeps the session/authorization decision in every admin page", () => {
     // Three shapes are legitimate and all of them are *route* decisions:

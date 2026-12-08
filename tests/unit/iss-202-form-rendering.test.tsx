@@ -42,11 +42,18 @@ describe("ISS-202 route form markup", () => {
     ["login", LoginPage],
     ["register", RegisterPage],
   ] as const)("preserves %s fields and labels", async (name, Page) => {
-    const html = renderToStaticMarkup(await Page({ params }));
+    const page = await Page({ params });
+    expect(page.props.children.props.action).toBe(name === "login" ? mocks.login : mocks.register);
+    const html = renderToStaticMarkup(page);
+    expect(html).toContain('data-surface="auth"');
+    expect(html).toContain(name === "login" ? 'href="/en/register"' : 'href="/en/login"');
+    expect(html).toContain("<footer");
     expect(html).toContain('name="locale" value="en"');
     for (const field of ["email", "password"]) {
       expect(html).toContain(`for="${field}"`);
-      expect(html).toMatch(new RegExp(`<input(?=[^>]*id="${field}")(?=[^>]*name="${field}")(?=[^>]* required)[^>]*>`));
+      expect(html).toMatch(
+        new RegExp(`<input(?=[^>]*id="${field}")(?=[^>]*name="${field}")(?=[^>]* required)[^>]*>`),
+      );
     }
     expect(html).toContain("focus-visible:ring-focus");
     expect(html).toContain('type="submit"');

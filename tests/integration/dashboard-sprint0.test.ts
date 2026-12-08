@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/infrastructure/db/client";
-import { products, productVariants, inventoryLevels, users } from "@/infrastructure/db/schema";
+import {
+  products,
+  productVariants,
+  inventoryLevels,
+  users,
+  categories,
+  productImages,
+  productOptions,
+  productOptionValues,
+} from "@/infrastructure/db/schema";
 import { and, eq } from "drizzle-orm";
 import { cartService } from "@/modules/cart/service";
 import { inventoryService } from "@/modules/inventory/service";
@@ -100,9 +109,7 @@ describe("ISS-170 C-01: dashboard inventory adjust", () => {
 
     // The literal shape src/app/[locale]/admin/page.tsx posts. Renaming the
     // input without renaming the read (the C-01 bug, in reverse) fails here.
-    await adjustInventoryAction(
-      formData({ variantId, locale: "en", adjustment: "5" }),
-    );
+    await adjustInventoryAction(formData({ variantId, locale: "en", adjustment: "5" }));
 
     const [level] = await db
       .select()
@@ -117,9 +124,7 @@ describe("ISS-170 C-01: dashboard inventory adjust", () => {
 
   it("adjusts downwards and floors at zero rather than going negative", async () => {
     getCurrentUserMock.mockResolvedValue(ADMIN);
-    await adjustInventoryAction(
-      formData({ variantId, locale: "en", adjustment: "-1000" }),
-    );
+    await adjustInventoryAction(formData({ variantId, locale: "en", adjustment: "-1000" }));
 
     const [level] = await db
       .select()
@@ -140,9 +145,7 @@ describe("ISS-170 C-01: dashboard inventory adjust", () => {
 
     // The locale must survive the redirect: a Spanish operator should not be
     // bounced to /en by an error.
-    expect(redirectMock).toHaveBeenCalledWith(
-      "/es-MX/admin/inventory?error=invalid_adjustment",
-    );
+    expect(redirectMock).toHaveBeenCalledWith("/es-MX/admin/inventory?error=invalid_adjustment");
   });
 
   it("sends an unauthenticated caller to login instead of a 500", async () => {
@@ -238,9 +241,7 @@ describe("ISS-170 C-02a: dashboard product creation produces sellable stock", ()
       ),
     ).rejects.toThrow(/NEXT_REDIRECT/);
 
-    expect(redirectMock).toHaveBeenCalledWith(
-      "/en/admin/products/new?error=duplicate_slug",
-    );
+    expect(redirectMock).toHaveBeenCalledWith("/en/admin/products/new?error=duplicate_slug");
   });
 
   it("rejects a non-numeric price rather than writing NaN", async () => {
@@ -260,9 +261,7 @@ describe("ISS-170 C-02a: dashboard product creation produces sellable stock", ()
       ),
     ).rejects.toThrow(/NEXT_REDIRECT/);
 
-    expect(redirectMock).toHaveBeenCalledWith(
-      "/en/admin/products/new?error=invalid_input",
-    );
+    expect(redirectMock).toHaveBeenCalledWith("/en/admin/products/new?error=invalid_input");
 
     const [leaked] = await db
       .select()
@@ -270,5 +269,83 @@ describe("ISS-170 C-02a: dashboard product creation produces sellable stock", ()
       .where(eq(products.slug, `sprint0-badprice-${stamp}`));
     // Atomic: the transaction must leave nothing behind.
     expect(leaked).toBeUndefined();
+  });
+});
+
+describe("ISS-170 DSH-AC-05: extended create fields", () => {
+  it("persists category, type, attributes, metadata, images and options from the submitted form", async () => {
+    getCurrentUserMock.mockResolvedValue(ADMIN);
+    const slug = `sprint0-full-${stamp}`;
+    const [category] = await db
+      .insert(categories)
+      .values({ name: "Sprint0 category", slug: `sprint0-cat-${stamp}` })
+      .returning();
+    try {
+      await expect(
+        createProductAction(
+          formData({
+            locale: "en",
+            productTitle: "Complete product",
+            productSlug: slug,
+            productSku: `SKU-FULL-${stamp}`,
+            productPrice: "1200",
+            productInitialStock: "4",
+            productType: "digital",
+            categoryId: category!.id,
+            productAttributes: JSON.stringify({ format: "pdf" }),
+            metadata: JSON.stringify({ featured: true }),
+            images: JSON.stringify([
+              { url: "https://example.com/test.jpg", altText: "Test", sortOrder: 1 },
+            ]),
+            options: JSON.stringify([
+              {
+                name: "Size",
+                type: "select",
+                required: true,
+                values: [{ value: "Small", priceDeltaInCents: 50 }],
+              },
+            ]),
+          }),
+        ),
+      ).rejects.toThrow(/NEXT_REDIRECT/);
+      const [product] = await db.select().from(products).where(eq(products.slug, slug));
+      expect(product).toMatchObject({
+        categoryId: category!.id,
+        productType: "digital",
+        attributes: { format: "pdf" },
+        metadata: { featured: true },
+      });
+      const [image] = await db
+        .select()
+        .from(productImages)
+        .where(eq(productImages.productId, product!.id));
+      expect(image).toMatchObject({
+        url: "https://example.com/test.jpg",
+        altText: "Test",
+        sortOrder: 1,
+      });
+      const [option] = await db
+        .select()
+        .from(productOptions)
+        .where(eq(productOptions.productId, product!.id));
+      expect(option).toMatchObject({ name: "Size", type: "select", required: true });
+      const [value] = await db
+        .select()
+        .from(productOptionValues)
+        .where(eq(productOptionValues.optionId, option!.id));
+      expect(value).toMatchObject({ value: "Small", priceDeltaInCents: 50 });
+      const [variant] = await db
+        .select()
+        .from(productVariants)
+        .where(eq(productVariants.productId, product!.id));
+      const [stock] = await db
+        .select()
+        .from(inventoryLevels)
+        .where(eq(inventoryLevels.variantId, variant!.id));
+      expect(stock).toMatchObject({ totalStock: 4, availableStock: 4 });
+    } finally {
+      await db.delete(products).where(eq(products.slug, slug));
+      await db.delete(categories).where(eq(categories.id, category!.id));
+    }
   });
 });
