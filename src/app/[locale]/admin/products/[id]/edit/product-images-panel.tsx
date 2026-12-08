@@ -32,6 +32,7 @@ import {
 export interface ExistingProductImage {
   id: string;
   url: string;
+  name: string;
   altText: string | null;
   sortOrder: number;
 }
@@ -40,6 +41,8 @@ export interface ProductImagesPanelLabels extends ImageDropzoneLabels {
   sectionTitle: string;
   sectionHint: string;
   savedBanner: string;
+  removedBanner: string;
+  removeFailed: string;
 }
 
 export function ProductImagesPanel({
@@ -54,6 +57,7 @@ export function ProductImagesPanel({
   const [existing, setExisting] = React.useState<ExistingProductImage[]>([...initialImages]);
   const [staged, setStaged] = React.useState<StagedImage[]>([]);
   const [notice, setNotice] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
   // A `File` cannot be recovered from a rendered row, so failed uploads keep
   // their original object here. Without it "Retry" can only re-announce the
   // failure, which is what an earlier version of this panel did.
@@ -90,7 +94,7 @@ export function ProductImagesPanel({
           body,
         });
         const payload = (await response.json().catch(() => null)) as {
-          data?: { id: string; url: string; altText: string | null; sortOrder: number };
+          data?: { id: string; url: string; name?: string; altText: string | null; sortOrder: number };
           error?: { code?: string; message?: string };
         } | null;
 
@@ -118,7 +122,13 @@ export function ProductImagesPanel({
         setStaged((current) => current.filter((item) => item.id !== id));
         setExisting((current) => [
           ...current,
-          { id: data.id, url: data.url, altText: data.altText, sortOrder: data.sortOrder },
+          {
+            id: data.id,
+            url: data.url,
+            name: data.name ?? data.url.split("/").pop() ?? data.url,
+            altText: data.altText,
+            sortOrder: data.sortOrder,
+          },
         ]);
         setNotice(labels.savedBanner);
       } catch {
@@ -173,11 +183,25 @@ export function ProductImagesPanel({
     [uploadOne, staged],
   );
 
-  const removeExisting = React.useCallback((id: string) => {
-    // The images tab is additive for now: unlinking an image is a product-save
-    // concern, so removal here only hides it for this session and the page says so.
-    setExisting((current) => current.filter((image) => image.id !== id));
-  }, []);
+  const removeExisting = React.useCallback(
+    async (id: string) => {
+      setError(null);
+      try {
+        const response = await fetch(`/api/v1/admin/products/${productId}/images/${id}`, {
+          method: "DELETE",
+        });
+        if (!response.ok) {
+          setError(labels.removeFailed);
+          return;
+        }
+        setExisting((current) => current.filter((image) => image.id !== id));
+        setNotice(labels.removedBanner);
+      } catch {
+        setError(labels.removeFailed);
+      }
+    },
+    [productId, labels.removeFailed, labels.removedBanner],
+  );
 
   return (
     <div className="flex flex-col gap-4" data-testid="product-images-panel">
@@ -195,11 +219,20 @@ export function ProductImagesPanel({
           {notice}
         </p>
       ) : null}
+      {error ? (
+        <p
+          role="alert"
+          className="text-sm font-medium text-status-error-fg"
+          data-testid="image-remove-error"
+        >
+          {error}
+        </p>
+      ) : null}
 
       <ImageDropzone
         existing={existing.map((image) => ({
           id: image.id,
-          name: image.url.split("/").pop() ?? image.url,
+          name: image.name,
           url: image.url,
           altText: image.altText ?? "",
         }))}
