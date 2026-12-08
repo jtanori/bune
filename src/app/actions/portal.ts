@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/infrastructure/db/client";
 import { users, bookings, orders, jobs } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
-import { getCurrentUser } from "@/modules/auth/service";
+import { getCurrentSessionToken, getCurrentUser } from "@/modules/auth/service";
 import { revokeSessions } from "@/modules/auth/session-security";
 import { hashPassword } from "@/modules/identity/password";
 import { assertCan, isStaff, ASSIGNABLE_ROLES, type UserRole } from "@/modules/auth/permissions";
@@ -54,7 +54,8 @@ export async function revokeUserSessionsAction(formData: FormData): Promise<void
   assertCan(actor, "users:manage");
   const userId = String(formData.get("userId") || "");
   if (!userId) throw new Error("User ID is required");
-  await revokeSessions(actor, userId);
+  const actorToken = await getCurrentSessionToken();
+  await revokeSessions({ actor, actorToken, targetUserId: userId });
   revalidatePath("/en/admin/users");
   revalidatePath("/es-MX/admin/users");
 }
@@ -62,7 +63,8 @@ export async function revokeUserSessionsAction(formData: FormData): Promise<void
 export async function revokeAllSessionsAction(): Promise<void> {
   const actor = await getCurrentUser();
   assertCan(actor, "users:manage");
-  await revokeSessions(actor);
+  const actorToken = await getCurrentSessionToken();
+  await revokeSessions({ actor, actorToken });
   revalidatePath("/en/admin/users");
   revalidatePath("/es-MX/admin/users");
 }
@@ -79,10 +81,13 @@ export async function updateUserRoleAction(formData: FormData): Promise<void> {
     return;
   }
 
+  const actorToken = await getCurrentSessionToken();
+
   try {
     await changeUserRole({
       actorUserId: actor.id,
       actorRole: actor.role,
+      actorToken,
       targetUserId,
       nextRole,
     });

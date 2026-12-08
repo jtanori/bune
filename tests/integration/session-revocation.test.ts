@@ -34,24 +34,71 @@ afterAll(async () => {
 });
 
 describe("session revocation and rejection signals", () => {
+  async function failAuditFor(action: "sessions.revoked_user" | "sessions.revoked_all") {
+    await db.execute(
+      sql.raw(`create or replace function test_fail_session_audit() returns trigger language plpgsql as $$
+        begin
+          raise exception 'audit failure';
+        end;
+      $$`),
+    );
+    await db.execute(sql.raw(`drop trigger if exists test_fail_session_audit on admin_audit_log`));
+    await db.execute(
+      sql.raw(`create trigger test_fail_session_audit before insert on admin_audit_log
+        for each row when (new.action = '${action}')
+        execute function test_fail_session_audit()`),
+    );
+  }
+
+  async function clearFailAudit() {
+    await db.execute(sql.raw(`drop trigger if exists test_fail_session_audit on admin_audit_log`));
+    await db.execute(sql.raw(`drop function if exists test_fail_session_audit()`));
+  }
+
   it("denies unauthorized per-user and global revocations without deleting or auditing", async () => {
     const token = await createSessionToken(customer.id, db);
-    await expect(revokeSessions(customer, customer.id, db)).rejects.toThrow("Forbidden");
-    await expect(revokeSessions(null, undefined, db)).rejects.toThrow("Forbidden");
+    const customerToken = await createSessionToken(customer.id, db);
+    await expect(
+      revokeSessions({
+        actor: customer,
+        actorToken: customerToken,
+        targetUserId: customer.id,
+        database: db,
+      }),
+    ).rejects.toThrow("Forbidden");
+    await expect(
+      revokeSessions({ actor: null, actorToken: null, database: db }),
+    ).rejects.toThrow("Forbidden");
     expect((await inspectSessionToken(token, db)).status).toBe("valid");
     expect(await db.select().from(adminAuditLog).where(eq(adminAuditLog.actorUserId, customer.id))).toHaveLength(0);
     await db.delete(sessions).where(eq(sessions.token, sessionLookupKey(token)!));
+    await db.delete(sessions).where(eq(sessions.token, sessionLookupKey(customerToken)!));
   });
 
   it("revokes only the target and records actor and actual count, including zero", async () => {
     const one = await createSessionToken(customer.id, db);
     const two = await createSessionToken(customer.id, db);
     const untouched = await createSessionToken(other.id, db);
-    expect(await revokeSessions(admin, customer.id, db)).toBe(2);
+    const adminToken = await createSessionToken(admin.id, db);
+    expect(
+      await revokeSessions({
+        actor: admin,
+        actorToken: adminToken,
+        targetUserId: customer.id,
+        database: db,
+      }),
+    ).toBe(2);
     expect((await inspectSessionToken(one, db)).status).toBe("unknown");
     expect((await inspectSessionToken(two, db)).status).toBe("unknown");
     expect((await inspectSessionToken(untouched, db)).status).toBe("valid");
-    expect(await revokeSessions(admin, customer.id, db)).toBe(0);
+    expect(
+      await revokeSessions({
+        actor: admin,
+        actorToken: adminToken,
+        targetUserId: customer.id,
+        database: db,
+      }),
+    ).toBe(0);
     const events = await db.select().from(adminAuditLog).where(and(eq(adminAuditLog.actorUserId, admin.id), eq(adminAuditLog.action, "sessions.revoked_user")));
     expect(events.map(e => e.after?.count).sort()).toEqual([0, 2]);
     expect(events.every(e => e.entityId === customer.id)).toBe(true);
@@ -60,7 +107,7 @@ describe("session revocation and rejection signals", () => {
   it("globally revokes including the acting administrator and audits count", async () => {
     const token = await createSessionToken(admin.id, db);
     const countBefore = (await db.select({ id: sessions.id }).from(sessions)).length;
-    const count = await revokeSessions(admin, undefined, db);
+    const count = await revokeSessions({ actor: admin, actorToken: token, database: db });
     expect(count).toBe(countBefore);
     expect((await inspectSessionToken(token, db)).status).toBe("unknown");
     const [event] = await db.select().from(adminAuditLog).where(and(eq(adminAuditLog.actorUserId, admin.id), eq(adminAuditLog.action, "sessions.revoked_all")));
@@ -71,23 +118,43 @@ describe("session revocation and rejection signals", () => {
   it("does not invalidate a session issued after global revocation", async () => {
     // Models a login that passed credential checks before the delete but issues
     // its session afterward; revocation does not coordinate with issuance.
-    await revokeSessions(admin, undefined, db);
+    const adminToken = await createSessionToken(admin.id, db);
+    await revokeSessions({ actor: admin, actorToken: adminToken, database: db });
     const issuedAfterward = await createSessionToken(customer.id, db);
     expect((await inspectSessionToken(issuedAfterward, db)).status).toBe("valid");
   });
 
   it("rolls back deletions if the audit insert fails", async () => {
     const token = await createSessionToken(other.id, db);
-    const nonexistentActor = { ...admin, id: "00000000-0000-4000-8000-000000000001" };
-    await expect(revokeSessions(nonexistentActor, other.id, db)).rejects.toThrow();
+    const adminToken = await createSessionToken(admin.id, db);
+    await failAuditFor("sessions.revoked_user");
+    try {
+      await expect(
+        revokeSessions({
+          actor: admin,
+          actorToken: adminToken,
+          targetUserId: other.id,
+          database: db,
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await clearFailAudit();
+    }
     expect((await inspectSessionToken(token, db)).status).toBe("valid");
   });
 
   it("rolls back global revocation if its audit insert fails", async () => {
     const first = await createSessionToken(customer.id, db);
     const second = await createSessionToken(other.id, db);
-    const nonexistentActor = { ...admin, id: "00000000-0000-4000-8000-000000000001" };
-    await expect(revokeSessions(nonexistentActor, undefined, db)).rejects.toThrow();
+    const adminToken = await createSessionToken(admin.id, db);
+    await failAuditFor("sessions.revoked_all");
+    try {
+      await expect(
+        revokeSessions({ actor: admin, actorToken: adminToken, database: db }),
+      ).rejects.toThrow();
+    } finally {
+      await clearFailAudit();
+    }
     expect((await inspectSessionToken(first, db)).status).toBe("valid");
     expect((await inspectSessionToken(second, db)).status).toBe("valid");
   });

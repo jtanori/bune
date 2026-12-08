@@ -142,7 +142,16 @@ signs out the actor. Revocation deletes existing rows, but a login already in
 progress can issue a new session afterward. In an incident, contain credential
 access and repeat revocation as needed; this is not an issuance barrier. The
 deletion and `sessions.revoked_user` or
-`sessions.revoked_all` audit row (actor and count) commit together. Missing
+`sessions.revoked_all` audit row (actor and count) commit together. Revocation is
+serialized against containment (global/per-user revocation, role change/demotion,
+deactivation, and expiry) with a transaction-scoped auth-containment advisory
+lock. Inside the lock it re-verifies the presented cookie, current database
+role/`isActive`, and session expiry before deleting and auditing; a stale action
+fails closed with no success audit. Owner role changes take the owner-governance
+lock before the auth lock. Signing-key rotation is not a database-coordinated
+containment event across processes: an already-admitted request in an old process
+that still holds the old key is a documented limit. The separate login-issuance
+race remains. See [ADR-038](../adr/ADR-038-auth-containment-linearization.md). Missing
 credentials do not generate a rejection event. Rejected credentials may generate
 `security.session_rejected`, limited to one per hour for each of two categories
 across the database. Non-blocking advisory locks prevent duplicate concurrent

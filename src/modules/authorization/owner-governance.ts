@@ -2,6 +2,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { adminAuditLog, appSettings, users } from "@/infrastructure/db/schema";
 import { can, type UserRole } from "@/modules/auth/permissions";
+import {
+  acquireAuthContainmentLock,
+  revalidateActorInTransaction,
+} from "@/modules/auth/session-security";
 
 export const OWNER_GOVERNANCE_KEY = "owner_governance";
 
@@ -32,6 +36,8 @@ export interface AuditEventInput {
 export interface RoleChangeInput {
   actorUserId: string | null;
   actorRole: UserRole | "system";
+  /** Presented cookie token; when supplied, the current DB role is authoritative. */
+  actorToken?: string | null;
   targetUserId: string;
   nextRole: UserRole;
   action?: string;
@@ -107,6 +113,19 @@ export async function changeUserRole(
       sql`select 1 from app_settings where key = ${OWNER_GOVERNANCE_KEY} for update`,
     );
 
+    // Lock order: owner governance first, auth containment second. Revocation
+    // takes only the auth lock, so this ordering cannot form a cycle.
+    await acquireAuthContainmentLock(tx);
+
+    let authoritativeActorRole: UserRole | "system" = input.actorRole;
+    if (input.actorToken != null) {
+      const currentActor = await revalidateActorInTransaction(tx, input.actorToken);
+      if (!input.actorUserId || currentActor.id !== input.actorUserId) {
+        throw new OwnerGovernanceError("forbidden", "Forbidden: stale actor session");
+      }
+      authoritativeActorRole = currentActor.role;
+    }
+
     const [target] = await tx.select().from(users).where(eq(users.id, input.targetUserId)).limit(1);
 
     if (!target) {
@@ -117,7 +136,7 @@ export async function changeUserRole(
     }
 
     const previousRole = target.role as UserRole;
-    if (!canManageTargetRole(input.actorRole, previousRole, input.nextRole)) {
+    if (!canManageTargetRole(authoritativeActorRole, previousRole, input.nextRole)) {
       throw new OwnerGovernanceError("forbidden", "Forbidden: you cannot modify this user's role");
     }
 

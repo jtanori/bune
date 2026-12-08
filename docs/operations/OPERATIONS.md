@@ -537,9 +537,16 @@ Keep it short enough to read during an incident.
      `docs/guides/DATABASE-MIGRATIONS.md`.
    - Infrastructure (Neon/Vercel/S3/provider) → enable maintenance mode
      (`OPERATIONS.md` → Maintenance mode) so traffic sees an honest 503.
-3. **Preserve evidence** — export the failing request IDs, Vercel build logs,
+3. **Contain sessions** — revoke the affected user's sessions (or all sessions)
+   from `/admin/users`. Revocation revalidates the actor/session/current role
+   inside a containment lock; a request admitted before containment fails closed.
+   It does not stop a login already in progress from issuing a new session; repeat
+   revocation if needed, and rotate `BETTER_AUTH_SECRET` for a global credential
+   reset. A key rotation is not a database-coordinated containment event for
+   requests already admitted in an old process.
+4. **Preserve evidence** — export the failing request IDs, Vercel build logs,
    and `reports/verify-*.md` before touching state.
-4. **Communicate** — status page entry with impact, start time, and next update
+5. **Communicate** — status page entry with impact, start time, and next update
    time. Never promise an ETA you have not verified.
 
 ### On-call
