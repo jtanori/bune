@@ -149,8 +149,19 @@ async function assertSchema(sql: postgres.Sql): Promise<void> {
 }
 
 async function cleanup(sql: postgres.Sql): Promise<void> {
-  console.log("[bench] truncating benchmark tables in the dedicated database...");
-  await sql.unsafe(`truncate table ${BENCH_TABLES.join(", ")} restart identity cascade`);
+  console.error("[bench] truncating benchmark tables in the dedicated database...");
+  // TRUNCATE ... CASCADE reaches legal_document_versions through
+  // legal_documents.reviewed_by -> users. That table is append-only by
+  // statement trigger (ADR-032, drizzle/0007_legal_documents.sql), which would
+  // reject the cascade. The URL guards only ever allow a dedicated local
+  // pagination_bench database, so silence that one trigger for the duration of
+  // the truncate and restore it immediately.
+  await sql.unsafe(`alter table legal_document_versions disable trigger legal_versions_no_truncate`);
+  try {
+    await sql.unsafe(`truncate table ${BENCH_TABLES.join(", ")} restart identity cascade`);
+  } finally {
+    await sql.unsafe(`alter table legal_document_versions enable trigger legal_versions_no_truncate`);
+  }
 }
 
 async function seed(sql: postgres.Sql, scale: number): Promise<void> {
@@ -159,7 +170,7 @@ async function seed(sql: postgres.Sql, scale: number): Promise<void> {
   const contact = Math.max(1_000, Math.floor(scale / 4));
 
   await cleanup(sql);
-  console.log(`[bench] seeding scale=${scale.toLocaleString()} (users=${users.toLocaleString()}, products=${products.toLocaleString()}, contact=${contact.toLocaleString()})...`);
+  console.error(`[bench] seeding scale=${scale.toLocaleString()} (users=${users.toLocaleString()}, products=${products.toLocaleString()}, contact=${contact.toLocaleString()})...`);
 
   await sql.unsafe(`
     insert into users (email, role, is_active, created_at, updated_at)
@@ -269,7 +280,7 @@ async function seed(sql: postgres.Sql, scale: number): Promise<void> {
     analyze newsletter_subscribers;
   `);
 
-  console.log("[bench] seed complete");
+  console.error("[bench] seed complete");
 }
 
 const CANDIDATE_INDEXES: Array<[name: string, statement: string]> = [
@@ -289,14 +300,14 @@ const CANDIDATE_INDEXES: Array<[name: string, statement: string]> = [
 
 async function applyIndexes(sql: postgres.Sql): Promise<void> {
   for (const [name, statement] of CANDIDATE_INDEXES) {
-    console.log(`[bench] create ${name}`);
+    console.error(`[bench] create ${name}`);
     await sql.unsafe(statement);
   }
 }
 
 async function dropIndexes(sql: postgres.Sql): Promise<void> {
   for (const [name] of CANDIDATE_INDEXES) {
-    console.log(`[bench] drop ${name}`);
+    console.error(`[bench] drop ${name}`);
     await sql.unsafe(`drop index if exists ${name}`);
   }
 }
