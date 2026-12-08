@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
 
 export interface EditTab {
   id: string;
@@ -14,32 +15,43 @@ export interface EditTab {
  * layout surgery). Pure presentational — server components pass pre-rendered
  * nodes for each tab.
  */
+const TAB_ID_PREFIX = "product-edit-tab";
+const PANEL_ID = "product-edit-panel";
+
 export function ProductEditTabs({ tabs }: { tabs: EditTab[] }) {
   const [active, setActive] = useState(tabs[0]?.id ?? "");
+  const activeIndex = tabs.findIndex((tab) => tab.id === active);
 
   return (
     <div>
-      <div className="flex gap-1 border-b border-slate-200" role="tablist">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            role="tab"
-            type="button"
-            aria-selected={active === tab.id}
-            data-testid={`edit-tab-${tab.id}`}
-            onClick={() => setActive(tab.id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${
-              active === tab.id
-                ? "border-slate-900 text-slate-900"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-      <div className="pt-6" role="tabpanel">
-        {tabs.find((tab) => tab.id === active)?.node ?? null}
+      <AdminTabNav
+        mode="buttons"
+        kind="tabs"
+        idPrefix={TAB_ID_PREFIX}
+        label={tabs.map((tab) => tab.label).join(" / ")}
+        data-testid="product-edit-tabs"
+        items={tabs.map((tab) => ({
+          id: tab.id,
+          label: tab.label,
+          current: active === tab.id,
+          onClick: () => setActive(tab.id),
+          testId: `edit-tab-${tab.id}`,
+          controls: PANEL_ID,
+        }))}
+      />
+      {/*
+        One panel for whichever tab is active. The ARIA tab pattern needs the
+        panel to point back at the selected tab, so both directions of the link
+        are present: `aria-controls` on the tab, `aria-labelledby` here.
+      */}
+      <div
+        id={PANEL_ID}
+        className="pt-6"
+        role="tabpanel"
+        aria-labelledby={active ? `${TAB_ID_PREFIX}-${active}` : undefined}
+        tabIndex={0}
+      >
+        {activeIndex >= 0 ? (tabs[activeIndex]?.node ?? null) : null}
       </div>
     </div>
   );

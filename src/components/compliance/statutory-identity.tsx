@@ -16,7 +16,11 @@ export function StatutoryIdentity({
   const value = (text: string) => text || pending;
   const url = (text: string) =>
     /^https?:\/\//i.test(text) ? (
-      <a className="underline" href={text} rel="noopener noreferrer">
+      <a
+        className="text-fg-link underline underline-offset-2 hover:text-fg-link-hover"
+        href={text}
+        rel="noopener noreferrer"
+      >
         {text}
       </a>
     ) : (
@@ -26,12 +30,12 @@ export function StatutoryIdentity({
     <section
       aria-label={label}
       data-testid="mx-statutory-identity"
-      className="border-t bg-zinc-50 px-6 py-5 text-sm text-zinc-700"
+      className="border-t-control border-border-subtle bg-surface-muted px-page-x py-5 text-sm text-fg-muted"
     >
-      <div className="mx-auto max-w-7xl space-y-1">
-        <h2 className="mb-2 font-semibold">{label}</h2>
+      <div className="mx-auto flex max-w-wide flex-col gap-1">
+        <h2 className="mb-2 font-semibold text-fg-default">{label}</h2>
         {unavailableNotice && (
-          <p role="status" data-testid="legal-identity-unavailable">
+          <p role="status" data-testid="legal-identity-unavailable" className="text-status-warning">
             {unavailableNotice}
           </p>
         )}

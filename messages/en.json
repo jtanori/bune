@@ -219,6 +219,7 @@
     "edit": "Edit",
     "editProduct": "Edit product",
     "filter": "Filter",
+    "clearFilters": "Clear filters",
     "guestCustomer": "Guest customer",
     "inactive": "Inactive",
     "initialStockLabel": "Initial stock",
@@ -347,6 +348,9 @@
     "legalSettings": "Legal settings",
     "compliance": "Compliance",
     "setup": "Setup",
+    "setupIncomplete": "Finish setup",
+    "setupComplete": "Complete",
+    "setupUnknown": "Status unavailable",
     "contactSubtitle": "Enquiries submitted through the storefront contact form.",
     "contactEmpty": "No messages in this view.",
     "contactDetail": "Message",
@@ -400,7 +404,13 @@
     "llmModuleOff_missing_provider_key": "AI deliverables are on but the provider key is missing",
     "llmModuleOff": "AI deliverables are switched off",
     "llmModuleOffMissingKey": "AI deliverables are on but the provider key is missing",
-    "llmModuleOn": "AI deliverables are on sale"
+    "llmModuleOn": "AI deliverables are on sale",
+    "densityLabel": "Density",
+    "densityComfortable": "Comfortable",
+    "densityCompact": "Compact",
+    "ownerReadOnly": "Owner — read-only",
+    "lastOwnerRuleTitle": "Owner protection",
+    "lastOwnerRule": "Owner rows are read-only for admins. The last active owner cannot be demoted."
   },
   "Auth": {
     "signInTitle": "Sign in to your account",
@@ -440,7 +450,9 @@
     "mfaDisabled": "Disabled",
     "enableMfa": "Enable Two-Factor Auth",
     "disableMfa": "Disable Two-Factor Auth",
-    "fallbackBadge": "Generated from template (AI provider unavailable)"
+    "fallbackBadge": "Generated from template (AI provider unavailable)",
+    "statusLabel": "Status",
+    "mfaSecretLabel": "Secret"
   },
   "pdp": {
     "description": "Description & Details",
@@ -480,7 +492,17 @@
     "notFoundBody": "The page or product you are looking for does not exist."
   },
   "common": {
-    "backToHome": "Back to Home"
+    "backToHome": "Back to Home",
+    "skipToContent": "Skip to content",
+    "loading": "Loading…",
+    "notFoundTitle": "Not found",
+    "errorTitle": "Something went wrong",
+    "applyFilters": "Apply filters",
+    "resetFilters": "Reset",
+    "clearFilter": "Clear filter",
+    "paginationSummary": "Page {page} of {totalPages}",
+    "openMenu": "Open",
+    "logout": "Sign out"
   },
   "Consent": {
     "bannerTitle": "We value your privacy",

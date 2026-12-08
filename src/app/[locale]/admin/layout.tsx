@@ -1,16 +1,37 @@
 import React from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can, isStaff } from "@/modules/auth/permissions";
 import { readSetupState } from "@/modules/setup/wizard";
+import { logoutAction } from "@/app/actions/auth";
+import { Button } from "@/components/ui/button";
+import { AdminShell } from "@/components/surfaces/admin/admin-shell";
+import { DensitySwitch } from "@/components/surfaces/admin/density-switch";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import type { AdminNavigationItem } from "@/components/surfaces/admin/admin-surface-contract";
+import {
+  setupNavigationBadge,
+  type SetupReadOutcome,
+} from "@/components/surfaces/admin/setup-nav-badge";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
 }
 
+/**
+ * Admin area layout.
+ *
+ * Authorization stays here (ISS-203 keeps `ADMIN_SPEC.md` access control
+ * untouched): the layout resolves the session, rejects anyone without
+ * `portal:access`, and builds the navigation **already filtered** by
+ * capability. The shell it renders is presentation only — it never sees a role
+ * and cannot decide access.
+ *
+ * The route handler and page guards are unchanged and remain authoritative;
+ * this layout check is the documented UI convenience, not authorization.
+ */
 export default async function AdminLayout({ children, params }: AdminLayoutProps) {
   const { locale } = await params;
   const user = await getCurrentUser();
@@ -21,143 +42,112 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
 
   const tAdmin = await getTranslations({ locale, namespace: "Admin" });
   const tCollab = await getTranslations({ locale, namespace: "Collaborator" });
+  const tCommon = await getTranslations({ locale, namespace: "common" });
+  const tAuth = await getTranslations({ locale, namespace: "Auth" });
   const isAdmin = isStaff(user.role);
-  // A setup-state read must never break the admin area itself; if it fails the
-  // nav entry simply renders without its "unfinished" marker.
-  const setupIncomplete = await readSetupState()
-    .then((state) => !state.complete)
-    .catch(() => false);
+
+  // A setup-state read must never break the admin area itself. It must also not
+  // be reported as "complete" when it failed: collapsing a failure into `false`
+  // tells the owner everything is fine at exactly the moment the check could not
+  // run. The layout resolves the three states; the shell only renders them.
+  const setupRead: SetupReadOutcome = await readSetupState()
+    .then((state) => ({ ok: true as const, complete: state.complete }))
+    .catch(() => ({ ok: false as const }));
+  const setupBadge = setupNavigationBadge(setupRead, {
+    incomplete: tAdmin("setupIncomplete"),
+    complete: tAdmin("setupComplete"),
+    unknown: tAdmin("setupUnknown"),
+  });
+
+  const href = (path: string) => `/${locale}/admin${path}`;
+
+  // Collaborator-facing, capability-free links (every portal user holds these).
+  const primaryNavigation: AdminNavigationItem[] = [
+    { href: href(""), label: tAdmin("dashboard") },
+    { href: href("/my-sessions"), label: tCollab("mySessions") },
+    { href: href("/my-orders"), label: tCollab("myOrders") },
+    { href: href("/my-calendar"), label: tCollab("myCalendar") },
+    { href: href("/my-profile"), label: tCollab("myProfile") },
+  ];
+
+  // Staff-only operational links. `isStaff` is the same predicate the pages use;
+  // the shell receives the *result*, never the role.
+  const operationsNavigation: AdminNavigationItem[] = isAdmin
+    ? [
+        { href: href("/orders"), label: tAdmin("orders") },
+        { href: href("/sessions"), label: tAdmin("sessions"), testId: "nav-sessions" },
+        { href: href("/customers"), label: tAdmin("customers") },
+        { href: href("/users"), label: tAdmin("users") },
+        { href: href("/contact"), label: tAdmin("contact"), testId: "nav-contact" },
+        { href: href("/jobs"), label: tAdmin("jobs") },
+        { href: href("/deliverables"), label: tAdmin("deliverables") },
+        { href: href("/newsletter"), label: tAdmin("newsletter") },
+        { href: href("/llm-costs"), label: tAdmin("llmCosts"), testId: "nav-llm-costs" },
+      ]
+    : [];
+
+  const catalogNavigation: AdminNavigationItem[] = isAdmin
+    ? [
+        { href: href("/products"), label: tAdmin("products"), testId: "nav-products" },
+        { href: href("/inventory"), label: tAdmin("inventory"), testId: "nav-inventory" },
+        { href: href("/products/new"), label: `+ ${tAdmin("newProduct")}` },
+      ]
+    : [];
+
+  // Owner-only governance links (`legal:manage`). The layout hides them; the
+  // pages and actions reject nonowners independently.
+  const ownerNavigation: AdminNavigationItem[] = can(user.role, "legal:manage")
+    ? [
+        {
+          href: href("/setup"),
+          label: tAdmin("setup"),
+          testId: "nav-setup",
+          // See `setupBadge`: computed here, rendered by the shell.
+          badge: setupBadge,
+        },
+        {
+          href: href("/settings/configuration"),
+          label: tAdmin("configuration"),
+          testId: "nav-configuration",
+        },
+        { href: href("/settings/legal"), label: tAdmin("legalSettings"), testId: "nav-legal" },
+        { href: href("/compliance"), label: tAdmin("compliance"), testId: "nav-compliance" },
+      ]
+    : [];
+
+  const navigation = [...primaryNavigation, ...operationsNavigation, ...catalogNavigation];
 
   return (
-    <div className="min-h-screen bg-zinc-50">
-      <div className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg font-extrabold tracking-tight text-zinc-900">
-              {isAdmin ? tAdmin("title") : tCollab("portalTitle")}
-            </h1>
-            <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-              {user.role}
-            </span>
-          </div>
-
-          <nav className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <Link
-              href={`/${locale}/admin`}
-              className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-            >
-              {tAdmin("dashboard")}
-            </Link>
-            <Link
-              href={`/${locale}/admin/my-sessions`}
-              className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-            >
-              {tCollab("mySessions")}
-            </Link>
-            <Link
-              href={`/${locale}/admin/my-orders`}
-              className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-            >
-              {tCollab("myOrders")}
-            </Link>
-            <Link
-              href={`/${locale}/admin/my-calendar`}
-              className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-            >
-              {tCollab("myCalendar")}
-            </Link>
-            <Link
-              href={`/${locale}/admin/my-profile`}
-              className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-            >
-              {tCollab("myProfile")}
-            </Link>
-
-            {isAdmin && (
-              <>
-                <span className="text-zinc-300">|</span>
-                <Link
-                  href={`/${locale}/admin/orders`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                >
-                  {tAdmin("orders")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/sessions`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                  data-testid="nav-sessions"
-                >
-                  {tAdmin("sessions")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/users`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                >
-                  {tAdmin("users")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/contact`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                  data-testid="nav-contact"
-                >
-                  {tAdmin("contact")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/jobs`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                >
-                  {tAdmin("jobs")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/llm-costs`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                  data-testid="nav-llm-costs"
-                >
-                  {tAdmin("llmCosts")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/products`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                  data-testid="nav-products"
-                >
-                  {tAdmin("products")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/inventory`}
-                  className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100"
-                  data-testid="nav-inventory"
-                >
-                  {tAdmin("inventory")}
-                </Link>
-                <Link
-                  href={`/${locale}/admin/products/new`}
-                  className="rounded-md bg-zinc-900 px-3 py-1.5 text-white hover:bg-zinc-800"
-                >
-                  + {tAdmin("newProduct")}
-                </Link>
-              </>
-            )}
-            {can(user.role, "legal:manage") && <>
-              <Link
-                href={`/${locale}/admin/setup`}
-                className={`rounded-md px-3 py-1.5 hover:bg-zinc-100 ${
-                  setupIncomplete ? "text-amber-700 font-bold" : "text-zinc-700"
-                }`}
-                data-testid="nav-setup"
-                data-incomplete={setupIncomplete}
-              >
-                {tAdmin("setup")}
-                {setupIncomplete && <span aria-hidden> •</span>}
-              </Link>
-              <Link href={`/${locale}/admin/settings/configuration`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-configuration">{tAdmin("configuration")}</Link>
-              <Link href={`/${locale}/admin/settings/legal`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-legal">{tAdmin("legalSettings")}</Link>
-              <Link href={`/${locale}/admin/compliance`} className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-zinc-100" data-testid="nav-compliance">{tAdmin("compliance")}</Link>
-            </>}
-          </nav>
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</div>
-    </div>
+    <AdminShell
+      locale={locale}
+      brand={isAdmin ? tAdmin("title") : tCollab("portalTitle")}
+      roleLabel={
+        // The role chip is a label, not a control: it reuses the status badge
+        // vocabulary so it renders the same way as every other admin status.
+        <AdminStatusBadge status={user.role} tone={user.role === "owner" ? "brand" : "info"} />
+      }
+      navigation={navigation}
+      secondaryNavigation={ownerNavigation}
+      sessionControl={
+        <form action={logoutAction} data-slot="admin-sign-out">
+          <input type="hidden" name="locale" value={locale} />
+          <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
+            {tAuth("logout")}
+          </Button>
+        </form>
+      }
+      utilities={
+        <DensitySwitch
+          label={tAdmin("densityLabel")}
+          options={{
+            comfortable: tAdmin("densityComfortable"),
+            compact: tAdmin("densityCompact"),
+          }}
+        />
+      }
+      skipLinkLabel={tCommon("skipToContent")}
+    >
+      {children}
+    </AdminShell>
   );
 }

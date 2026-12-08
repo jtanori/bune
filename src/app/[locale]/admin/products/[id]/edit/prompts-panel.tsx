@@ -2,6 +2,9 @@
 
 import React, { useRef, useState } from "react";
 import type { MarketingPromptDraft } from "@/modules/catalog/marketing-prompts";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 interface PromptsPanelProps {
   drafts: MarketingPromptDraft[];
@@ -23,10 +26,10 @@ interface PromptsPanelProps {
  */
 export function PromptsPanel({ drafts, labels }: PromptsPanelProps) {
   return (
-    <div className="space-y-4" data-testid="prompts-panel">
+    <div className="flex flex-col gap-4" data-testid="prompts-panel">
       <div>
-        <h2 className="text-lg font-bold text-slate-900">{labels.heading}</h2>
-        <p className="mt-1 text-xs text-slate-500">{labels.description}</p>
+        <h2 className="text-base font-semibold text-fg-default">{labels.heading}</h2>
+        <p className="mt-1 text-xs text-fg-muted">{labels.description}</p>
       </div>
       {drafts.map((draft) => (
         <PromptCard key={draft.id} draft={draft} labels={labels} />
@@ -80,45 +83,43 @@ function PromptCard({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">{draft.title}</h3>
-          {draft.copyHint && (
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {labels.copyHintLabel}: {draft.copyHint}
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <button
+    <AdminFormSection
+      title={draft.title}
+      description={draft.copyHint ? `${labels.copyHintLabel}: ${draft.copyHint}` : undefined}
+      actions={
+        <>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={handleCopy}
             data-testid={`copy-prompt-${draft.id}`}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             {copied ? labels.copied : labels.copy}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={handleDownload}
             data-testid={`download-prompt-${draft.id}`}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
           >
             {labels.download}
-          </button>
-        </div>
-      </div>
+          </Button>
+        </>
+      }
+    >
       {/* Rendered as text (no dangerouslySetInnerHTML) — merchant-supplied
           product text is embedded verbatim in the prompt (ISS-116 security). */}
-      <textarea
+      <Textarea
         ref={textareaRef}
         readOnly
         value={draft.prompt}
         data-testid={`prompt-text-${draft.id}`}
+        aria-label={draft.title}
         rows={Math.min(10, Math.max(4, Math.ceil(draft.prompt.length / 80)))}
-        className="mt-3 w-full resize-y rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-800 focus:outline-none"
+        className="resize-y font-mono text-xs leading-relaxed"
       />
-    </div>
+    </AdminFormSection>
   );
 }

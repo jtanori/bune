@@ -15,6 +15,18 @@ import { can } from "@/modules/auth/permissions";
 import { assignOrderAction, updateOrderStatusAction } from "@/app/actions/portal";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import {
+  OrderAddressBlock,
+  OrderBookingsList,
+  OrderLineItemsTable,
+  OrderPaymentsList,
+  OrderTotalsFooter,
+} from "./order-detail-regions";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +58,16 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
     await Promise.all([
       db.select().from(orderItems).where(eq(orderItems.orderId, order.id)),
       db.select().from(orderAddresses).where(eq(orderAddresses.orderId, order.id)),
-      db.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)),
-      db.select().from(bookings).where(eq(bookings.orderId, order.id)).orderBy(bookings.scheduledStartAt),
+      db
+        .select()
+        .from(payments)
+        .where(eq(payments.orderId, order.id))
+        .orderBy(desc(payments.createdAt)),
+      db
+        .select()
+        .from(bookings)
+        .where(eq(bookings.orderId, order.id))
+        .orderBy(bookings.scheduledStartAt),
       order.userId
         ? db.select({ email: users.email }).from(users).where(eq(users.id, order.userId)).limit(1)
         : Promise.resolve([]),
@@ -71,59 +91,43 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
   const customerEmail = customer[0]?.email ?? order.guestEmail ?? t("guestCustomer");
 
   return (
-    <div className="space-y-6" data-testid="admin-order-detail">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <a href={`/${locale}/admin/orders`} className="text-xs font-semibold text-sky-600 hover:underline">
-            ← {t("backToOrders")}
-          </a>
-          <h1 className="mt-1 text-2xl font-extrabold text-slate-900">
-            {t("orderNumber")}: <span className="font-mono">{order.orderNumber}</span>
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            {t("placedOn")}: {order.createdAt.toLocaleString(locale)} · {t("customer")}: {customerEmail}
-          </p>
-        </div>
-        <span
-          data-testid="order-status-badge"
-          className="inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-xs font-bold capitalize text-white"
-        >
-          {order.status}
-        </span>
-      </div>
-
+    <AdminTemplate
+      title={`${t("orderNumber")}: ${order.orderNumber}`}
+      description={`${t("placedOn")}: ${order.createdAt.toLocaleString(locale)} · ${t("customer")}: ${customerEmail}`}
+      data-testid="admin-order-detail"
+      breadcrumbs={[
+        { label: t("orders"), href: `/${locale}/admin/orders` },
+        { label: order.orderNumber },
+      ]}
+      actions={
+        <AdminStatusBadge status={order.status} size="md" data-testid="order-status-badge" />
+      }
+    >
       {/* Actions: fulfill / cancel / assign */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-bold uppercase text-slate-500">{t("orderActions")}</h2>
-        <div className="mt-3 flex flex-wrap items-end gap-4">
-          <form action={updateOrderStatusAction} className="flex items-center gap-2">
+      <AdminFormSection title={t("orderActions")}>
+        <div className="flex flex-wrap items-end gap-3">
+          <form action={updateOrderStatusAction}>
             <input type="hidden" name="orderId" value={order.id} />
             <input type="hidden" name="status" value="fulfilled" />
-            <button
-              type="submit"
-              data-testid="mark-fulfilled"
-              className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
+            <Button type="submit" variant="primary" size="sm" data-testid="mark-fulfilled">
               {t("markFulfilled")}
-            </button>
+            </Button>
           </form>
-          <form action={updateOrderStatusAction} className="flex items-center gap-2">
+          <form action={updateOrderStatusAction}>
             <input type="hidden" name="orderId" value={order.id} />
             <input type="hidden" name="status" value="cancelled" />
-            <button
-              type="submit"
-              data-testid="cancel-order"
-              className="rounded-md border border-red-300 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
-            >
+            <Button type="submit" variant="destructive" size="sm" data-testid="cancel-order">
               {t("cancelOrder")}
-            </button>
+            </Button>
           </form>
-          <form action={assignOrderAction} className="flex items-center gap-2">
+          <form action={assignOrderAction} className="flex items-end gap-2">
             <input type="hidden" name="orderId" value={order.id} />
-            <select
+            <Select
               name="collaboratorId"
+              size="sm"
               defaultValue={order.assignedToUserId ?? ""}
-              className="rounded-md border border-slate-300 bg-white px-2 py-2 text-xs"
+              aria-label={t("assignedTo")}
+              className="w-max min-w-40"
             >
               <option value="">{t("unassigned")}</option>
               {staff.map((s) => (
@@ -131,185 +135,106 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
                   {s.email}
                 </option>
               ))}
-            </select>
-            <button
-              type="submit"
-              className="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-            >
+            </Select>
+            <Button type="submit" variant="secondary" size="sm">
               {t("assign")}
-            </button>
+            </Button>
           </form>
         </div>
-        <p className="mt-3 text-[11px] text-slate-500">{t("manualRefundNote")}</p>
+        <p className="text-2xs text-fg-muted">{t("manualRefundNote")}</p>
         {assignee[0]?.email && (
-          <p className="mt-1 text-[11px] text-slate-600">
+          <p className="text-2xs text-fg-muted">
             {t("assignedTo")}: <span className="font-medium">{assignee[0].email}</span>
           </p>
         )}
-      </div>
+      </AdminFormSection>
 
       {/* Line items (immutable snapshot incl. options_snapshot — ISS-115) */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <h2 className="border-b border-slate-100 px-5 py-3 text-sm font-bold uppercase text-slate-500">
-          {t("lineItems")}
-        </h2>
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
-          <thead className="bg-slate-50 text-left text-xs font-bold uppercase text-slate-500">
-            <tr>
-              <th className="px-5 py-2">{t("product")}</th>
-              <th className="px-5 py-2">SKU</th>
-              <th className="px-5 py-2 text-right">{t("unitPrice")}</th>
-              <th className="px-5 py-2 text-right">{t("qty")}</th>
-              <th className="px-5 py-2 text-right">{t("lineTotal")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {items.map((item) => (
-              <tr key={item.id} className="align-top">
-                <td className="px-5 py-3">
-                  <div className="font-medium text-slate-900">{item.productTitle}</div>
-                  <div className="text-xs text-slate-500">{item.variantName}</div>
-                  {item.optionsSnapshot.length > 0 && (
-                    <ul className="mt-1 space-y-0.5" data-testid="options-snapshot">
-                      {item.optionsSnapshot.map((opt, i) => (
-                        <li key={`${opt.optionId}-${i}`} className="text-[11px] text-slate-600">
-                          {opt.optionName}:{" "}
-                          <span className="font-medium">{opt.text ?? opt.valueLabel ?? ""}</span>
-                          {opt.priceDeltaInCents > 0 && (
-                            <span className="text-slate-400"> (+{money(opt.priceDeltaInCents)})</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </td>
-                <td className="px-5 py-3 font-mono text-xs text-slate-600">{item.sku}</td>
-                <td className="px-5 py-3 text-right">{money(item.unitPriceInCents)}</td>
-                <td className="px-5 py-3 text-right">{item.quantity}</td>
-                <td className="px-5 py-3 text-right font-medium">{money(item.totalPriceInCents)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="bg-slate-50 text-sm">
-            <tr>
-              <td colSpan={4} className="px-5 py-1.5 text-right text-slate-500">{t("subtotal")}</td>
-              <td className="px-5 py-1.5 text-right">{money(order.subtotalInCents)}</td>
-            </tr>
-            <tr>
-              <td colSpan={4} className="px-5 py-1.5 text-right text-slate-500">{t("tax")}</td>
-              <td className="px-5 py-1.5 text-right">{money(order.taxInCents)}</td>
-            </tr>
-            <tr>
-              <td colSpan={4} className="px-5 py-1.5 text-right text-slate-500">{t("shipping")}</td>
-              <td className="px-5 py-1.5 text-right">{money(order.shippingInCents)}</td>
-            </tr>
-            <tr className="border-t border-slate-200">
-              <td colSpan={4} className="px-5 py-2 text-right font-bold text-slate-900">{t("total")}</td>
-              <td className="px-5 py-2 text-right font-bold text-slate-900" data-testid="order-total">
-                {money(order.totalInCents)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <AdminFormSection title={t("lineItems")}>
+        <OrderLineItemsTable
+          rows={items.map((item) => ({
+            id: item.id,
+            productTitle: item.productTitle,
+            variantName: item.variantName,
+            sku: item.sku,
+            unitPriceInCents: item.unitPriceInCents,
+            quantity: item.quantity,
+            totalPriceInCents: item.totalPriceInCents,
+            optionsSnapshot: item.optionsSnapshot,
+          }))}
+          currency={order.currency}
+          locale={locale}
+          labels={{
+            caption: t("lineItems"),
+            product: t("product"),
+            sku: "SKU",
+            unitPrice: t("unitPrice"),
+            qty: t("qty"),
+            lineTotal: t("lineTotal"),
+          }}
+          footer={
+            <OrderTotalsFooter
+              rows={[
+                { label: t("subtotal"), value: money(order.subtotalInCents) },
+                { label: t("tax"), value: money(order.taxInCents) },
+                { label: t("shipping"), value: money(order.shippingInCents) },
+              ]}
+              totalLabel={t("total")}
+              total={money(order.totalInCents)}
+            />
+          }
+        />
+      </AdminFormSection>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Addresses */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold uppercase text-slate-500">{t("addresses")}</h2>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <AddressBlock label={t("shippingAddress")} address={shipping} empty={t("noAddress")} />
-            <AddressBlock label={t("billingAddress")} address={billing} empty={t("noAddress")} />
+        <AdminFormSection title={t("addresses")}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <OrderAddressBlock
+              label={t("shippingAddress")}
+              address={shipping}
+              empty={t("noAddress")}
+            />
+            <OrderAddressBlock
+              label={t("billingAddress")}
+              address={billing}
+              empty={t("noAddress")}
+            />
           </div>
-        </div>
+        </AdminFormSection>
 
         {/* Payments */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold uppercase text-slate-500">{t("payments")}</h2>
-          {orderPayments.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500">{t("noPayments")}</p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {orderPayments.map((p) => (
-                <li key={p.id} className="flex items-center justify-between border-b border-slate-100 pb-2 last:border-0">
-                  <span className="font-medium text-slate-900">{p.provider}</span>
-                  <span className="text-xs capitalize text-slate-600">{p.status}</span>
-                  <span className="text-xs text-slate-500">{money(p.amountInCents)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <AdminFormSection title={t("payments")}>
+          <OrderPaymentsList
+            payments={orderPayments.map((payment) => ({
+              id: payment.id,
+              provider: payment.provider,
+              status: payment.status,
+              amountInCents: payment.amountInCents,
+            }))}
+            currency={order.currency}
+            locale={locale}
+            emptyLabel={t("noPayments")}
+          />
+        </AdminFormSection>
       </div>
 
       {/* Linked bookings */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-bold uppercase text-slate-500">{t("linkedBookings")}</h2>
-        {orderBookings.length === 0 ? (
-          <p className="mt-3 text-xs text-slate-500">{t("noBookings")}</p>
-        ) : (
-          <ul className="mt-3 space-y-2 text-sm" data-testid="linked-bookings">
-            {orderBookings.map((b) => (
-              <li key={b.id} className="rounded-lg border border-slate-100 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-medium text-slate-900">{b.bookingNumber}</span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
-                    {b.status}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  {new Date(b.scheduledStartAt).toLocaleString(locale)} — {b.durationMinutes} min
-                </p>
-                {b.meetingUrl && (
-                  <a
-                    href={b.meetingUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1 inline-block text-xs font-semibold text-sky-600 hover:underline"
-                  >
-                    {t("meetingLink")} ↗
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function AddressBlock({
-  label,
-  address,
-  empty,
-}: {
-  label: string;
-  address: typeof orderAddresses.$inferSelect | undefined;
-  empty: string;
-}) {
-  return (
-    <div>
-      <p className="text-xs font-bold uppercase text-slate-500">{label}</p>
-      {address ? (
-        <address className="mt-1 text-xs not-italic leading-relaxed text-slate-700">
-          {address.fullName}
-          <br />
-          {address.line1}
-          {address.line2 && (
-            <>
-              <br />
-              {address.line2}
-            </>
-          )}
-          <br />
-          {address.city}, {address.state} {address.postalCode}
-          <br />
-          {address.country}
-        </address>
-      ) : (
-        <p className="mt-1 text-xs text-slate-400">{empty}</p>
-      )}
-    </div>
+      <AdminFormSection title={t("linkedBookings")}>
+        <OrderBookingsList
+          bookings={orderBookings.map((booking) => ({
+            id: booking.id,
+            bookingNumber: booking.bookingNumber,
+            status: booking.status,
+            scheduledStartAt: booking.scheduledStartAt,
+            durationMinutes: booking.durationMinutes,
+            meetingUrl: booking.meetingUrl,
+          }))}
+          locale={locale}
+          emptyLabel={t("noBookings")}
+          meetingLinkLabel={t("meetingLink")}
+        />
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

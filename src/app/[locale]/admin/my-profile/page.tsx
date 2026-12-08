@@ -2,6 +2,12 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { collaboratorService } from "@/modules/collaborators/service";
 import { saveCollaboratorProfileAction } from "@/app/actions/portal";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export default async function CollaboratorProfilePage({
   params,
@@ -16,37 +22,26 @@ export default async function CollaboratorProfilePage({
   const profile = await collaboratorService.ensureCollaboratorProfile(user.id);
 
   return (
-    <div className="max-w-2xl rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
-      <h2 className="text-xl font-bold text-zinc-900">{t("myProfile")}</h2>
-      <form action={saveCollaboratorProfileAction} className="mt-6 space-y-4">
-        <input type="hidden" name="timezone" value={profile.timezone} />
-        {profile.isAcceptingBookings && <input type="hidden" name="isAcceptingBookings" value="on" />}
-        <div>
-          <label className="block text-xs font-bold text-zinc-700">{t("displayName")}</label>
-          <input
-            type="text"
-            name="displayName"
-            defaultValue={profile.displayName}
-            required
-            className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-bold text-zinc-700">{t("bio")}</label>
-          <textarea
-            name="bio"
-            rows={4}
-            defaultValue={profile.bio ?? ""}
-            className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
-        >
-          {t("saveProfile")}
-        </button>
-      </form>
-    </div>
+    <AdminTemplate title={t("myProfile")}>
+      <AdminFormSection>
+        <form action={saveCollaboratorProfileAction} className="flex max-w-prose flex-col gap-4">
+          <input type="hidden" name="timezone" value={profile.timezone} />
+          {profile.isAcceptingBookings && (
+            <input type="hidden" name="isAcceptingBookings" value="on" />
+          )}
+          <Field label={t("displayName")} required>
+            <Input type="text" name="displayName" defaultValue={profile.displayName} required />
+          </Field>
+          <Field label={t("bio")}>
+            <Textarea name="bio" rows={4} defaultValue={profile.bio ?? ""} />
+          </Field>
+          <div>
+            <Button type="submit" variant="primary" size="sm">
+              {t("saveProfile")}
+            </Button>
+          </div>
+        </form>
+      </AdminFormSection>
+    </AdminTemplate>
   );
 }

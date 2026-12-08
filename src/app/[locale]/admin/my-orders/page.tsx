@@ -2,6 +2,11 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { collaboratorService } from "@/modules/collaborators/service";
 import { updateOrderStatusAction } from "@/app/actions/portal";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 
 export default async function CollaboratorMyOrdersPage({
   params,
@@ -17,53 +22,59 @@ export default async function CollaboratorMyOrdersPage({
   const assignedOrders = await collaboratorService.getAssignedOrdersForCollaborator(user.id);
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs" data-testid="collaborator-orders">
-      <h2 className="text-xl font-bold text-zinc-900">{t("myOrders")}</h2>
-      <p className="mt-1 text-xs text-zinc-500">{t("ordersSubtitle")}</p>
-
+    <AdminTemplate
+      title={t("myOrders")}
+      description={t("ordersSubtitle")}
+      data-testid="collaborator-orders"
+    >
       {assignedOrders.length === 0 ? (
-        <p className="mt-6 text-sm text-zinc-500">{t("noAssignedOrders")}</p>
+        <p className="text-sm text-fg-muted">{t("noAssignedOrders")}</p>
       ) : (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-4">
           {assignedOrders.map((ord) => (
-            <div key={ord.id} className="rounded-lg border border-zinc-200 p-4">
+            <AdminFormSection key={ord.id}>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="font-mono text-sm font-bold text-zinc-900">{ord.orderNumber}</p>
-                  <p className="text-xs text-zinc-600">
+                  <p className="font-mono text-sm font-semibold text-fg-default">
+                    {ord.orderNumber}
+                  </p>
+                  <p className="text-xs text-fg-muted">
                     {ord.customerName} · {ord.shippingCity}, {ord.shippingCountry}
                   </p>
                 </div>
                 <form action={updateOrderStatusAction} className="flex items-center gap-2">
                   <input type="hidden" name="orderId" value={ord.id} />
-                  <select
+                  <Select
                     name="status"
+                    size="sm"
                     defaultValue={ord.status}
-                    className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs"
+                    aria-label={t("markFulfilled")}
+                    className="w-max"
                   >
                     <option value="paid">paid</option>
                     <option value="fulfilled">fulfilled</option>
-                  </select>
-                  <button
-                    type="submit"
-                    className="rounded bg-zinc-900 px-3 py-1 text-xs font-semibold text-white"
-                  >
+                  </Select>
+                  <Button type="submit" variant="primary" size="sm">
                     {t("markFulfilled")}
-                  </button>
+                  </Button>
                 </form>
               </div>
-              <ul className="mt-3 divide-y divide-zinc-100 border-t border-zinc-100 pt-2 text-xs text-zinc-600">
+              <ul className="divide-y divide-border-subtle border-t-control border-border-subtle pt-2 text-xs text-fg-muted">
                 {ord.items.map((item) => (
-                  <li key={item.id} className="py-1 flex justify-between">
-                    <span>{item.productTitle} ({item.variantName})</span>
-                    <span className="font-mono">SKU: {item.sku} × {item.quantity}</span>
+                  <li key={item.id} className="flex justify-between py-1">
+                    <span>
+                      {item.productTitle} ({item.variantName})
+                    </span>
+                    <span className="font-mono">
+                      SKU: {item.sku} × {item.quantity}
+                    </span>
                   </li>
                 ))}
               </ul>
-            </div>
+            </AdminFormSection>
           ))}
         </div>
       )}
-    </div>
+    </AdminTemplate>
   );
 }

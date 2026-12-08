@@ -55,7 +55,7 @@ export interface CardProps
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(function Card(
   {
     className,
-    tone = "default",
+    tone,
     padding = "md",
     elevation = "xs",
     interactive = false,
@@ -69,11 +69,18 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(function Card(
       {...rest}
       ref={ref}
       data-slot="card"
-      data-tone={tone}
+      // `tone` always resolves, so `data-tone` is never absent — a Card is
+      // always one of the four surface tones. A consumer with a different tone
+      // axis must not route it through this attribute; see `AdminStatCard`,
+      // which carries its own `data-stat-tone`.
+      data-tone={tone ?? "default"}
       data-padding={padding}
       data-state={selected ? "selected" : "default"}
       aria-selected={selected || undefined}
-      className={cn(cardVariants({ tone, padding, elevation, interactive, selected }), className)}
+      className={cn(
+        cardVariants({ tone: tone ?? "default", padding, elevation, interactive, selected }),
+        className,
+      )}
     />
   );
 });

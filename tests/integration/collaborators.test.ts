@@ -26,13 +26,21 @@ describe("Collaborator Profile, Calendar & Order Assignment Isolation", () => {
 
     const [collabA] = await db
       .insert(users)
-      .values({ email: `collab-a-${ts}@example.com`, passwordHash: "h", role: "collaborator" as any })
+      .values({
+        email: `collab-a-${ts}@example.com`,
+        passwordHash: "h",
+        role: "collaborator" as any,
+      })
       .returning();
     collabAId = collabA!.id;
 
     const [collabB] = await db
       .insert(users)
-      .values({ email: `collab-b-${ts}@example.com`, passwordHash: "h", role: "collaborator" as any })
+      .values({
+        email: `collab-b-${ts}@example.com`,
+        passwordHash: "h",
+        role: "collaborator" as any,
+      })
       .returning();
     collabBId = collabB!.id;
 
@@ -82,7 +90,11 @@ describe("Collaborator Profile, Calendar & Order Assignment Isolation", () => {
 
   it("enforces strict order assignment isolation and operational-only fields for collaborators", async () => {
     // Admin assigns ord1 to collabA
-    await collaboratorService.assignOrder({ id: adminUserId, role: "admin" }, assignedOrderId, collabAId);
+    await collaboratorService.assignOrder(
+      { id: adminUserId, role: "admin" },
+      assignedOrderId,
+      collabAId,
+    );
 
     // CollabA sees only ord1, with no revenue/totalInCents properties exposed
     const collabAOrders = await collaboratorService.getAssignedOrdersForCollaborator(collabAId);
@@ -98,15 +110,15 @@ describe("Collaborator Profile, Calendar & Order Assignment Isolation", () => {
       collaboratorService.updateAssignedOrderStatus(
         { id: collabBId, role: "collaborator" },
         assignedOrderId,
-        "fulfilled"
-      )
+        "fulfilled",
+      ),
     ).rejects.toThrow(/Forbidden/);
 
     // CollabA can mark their assigned order fulfilled
     const updated = await collaboratorService.updateAssignedOrderStatus(
       { id: collabAId, role: "collaborator" },
       assignedOrderId,
-      "fulfilled"
+      "fulfilled",
     );
     expect(updated.status).toBe("fulfilled");
   });

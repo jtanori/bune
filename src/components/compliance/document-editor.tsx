@@ -6,8 +6,10 @@ import { saveLegalDraftAction } from "@/app/actions/legal";
 import { interpolateLegalText } from "@/modules/compliance/interpolate";
 import type { LegalContent, LegalIdentity, LegalLocale } from "@/modules/compliance/types";
 import { LegalActionForm } from "./legal-action-form";
-
-const inputClass = "mt-1 block w-full rounded-lg border border-zinc-300 bg-white p-2 text-sm";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export function DocumentEditor({
   documentId,
@@ -32,24 +34,19 @@ export function DocumentEditor({
       <input type="hidden" name="documentId" value={documentId} />
       <input type="hidden" name="expectedVersion" value={version} />
       <input type="hidden" name="sections" value={JSON.stringify(sections)} />
-      <label className="block text-sm font-medium">
-        {t("documentTitle")}
-        <input
-          className={inputClass}
+      <Field label={t("documentTitle")} htmlFor="legal-title" required>
+        <Input
+          id="legal-title"
           name="title"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           required
           maxLength={255}
         />
-      </label>
-      <div>
-        <label className="block text-sm font-medium" htmlFor="legal-summary">
-          {t("summary")}
-        </label>
-        <textarea
+      </Field>
+      <Field label={t("summary")} htmlFor="legal-summary" required>
+        <Textarea
           id="legal-summary"
-          className={inputClass}
           name="summary"
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
@@ -57,21 +54,20 @@ export function DocumentEditor({
           maxLength={2000}
           rows={3}
         />
-      </div>
-      <p className="text-sm text-zinc-600">{t("sectionsHint")}</p>
+      </Field>
+      <p className="text-sm text-fg-muted">{t("sectionsHint")}</p>
       {sections.map((section, index) => (
         <fieldset
           key={index}
           data-testid="legal-section-editor"
-          className="space-y-3 rounded-lg border p-4"
+          className="flex flex-col gap-3 rounded-control border-control border-border-subtle p-card"
         >
-          <legend className="px-1 text-sm font-semibold">
+          <legend className="px-1 text-sm font-semibold text-fg-default">
             {t("section")} {index + 1}
           </legend>
-          <label className="block text-sm">
-            {t("sectionId")}
-            <input
-              className={inputClass}
+          <Field label={t("sectionId")} htmlFor={`legal-section-id-${index}`} required>
+            <Input
+              id={`legal-section-id-${index}`}
               value={section.id}
               required
               pattern="[a-z][a-z0-9-]*"
@@ -84,11 +80,10 @@ export function DocumentEditor({
                 )
               }
             />
-          </label>
-          <label className="block text-sm">
-            {t("documentTitle")}
-            <input
-              className={inputClass}
+          </Field>
+          <Field label={t("documentTitle")} htmlFor={`legal-section-title-${index}`} required>
+            <Input
+              id={`legal-section-title-${index}`}
               value={section.title}
               required
               maxLength={255}
@@ -100,14 +95,10 @@ export function DocumentEditor({
                 )
               }
             />
-          </label>
-          <div>
-            <label className="block text-sm" htmlFor={`legal-body-${index}`}>
-              {t("body")}
-            </label>
-            <textarea
+          </Field>
+          <Field label={t("body")} htmlFor={`legal-body-${index}`} required>
+            <Textarea
               id={`legal-body-${index}`}
-              className={inputClass}
               value={section.body}
               required
               maxLength={20000}
@@ -120,33 +111,43 @@ export function DocumentEditor({
                 )
               }
             />
+          </Field>
+          <div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-status-error"
+              disabled={sections.length <= 1}
+              onClick={() => setSections(sections.filter((_, i) => i !== index))}
+            >
+              {t("removeSection")}
+            </Button>
           </div>
-          <button
-            type="button"
-            className="text-sm text-red-700 underline disabled:opacity-50"
-            disabled={sections.length <= 1}
-            onClick={() => setSections(sections.filter((_, i) => i !== index))}
-          >
-            {t("removeSection")}
-          </button>
         </fieldset>
       ))}
-      <button
-        type="button"
-        className="text-sm underline"
-        disabled={sections.length >= 40}
-        onClick={() =>
-          setSections([...sections, { id: `section-${sections.length + 1}`, title: "", body: "" }])
-        }
-      >
-        {t("addSection")}
-      </button>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={sections.length >= 40}
+          onClick={() =>
+            setSections([
+              ...sections,
+              { id: `section-${sections.length + 1}`, title: "", body: "" },
+            ])
+          }
+        >
+          {t("addSection")}
+        </Button>
+      </div>
       <details
         data-testid="legal-draft-preview"
-        className="rounded-lg border border-amber-300 bg-amber-50 p-4"
+        className="rounded-control border-control border-status-warning-border bg-status-warning-bg p-card text-status-warning-fg"
       >
         <summary className="cursor-pointer font-semibold">{t("preview")}</summary>
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 flex flex-col gap-4">
           <p className="text-sm font-semibold">{t("previewNotice")}</p>
           <h2 className="text-xl font-bold">{preview(title)}</h2>
           <p>{preview(summary)}</p>

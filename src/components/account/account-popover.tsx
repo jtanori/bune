@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { can } from "@/modules/auth/permissions";
 import { logoutAction } from "@/app/actions/auth";
+import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 
 export interface HeaderUser {
   id?: string;
@@ -35,12 +37,9 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
 
   if (!user) {
     return (
-      <Link
-        href={`/${locale}/login`}
-        className="rounded-md bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-zinc-800"
-      >
-        {t("signInButton")}
-      </Link>
+      <Button asChild variant="primary" size="sm">
+        <Link href={`/${locale}/login`}>{t("signInButton")}</Link>
+      </Button>
     );
   }
 
@@ -54,9 +53,9 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Account menu"
         data-testid="account-popover-trigger"
-        className="flex items-center gap-2 rounded-full border border-zinc-200 p-1 text-zinc-700 transition hover:bg-zinc-100"
+        className="flex items-center gap-2 rounded-pill border-control border-border-subtle p-1 text-fg-muted transition-colors duration-fast hover:bg-surface-hover hover:text-fg-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white">
+        <span className="flex h-avatar-sm w-avatar-sm items-center justify-center rounded-pill bg-surface-inverse text-xs font-semibold text-fg-inverse">
           {initial}
         </span>
       </button>
@@ -64,16 +63,21 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
       {isOpen && (
         <div
           data-testid="account-popover-menu"
-          className="absolute right-0 mt-2 w-60 rounded-xl border border-zinc-200 bg-white py-2 shadow-xl z-50"
+          className={cn(
+            "absolute right-0 z-overlay mt-2 w-60 rounded-overlay border-control border-border-subtle",
+            "bg-surface-elevated py-2 shadow-overlay",
+          )}
         >
-          <div className="border-b border-zinc-100 px-4 py-3">
-            <p className="text-sm font-semibold text-zinc-900 capitalize">{displayName}</p>
-            <p className="truncate text-xs text-zinc-500">{user.email}</p>
+          <div className="border-b-control border-border-subtle px-page-x py-3">
+            <p className="truncate text-sm font-semibold capitalize text-fg-default">
+              {displayName}
+            </p>
+            <p className="truncate text-xs text-fg-muted">{user.email}</p>
           </div>
-          <div className="py-1">
+          <div className="flex flex-col py-1">
             <Link
               href={`/${locale}/account`}
-              className="block px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+              className="block px-page-x py-2 text-sm text-fg-default hover:bg-surface-hover"
               onClick={() => setIsOpen(false)}
             >
               {t("accountLink")}
@@ -81,7 +85,7 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
             {can(user.role, "portal:access") && (
               <Link
                 href={`/${locale}/admin`}
-                className="block px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                className="block px-page-x py-2 text-sm font-medium text-fg-link hover:bg-surface-hover"
                 onClick={() => setIsOpen(false)}
               >
                 {t("adminLink")}
@@ -89,17 +93,17 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
             )}
             <Link
               href={`/${locale}/contact`}
-              className="block px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+              className="block px-page-x py-2 text-sm text-fg-default hover:bg-surface-hover"
               onClick={() => setIsOpen(false)}
             >
               {t("helpLink")}
             </Link>
           </div>
-          <div className="border-t border-zinc-100 pt-1">
+          <div className="border-t-control border-border-subtle pt-1">
             <form action={logoutAction}>
               <button
                 type="submit"
-                className="block w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                className="block w-full px-page-x py-2 text-left text-sm text-status-error hover:bg-surface-hover"
               >
                 {t("logout")}
               </button>

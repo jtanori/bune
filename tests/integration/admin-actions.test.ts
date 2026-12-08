@@ -12,6 +12,7 @@ import {
 } from "@/infrastructure/db/schema";
 import { eq, inArray, like } from "drizzle-orm";
 import { catalogService } from "@/modules/catalog/service";
+import { collaboratorService } from "@/modules/collaborators/service";
 
 /**
  * Consolidated integration proofs for the ISS-117/ISS-116 admin actions on
@@ -49,6 +50,7 @@ import {
   assignBookingAction,
   retryJobAction,
   updateBookingSessionStatusAction,
+  saveCollaboratorAvailabilityAction,
 } from "@/app/actions/portal";
 import { GET as newsletterExportGet } from "@/app/[locale]/admin/newsletter/export/route";
 
@@ -171,11 +173,7 @@ describe("Integration: product action RBAC + update flow (ISS-117 / ISS-116)", (
         .where(eq(productVariants.productId, productId));
       expect(after).toHaveLength(2);
 
-      const updated = await db
-        .select()
-        .from(products)
-        .where(eq(products.id, productId))
-        .limit(1);
+      const updated = await db.select().from(products).where(eq(products.id, productId)).limit(1);
       expect(updated[0]?.title).toBe("Actions Update Fixture v2");
       expect(updated[0]?.attributes).toEqual({ Material: "Cotton" });
 
@@ -190,9 +188,12 @@ describe("Integration: product action RBAC + update flow (ISS-117 / ISS-116)", (
           .from(productVariants)
           .where(eq(productVariants.productId, productId));
         if (variants.length > 0) {
-          await db
-            .delete(inventoryLevels)
-            .where(inArray(inventoryLevels.variantId, variants.map((v) => v.id)));
+          await db.delete(inventoryLevels).where(
+            inArray(
+              inventoryLevels.variantId,
+              variants.map((v) => v.id),
+            ),
+          );
           await db.delete(productVariants).where(eq(productVariants.productId, productId));
         }
         await db.delete(products).where(eq(products.id, productId));
@@ -283,7 +284,10 @@ describe("Integration: jobs retry re-enqueue (ISS-117 DASH-P3-AC-01)", () => {
     getCurrentUserMock.mockResolvedValue(ADMIN);
     await retryJobAction(formData({ jobId: failed!.id }));
 
-    const retries = await db.select().from(jobs).where(eq(jobs.name, `${jobTag}-generate`));
+    const retries = await db
+      .select()
+      .from(jobs)
+      .where(eq(jobs.name, `${jobTag}-generate`));
     expect(retries).toHaveLength(2);
 
     const original = retries.find((j) => j.id === failed!.id);
@@ -309,9 +313,9 @@ describe("Integration: jobs retry re-enqueue (ISS-117 DASH-P3-AC-01)", () => {
       .returning({ id: jobs.id });
 
     getCurrentUserMock.mockResolvedValue(ADMIN);
-    await expect(
-      retryJobAction(formData({ jobId: pending!.id })),
-    ).rejects.toThrow(/Only failed jobs can be retried/i);
+    await expect(retryJobAction(formData({ jobId: pending!.id }))).rejects.toThrow(
+      /Only failed jobs can be retried/i,
+    );
   });
 
   it("denies collaborators and anonymous callers", async () => {
@@ -328,14 +332,10 @@ describe("Integration: jobs retry re-enqueue (ISS-117 DASH-P3-AC-01)", () => {
       .returning({ id: jobs.id });
 
     getCurrentUserMock.mockResolvedValue(COLLAB);
-    await expect(
-      retryJobAction(formData({ jobId: failed!.id })),
-    ).rejects.toThrow(/Forbidden/i);
+    await expect(retryJobAction(formData({ jobId: failed!.id }))).rejects.toThrow(/Forbidden/i);
 
     getCurrentUserMock.mockResolvedValue(null);
-    await expect(
-      retryJobAction(formData({ jobId: failed!.id })),
-    ).rejects.toThrow(/Forbidden/i);
+    await expect(retryJobAction(formData({ jobId: failed!.id }))).rejects.toThrow(/Forbidden/i);
 
     const [row] = await db
       .select({ status: jobs.status })
@@ -423,9 +423,7 @@ describe("Integration: newsletter CSV export route (ISS-117 DASH-P3-AC-03)", () 
   const domain = `act-csv-${Date.now()}.test`;
 
   afterAll(async () => {
-    await db
-      .delete(newsletterSubscribers)
-      .where(like(newsletterSubscribers.email, `%@${domain}`));
+    await db.delete(newsletterSubscribers).where(like(newsletterSubscribers.email, `%@${domain}`));
   });
 
   it("streams text/csv with the subscriber rows for an admin", async () => {
@@ -567,5 +565,67 @@ describe("Integration: booking status transitions enforce the state machine (F7)
       .where(eq(bookings.id, bookingId))
       .limit(1);
     expect(row!.status).toBe("cancelled");
+  });
+});
+
+/**
+ * ISS-203 follow-up (PR #134 review): the availability guard must be proven
+ * through the *action*, not by comparing two reads with no save between them.
+ *
+ * `replaceWeeklyAvailability` deletes every row of a collaborator and then
+ * inserts what it is given. The action therefore parses and validates all seven
+ * days before calling it. This test drives the real action with a bad `25:00`
+ * and asserts the stored schedule is byte-identical afterwards — if the
+ * `invalidDays` guard is removed, the DELETE happens and the schedule is lost.
+ */
+describe("Integration: collaborator availability save guard", () => {
+  it("preserves the stored schedule when the submitted form is invalid", async () => {
+    const actor = await db
+      .insert(users)
+      .values({ email: `availability-guard-${Date.now()}@merchant.test`, role: "collaborator" })
+      .returning();
+    const collaboratorId = actor[0]!.id;
+
+    // A known-good schedule to protect.
+    await collaboratorService.replaceWeeklyAvailability(collaboratorId, [
+      { dayOfWeek: 1, startMinutes: 540, endMinutes: 1020, isActive: true },
+      { dayOfWeek: 3, startMinutes: 600, endMinutes: 900, isActive: true },
+    ]);
+    const scheduleOf = async () =>
+      (await collaboratorService.getWeeklyAvailability(collaboratorId)).map((w) => [
+        w.dayOfWeek,
+        w.startMinutes,
+        w.endMinutes,
+      ]);
+    const before = await scheduleOf();
+    expect(before).toHaveLength(2);
+
+    getCurrentUserMock.mockResolvedValue({ ...COLLAB, id: collaboratorId });
+
+    // Wednesday (day_3) carries an impossible clock time.
+    const fd = formData({});
+    for (const day of [1, 2, 3, 4, 5, 6, 7]) {
+      fd.set(`day_${day}_enabled`, day === 1 || day === 3 ? "on" : "");
+      fd.set(`day_${day}_start`, day === 3 ? "25:00" : day === 1 ? "09:00" : "10:00");
+      fd.set(`day_${day}_end`, day === 1 ? "17:00" : "15:00");
+    }
+
+    await expect(saveCollaboratorAvailabilityAction(fd)).rejects.toThrow(/Invalid availability/);
+
+    // Nothing was deleted: the guard threw before any write.
+    expect(await scheduleOf()).toEqual(before);
+
+    // And the same action still saves a valid form, so the guard is not simply
+    // refusing everything.
+    const good = formData({});
+    for (const day of [1, 2, 3, 4, 5, 6, 7]) {
+      good.set(`day_${day}_enabled`, day === 2 ? "on" : "");
+      good.set(`day_${day}_start`, "08:00");
+      good.set(`day_${day}_end`, "12:30");
+    }
+    await saveCollaboratorAvailabilityAction(good);
+    expect(await scheduleOf()).toEqual([[2, 480, 750]]);
+
+    await db.delete(users).where(eq(users.id, collaboratorId));
   });
 });

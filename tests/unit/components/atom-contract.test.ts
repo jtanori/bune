@@ -193,9 +193,28 @@ describe("atom inventory (AC-06/AC-07, manifest completeness)", () => {
     expect(uncovered).toEqual([]);
   });
 
-  it("points every manifest ui/ entry at a file that exists", () => {
+  it("never lists a component as planned once its file exists", () => {
+    // Stream C shipped the storefront templates but left them in
+    // `plannedComponents`, so the catalog advertised five built surfaces as
+    // "deliberately not built yet". A planned entry whose file is on disk is
+    // either a missing promotion or a stale entry; both are wrong.
+    const shipped = plannedComponents.filter((entry) => {
+      const candidates = [
+        `src/components/surfaces/${entry.name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}.tsx`,
+        `src/components/surfaces/storefront/${entry.name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}.tsx`,
+        `src/components/ui/${entry.name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}.tsx`,
+      ];
+      return candidates.some((file) => fs.existsSync(path.resolve(process.cwd(), file)));
+    });
+    expect(shipped.map((entry) => entry.name)).toEqual([]);
+  });
+
+  it("points every manifest entry at a file that exists", () => {
+    // Not just `ui/`: the surfaces added by ISS-203/204 live elsewhere, and an
+    // entry naming a file that is not in the tree is an inventory of something
+    // that does not exist. Widening this caught five Stream C entries whose
+    // files were only present on `main`.
     const missing = componentManifest
-      .filter((entry) => entry.file.startsWith("src/components/ui/"))
       .filter((entry) => !fs.existsSync(path.resolve(process.cwd(), entry.file)))
       .map((entry) => entry.file);
     expect(missing).toEqual([]);

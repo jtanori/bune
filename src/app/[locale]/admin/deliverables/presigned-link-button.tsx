@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { getDeliverableDownloadUrlAction } from "@/app/actions/deliverables";
+import { Button } from "@/components/ui/button";
 
 interface PresignedLinkButtonProps {
   deliverableId: string;
@@ -50,7 +51,7 @@ export function PresignedLinkButton({
         target="_blank"
         rel="noreferrer"
         data-testid={`deliverable-link-${deliverableId}`}
-        className="text-xs font-semibold text-sky-600 hover:underline"
+        className="text-xs font-semibold text-fg-link underline-offset-2 hover:text-fg-link-hover hover:underline"
       >
         {openLabel} ↗
       </a>
@@ -59,16 +60,21 @@ export function PresignedLinkButton({
 
   return (
     <span className="inline-flex items-center gap-2">
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         onClick={handleClick}
-        disabled={loading}
+        loading={loading}
         data-testid={`deliverable-presign-${deliverableId}`}
-        className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
       >
         {loading ? loadingLabel : label}
-      </button>
-      {error && <span className="text-[11px] text-red-600">{error}</span>}
+      </Button>
+      {error && (
+        <span role="alert" className="text-xs text-status-error">
+          {error}
+        </span>
+      )}
     </span>
   );
 }

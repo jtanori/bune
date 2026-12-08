@@ -5,10 +5,9 @@ import { categories } from "@/infrastructure/db/schema";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { catalogService } from "@/modules/catalog/service";
-import {
-  buildMarketingPrompts,
-  type PromptLocale,
-} from "@/modules/catalog/marketing-prompts";
+import { buildMarketingPrompts, type PromptLocale } from "@/modules/catalog/marketing-prompts";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { Alert } from "@/components/ui/alert";
 import { ProductEditTabs } from "./product-edit-tabs";
 import { ProductDetailsForm } from "./product-details-form";
 import { PromptsPanel } from "./prompts-panel";
@@ -38,7 +37,9 @@ export default async function EditProductPage({ params, searchParams }: EditProd
   const product = await catalogService.getProductById(id);
   if (!product) notFound();
 
-  const categoryRows = await db.select({ id: categories.id, name: categories.name }).from(categories);
+  const categoryRows = await db
+    .select({ id: categories.id, name: categories.name })
+    .from(categories);
 
   const t = await getTranslations({ locale, namespace: "Admin" });
   const promptLocale: PromptLocale = locale === "es-MX" ? "es-MX" : "en";
@@ -150,25 +151,23 @@ export default async function EditProductPage({ params, searchParams }: EditProd
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <a href={`/${locale}/admin/products`} className="text-xs font-semibold text-sky-600 hover:underline">
-          ← {t("backToProducts")}
-        </a>
-        <h1 className="mt-1 text-2xl font-extrabold text-slate-900">
-          {t("editProduct")}: {product.title}
-        </h1>
-      </div>
-
+    <AdminTemplate
+      title={`${t("editProduct")}: ${product.title}`}
+      breadcrumbs={[
+        { label: t("products"), href: `/${locale}/admin/products` },
+        { label: product.title },
+      ]}
+      data-testid="admin-product-edit"
+    >
       {success === "saved" && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+        <Alert tone="success" data-testid="product-saved">
           {t("productSaved")}
-        </div>
+        </Alert>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
+        <Alert tone="danger" live="assertive" data-testid="product-save-error">
           {error === "slug_taken" ? t("slugTakenError") : t("saveFailedError")}
-        </div>
+        </Alert>
       )}
 
       <ProductEditTabs
@@ -193,6 +192,6 @@ export default async function EditProductPage({ params, searchParams }: EditProd
           },
         ]}
       />
-    </div>
+    </AdminTemplate>
   );
 }

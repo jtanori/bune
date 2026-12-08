@@ -5,6 +5,10 @@ import { newsletterSubscribers } from "@/infrastructure/db/schema";
 import { desc, sql } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
+import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
+import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
+import { Button } from "@/components/ui/button";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
@@ -47,55 +51,42 @@ export default async function AdminNewsletterPage({ params }: AdminNewsletterPag
   ]);
 
   return (
-    <div className="space-y-6" data-testid="admin-newsletter">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">{t("newsletter")}</h1>
-          <p className="mt-1 text-xs text-slate-500">{t("newsletterSubtitle")}</p>
-        </div>
-        <a
-          href={`/${locale}/admin/newsletter/export`}
-          data-testid="newsletter-export-link"
-          className="rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-        >
-          {t("exportCsv")}
-        </a>
-      </div>
-
-      <p className="text-xs text-slate-500">
+    <AdminTemplate
+      title={t("newsletter")}
+      description={t("newsletterSubtitle")}
+      data-testid="admin-newsletter"
+      actions={
+        <Button asChild variant="primary" size="sm">
+          <a href={`/${locale}/admin/newsletter/export`} data-testid="newsletter-export-link">
+            {t("exportCsv")}
+          </a>
+        </Button>
+      }
+    >
+      <p className="text-xs text-fg-muted">
         {t("subscriberCount", { total: totals })} · {t("exportCsvNote")}
       </p>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
-          <thead className="bg-slate-50 text-left text-xs font-bold uppercase text-slate-500">
-            <tr>
-              <th className="px-5 py-3">{t("email")}</th>
-              <th className="px-5 py-3">{t("source")}</th>
-              <th className="px-5 py-3">{t("subscribedAt")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {subscribers.length === 0 ? (
-              <tr>
-                <td colSpan={3} className="px-5 py-8 text-center text-sm text-slate-500">
-                  {t("noSubscribers")}
-                </td>
-              </tr>
-            ) : (
-              subscribers.map((subscriber) => (
-                <tr key={subscriber.id}>
-                  <td className="px-5 py-2 font-medium text-slate-900">{subscriber.email}</td>
-                  <td className="px-5 py-2 text-xs text-slate-600">{subscriber.source}</td>
-                  <td className="px-5 py-2 text-xs text-slate-600">
-                    {subscriber.createdAt.toLocaleString(locale)}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <AdminDataTable
+        caption={t("newsletter")}
+        columns={[
+          { id: "email", header: t("email") },
+          { id: "source", header: t("source") },
+          { id: "subscribedAt", header: t("subscribedAt") },
+        ]}
+        rows={subscribers}
+        rowKey={(subscriber) => subscriber.id}
+        emptyTitle={t("noSubscribers")}
+        renderRow={(subscriber) => (
+          <TableRow>
+            <TableCell className="font-medium">{subscriber.email}</TableCell>
+            <TableCell className="text-xs text-fg-muted">{subscriber.source}</TableCell>
+            <TableCell className="text-xs text-fg-muted">
+              {subscriber.createdAt.toLocaleString(locale)}
+            </TableCell>
+          </TableRow>
+        )}
+      />
+    </AdminTemplate>
   );
 }
