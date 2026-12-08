@@ -73,7 +73,11 @@ export const POST = handleApi<{ id: string }>(async (request, context) => {
   if (multipart) {
     let form: FormData;
     try {
-      form = await new Response(rawBody, {
+      const body = rawBody.buffer.slice(
+        rawBody.byteOffset,
+        rawBody.byteOffset + rawBody.byteLength,
+      ) as ArrayBuffer;
+      form = await new Response(body, {
         headers: { "content-type": contentType },
       }).formData();
     } catch {
