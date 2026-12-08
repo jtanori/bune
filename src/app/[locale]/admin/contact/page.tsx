@@ -16,7 +16,12 @@ import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
 import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
-import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
+import { ContactInboxEmpty } from "./contact-inbox-empty";
+import {
+  contactErrorMessage,
+  contactStatusLabel,
+  contactTransitions,
+} from "./contact-inbox-labels";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -61,50 +66,11 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
     result.length > PAGE_SIZE,
   );
 
-  const statusLabel = (status: string) => {
-    switch (status) {
-      case "read":
-        return t("contactStatusRead");
-      case "replied":
-        return t("contactStatusReplied");
-      case "spam":
-        return t("contactStatusSpam");
-      default:
-        return t("contactStatusOpen");
-    }
-  };
+  const statusLabel = (status: string) => contactStatusLabel(status, t);
 
-  const errorMessage =
-    error === "invalid_transition"
-      ? t("contactErrorInvalidTransition")
-      : error === "not_found"
-        ? t("contactErrorNotFound")
-        : error
-          ? t("contactErrorGeneric")
-          : null;
+  const errorMessage = contactErrorMessage(error, t);
 
-  const transitionsFor = (status: string): Array<{ value: ContactStatus; label: string }> => {
-    switch (status) {
-      case "open":
-        return [
-          { value: "read", label: t("contactMarkRead") },
-          { value: "replied", label: t("contactMarkReplied") },
-          { value: "spam", label: t("contactMarkSpam") },
-        ];
-      case "read":
-        return [
-          { value: "replied", label: t("contactMarkReplied") },
-          { value: "spam", label: t("contactMarkSpam") },
-        ];
-      case "replied":
-        return [
-          { value: "read", label: t("contactMarkRead") },
-          { value: "spam", label: t("contactMarkSpam") },
-        ];
-      default:
-        return [{ value: "open", label: t("contactRestore") }];
-    }
-  };
+  const transitionsFor = (status: string) => contactTransitions(status, t);
 
   return (
     <AdminTemplate
@@ -154,7 +120,22 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
       )}
 
       {messages.length === 0 ? (
-        <AdminEmptyState title={t("contactEmpty")} data-testid="contact-empty" />
+        <ContactInboxEmpty
+          filter={filter}
+          totals={totals}
+          outOfRange={page > 1}
+          allHref={`/${locale}/admin/contact?status=all`}
+          labels={{
+            firstRunTitle: t("contactEmpty"),
+            pageEmptyTitle: t("inboxPageEmpty"),
+            pageEmptyHint: t("inboxPageEmptyHint"),
+            inboxZeroTitle: filter === "all" ? t("inboxZeroAll") : t("inboxZero"),
+            inboxZeroHint: filter === "all" ? t("inboxZeroAllHint") : t("inboxZeroHint"),
+            filteredTitle: t("contactEmpty"),
+            filteredHint: t("inboxFilteredNoneHint"),
+            viewAllLabel: t("viewAllMessages"),
+          }}
+        />
       ) : (
         <ul className="space-y-4">
           {messages.map((message) => (

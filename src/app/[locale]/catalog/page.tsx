@@ -13,11 +13,13 @@ import type { ProductCardSlotProps } from "@/themes/slot-contracts";
 import { absoluteUrl } from "@/modules/seo/site-url";
 import { buildPageMetadata } from "@/modules/seo/metadata";
 import { itemListJsonLd, serializeJsonLd } from "@/modules/seo/json-ld";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
 
 interface CatalogPageProps {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{
-    q?: string;
+    q?: string | string[];
     category?: string;
     inStock?: string;
     sort?: string;
@@ -45,10 +47,34 @@ export async function generateMetadata({ params }: CatalogPageProps): Promise<Me
   });
 }
 
+/** Decorative glyph for the no-results region (`EmptyState` marks it aria-hidden). */
+function SearchGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      className="h-8 w-8"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default async function CatalogPage({ params, searchParams }: CatalogPageProps) {
   const { locale } = await params;
   const searchParamsObj = await searchParams;
-  const { q = "", category = "", inStock = "", sort = "featured" } = searchParamsObj;
+  const { q: repeatedQ, category = "", inStock = "", sort = "featured" } = searchParamsObj;
+  // Normalize once: the filter below and `hasActiveFilters` must agree, or a
+  // whitespace-only `q` excludes every product while the empty region claims
+  // the catalog itself is empty (and withholds the clear-filters link).
+  // `?q=a&q=b` arrives as an array — take the last value, as a form would, and
+  // never call `.trim()` on it (the declared type only describes the common case).
+  const q = (Array.isArray(repeatedQ) ? (repeatedQ.at(-1) ?? "") : (repeatedQ ?? "")).trim();
   const t = await getTranslations({ locale, namespace: "Catalog" });
 
   // ISS-113 facet filters: every `attr_<key>=<value>` param narrows the grid to
@@ -59,6 +85,11 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       attributeFilters.push({ key: key.slice("attr_".length), value: value.trim() });
     }
   }
+
+  // Is the shopper filtering, or is the store empty? The empty region below
+  // depends on the answer, so it is computed once from the parsed query.
+  const hasActiveFilters =
+    q !== "" || category !== "" || inStock === "1" || attributeFilters.length > 0;
 
   const allCategories = await db.select().from(categories);
   const rawProducts = await db.select().from(products).where(eq(products.isArchived, false));
@@ -88,7 +119,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
         compareAtPriceInCents: firstVariant?.compareAtPriceInCents ?? null,
         availableStock: stock,
       };
-    })
+    }),
   );
 
   const filtered = enriched
@@ -124,7 +155,10 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       </div>
 
       {/* Filter Bar */}
-      <form method="GET" className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:grid-cols-4">
+      <form
+        method="GET"
+        className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:grid-cols-4"
+      >
         {/* Preserve active attribute facets across GET submissions (ISS-113). */}
         {attributeFilters.map((facet) => (
           <input key={facet.key} type="hidden" name={`attr_${facet.key}`} value={facet.value} />
@@ -168,15 +202,25 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       <p className="mt-4 text-xs text-zinc-500">{t("showingCount", { count: filtered.length })}</p>
 
       {filtered.length === 0 ? (
-        <div className="mt-12 rounded-xl border border-zinc-200 bg-white p-12 text-center">
-          <p className="text-base font-medium text-zinc-900">{t("noResults")}</p>
-          <Link
-            href={`/${locale}/catalog`}
-            className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white"
-          >
-            {t("resetFilters")}
-          </Link>
-        </div>
+        // State 2 — "no results". Two different truths, two different regions:
+        // filters that matched nothing (fixable by clearing them) are not the
+        // same as a catalog with nothing published (fixable only by the store).
+        // Telling a shopper to "reset filters" when there are no products at all
+        // sends them in a circle.
+        <EmptyState
+          data-testid={hasActiveFilters ? "catalog-no-results" : "catalog-empty"}
+          className="mt-12 bg-surface-card py-12"
+          icon={<SearchGlyph />}
+          title={hasActiveFilters ? t("emptyFilteredTitle") : t("emptyCatalogTitle")}
+          description={hasActiveFilters ? t("emptyFilteredHint") : t("emptyCatalogHint")}
+          action={
+            hasActiveFilters ? (
+              <Button asChild variant="primary">
+                <Link href={`/${locale}/catalog`}>{t("clearFilters")}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((product) => (
@@ -241,4 +285,3 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
     </>
   );
 }
-

@@ -51,6 +51,19 @@ IMPLEMENT
   the shared formatter.
 - Size: split a component over 250 lines; extract a surface/organism from a page over 250 lines.
 
+STATES (every data-bearing component)
+- Decide which of the ten states apply — inbox zero, no results, empty cart, no tasks, offline,
+  first run, no messages, no files, no alerts, drop zone — and name them in the PR. Only the ones
+  that genuinely apply; do not invent surfaces to satisfy the list.
+- Never collapse two variants into one string: "you have no records yet" and "nothing matches these
+  filters" are different states with different escapes (create vs. clear filters).
+- Reuse `EmptyState` (and `CartEmptyState` where the empty region is a cart) instead of a muted
+  `<p>` or a zero-row table. Keep the region heading. At most two actions (`action`,
+  `secondaryAction`). Never `role="alert"` for an empty region, and never a dead end without a way
+  out. See DESIGN-SYSTEM_SPEC §5.4.1.
+- A live region must exist before its message changes: mount one `role="status"` container and
+  toggle its text rather than mounting it on the transition (ARIA22).
+
 TEST (co-located or tests/unit/components)
 - Renders; every variant/size/tone; disabled/loading; className merge; ref/rest forwarding;
   data-slot/data-state; ARIA associations; keyboard path for interactive components.

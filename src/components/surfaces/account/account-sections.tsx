@@ -45,19 +45,28 @@ export function AccountSessionList({
   rows,
   title,
   emptyLabel,
+  emptyHint,
   joinVideoLabel,
   joinVoiceLabel,
 }: {
   rows: readonly AccountSessionRow[];
   title: string;
   emptyLabel: string;
+  /** One line explaining when content will appear (state 7). */
+  emptyHint: string;
   joinVideoLabel: string;
   joinVoiceLabel: string;
 }) {
   return (
     <AdminFormSection title={title} data-testid="account-sessions">
       {rows.length === 0 ? (
-        <p className="text-sm text-fg-muted">{emptyLabel}</p>
+        // State 7 — nothing here yet. A muted sentence reads as a loading
+        // leftover; the shared empty region explains what will appear and when.
+        <AccountEmptyRegion
+          title={emptyLabel}
+          description={emptyHint}
+          testId="account-sessions-empty"
+        />
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((booking) => (
@@ -116,6 +125,7 @@ export function AccountOrderList({
   rows,
   title,
   emptyLabel,
+  emptyHint,
   viewLabel,
   caption,
   locale,
@@ -123,6 +133,8 @@ export function AccountOrderList({
   rows: readonly AccountOrderRow[];
   title: string;
   emptyLabel: string;
+  /** One line explaining when content will appear (state 7). */
+  emptyHint: string;
   viewLabel: string;
   caption: string;
   locale: string;
@@ -130,8 +142,10 @@ export function AccountOrderList({
   return (
     <AdminFormSection title={title} data-testid="account-orders" flush>
       {rows.length === 0 ? (
-        <div className="p-card">
-          <p className="text-sm text-fg-muted">{emptyLabel}</p>
+        // State 7 — order history with no orders. Keeps the section heading and
+        // says what will land here, instead of an orphaned muted line.
+        <div className="p-card" data-testid="account-orders-empty">
+          <AdminEmptyState title={emptyLabel} description={emptyHint} />
         </div>
       ) : (
         <Table caption={caption} className="text-sm">
@@ -184,12 +198,15 @@ export function AccountDeliverableList({
   rows,
   title,
   emptyLabel,
+  emptyHint,
   fallbackLabel,
   renderAction,
 }: {
   rows: readonly AccountDeliverableRow[];
   title: string;
   emptyLabel: string;
+  /** One line explaining when content will appear (state 8). */
+  emptyHint: string;
   fallbackLabel: string;
   /** The route supplies the client download control (it owns the action). */
   renderAction: (row: AccountDeliverableRow) => React.ReactNode;
@@ -197,7 +214,13 @@ export function AccountDeliverableList({
   return (
     <AdminFormSection title={title} data-testid="account-deliverables">
       {rows.length === 0 ? (
-        <p className="text-sm text-fg-muted">{emptyLabel}</p>
+        // State 8 — the "no files" region: no deliverables have been generated
+        // for this customer yet, which is different from a generation failure.
+        <AccountEmptyRegion
+          title={emptyLabel}
+          description={emptyHint}
+          testId="account-deliverables-empty"
+        />
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((item) => (
@@ -309,9 +332,11 @@ export function AccountSecurityPanel({
 export function AccountEmptyRegion({
   title,
   description,
+  testId,
 }: {
   title: string;
   description?: string;
+  testId?: string;
 }) {
-  return <AdminEmptyState title={title} description={description} />;
+  return <AdminEmptyState title={title} description={description} data-testid={testId} />;
 }

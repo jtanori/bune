@@ -115,6 +115,98 @@ export const componentManifest: ComponentManifestEntry[] = [
     since: "pre-ISS-200",
   },
   {
+    name: "CartEmptyState",
+    layer: "molecule",
+    file: "src/components/cart/cart-empty-state.tsx",
+    purpose:
+      "The empty-cart region, shared by the /cart page and the cart drawer: explanation plus continue-shopping and browse-catalog actions.",
+    whenToUse:
+      "Any surface that can show an empty basket (state 3). Both cart surfaces must use this one component.",
+    whenNotToUse:
+      "A cart with lines; a failed cart read (ErrorState); a checkout with no items (redirects to the cart instead).",
+    status: "stable",
+    ownerSurface: ["cart"],
+    tokens: [
+      "surface-muted",
+      "surface-card",
+      "fg-default",
+      "fg-muted",
+      "fg-subtle",
+      "border-default",
+      "radius-card",
+      "space-card",
+      "gap-inline",
+      "max-w-prose",
+    ],
+    a11y: [
+      "decorative cart glyph is aria-hidden",
+      "two real controls (links), never a styled span",
+      "not announced as an error",
+      "identical copy on the page and in the drawer",
+    ],
+    since: "ISS-217",
+  },
+  {
+    name: "ImageDropzone",
+    layer: "molecule",
+    file: "src/components/catalog/image-dropzone.tsx",
+    purpose:
+      "Product-image drop zone: drag/drop, paste, and file picker with a named reason for every rejected file and an upload status per row.",
+    whenToUse:
+      "Uploading image files where drag-and-drop or paste is the expected flow (state 10 — the admin product gallery).",
+    whenNotToUse:
+      "A single short text value; a file that is not an image; bulk CSV import, which is a different flow with its own parser.",
+    status: "stable",
+    ownerSurface: ["admin-products"],
+    tokens: [
+      "surface-muted",
+      "surface-card",
+      "surface-selected",
+      "border-default",
+      "border-subtle",
+      "border-brand-primary",
+      "fg-default",
+      "fg-muted",
+      "fg-subtle",
+      "fg-link",
+      "focus-ring",
+      "focus-ring-offset",
+      "radius-card",
+      "radius-control",
+      "space-card",
+      "duration-fast",
+      "ease-standard",
+    ],
+    a11y: [
+      "the drop surface is a label bound to the real file input, so Enter/Space/click all open the picker",
+      "the native input stays in the accessibility tree (sr-only, not display:none)",
+      "every rejection is named in an assertive alert, never a silent no-op",
+      "drag highlight is a token state, and the limits are visible before a drop",
+      "upload status is per row (pending/uploading/done/failed) with a retry control",
+    ],
+    since: "ISS-217",
+  },
+  {
+    name: "OfflineNotice",
+    layer: "organism",
+    file: "src/components/layout/offline-notice.tsx",
+    purpose:
+      "The shell's connection state (state 5): a polite banner while offline with an explicit retry, and one confirmation when the connection returns.",
+    whenToUse: "Once in the localized root layout, so every route inherits it.",
+    whenNotToUse:
+      "Per-route re-implementation; a failed fetch that already has its own ErrorState; an automatic reload, which destroys unsaved form input.",
+    status: "stable",
+    ownerSurface: ["global"],
+    tokens: ["status-warning-bg", "status-warning-border", "status-warning-fg", "space-inline"],
+    a11y: [
+      "role=status via Alert live=polite; going offline is not announced as an error",
+      "the retry is a real, keyboard-reachable button with a localized name",
+      "assumes online on first paint so SSR never flashes a false alarm",
+      "the recovery confirmation renders only after a real offline period",
+    ],
+    since: "ISS-217",
+  },
+  {
     name: "ProductCardSlot",
     layer: "organism",
     file: "src/components/catalog/product-card-slot.tsx",
@@ -1186,9 +1278,10 @@ export const componentManifest: ComponentManifestEntry[] = [
     name: "EmptyState",
     layer: "molecule",
     file: "src/components/ui/empty-state.tsx",
-    purpose: "Explains why a region has no content and offers the next action.",
+    purpose:
+      "Explains why a region has no content and offers the next action, plus an optional secondary action.",
     whenToUse:
-      "A filtered list with no matches, a new store with no products, an inbox with nothing in it.",
+      "A filtered list with no matches, a new store with no products, an inbox with nothing in it. Pass `secondaryAction` when the region has two legitimate next steps (reset filters *and* browse everything).",
     whenNotToUse:
       "A failed load (ErrorState); a loading placeholder (Skeleton); a zero-value metric that is a valid result.",
     status: "stable",

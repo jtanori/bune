@@ -467,6 +467,58 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           },
         },
       },
+      "/api/v1/admin/products/{id}/images": {
+        get: {
+          tags: ["Admin"],
+          summary: "List a product's gallery images",
+          security: bearerSecurity,
+          parameters: [pathParam("id", "Product id")],
+          responses: {
+            200: jsonResponse("ProductImageList"),
+            ...authResponses,
+            ...errorResponses(["404", "Product not found"]),
+          },
+        },
+        post: {
+          tags: ["Admin"],
+          summary: "Upload a product image",
+          description:
+            "Accepts multipart/form-data (`file`, optional `altText`) or a raw image body with a `Content-Type` header. " +
+            "The server re-validates the declared type against the file's magic number, enforces the size and per-product " +
+            "count limits, and returns `503 storage_not_configured` when object storage is unavailable rather than a generic 500.",
+          security: bearerSecurity,
+          parameters: [pathParam("id", "Product id")],
+          requestBody: {
+            required: true,
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  required: ["file"],
+                  properties: {
+                    file: { type: "string", format: "binary" },
+                    altText: { type: "string", maxLength: 255 },
+                  },
+                },
+              },
+              "image/png": { schema: { type: "string", format: "binary" } },
+              "image/jpeg": { schema: { type: "string", format: "binary" } },
+              "image/webp": { schema: { type: "string", format: "binary" } },
+              "image/avif": { schema: { type: "string", format: "binary" } },
+            },
+          },
+          responses: {
+            201: jsonResponse("ProductImageEnvelope", "Created"),
+            ...authResponses,
+            ...errorResponses(
+              ["404", "Product not found"],
+              ["413", "Image exceeds the 5 MB limit"],
+              ["422", "Unsupported media type, content-type mismatch, or image limit reached"],
+              ["503", "Object storage unavailable"],
+            ),
+          },
+        },
+      },
       "/api/v1/admin/inventory/{variantId}/adjust": {
         post: {
           tags: ["Admin"],
@@ -1071,6 +1123,25 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                 drafts: { type: "array", items: { $ref: "#/components/schemas/PromptDraft" } },
               },
             },
+          },
+        },
+        ProductImage: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            url: { type: "string", description: "Storage key for the image" },
+            altText: { type: ["string", "null"] },
+            sortOrder: { type: "integer" },
+          },
+        },
+        ProductImageEnvelope: {
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/ProductImage" } },
+        },
+        ProductImageList: {
+          type: "object",
+          properties: {
+            data: { type: "array", items: { $ref: "#/components/schemas/ProductImage" } },
           },
         },
         ContactMessage: {

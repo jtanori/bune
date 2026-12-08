@@ -39,6 +39,7 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
   const page = pageNumber(query.page);
 
   const t = await getTranslations({ locale, namespace: "Admin" });
+  const tCommon = await getTranslations({ locale, namespace: "common" });
   const threshold = storeConfig.inventory.lowStockThreshold;
 
   const needle = q.trim();
@@ -59,6 +60,11 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
     offset: (page - 1) * PAGE_SIZE,
   });
   const filtered = result.slice(0, PAGE_SIZE);
+  // State 2 vs state 6 needs a fact the paginated page cannot supply: whether the
+  // store has *any* product. `filtered.length === 0` only says this page is
+  // empty. One existence probe is cheaper than counting the catalog.
+  const [anyProduct] = await db.select({ id: products.id }).from(products).limit(1);
+  const storeIsEmpty = !anyProduct;
   const footer = await paginationFooter(
     locale,
     `/${locale}/admin/products`,
@@ -79,6 +85,8 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
         <AdminFilterBar
           data-testid="products-filter"
           submitLabel={t("filter")}
+          resetHref={`/${locale}/admin/products`}
+          resetLabel={tCommon("resetFilters")}
           controls={[
             {
               kind: "search",
@@ -126,6 +134,29 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
         footer={footer}
         rowKey={(product) => product.id}
         emptyTitle={t("noProductsFound")}
+        emptyDescription={
+          // State 2 (filtered) vs state 6 (first product): "no products match"
+          // and "this store has no products" need different words and different
+          // next steps. The reset link is useless when nothing exists to reset.
+          storeIsEmpty ? t("firstProductHint") : tCommon("resetFilters")
+        }
+        emptyAction={
+          storeIsEmpty ? (
+            <Button asChild variant="primary" size="sm">
+              <Link href={`/${locale}/admin/products/new`} data-testid="first-product-cta">
+                {t("firstProductCta")}
+              </Link>
+            </Button>
+          ) : (
+            // §5.4.1: a filtered-empty region that only describes the escape in
+            // prose is a dead end. The description names it, so the link is it.
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/${locale}/admin/products`} data-testid="products-reset-filters">
+                {tCommon("resetFilters")}
+              </Link>
+            </Button>
+          )
+        }
         renderRow={(product) => {
           const variants = product.variants ?? [];
           const totalAvailable = variants.reduce(

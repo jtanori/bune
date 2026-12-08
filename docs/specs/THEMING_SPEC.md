@@ -16,12 +16,12 @@ Visual token values and replaceable UI regions are separate parts of the theming
 change presentation through generated CSS; slot and screen packs replace implementations while keeping
 routes, data ownership, and business behavior intact.
 
-~~~
+```
 Layer 3: Commerce screen packs       Full-screen surface overrides
 Layer 2: Storefront slot packs       Typed region overrides
 Layer 1: Theme presets               Complete tokens -> generated themes.css
 Runtime: server-rendered cookies     data-theme / data-mode / data-density
-~~~
+```
 
 `ThemeProvider` is a small client context for the theme switcher. It does not generate CSS or inject a
 `<style>` element. The root layout imports the checked-in `src/themes/generated/themes.css`; the locale
@@ -37,7 +37,7 @@ registries for region/surface replacements.
 `docs/specs/DESIGN-SYSTEM_SPEC.md` §3.3 is the single, exhaustive token inventory. Do not define a
 second vocabulary in this document. A current `ThemePreset` has this shape:
 
-~~~ts
+```ts
 interface ThemePreset {
   id: ThemeId;
   name: string;
@@ -48,17 +48,17 @@ interface ThemePreset {
     component?: ThemeComponentTokens; // aliases to required semantic colors only
   };
   typography: ThemeTypographyTokens; // family, size/leading, weight, tracking, prose width
-  spacing: ThemeSpacingTokens;       // primitive and semantic scales
-  shape: ThemeShapeTokens;            // radii, widths, ring
+  spacing: ThemeSpacingTokens; // primitive and semantic scales
+  shape: ThemeShapeTokens; // radii, widths, ring
   elevation: ThemeElevationTokens;
   motion: ThemeMotionTokens;
-  layoutTokens: ThemeLayoutTokens;    // containers, gutter, header height, z-index
+  layoutTokens: ThemeLayoutTokens; // containers, gutter, header height, z-index
   density: {
     comfortable: ThemeComponentGeometryTokens;
     compact: ThemeComponentGeometryTokens;
   };
 }
-~~~
+```
 
 Every semantic color is emitted as a raw CSS custom property plus a space-separated `-rgb` companion,
 so utilities such as `bg-surface-card/80` compile with alpha. Typography, spacing, shape, elevation,
@@ -73,10 +73,10 @@ object. Presets cannot control page composition; use a `CommerceScreensPack` or 
 The generator validates every preset and writes the deterministic, static artifact
 `src/themes/generated/themes.css`:
 
-~~~bash
+```bash
 npm run theme:css     # regenerate after changing a preset
 npm run theme:check   # deterministic freshness and generated-size budget check
-~~~
+```
 
 `BUNDLED_THEME_PRESETS` and the closed cookie allowlist must contain the same IDs. Unknown cookie values
 fall back to the configured bundled default and are reported by the server; request data is never
@@ -89,18 +89,21 @@ interpolated into CSS.
 Commerce Starter ships with three core presets in `src/themes/presets.ts` and a fourth generated token preset (`atelier-sample`) bundled with the sample pack. All four IDs are present in the generator/cookie allowlists.
 
 ### 3.1 `minimal-mono` (Minimal Monochrome — Default)
+
 - **Aesthetic:** Architectural monochrome inspired by modern design studios.
 - **Palette:** Pure white (`#ffffff`) and carbon (`#0a0a0a`) with `#171717` primary CTAs.
 - **Typography:** Geometric sans-serif (`Inter` / system-ui) with tight `-0.025em` tracking.
 - **Geometry:** Balanced rounded corners (`0.5rem` controls, `0.75rem` cards).
 
 ### 3.2 `warm-editorial` (Warm Editorial Atelier)
+
 - **Aesthetic:** Tactile luxury and editorial storytelling for lifestyle, consulting, or boutique brands.
 - **Palette:** Warm alabaster (`#faf7f2`) and sand (`#f5efe6`), espresso text (`#292524`), and terracotta primary accents (`#9a3412`).
 - **Typography:** Editorial serif display headings (`Playfair Display` / `Georgia`) paired with clean sans body copy.
 - **Geometry:** Softer, generous border radii (`0.75rem` controls, `1rem`–`1.5rem` cards).
 
 ### 3.3 `cyber-modern` (Cyber Technical)
+
 - **Aesthetic:** High-contrast technical precision for developer tools, AI deliverables, and engineering consultancies.
 - **Palette:** Crisp slate (`#f8fafc`) and deep midnight carbon (`#090d16`) with emerald (`#059669` / `#10b981`) and sky (`#0284c7`) accents.
 - **Typography:** Monospace display headings (`JetBrains Mono`) with technical sans body text.
@@ -133,14 +136,16 @@ mapping is Tailwind 3 compatible and uses CSS custom properties; color utilities
 channels to retain opacity support. Do not use palette classes, raw hex values, `dark:` variants, or
 inline `style={{}}` for themeable values.
 
-~~~tsx
+```tsx
 import { Button } from "@/components/ui/button";
 
 <section className="mx-auto max-w-page rounded-card border border-border-subtle bg-surface-card p-card text-fg-default">
-  <h2 className="font-display text-2xl font-semibold tracking-tight text-fg-default">A themed heading</h2>
+  <h2 className="font-display text-2xl font-semibold tracking-tight text-fg-default">
+    A themed heading
+  </h2>
   <Button>Primary Action</Button>
-</section>
-~~~
+</section>;
+```
 
 Use type, space, elevation, motion, layout, and component-geometry utilities from §3.4 as appropriate
 (for example `text-3xs`, `p-card-padding`, `shadow-xs`, `max-w-dialog-md`, and `h-control-sm`). Density
@@ -155,6 +160,36 @@ For the full inventory, mapping, accessibility rules, component conventions, and
 `docs/specs/DESIGN-SYSTEM_SPEC.md`. The generated `docs/specs/COMPONENT-CATALOG.md` records each
 component's token consumption from the manifest (for example, `ProductDetailClient` uses `space-12`);
 regenerate it when a component's token use changes. Where documents disagree, the design-system spec wins.
+
+### 5.1 Empty, zero, and offline regions (ISS-217)
+
+The empty/zero/offline regions introduced by ISS-217 — `EmptyState` (with its optional
+`secondaryAction`), `CartEmptyState`, `OfflineNotice`, `ImageDropzone`, and the admin inbox region —
+add **no new tokens**. They are composed from the existing semantic set, which is what keeps a theme
+switch a CSS-variable swap rather than a component rewrite:
+
+| Region           | Surface                                            | Text                                                        | Border / surface                   | Emphasis                                                                              |
+| ---------------- | -------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------- |
+| `EmptyState`     | `bg-surface-muted`                                 | `text-fg-muted` body, `text-fg-default` heading             | `border-border-default` dashed     | `Button` primary + `variant="outline"` secondary                                      |
+| `CartEmptyState` | inherits (`border-0 bg-transparent` in the drawer) | `text-fg-muted`                                             | drawer overrides the boxed default | same two actions, never a checkout CTA                                                |
+| `OfflineNotice`  | `Alert tone="warning"`                             | inherits the alert's tone tokens                            | alert-owned                        | retry is `variant="outline" size="sm"`                                                |
+| `ImageDropzone`  | `bg-surface-muted`, dashed `border-border-default` | `text-fg-muted` hint; rejections are `Alert tone="warning"` | `rounded-control border-control`   | drag-active is `data-[drag-active=true]:border-brand-primary` + `bg-surface-selected` |
+
+Rules that follow from the token contract:
+
+- A new state gets no new color. "Offline" and "rejected" are `warning` tones and "all clear" is a
+  `success` tone; a state that needs a fifth meaning needs a token discussion, not a hex. The table
+  above covers these regions only and is not the utility inventory — `text-status-success-fg`, for
+  one, is defined and used by `ProductImagesPanel` without appearing here. Two names that look
+  plausible but are **not** in `tailwind.config.ts` are `bg-surface-subtle` and
+  `text-status-danger-fg`; check the config before using a utility you did not see in a component.
+- Density is still server-selected. These regions use `p-card`, `gap-inline`, and `text-2xs` rather
+  than fixed pixel padding so `data-density` keeps working.
+- Nothing in these regions is theme-specific. `dark:` variants and `style={{}}` remain forbidden, so
+  all three bundled presets render them correctly without per-theme overrides.
+- Announcements are structural, not visual: `OfflineNotice` keeps one `role="status"` node mounted
+  for the life of the shell (ARIA22) and toggles only its text, so a theme cannot accidentally remove
+  the live region by restyling it.
 
 ## Runtime activation (ISS-104)
 
@@ -192,7 +227,6 @@ Three integrations are worth calling out:
 - `BookingSlotPicker` renders on `productType === "booking"` and wraps the existing client picker
   (`src/components/pdp/booking-slot-picker.tsx`) with the `{ variantId, durationMinutes }` slot contract.
 
-
 ## Legal content boundary (ISS-125)
 
 `FooterSlotProps.legalIdentity` is an optional, serializable public identity DTO
@@ -206,7 +240,6 @@ HTML string. Preserve the document/version/date; style the content without
 replacing it with hard-coded policies. Draft/demo/fallback warnings are rendered
 outside the replaceable screen. The simplified privacy notice is data for future
 consent surfaces, not a theme-owned policy. See `docs/domains/compliance.md`.
-
 
 ## Legal and checkout invariants (ISS-126)
 

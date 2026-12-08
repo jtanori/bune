@@ -85,7 +85,10 @@
     "newsletterPending": "Subscribing…",
     "newsletterInvalid": "Please enter a valid email address.",
     "newsletterDuplicate": "You're already on the list — thanks for staying with us!",
-    "newsletterError": "Something went wrong. Please try again."
+    "newsletterError": "Something went wrong. Please try again.",
+    "featuredEmptyTitle": "The catalog is being prepared",
+    "featuredEmptyHint": "No products are published yet. Explore the catalog again shortly, or browse by category below.",
+    "featuredEmptyCta": "Open the catalog"
   },
   "Catalog": {
     "title": "Product Catalog",
@@ -103,7 +106,12 @@
     "sortPriceDesc": "Price: High to Low",
     "noResults": "No products match your selected filters.",
     "resetFilters": "Reset Filters",
-    "showingCount": "Showing {count} products"
+    "showingCount": "Showing {count} products",
+    "emptyFilteredTitle": "No products match these filters",
+    "emptyFilteredHint": "Filters are still applied. Clear them to see the full catalog, or relax one at a time.",
+    "clearFilters": "Clear all filters",
+    "emptyCatalogTitle": "The catalog is empty",
+    "emptyCatalogHint": "No products are published yet. Once the store adds one it appears here automatically."
   },
   "Cart": {
     "title": "Shopping Cart",
@@ -121,7 +129,9 @@
     "unlockedFreeShipping": "You unlocked Free Shipping!",
     "shippingTaxes": "Shipping and taxes calculated at checkout.",
     "viewFullCart": "View Full Cart",
-    "update": "Update quantity"
+    "update": "Update quantity",
+    "emptyHint": "Nothing here yet. Every product you add appears in this basket, and it stays with you while you browse.",
+    "browseCatalog": "Browse the catalog"
   },
   "Checkout": {
     "title": "Checkout",
@@ -434,7 +444,45 @@
     "revokeAllConfirm": "Sign out everyone, including yourself?",
     "revokeUserConfirm": "Sign out all sessions for {email}?",
     "lastOwnerRuleTitle": "Owner protection",
-    "lastOwnerRule": "Owner rows are read-only for admins. The last active owner cannot be demoted."
+    "lastOwnerRule": "Owner rows are read-only for admins. The last active owner cannot be demoted.",
+    "inboxZero": "Inbox zero — nothing is waiting on you",
+    "inboxZeroHint": "Every message in this view has been read or answered. New enquiries appear here and notify the store.",
+    "inboxZeroAll": "All messages handled",
+    "inboxZeroAllHint": "The whole inbox is clear: nothing is open, unread, or unanswered.",
+    "inboxFilteredNone": "No messages in this view",
+    "inboxFilteredNoneHint": "This status filter has nothing in it. Other statuses may still have messages.",
+    "viewAllMessages": "View all messages",
+    "noAlerts": "No alerts",
+    "noAlertsHint": "No failed jobs and no setup steps are waiting. This list fills in only when something needs a person.",
+    "failedJobsListHint": "Failed jobs appear here with their last error so they can be retried.",
+    "queuesEmptyHint": "Nothing has been queued yet. A job appears here the first time the store enqueues background work.",
+    "firstProductTitle": "Add your first product to open the store",
+    "firstProductHint": "The catalog is empty, so customers have nothing to buy yet. Create one product; variants, stock, and images come next.",
+    "firstProductCta": "Add your first product",
+    "noFiles": "No files attached",
+    "noFilesHint": "Images and documents attached to this record appear here.",
+    "imagesTab": "Images",
+    "imagesSectionTitle": "Product images",
+    "imagesSectionHint": "Drop photos here, or paste a screenshot. The first image becomes the gallery cover. Removing an image here only hides it until you save; detaching saved images is not supported yet.",
+    "imageDropHere": "Drag and drop images here",
+    "imageBrowse": "or choose files",
+    "imageLimits": "PNG, JPEG, WebP or AVIF",
+    "imageAltLabel": "Alt text for the next upload",
+    "imageAltPlaceholder": "Describe the image for screen readers",
+    "imageUpload": "Upload",
+    "imageUploading": "Uploading…",
+    "imageRetry": "Retry",
+    "imageUploaded": "Image added to the gallery.",
+    "imageRejectType": "That file is not an image. Use PNG, JPEG, WebP or AVIF.",
+    "imageRejectSize": "That image is larger than 5 MB.",
+    "imageRejectCount": "This product already has the maximum of 10 images.",
+    "imageRejectEmpty": "That file is empty, so there is nothing to upload.",
+    "imageRejectDuplicate": "That image is already in the gallery.",
+    "imageRejectAltLength": "Alt text must be 255 characters or fewer.",
+    "imageRejectUploadFailed": "The upload result could not be confirmed. Check the gallery before retrying — the image may already be there.",
+    "inboxPageEmpty": "This page is empty",
+    "inboxPageEmptyHint": "There are no messages on this page. Go back to the first page to see them.",
+    "clearRejections": "Dismiss"
   },
   "Auth": {
     "signInTitle": "Sign in to your account",
@@ -476,7 +524,10 @@
     "disableMfa": "Disable Two-Factor Auth",
     "fallbackBadge": "Generated from template (AI provider unavailable)",
     "statusLabel": "Status",
-    "mfaSecretLabel": "Secret"
+    "mfaSecretLabel": "Secret",
+    "noOrdersHint": "Orders you place appear here with their status and a link to the receipt.",
+    "noDeliverablesHint": "Digital files generated for your orders — PDFs and reports — become downloadable here.",
+    "noSessionsHint": "Consultations you book appear here with the join link as the time approaches."
   },
   "pdp": {
     "description": "Description & Details",
@@ -526,7 +577,11 @@
     "clearFilter": "Clear filter",
     "paginationSummary": "Page {page} of {totalPages}",
     "openMenu": "Open",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "offlineTitle": "You're offline",
+    "offlineBody": "Your connection dropped. This page can't load new content until you're back online.",
+    "offlineRetry": "Try again",
+    "offlineRestored": "Back online"
   },
   "Consent": {
     "bannerTitle": "We value your privacy",
@@ -611,7 +666,10 @@
     "noSessions": "No sessions scheduled.",
     "sessionNotes": "Session notes",
     "markCompleted": "Mark Completed",
-    "markNoShow": "Mark No-Show"
+    "markNoShow": "Mark No-Show",
+    "noSessionsHint": "When a customer books time with you it appears here with the meeting link and status controls.",
+    "noAssignedOrdersHint": "Orders assigned to you appear here. Staff assign work from the orders screen.",
+    "exceptionsEmptyHint": "Blocked dates appear here so customers cannot book over them."
   },
   "Booking": {
     "title": "Book a Consultation",
@@ -797,5 +855,8 @@
     "emailProviderHelp": "Which transport sends transactional mail. Credentials still come from secrets; this only chooses the adapter.",
     "legalSmokeRoutesEnabledLabel": "Smoke-test legal routes after deploy",
     "legalSmokeRoutesEnabledHelp": "When on, the post-deploy smoke check requests /privacy and /terms so a broken legal page fails the release instead of shipping."
+  },
+  "Product": {
+    "noImage": "No product image yet"
   }
 }

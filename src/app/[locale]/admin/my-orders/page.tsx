@@ -46,7 +46,12 @@ async function CollaboratorMyOrdersPage({
       data-testid="collaborator-orders"
     >
       {assignedOrders.length === 0 ? (
-        <AdminEmptyState title={t("noAssignedOrders")} />
+        // State 4 — the collaborator's task queue is empty.
+        <AdminEmptyState
+          data-testid="my-orders-empty"
+          title={t("noAssignedOrders")}
+          description={t("noAssignedOrdersHint")}
+        />
       ) : (
         <div className="space-y-4">
           {assignedOrders.map((ord) => (

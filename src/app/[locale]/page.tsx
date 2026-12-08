@@ -16,6 +16,8 @@ import { FeaturedCategories } from "@/components/sections/featured-categories";
 import { BrandStory } from "@/components/sections/brand-story";
 import { FaqPreview } from "@/components/sections/faq-preview";
 import { NewsletterSection } from "@/components/sections/newsletter-section";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
 
 const HeroFallback = (_props: HeroSlotProps) => <HeroSection />;
 
@@ -127,6 +129,22 @@ export default async function HomePage({ params }: HomePageProps) {
         </Link>
       </div>
 
+      {products.length === 0 ? (
+        // State 4 (first launch): a brand-new store used to render a heading, a
+        // subtitle, and then nothing. The `featured` region keeps its heading and
+        // explains why it is empty, with the one action that makes sense.
+        <EmptyState
+          data-testid="featured-grid-empty"
+          className="mt-8 bg-surface-card py-10"
+          title={tHome("featuredEmptyTitle")}
+          description={tHome("featuredEmptyHint")}
+          action={
+            <Button asChild variant="primary">
+              <Link href={`/${locale}/catalog`}>{tHome("featuredEmptyCta")}</Link>
+            </Button>
+          }
+        />
+      ) : (
       <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
           <Link
@@ -163,6 +181,7 @@ export default async function HomePage({ params }: HomePageProps) {
           </Link>
         ))}
       </div>
+      )}
     </section>
   );
 

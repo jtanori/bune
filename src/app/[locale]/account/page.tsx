@@ -148,6 +148,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           }))}
           title={t("tabSessions")}
           emptyLabel={tBooking("noBookings")}
+          emptyHint={t("noSessionsHint")}
           joinVideoLabel={tBooking("joinVideoCall")}
           joinVoiceLabel={tBooking("joinVoiceOnly")}
         />
@@ -164,6 +165,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           }))}
           title={t("orderHistory")}
           emptyLabel={t("noOrders")}
+          emptyHint={t("noOrdersHint")}
           viewLabel={t("viewOrder")}
           caption={t("orderHistory")}
           locale={locale}
@@ -179,6 +181,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           }))}
           title={t("downloadDeliverables")}
           emptyLabel={t("noDeliverables")}
+          emptyHint={t("noDeliverablesHint")}
           fallbackLabel={t("fallbackBadge")}
           renderAction={(row) => <DeliverableDownloadButton deliverableId={row.id} />}
         />

@@ -1,4 +1,5 @@
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
 
 export interface QueueSummary {
   queue: string;
@@ -17,7 +18,13 @@ export function QueueHealth({
   return (
     <AdminFormSection title={labels("queueHealth")}>
       {summaries.length === 0 ? (
-        <p className="text-xs text-fg-muted">{labels("noQueuesYet")}</p>
+        // State 9 — "no alerts" starts with an honest empty health panel: an
+        // all-zero list is a real answer ("nothing has run"), not a missing one.
+        <AdminEmptyState
+          data-testid="queue-health-empty"
+          title={labels("noQueuesYet")}
+          description={labels("queuesEmptyHint")}
+        />
       ) : (
         <div
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"

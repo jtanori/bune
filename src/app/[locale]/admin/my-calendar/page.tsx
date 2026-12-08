@@ -195,7 +195,11 @@ async function CollaboratorCalendarPage({
         </form>
 
         {exceptions.length === 0 ? (
-          <AdminEmptyState title={t("exceptionsTitle")} description={t("blockDate")} />
+          <AdminEmptyState
+            data-testid="calendar-exceptions-empty"
+            title={t("exceptionsTitle")}
+            description={t("exceptionsEmptyHint")}
+          />
         ) : (
           <ul className="divide-y divide-border-subtle border-t-control border-border-subtle pt-2 text-xs">
             {exceptions.map((ex) => (

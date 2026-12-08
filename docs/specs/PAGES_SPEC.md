@@ -43,6 +43,10 @@ Every public and customer-facing route is wrapped in the localized root shell:
   5. `BrandStory`: Editorial narrative section with link to `/about`.
   6. `FaqPreview`: Top common questions with link to `/faq`.
   7. `NewsletterSection`: Email capture block.
+- **Required Empty State (state 4 — first launch):** With no published products the `FeaturedGrid`
+  region keeps its heading and renders `Home.featuredEmptyTitle` / `featuredEmptyHint` with a
+  `Home.featuredEmptyCta` link to the catalog, rather than an empty grid
+  (`data-testid="featured-grid-empty"`).
 - **Composition:** The legacy root `ThemePreset.layout` field and its page-visibility/style values were removed by ISS-200. Presets provide visual tokens only; they do not hide or reorder page regions. Use a `CommerceScreensPack` or typed slot override to customize a region while preserving route and business behavior.
 - **Layout tokens:** The §3.3 container, gutter, header-height, and z-index values live separately in `ThemePreset.layoutTokens`. They style a surface; they do not configure which sections render.
 
@@ -61,7 +65,14 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Sale pricing (ISS-113):** Cards receive optional `compareAtPriceInCents` (display-only —
   checkout and providers always charge `priceInCents`). When strictly above the current price the
   fallback renders a `Catalog.sale` badge plus the strikethrough "was" price.
-- **Required Empty State:** Renders `Catalog.noProductsFound` with a reset filters link when 0 products match.
+- **Required Empty State (state 2 — no results):** Two variants, because they need different next steps
+  (DESIGN-SYSTEM_SPEC §5.4.1). With **any** active filter (`q`, `category`, `inStock=1`, or an `attr_`
+  facet) the grid renders `Catalog.emptyFilteredTitle` / `emptyFilteredHint` with a
+  `Catalog.clearFilters` link to the unfiltered catalog. With **no** active filter it renders
+  `Catalog.emptyCatalogTitle` / `emptyCatalogHint` and **no** reset action, because resetting nothing
+  sends the shopper in a circle. Both render through `EmptyState` inside the `grid` region with the
+  page header and filter bar intact, and expose `data-testid="catalog-no-results"` or
+  `"catalog-empty"` respectively.
 
 ### 3.3 Interactive Product Detail Page (`/[locale]/products/[slug]`)
 - **File:** `src/app/[locale]/products/[slug]/page.tsx`
@@ -86,6 +97,18 @@ Every public and customer-facing route is wrapped in the localized root shell:
   add-on). Required options show a `pdp.requiredOptionHint` and gate the submit button until
   satisfied. Only option-id references / free text are sent to `addToCartAction`; labels and
   price deltas are re-resolved and re-priced server-side from `product_option_values`.
+
+### 3.3b Cart (`/[locale]/cart`)
+
+- **Files:** `src/app/[locale]/cart/page.tsx`, `src/components/cart/cart-empty-state.tsx`
+- **i18n Namespace:** `Cart`
+- **Required Empty State (state 3 — empty cart):** When the cart has no lines the `empty` region
+  replaces both `lines` and `summary`: no subtotal, no checkout CTA. It renders `CartEmptyState`
+  (`Cart.empty` + `Cart.emptyHint`) with "Continue Shopping" and "Browse the catalog"
+  (`data-testid="cart-empty"`). The cart drawer renders the **same** component
+  (`data-testid="cart-drawer-empty"`), so the two surfaces cannot describe an empty basket
+  differently. `/checkout` never renders an empty-cart state; it redirects here (DESIGN-SYSTEM_SPEC
+  §5.3 Cart region order).
 
 ### 3.4 Checkout & Order Confirmation (`/[locale]/checkout` & `/[locale]/orders/[orderNumber]`)
 - **Files:** `src/app/[locale]/checkout/page.tsx`, `src/app/[locale]/orders/[orderNumber]/page.tsx`
@@ -114,6 +137,19 @@ Every public and customer-facing route is wrapped in the localized root shell:
 **Admin inbox:** `/admin/contact` lists persisted enquiries (capability
 `contact:manage`), defaults to the `open` status, excludes spam, and exposes
 audited transitions `open → read → replied` plus `spam ↔ open` (ISS-167).
+
+**Inbox empty states (state 1 — inbox zero):** the empty region resolves through
+`classifyContactInboxEmpty` (`src/app/[locale]/admin/contact/contact-inbox-empty.tsx`):
+
+| Condition | Region | `data-inbox-state` |
+|---|---|---|
+| the whole inbox has never received a message | first-run copy | `first-run` |
+| `?status=all` with history but nothing unhandled | `Admin.inboxZeroAll` — an affirmative all-clear | `inbox-zero` |
+| `?status=open` with nothing waiting on a person | `Admin.inboxZero` | `inbox-zero` |
+| any other status tab that is empty while mail exists | `Admin.contactEmpty` + a "view all messages" link | `filtered` |
+
+The distinction is the contract: an empty `spam` tab must never be announced as
+inbox zero, or the operator stops trusting the badge.
 
 There are nine institutional/legal routes. `/about`, `/contact`, and `/faq`
 retain their existing `Pages` UI and `CommerceScreen` hooks. `/contact` posts to

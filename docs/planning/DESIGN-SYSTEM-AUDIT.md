@@ -253,9 +253,9 @@ Each row evaluates **only** contract/token/component coverage. Authz, data, and 
 | Surface | Screen contract | Regions/slots | Tokens consumed | Shared components | States | Verdict |
 |---|---|---|---|---|---|---|
 | Landing `/` | `LandingScreen` ✅ | 7 slots ✅ | ❌ palette | ❌ page-local fallback | empty/error partial | **Partial** |
-| Catalog `/catalog` | `CatalogScreen` ✅ | `ProductCard` ✅ | ❌ palette | ❌ page-local fallback | empty ✅, loading ❌ | **Partial** |
+| Catalog `/catalog` | `CatalogScreen` ✅ | `ProductCard` ✅ | ❌ palette | ❌ page-local fallback | empty ✅ (both no-results and empty-catalog variants, since ISS-217), loading ❌ | **Partial** |
 | PDP `/products/[slug]` | `ProductDetailScreen` ✅ | media + booking ✅ | ❌ palette | ❌ 458-line client | stock ✅, error ❌ | **Partial** |
-| Cart drawer | ❌ none | ❌ props orphaned | ❌ palette (42) | ❌ monolithic | empty ✅ | **Missing** |
+| Cart drawer | ❌ none | ❌ props orphaned | ❌ palette (42) | ❌ monolithic | empty ✅ (shared `CartEmptyState` with `/cart`, since ISS-217) | **Missing** |
 | Checkout `/checkout` | `CheckoutScreen` ✅ | ❌ no summary/consent region | ❌ palette (32) | partial (`LegalConsent`) | error ✅ | **Partial** |
 | Order `/orders/[orderNumber]` | `OrderConfirmationScreen` ✅ | ❌ | ❌ palette | ❌ page-local | ❌ | **Partial** |
 | About/Contact/FAQ | `InstitutionalPageScreen` ✅ | ❌ | ❌ palette | partial | ❌ | **Partial** |

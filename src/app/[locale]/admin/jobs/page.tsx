@@ -13,6 +13,7 @@ import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { AdminEmptyState } from "@/components/surfaces/admin/admin-empty-state";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 
@@ -128,6 +129,7 @@ async function AdminJobsPage({ params, searchParams }: AdminJobsPageProps) {
           rows={failedJobs}
           rowKey={(job) => job.id}
           emptyTitle={t("noFailedJobs")}
+          emptyDescription={t("failedJobsListHint")}
           footer={
             <>
               {failedFooter}
@@ -179,6 +181,7 @@ async function AdminJobsPage({ params, searchParams }: AdminJobsPageProps) {
           footer={footer}
           rowKey={(job) => job.id}
           emptyTitle={t("noQueuesYet")}
+          emptyDescription={t("queuesEmptyHint")}
           renderRow={(job) => (
             <TableRow>
               <TableCell className="font-mono text-xs">{job.queue}</TableCell>

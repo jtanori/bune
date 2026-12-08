@@ -44,7 +44,13 @@ async function CollaboratorSessionsPage({
   return (
     <AdminTemplate title={t("mySessions")} description={t("sessionsSubtitle")} headingLevel="h1">
       {sessions.length === 0 ? (
-        <AdminEmptyState title={t("noSessions")} />
+        // State 4 — "no tasks": an empty work queue, not an error and not a
+        // filtered-to-nothing list. It says who will fill it and how.
+        <AdminEmptyState
+          data-testid="my-sessions-empty"
+          title={t("noSessions")}
+          description={t("noSessionsHint")}
+        />
       ) : (
         <div className="space-y-4">
           {sessions.map((s) => (
