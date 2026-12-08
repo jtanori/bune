@@ -250,7 +250,7 @@ export interface ContactMessageDetail extends ContactMessageSummary {
  * real enquiries; pass `status: "spam"` (or `"all"`) to see it.
  */
 export async function listContactMessages(
-  options: { status?: ContactStatus | "all"; limit?: number } = {},
+  options: { status?: ContactStatus | "all"; limit?: number; offset?: number } = {},
 ): Promise<ContactMessageSummary[]> {
   const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
   const query = db
@@ -266,8 +266,9 @@ export async function listContactMessages(
       createdAt: contactMessages.createdAt,
     })
     .from(contactMessages)
-    .orderBy(desc(contactMessages.createdAt))
-    .limit(limit);
+    .orderBy(desc(contactMessages.createdAt), desc(contactMessages.id))
+    .limit(limit)
+    .offset(Math.max(0, Math.trunc(options.offset ?? 0)));
 
   const status = options.status ?? "all";
   if (status === "all") return query;

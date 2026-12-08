@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export interface SessionsTableLabels {
 
 export function SessionsTable({
   rows,
+  footer,
   locale,
   collaborators,
   labels,
@@ -68,6 +70,7 @@ export function SessionsTable({
   updateStatusAction,
 }: {
   rows: readonly SessionTableRow[];
+  footer?: ReactNode;
   locale: string;
   collaborators: ReadonlyArray<{ id: string; email: string }>;
   labels: SessionsTableLabels;
@@ -88,6 +91,7 @@ export function SessionsTable({
         { id: "updateStatus", header: labels.updateStatus },
       ]}
       rows={rows}
+      footer={footer}
       rowKey={({ booking }) => booking.id}
       emptyTitle={labels.empty}
       renderRow={({ booking, collaboratorEmail }) => {

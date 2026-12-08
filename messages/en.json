@@ -148,6 +148,14 @@
     "orderSubtotal": "Order Subtotal:"
   },
   "Admin": {
+    "pagination": "Pagination",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "pageNumber": "Page {page}",
+    "listLoading": "Loading records…",
+    "listError": "Records could not be loaded.",
+    "listRetry": "Try again",
+    "listPreview": "Preview only — browse all records",
     "title": "Store Administration",
     "dashboard": "Dashboard",
     "products": "Products",

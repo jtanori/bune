@@ -754,21 +754,25 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 | Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; this is a wiring assertion, not CI execution |
 | Hosted verification run [47976822452](https://github.com/jtanori/com/actions/runs/47976822452), commit `d2090f0` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks |
 | `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 9 tests |
-| `npm run test` after syncing origin/main | PASS — 92 files, 1,224 tests |
-| `npm run test:integration` before syncing origin/main | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
-| `npm run build` before syncing origin/main | PASS — Next.js production build |
+| `npm run test` after sync to `origin/main` at `6c67d45` | PASS — 92 files, 1,224 tests |
+| `npm run test:integration` before sync to `origin/main` at `6c67d45` | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
+| `npm run build` before sync to `origin/main` at `6c67d45` | PASS — Next.js production build |
 | `npm run typecheck` | PASS |
 | `npm run lint` | PASS — no ESLint warnings or errors |
+| After merging `origin/main` at `0281c42`, `npm run test` | PASS — 93 files, 1,271 tests |
+| After merging `origin/main` at `0281c42`, `npm run test:integration` | PASS — 48 files, 242 tests using local PostgreSQL 19 and S3rver sandbox services; not CI-parity evidence |
+| After merging `origin/main` at `0281c42`, `npm run build` | PASS — Next.js production build |
+| After merging `origin/main` at `0281c42`, `npm run typecheck`, `npm run lint`, and `npm run catalog:check` | PASS |
 | `bash -n scripts/verify.sh` | PASS |
 | `git diff --check` | PASS |
 | `rg -n 'DESIGN-SYSTEM-CONTRIBUTING|COMPONENT-CATALOG' README.md AGENTS.md` | PASS — refs present; no ISS-210 edits to either file |
 | `rg -n 'DESIGN-SYSTEM_SPEC|COMPONENT-CATALOG|DESIGN-SYSTEM-CONTRIBUTING|catalog:build|catalog:check|Closest entry' AGENTS.md docs/agent-workflow/WORKFLOW.md docs/agent-workflow/ISSUE-STANDARD.md .github/PULL_REQUEST_TEMPLATE.md .github/ISSUE_TEMPLATE/*.md` | PASS — references found across guidance and templates |
 
-The full `bash scripts/verify.sh` sequence was not run. The standalone integration run used documented
-sandbox fallbacks (PostgreSQL 19 rather than CI's PostgreSQL 16, S3rver rather than MinIO, and an
-HTTP-only Mailpit stub); it is not CI-parity evidence. No local browser-suite or visual spot-check
-result is claimed here. The pre-existing React warnings seen during the unit suite (`invalid`
-non-boolean DOM attribute and a submit-only `formAction`) did not fail tests.
+The full `bash scripts/verify.sh` sequence was not run. Local integration runs used sandbox
+fallbacks (PostgreSQL 19 rather than CI's PostgreSQL 16 and S3rver rather than MinIO; the earlier
+run also used an HTTP-only Mailpit stub); they are not CI-parity evidence. No local browser-suite or
+visual spot-check result is claimed here. The pre-existing React warnings seen during the unit suite
+(`invalid` non-boolean DOM attribute and a submit-only `formAction`) did not fail tests.
 
 ---
 
@@ -778,3 +782,23 @@ The admin users page composes a catalogued `RevokeSessionsForm` with localized
 confirmation for per-user and global session revocation. Authorization and audit
 remain server-owned; this adds no theme slot or new surface contract. Global
 revocation deletes existing sessions, not sign-ins already in progress.
+
+## PR #141 follow-up: admin list state ownership
+
+Admin tables retain route-owned pagination/footer and frozen surface contracts.
+Retry now refreshes server data before resetting the error boundary in a transition.
+Products/orders/customers no longer inherit list loading into detail routes; customer
+existence resolves before history streams. Focused production browser verification
+passes six tests covering paging, client loading, generic errors, transient recovery,
+missing-detail HTTP 404 and existing-detail HTTP 200. This is focused evidence, not
+a substitute for full release verification. Deep-offset cost remains unmeasured (#144).
+
+PR #141 final review: Users capability denial moved before the list boundary and
+route loading removed. Isolated production-browser negative control returned 200;
+corrected build returns 307 to admin for a collaborator. No surface API changed.
+
+The same pre-stream capability rule applies to products, orders, customers,
+inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Their
+route guard resolves before the page-local loading boundary; segment loading
+must not wrap denial. Preserve existing redirect destinations (inventory: login;
+other capability denials: admin), data queries, scoped pagination and frozen props.

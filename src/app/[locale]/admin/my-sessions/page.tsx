@@ -1,3 +1,5 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter, type ListQuery } from "../_pagination";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { isStaff } from "@/modules/auth/permissions";
@@ -11,10 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 
-export default async function CollaboratorSessionsPage({
+async function CollaboratorSessionsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<ListQuery>;
 }) {
   const { locale } = await params;
   const user = await getCurrentUser();
@@ -22,7 +26,20 @@ export default async function CollaboratorSessionsPage({
   const tBooking = await getTranslations({ locale, namespace: "Booking" });
 
   if (!user) return null;
-  const sessions = await collaboratorService.getCollaboratorSessions(user.id);
+  const query = await searchParams;
+  const page = pageNumber(query.page);
+  const result = await collaboratorService.getCollaboratorSessions(user.id, {
+    limit: PAGE_SIZE + 1,
+    offset: (page - 1) * PAGE_SIZE,
+  });
+  const sessions = result.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/my-sessions`,
+    query,
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   return (
     <AdminTemplate title={t("mySessions")} description={t("sessionsSubtitle")} headingLevel="h1">
@@ -113,6 +130,9 @@ export default async function CollaboratorSessionsPage({
           ))}
         </div>
       )}
+      {footer}
     </AdminTemplate>
   );
 }
+
+export default withListBoundary(CollaboratorSessionsPage);

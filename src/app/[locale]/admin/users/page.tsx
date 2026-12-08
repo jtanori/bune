@@ -1,3 +1,5 @@
+import { withListBoundary } from "../_list-boundary";
+import { PAGE_SIZE, pageNumber, paginationFooter, type ListQuery } from "../_pagination";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/infrastructure/db/client";
@@ -5,7 +7,11 @@ import { users } from "@/infrastructure/db/schema";
 import { desc } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
-import { updateUserRoleAction, revokeUserSessionsAction, revokeAllSessionsAction } from "@/app/actions/portal";
+import {
+  updateUserRoleAction,
+  revokeUserSessionsAction,
+  revokeAllSessionsAction,
+} from "@/app/actions/portal";
 import { RevokeSessionsForm } from "@/components/admin/revoke-sessions-form";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminDataTable } from "@/components/surfaces/admin/admin-data-table";
@@ -29,16 +35,34 @@ import { TableCell, TableRow } from "@/components/ui/table";
  * `formData.get("role")` in the action, and no `role === "..."` comparison is
  * added here).
  */
-export default async function AdminUsersPage({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
-  const actor = await getCurrentUser();
-  if (!actor || !can(actor.role, "users:manage")) {
-    redirect(`/${locale}/admin`);
-  }
+interface UsersPageProps {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<ListQuery>;
+}
 
+async function UsersContent({
+  params,
+  searchParams,
+  canManageOwners,
+}: UsersPageProps & { canManageOwners: boolean }) {
+  const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Admin" });
-  const allUsers = await db.select().from(users).orderBy(desc(users.createdAt));
-  const canManageOwners = can(actor.role, "owners:manage");
+  const query = await searchParams;
+  const page = pageNumber(query.page);
+  const result = await db
+    .select()
+    .from(users)
+    .orderBy(desc(users.createdAt), desc(users.id))
+    .limit(PAGE_SIZE + 1)
+    .offset((page - 1) * PAGE_SIZE);
+  const allUsers = result.slice(0, PAGE_SIZE);
+  const footer = await paginationFooter(
+    locale,
+    `/${locale}/admin/users`,
+    query,
+    page,
+    result.length > PAGE_SIZE,
+  );
 
   const columns = [
     { id: "email", header: t("email") },
@@ -48,22 +72,21 @@ export default async function AdminUsersPage({ params }: { params: Promise<{ loc
   ];
 
   return (
-    <AdminTemplate
-      title={t("users")}
-      description={t("usersSubtitle")}
-      state={allUsers.length === 0 ? "empty" : "ready"}
-      stateLabels={{ empty: t("usersSubtitle") }}
-      data-testid="admin-users"
-    >
+    <AdminTemplate title={t("users")} description={t("usersSubtitle")} data-testid="admin-users">
       <AdminFormSection title={t("sessionsTitle")}>
         <p className="text-sm text-fg-muted">{t("revokeAllDescription")}</p>
-        <RevokeSessionsForm action={revokeAllSessionsAction} label={t("revokeAllSessions")} confirmation={t("revokeAllConfirm")} />
+        <RevokeSessionsForm
+          action={revokeAllSessionsAction}
+          label={t("revokeAllSessions")}
+          confirmation={t("revokeAllConfirm")}
+        />
       </AdminFormSection>
       <AdminFormSection flush>
         <AdminDataTable
           caption={t("users")}
           columns={columns}
           rows={allUsers}
+          footer={footer}
           rowKey={(row) => row.id}
           emptyTitle={t("users")}
           emptyDescription={t("usersSubtitle")}
@@ -100,7 +123,12 @@ export default async function AdminUsersPage({ params }: { params: Promise<{ loc
                     </Button>
                   </form>
                 )}
-                <RevokeSessionsForm action={revokeUserSessionsAction} userId={row.id} label={t("revokeUserSessions")} confirmation={t("revokeUserConfirm", { email: row.email })} />
+                <RevokeSessionsForm
+                  action={revokeUserSessionsAction}
+                  userId={row.id}
+                  label={t("revokeUserSessions")}
+                  confirmation={t("revokeUserConfirm", { email: row.email })}
+                />
               </TableCell>
             </TableRow>
           )}
@@ -112,4 +140,14 @@ export default async function AdminUsersPage({ params }: { params: Promise<{ loc
       </AdminFormSection>
     </AdminTemplate>
   );
+}
+
+const UsersList = withListBoundary(UsersContent);
+
+// Resolve capability denial before a loading fallback can commit HTTP headers.
+export default async function AdminUsersPage(props: UsersPageProps) {
+  const { locale } = await props.params;
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "users:manage")) redirect(`/${locale}/admin`);
+  return <UsersList {...props} canManageOwners={can(actor.role, "owners:manage")} />;
 }
