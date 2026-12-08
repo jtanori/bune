@@ -832,8 +832,12 @@ evidence in §3–§11; where a claim was aspirational it is now labelled aspira
 `grep -l "DESIGN-SYSTEM_SPEC" docs/prompts/*.md` and `grep -l "COMPONENT-CATALOG" docs/prompts/*.md`
 each return all six files. `grep -rn "four audits" docs/planning/AUDIT-PROCEDURE.md` returns nothing.
 The issue's overclaim grep returns only the ISS-206 spec itself (which defines the pattern) and this
-addendum's quotation of the old wording; no shipped document makes the claim any more. `npm run test`, `npx tsc --noEmit`, `npm run lint`, `npm run catalog:check` and
-`npm run theme:check` pass on this branch.
+addendum's quotation of the old wording; no shipped document makes the claim any more. `npm run test`,
+`npx tsc --noEmit`, `npm run lint`, `npm run catalog:check` and `npm run theme:check` pass on this branch,
+and the branch's `Full System Verification` job (typecheck, lint, settings audit, unit, live integration,
+build, Playwright, evidence hygiene, themed E2E) passed on run 47978896112 after merging `main` at
+`0281c42`. That merge is also where this section became §17: `main` had landed an untitled addendum,
+which is why the audit prompt now says to read the next unused number.
 
 ### Still open, recorded rather than fixed
 

@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-L01, DS-L02
 - **GitHub**: #112
-- **Status**: Implemented — prompts and documents rewritten on `arena/6bedfb9b-com`, 2026-12-08. Local evidence is in `reports/ISS-206-LOCAL-EVIDENCE.md` and the `Full System Verification` job (typecheck, lint, unit, live integration, build, Playwright, evidence hygiene, themed E2E) passed on the PR branch. **One acceptance criterion is not met as written:** `AC-04` cites a `PROCESS-INTEGRATION.md` §12 that does not exist, so the issue's own Verification block was run instead. That is a spec defect to waive or amend, not a pending check — see _Implementation record_ below.
+- **Status**: Implemented — prompts and documents rewritten on `arena/6bedfb9b-com`, 2026-12-08. Local evidence is in `reports/ISS-206-LOCAL-EVIDENCE.md` and the `Full System Verification` job (typecheck, lint, settings audit, unit, live integration, build, Playwright, evidence hygiene, themed E2E) passed on the branch, including after merging `main` at `0281c42` (run 47978896112). **One acceptance criterion is not met as written:** `AC-04` cites a `PROCESS-INTEGRATION.md` §12 that does not exist, so the issue's own Verification block was run instead. That is a spec defect to waive or amend, not a pending check — see _Implementation record_ below.
 
 ## Problem
 
@@ -122,8 +122,9 @@ absent integration/e2e design-system tests; `toFixed` money in the editorial sam
 
 - [x] AC-01, AC-02, AC-03, AC-05 pass with captured evidence
 - [ ] AC-04 — blocked: the cited `PROCESS-INTEGRATION.md` §12 does not exist; needs waiver or amendment
-- [x] CI green on the branch: `Full System Verification` (typecheck, lint, unit, live integration, build,
-      Playwright, evidence hygiene, themed E2E) passed on run 47969570042
+- [x] CI green on the branch: `Full System Verification` (typecheck, lint, settings audit, unit, live
+      integration, build, Playwright, evidence hygiene, themed E2E) passed on run 47978896112, after the
+      `main` merge that resolved the `THEMING_SPEC` / `DESIGN-SYSTEM-AUDIT` conflicts
 - [ ] No tests, types, or lint weakened to pass
 - [ ] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached
