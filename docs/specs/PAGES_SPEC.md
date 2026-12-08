@@ -416,11 +416,17 @@ rows plus one lookahead, deterministic ID tie-breakers, and independent `page` /
 `MAX_PAGE = 40_000` (offset ≤ 999,975); malformed, repeated, non-positive or unsafe
 values normalize to page 1. At the cap, when the lookahead proves more rows exist,
 a labelled `role="status"` notice replaces Next. This is an explicit depth limit,
-not a successful empty result. On lists with search/filters, refine the query to
-reach older records. The users list currently has no such control; if it grows
-beyond the cap, later users are unreachable through that offset list, so add a
-filter or cursor pagination before approaching the bound. A true beyond-last
-page below the cap keeps the normal empty state and Previous.
+not a successful empty result. Search/filter controls reach older rows only
+when their predicates reduce the matching set. `/admin/contact` has status tabs
+but no within-status search, so a status bucket with more than one million
+messages remains capped. Current paginated views without operator-controlled
+search/filter are `/admin/users`, `/admin/inventory`, `/admin/newsletter`,
+`/admin/jobs` (recent and failed), `/admin/deliverables` (generated and failed
+generations), `/admin/my-orders`, `/admin/my-sessions`, `/admin/my-calendar`
+exceptions, and `/admin/customers/[id]` histories. If any such scoped result
+needs rows beyond the cap, add a route-owned filter or cursor pagination before
+approaching the bound. A true beyond-last page below the cap keeps the normal
+empty state and Previous.
 The bound and 13 measured browse indexes are documented in
 [ADR-039](../adr/ADR-039-admin-pagination-work-bound.md); the performance budget
 comes from a local PostgreSQL 16.16 benchmark and is not a production-latency

@@ -144,11 +144,17 @@ filters; filter forms/tabs restart at page 1. Malformed, repeated, non-positive,
 or unsafe page values normalize to page 1. Valid page values beyond
 `MAX_PAGE = 40_000` (offset ≤ 999,975) clamp to the cap. At the cap, a
 `role="status"` notice replaces Next only when the lookahead proves more rows.
-On lists with search/filters, operators can narrow the query to reach older
-records. The users list currently has no such control; if it grows beyond the
-cap, later users are not reachable through that offset list, so add a route-owned
-filter or cursor pagination before approaching the bound. A request beyond the
-actual last page but within the cap shows the ordinary empty state and Previous.
+Search/filter controls can reach older rows only when their predicates reduce the
+matching set; they are not a universal cap workaround. `/admin/contact` has status
+tabs but no within-status search, so a status bucket with over one million
+messages remains capped. Current paginated views without operator-controlled
+search/filter are `/admin/users`, `/admin/inventory`, `/admin/newsletter`,
+`/admin/jobs` (recent and failed), `/admin/deliverables` (generated and failed
+generations), `/admin/my-orders`, `/admin/my-sessions`, `/admin/my-calendar`
+exceptions, and `/admin/customers/[id]` histories. If any such scoped result
+needs rows beyond the cap, add a route-owned filter or cursor pagination before
+approaching the bound. A request beyond the actual last page but within the cap
+shows the ordinary empty state and Previous.
 The measured work bound and 13 browse indexes are recorded in
 [ADR-039](../adr/ADR-039-admin-pagination-work-bound.md); its PostgreSQL 16.16
 benchmark is local evidence, not a production-latency guarantee. Multiple lists
