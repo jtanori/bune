@@ -20,6 +20,7 @@ import {
   hasExplicitMigrationDatabaseUrl,
   isPooledDatabaseUrl,
   migrationDatabaseUrl,
+  postgresJsConnectionString,
 } from "../../src/infrastructure/db/urls";
 import { releaseDir, updateState } from "./state";
 
@@ -118,7 +119,11 @@ export function isMissingMigrationsTable(error: unknown): boolean {
 }
 
 async function appliedCount(url: string): Promise<number> {
-  const sql = postgres(url, { max: 1, connect_timeout: 10, onnotice: () => {} });
+  const sql = postgres(postgresJsConnectionString(url), {
+    max: 1,
+    connect_timeout: 10,
+    onnotice: () => {},
+  });
   try {
     const rows = await sql<{ count: number }[]>`
       select count(*)::int as count from drizzle.__drizzle_migrations

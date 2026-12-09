@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
 import os from "node:os";
@@ -56,13 +56,29 @@ afterAll(async () => {
 });
 
 describe("ISS-126 review: real 0006 bootstrap before backup/migration", () => {
-  it("passes complete preflight with a recorded deferral, not demo/launch clearance, for pending 0007/0008", async () => {
+  it("blocks the pending audit contract while recording the legal bootstrap deferral", async () => {
     const result = await runPreflight(root, { env });
+    expect(result.checks.find((check) => check.name === "pending-contract")).toMatchObject({
+      severity: "block",
+      status: "fail",
+    });
+    expect(result.ok).toBe(false);
+    // A dirty migration tree must still trigger the drift gate locally; a clean
+    // committed tree must pass it. Neither state changes the contract block.
+    const dirtyMigrationTree =
+      execFileSync("git", ["status", "--porcelain", "--", "drizzle/"], { encoding: "utf8" }).trim()
+        .length > 0;
+    expect(result.checks.find((check) => check.name === "schema-drift")?.status).toBe(
+      dirtyMigrationTree ? "fail" : "pass",
+    );
     expect(
-      result.checks.filter((check) => check.status === "fail"),
-      JSON.stringify(result.checks),
-    ).toEqual([]);
-    expect(result.ok).toBe(true);
+      result.checks
+        .filter((check) => check.status === "fail" && check.name !== "schema-drift")
+        .map((check) => check.name),
+    ).toEqual(["env-contract", "pending-contract"]);
+    expect(result.checks.find((check) => check.name === "env-contract")?.detail).toContain(
+      "database-verified-tls",
+    );
     // Pending is "everything after the fixture's 0006 head", derived rather than
     // hard-coded: every new migration would otherwise fail this unrelated test.
     const journalTags = (

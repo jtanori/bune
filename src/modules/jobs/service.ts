@@ -1,7 +1,7 @@
 import { eq, and, lte, or, isNull, asc, sql } from "drizzle-orm";
 import { db } from "../../infrastructure/db/client";
 import { jobs } from "../../infrastructure/db/schema";
-import { EnqueueJobOptions, JobHandler, JobRecord, JobStatus } from "./types";
+import { EnqueueJobOptions, JobHandler, JobRecord, JobStatus, safeJobFailure } from "./types";
 
 export class JobService {
   private handlers = new Map<string, JobHandler>();
@@ -13,7 +13,7 @@ export class JobService {
     queue: string,
     name: string,
     payload: Record<string, unknown>,
-    options?: EnqueueJobOptions
+    options?: EnqueueJobOptions,
   ): Promise<JobRecord> {
     const delaySeconds = options?.delaySeconds ?? 0;
     const scheduledAt = new Date(Date.now() + delaySeconds * 1000);
@@ -56,9 +56,9 @@ export class JobService {
             eq(jobs.queue, queue),
             or(
               and(eq(jobs.status, "pending"), lte(jobs.scheduledAt, now)),
-              and(eq(jobs.status, "processing"), lte(jobs.lockedAt, zombieThreshold))
-            )
-          )
+              and(eq(jobs.status, "processing"), lte(jobs.lockedAt, zombieThreshold)),
+            ),
+          ),
         )
         .orderBy(asc(jobs.scheduledAt))
         .limit(1)
@@ -110,14 +110,14 @@ export class JobService {
    *
    * `options.terminal` marks an error that must not be retried (for example the
    * ISS-157 `skipped_budget` refusal): the job is failed immediately, with the
-   * reason preserved in `lastError`.
+   * fixed, safe reason preserved in `lastError`.
    */
   async failJob(
     jobId: string,
     error: Error | string,
-    options: { terminal?: boolean } = {}
+    options: { terminal?: boolean } = {},
   ): Promise<JobStatus> {
-    const errorMessage = typeof error === "string" ? error : error.message;
+    const errorMessage = safeJobFailure(error);
 
     const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
     if (!job) return "failed";
@@ -179,7 +179,7 @@ export class JobService {
       const result = await handler(job.payload, job);
       await this.completeJob(job.id, result || {});
     } catch (err: unknown) {
-      await this.failJob(job.id, err instanceof Error ? err : String(err));
+      await this.failJob(job.id, err instanceof Error ? err : "Job failed");
     }
 
     return true;

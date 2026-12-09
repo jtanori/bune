@@ -12,6 +12,14 @@ Sources: `modules/ai-deliverables/*`, `modules/storage/*`, `modules/jobs/*`, `do
    pre-flight -> provider adapter (or deterministic adapter) -> HTML/PDF renderer -> MinIO upload
    -> `deliverables` row with cost metadata.
 3. Download URLs are presigned (`@aws-sdk/s3-request-presigner`, default 3600s).
+   The server action and authenticated account API share an order-bound
+   authorization check before signing. Account owners and admin/owner staff may
+   access consistent records; anonymous guests require an unexpired signed proof
+   for the exact guest order. A legacy null-user deliverable follows its order's
+   owner. Mismatched ownership and skipped deliverables are denied. A signed-in
+   non-owner cannot use a guest proof to override an account boundary.
+   Existing issued URLs remain usable until expiry or provider-side revocation;
+   object storage must be private and configured separately.
 
 ## LLM configuration (ISS-108)
 
@@ -29,12 +37,12 @@ All pure logic lives in `modules/ai-deliverables/cost-controls.ts` (unit-tested 
 
 ### Budgets and caps
 
-| Variable | Default | Effect |
-|---|---|---|
-| `LLM_DAILY_TOKEN_BUDGET` | unset (uncapped) | Tokens allowed per UTC day across every generation |
-| `LLM_MAX_TOKENS_PER_ORDER` | `8000` | Total tokens (prompt + completion) one order may consume |
-| `LLM_MAX_COMPLETION_TOKENS` | `2000` | Hard `max_tokens` on every provider call |
-| `LLM_COST_ALERT_PCT` | `80` | One cost-alert row per UTC day at this share of the daily budget |
+| Variable                    | Default          | Effect                                                           |
+| --------------------------- | ---------------- | ---------------------------------------------------------------- |
+| `LLM_DAILY_TOKEN_BUDGET`    | unset (uncapped) | Tokens allowed per UTC day across every generation               |
+| `LLM_MAX_TOKENS_PER_ORDER`  | `8000`           | Total tokens (prompt + completion) one order may consume         |
+| `LLM_MAX_COMPLETION_TOKENS` | `2000`           | Hard `max_tokens` on every provider call                         |
+| `LLM_COST_ALERT_PCT`        | `80`             | One cost-alert row per UTC day at this share of the daily budget |
 
 - **Pre-flight.** `processGenerationJob` estimates `prompt tokens + max completion tokens`, sums the
   order's stored tokens (plus the per-order reservation of any other in-flight job for that order)
@@ -102,3 +110,5 @@ badge on the order and account pages, and the admin deliverables table shows a f
 `tests/integration/deliverables.test.ts` (1), `tests/integration/ai-deliverables.test.ts` (1),
 `tests/integration/storage.test.ts` (1), `tests/integration/worker-route.test.ts` (1),
 `tests/e2e/admin-ops.spec.ts` (ISS-157 spending view + anonymous redirect).
+
+LLM fallback metadata uses a fixed category or HTTP status, never the provider response body; budget-refusal job records use the stable `skipped_budget` prefix.

@@ -32,7 +32,7 @@ GLOBAL-AUDIT **G-I01, G-I02**: `OPERATIONS.md` (323 lines) covers local dev, DB,
       Drill: `reports/drills/incident-outage-2026-12-09.md`; corrections found and applied
       (status page was gated behind maintenance mode; probe timeout was 5s, now 2s).
 - [x] Status page live (`/[locale]/status`) and linked from footer + error boundary.
-      Built by this issue rather than borrowed from ISS-158's pinger: see ADR-042.
+      Built by this issue rather than borrowed from ISS-158's pinger: see ADR-043.
 - [ ] Alert routing reaches a human within 5 minutes for SEV-1 (verified by test alert).
       **BLOCKED on ISS-158 Phase D** — there is no pager or uptime monitor, so there is
       nothing to verify. Recorded honestly in OPERATIONS.md → On-call rather than

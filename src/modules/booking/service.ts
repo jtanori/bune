@@ -1,3 +1,4 @@
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import crypto from "node:crypto";
 import { db } from "@/infrastructure/db/client";
 import {
@@ -48,7 +49,10 @@ export async function getAvailableSlotsForVariant(params: {
 }) {
   const config = await getBookingConfigForVariant(params.variantId);
   if (!config) {
-    throw new Error(`Booking configuration not found for variant '${params.variantId}'`);
+    throw new DomainError(
+      "not_found",
+      `Booking configuration not found for variant '${params.variantId}'`,
+    );
   }
 
   // 1. Fetch active collaborators accepting bookings
@@ -71,9 +75,7 @@ export async function getAvailableSlotsForVariant(params: {
   if (targetCollaboratorIds.length === 0) return [];
 
   // 2. Fetch weekly recurring availability
-  const rulesData = await db
-    .select()
-    .from(collaboratorAvailability);
+  const rulesData = await db.select().from(collaboratorAvailability);
 
   const rules: WeeklyAvailabilityRule[] = rulesData
     .filter((r) => targetCollaboratorIds.includes(r.collaboratorId))
@@ -88,7 +90,12 @@ export async function getAvailableSlotsForVariant(params: {
   const exceptionsData = await db
     .select()
     .from(availabilityExceptions)
-    .where(and(gte(availabilityExceptions.endsAt, params.startDate), lte(availabilityExceptions.startsAt, params.endDate)));
+    .where(
+      and(
+        gte(availabilityExceptions.endsAt, params.startDate),
+        lte(availabilityExceptions.startsAt, params.endDate),
+      ),
+    );
 
   const exceptions: AvailabilityExceptionRule[] = exceptionsData
     .filter((e) => targetCollaboratorIds.includes(e.collaboratorId))
@@ -103,7 +110,12 @@ export async function getAvailableSlotsForVariant(params: {
   const existingData = await db
     .select()
     .from(bookings)
-    .where(and(gte(bookings.scheduledEndAt, params.startDate), lte(bookings.scheduledStartAt, params.endDate)));
+    .where(
+      and(
+        gte(bookings.scheduledEndAt, params.startDate),
+        lte(bookings.scheduledStartAt, params.endDate),
+      ),
+    );
 
   const existingBookings: ExistingBookingSlot[] = existingData
     .filter((b) => targetCollaboratorIds.includes(b.collaboratorId))
@@ -142,7 +154,7 @@ export async function reserveSlotForCheckout(params: {
   collaboratorId?: string;
 }) {
   const config = await getBookingConfigForVariant(params.variantId);
-  if (!config) throw new Error("Booking config not found");
+  if (!config) throw new DomainError("not_found", "Booking config not found");
 
   let assignedCollaboratorId = params.collaboratorId;
 
@@ -155,11 +167,13 @@ export async function reserveSlotForCheckout(params: {
     });
 
     const matching = availableSlots.find(
-      (s) => s.start.getTime() === params.scheduledStartAt.getTime() && s.end.getTime() === params.scheduledEndAt.getTime()
+      (s) =>
+        s.start.getTime() === params.scheduledStartAt.getTime() &&
+        s.end.getTime() === params.scheduledEndAt.getTime(),
     );
 
     if (!matching || matching.availableCollaboratorIds.length === 0) {
-      throw new Error("Selected time slot is no longer available.");
+      throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
     }
     assignedCollaboratorId = matching.availableCollaboratorIds[0]!;
   }
@@ -193,7 +207,7 @@ export async function reserveSlotForCheckout(params: {
  * no address is resolvable; callers skip the send (best-effort).
  */
 async function resolveBookingRecipient(
-  booking: typeof bookings.$inferSelect
+  booking: typeof bookings.$inferSelect,
 ): Promise<{ email: string; name: string } | null> {
   const name = booking.customerName ?? "Customer";
 
@@ -202,30 +216,18 @@ async function resolveBookingRecipient(
   }
 
   if (booking.orderId) {
-    const [order] = await db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, booking.orderId))
-      .limit(1);
+    const [order] = await db.select().from(orders).where(eq(orders.id, booking.orderId)).limit(1);
     if (order?.guestEmail) {
       return { email: order.guestEmail, name };
     }
     if (order?.userId) {
-      const [orderUser] = await db
-        .select()
-        .from(users)
-        .where(eq(users.id, order.userId))
-        .limit(1);
+      const [orderUser] = await db.select().from(users).where(eq(users.id, order.userId)).limit(1);
       if (orderUser?.email) return { email: orderUser.email, name };
     }
   }
 
   if (booking.userId) {
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, booking.userId))
-      .limit(1);
+    const [user] = await db.select().from(users).where(eq(users.id, booking.userId)).limit(1);
     if (user?.email) return { email: user.email, name };
   }
 
@@ -239,7 +241,7 @@ async function resolveBookingRecipient(
  */
 async function dispatchBookingLifecycleEmail(
   type: "booking_confirmed" | "booking_rescheduled" | "booking_cancelled",
-  booking: typeof bookings.$inferSelect
+  booking: typeof bookings.$inferSelect,
 ): Promise<void> {
   const recipient = await resolveBookingRecipient(booking);
   if (!recipient) {
@@ -277,7 +279,7 @@ export async function confirmBookingForOrder(bookingNumber: string, orderId: str
     .where(eq(bookings.bookingNumber, bookingNumber))
     .limit(1);
 
-  if (!booking) throw new Error(`Booking '${bookingNumber}' not found`);
+  if (!booking) throw new DomainError("not_found", `Booking '${bookingNumber}' not found`);
 
   const meeting = generateJitsiMeetingDetails(booking.bookingNumber);
 
@@ -321,7 +323,7 @@ function assertBookingOwnership(
 ): void {
   if (params.role !== "customer") return;
   if (booking.userId !== params.userId) {
-    throw new Error("Booking not found");
+    throw new DomainError("not_found", "Booking not found");
   }
 }
 
@@ -338,7 +340,7 @@ export async function rescheduleBooking(params: {
     .where(eq(bookings.bookingNumber, params.bookingNumber))
     .limit(1);
 
-  if (!booking) throw new Error("Booking not found");
+  if (!booking) throw new DomainError("not_found", "Booking not found");
   assertBookingOwnership(booking, params);
 
   const transition = validateBookingStatusTransition(booking.status as any, "confirmed", {
@@ -347,7 +349,7 @@ export async function rescheduleBooking(params: {
   });
 
   if (!transition.allowed) {
-    throw new Error(transition.reason || "Reschedule not allowed.");
+    throw new DomainError("booking_conflict", transition.reason || "Reschedule not allowed.");
   }
 
   const [updated] = await db
@@ -379,7 +381,7 @@ export async function cancelBooking(params: {
     .where(eq(bookings.bookingNumber, params.bookingNumber))
     .limit(1);
 
-  if (!booking) throw new Error("Booking not found");
+  if (!booking) throw new DomainError("not_found", "Booking not found");
   assertBookingOwnership(booking, params);
 
   const transition = validateBookingStatusTransition(booking.status as any, "cancelled", {
@@ -388,14 +390,16 @@ export async function cancelBooking(params: {
   });
 
   if (!transition.allowed) {
-    throw new Error(transition.reason || "Cancellation not allowed.");
+    throw new DomainError("booking_conflict", transition.reason || "Cancellation not allowed.");
   }
 
   const [updated] = await db
     .update(bookings)
     .set({
       status: "cancelled",
-      customerNotes: params.reason ? `Cancellation reason: ${params.reason}` : booking.customerNotes,
+      customerNotes: params.reason
+        ? `Cancellation reason: ${params.reason}`
+        : booking.customerNotes,
       updatedAt: new Date(),
     })
     .where(eq(bookings.id, booking.id))

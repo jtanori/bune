@@ -1,4 +1,5 @@
-import { isNeonDatabaseUrl, isPooledDatabaseUrl } from "../src/infrastructure/db/urls";
+import { isIP } from "node:net";
+import { isPooledDatabaseUrl } from "../src/infrastructure/db/urls";
 import { finishChecker, type AuditCheck } from "./release-audit/types";
 import { resolveEmailTransport } from "../src/modules/email/transport";
 
@@ -11,11 +12,7 @@ const STRIPE_DEV_SECRETS = new Set([
   "test",
 ]);
 
-const CONEKTA_DEV_SECRETS = new Set([
-  "key_default_dev_secret",
-  "whsec_conekta_ci_secret",
-  "test",
-]);
+const CONEKTA_DEV_SECRETS = new Set(["key_default_dev_secret", "whsec_conekta_ci_secret", "test"]);
 
 const S3_DEV_VALUES = new Set(["commerce", "commerce-dev"]);
 
@@ -29,18 +26,86 @@ function value(env: EnvMap, key: string): string {
 }
 
 function isLocal(valueToCheck: string): boolean {
-  return /(?:^|[/:@])(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[/:]|$)/i.test(
-    valueToCheck
-  );
+  return /(?:^|[/:@])(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[/:]|$)/i.test(valueToCheck);
 }
 
 function check(
   id: string,
   severity: AuditCheck["severity"],
   status: AuditCheck["status"],
-  detail: string
+  detail: string,
 ): AuditCheck {
   return { check: id, severity, status, detail };
+}
+
+/** Static minimum only; this does not verify live TLS or effective privileges. */
+export function checkDatabaseSecurityContract(env: EnvMap): AuditCheck[] {
+  const parse = (raw: string): URL | null => {
+    try {
+      const url = new URL(raw);
+      if (!["postgres:", "postgresql:"].includes(url.protocol) || !url.hostname || !url.username)
+        return null;
+      const host = url.hostname.toLowerCase().replace(/\.$/, "");
+      if (
+        isLocal(raw) ||
+        host === "localhost" ||
+        host.endsWith(".localhost") ||
+        isIP(host.replace(/^\[|\]$/g, ""))
+      )
+        return null;
+      if (["host", "hostaddr", "user", "service", "ssl"].some((key) => url.searchParams.has(key)))
+        return null;
+      if (
+        url.searchParams.getAll("sslmode").length !== 1 ||
+        url.searchParams.get("sslmode") !== "verify-full"
+      )
+        return null;
+      if (
+        url.searchParams.getAll("sslrootcert").length !== 1 ||
+        url.searchParams.get("sslrootcert") !== "system"
+      )
+        return null;
+      return url;
+    } catch {
+      return null;
+    }
+  };
+  const runtime = parse(value(env, "DATABASE_URL"));
+  const direct = parse(value(env, "DATABASE_URL_UNPOOLED"));
+  const tlsSafe = !!runtime && !!direct && env.NODE_TLS_REJECT_UNAUTHORIZED !== "0";
+  let separate = false;
+  try {
+    separate =
+      !!runtime &&
+      !!direct &&
+      decodeURIComponent(runtime.username) !== decodeURIComponent(direct.username);
+  } catch {
+    separate = false;
+  }
+  return [
+    check(
+      "database-verified-tls",
+      "block",
+      tlsSafe ? "pass" : "fail",
+      tlsSafe
+        ? "Both URLs require verify-full with system roots; live verification still required"
+        : "Both database URLs must use hostname TLS with sslmode=verify-full and sslrootcert=system; insecure overrides are not allowed",
+    ),
+    check(
+      "database-role-separation",
+      "block",
+      separate ? "pass" : "fail",
+      separate
+        ? "Configured database usernames differ; effective grants remain unverified"
+        : "Distinct explicitly configured runtime and migration database usernames are required",
+    ),
+    check(
+      "database-direct-endpoint",
+      "block",
+      direct && !isPooledDatabaseUrl(direct.toString()) ? "pass" : "fail",
+      "A direct, non-pooled migration endpoint is required",
+    ),
+  ];
 }
 
 /**
@@ -58,12 +123,7 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
     checks.push(check("database-url", "block", "fail", "DATABASE_URL is missing"));
   } else if (!isPostgresUrl) {
     checks.push(
-      check(
-        "database-url",
-        "block",
-        "fail",
-        "DATABASE_URL must use postgres:// or postgresql://"
-      )
+      check("database-url", "block", "fail", "DATABASE_URL must use postgres:// or postgresql://"),
     );
   } else if (isLocal(databaseUrl)) {
     checks.push(
@@ -71,8 +131,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "database-url",
         "block",
         "fail",
-        "DATABASE_URL points at localhost/127.0.0.1 instead of the production database"
-      )
+        "DATABASE_URL points at localhost/127.0.0.1 instead of the production database",
+      ),
     );
   } else {
     checks.push(check("database-url", "block", "pass", "production database URL is set"));
@@ -86,50 +146,29 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
               "database-url-pooled",
               "warn",
               "pass",
-              "DATABASE_URL is pooled and DATABASE_URL_UNPOOLED is set"
+              "DATABASE_URL is pooled and DATABASE_URL_UNPOOLED is set",
             )
           : check(
               "database-url-pooled",
               "warn",
               "warn",
-              "DATABASE_URL is pooled but DATABASE_URL_UNPOOLED is missing; migrations/admin scripts will use the pooler"
-            )
-      );
-    }
-
-    if (isNeonDatabaseUrl(databaseUrl)) {
-      checks.push(
-        /sslmode=require/i.test(databaseUrl)
-          ? check("database-url-ssl", "warn", "pass", "Neon URL includes sslmode=require")
-          : check(
-              "database-url-ssl",
-              "warn",
-              "warn",
-              "Neon DATABASE_URL should include sslmode=require"
-            )
+              "DATABASE_URL is pooled but DATABASE_URL_UNPOOLED is missing; migrations/admin scripts will use the pooler",
+            ),
       );
     }
   }
+
+  checks.push(...checkDatabaseSecurityContract(env));
 
   // --- Public application URL --------------------------------------------
   const appUrl = value(env, "NEXT_PUBLIC_APP_URL") || value(env, "APP_URL");
   if (!appUrl) {
     checks.push(
-      check(
-        "public-app-url",
-        "block",
-        "fail",
-        "NEXT_PUBLIC_APP_URL (or APP_URL) is missing"
-      )
+      check("public-app-url", "block", "fail", "NEXT_PUBLIC_APP_URL (or APP_URL) is missing"),
     );
   } else if (isLocal(appUrl)) {
     checks.push(
-      check(
-        "public-app-url",
-        "block",
-        "fail",
-        "NEXT_PUBLIC_APP_URL/APP_URL points at localhost"
-      )
+      check("public-app-url", "block", "fail", "NEXT_PUBLIC_APP_URL/APP_URL points at localhost"),
     );
   } else if (!appUrl.startsWith("https://")) {
     checks.push(
@@ -137,8 +176,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "public-app-url",
         "block",
         "fail",
-        "NEXT_PUBLIC_APP_URL/APP_URL must use https in production"
-      )
+        "NEXT_PUBLIC_APP_URL/APP_URL must use https in production",
+      ),
     );
   } else {
     checks.push(check("public-app-url", "block", "pass", "public URL is https"));
@@ -151,8 +190,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "stripe-webhook-secret",
         "block",
         "skip",
-        "Stripe is not enabled (STRIPE_SECRET_KEY unset)"
-      )
+        "Stripe is not enabled (STRIPE_SECRET_KEY unset)",
+      ),
     );
   } else if (!present(env, "STRIPE_WEBHOOK_SECRET")) {
     checks.push(
@@ -160,8 +199,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "stripe-webhook-secret",
         "block",
         "fail",
-        "Stripe is enabled but STRIPE_WEBHOOK_SECRET is missing"
-      )
+        "Stripe is enabled but STRIPE_WEBHOOK_SECRET is missing",
+      ),
     );
   } else if (STRIPE_DEV_SECRETS.has(value(env, "STRIPE_WEBHOOK_SECRET"))) {
     checks.push(
@@ -169,25 +208,22 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "stripe-webhook-secret",
         "block",
         "fail",
-        "STRIPE_WEBHOOK_SECRET is a development/CI default"
-      )
+        "STRIPE_WEBHOOK_SECRET is a development/CI default",
+      ),
     );
   } else {
-    checks.push(
-      check("stripe-webhook-secret", "block", "pass", "Stripe webhook secret is set")
-    );
+    checks.push(check("stripe-webhook-secret", "block", "pass", "Stripe webhook secret is set"));
   }
 
-  const conektaSecret =
-    value(env, "CONEKTA_WEBHOOK_SECRET") || value(env, "CONEKTA_SECRET_KEY");
+  const conektaSecret = value(env, "CONEKTA_WEBHOOK_SECRET") || value(env, "CONEKTA_SECRET_KEY");
   if (!present(env, "CONEKTA_PRIVATE_KEY")) {
     checks.push(
       check(
         "conekta-webhook-secret",
         "block",
         "skip",
-        "Conekta is not enabled (CONEKTA_PRIVATE_KEY unset)"
-      )
+        "Conekta is not enabled (CONEKTA_PRIVATE_KEY unset)",
+      ),
     );
   } else if (!conektaSecret) {
     checks.push(
@@ -195,8 +231,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "conekta-webhook-secret",
         "block",
         "fail",
-        "Conekta is enabled but CONEKTA_WEBHOOK_SECRET is missing"
-      )
+        "Conekta is enabled but CONEKTA_WEBHOOK_SECRET is missing",
+      ),
     );
   } else if (CONEKTA_DEV_SECRETS.has(conektaSecret)) {
     checks.push(
@@ -204,22 +240,18 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "conekta-webhook-secret",
         "block",
         "fail",
-        "CONEKTA_WEBHOOK_SECRET is a development/CI default"
-      )
+        "CONEKTA_WEBHOOK_SECRET is a development/CI default",
+      ),
     );
   } else {
-    checks.push(
-      check("conekta-webhook-secret", "block", "pass", "Conekta webhook secret is set")
-    );
+    checks.push(check("conekta-webhook-secret", "block", "pass", "Conekta webhook secret is set"));
   }
 
   // --- Background worker secret ------------------------------------------
   if (!present(env, "CRON_SECRET")) {
     checks.push(check("cron-secret", "block", "fail", "CRON_SECRET is missing"));
   } else if (value(env, "CRON_SECRET").length < 16) {
-    checks.push(
-      check("cron-secret", "warn", "warn", "CRON_SECRET is shorter than 16 characters")
-    );
+    checks.push(check("cron-secret", "warn", "warn", "CRON_SECRET is shorter than 16 characters"));
   } else {
     checks.push(check("cron-secret", "block", "pass", "CRON_SECRET is set"));
   }
@@ -228,12 +260,7 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
   const maintenance = value(env, "MAINTENANCE_MODE").toLowerCase();
   if (maintenance && maintenance !== "true" && maintenance !== "false") {
     checks.push(
-      check(
-        "maintenance-mode",
-        "warn",
-        "warn",
-        "MAINTENANCE_MODE must be `true` or `false`"
-      )
+      check("maintenance-mode", "warn", "warn", "MAINTENANCE_MODE must be `true` or `false`"),
     );
   } else {
     checks.push(
@@ -243,8 +270,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "pass",
         maintenance === "true"
           ? "MAINTENANCE_MODE is enabled (storefront 503 window)"
-          : "MAINTENANCE_MODE is off (default)"
-      )
+          : "MAINTENANCE_MODE is off (default)",
+      ),
     );
   }
 
@@ -253,12 +280,7 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
   const secretKey = value(env, "S3_SECRET_ACCESS_KEY") || value(env, "S3_SECRET_KEY");
   if (!accessKey || !secretKey) {
     checks.push(
-      check(
-        "s3-credentials",
-        "block",
-        "fail",
-        "S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY are missing"
-      )
+      check("s3-credentials", "block", "fail", "S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY are missing"),
     );
   } else if (S3_DEV_VALUES.has(accessKey) || S3_DEV_VALUES.has(secretKey)) {
     checks.push(
@@ -266,8 +288,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "s3-credentials",
         "block",
         "fail",
-        "S3 credentials use the local dev defaults (commerce/commerce-dev)"
-      )
+        "S3 credentials use the local dev defaults (commerce/commerce-dev)",
+      ),
     );
   } else {
     checks.push(check("s3-credentials", "block", "pass", "S3 credentials are set"));
@@ -279,8 +301,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "s3-endpoint",
         "warn",
         "warn",
-        "S3_ENDPOINT points at localhost; production should use a managed endpoint"
-      )
+        "S3_ENDPOINT points at localhost; production should use a managed endpoint",
+      ),
     );
   }
 
@@ -359,8 +381,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "smtp-host",
         "warn",
         "warn",
-        "SMTP_HOST points at localhost; no transport reads it, so this only matters if you intend to switch to SMTP"
-      )
+        "SMTP_HOST points at localhost; no transport reads it, so this only matters if you intend to switch to SMTP",
+      ),
     );
   }
 
@@ -371,8 +393,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "llm-config",
         "warn",
         "warn",
-        "LLM_API_KEY is unset; AI deliverables fall back to deterministic output"
-      )
+        "LLM_API_KEY is unset; AI deliverables fall back to deterministic output",
+      ),
     );
   } else if (!present(env, "LLM_MODEL") || !present(env, "LLM_BASE_URL")) {
     checks.push(
@@ -380,8 +402,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
         "llm-config",
         "warn",
         "warn",
-        "LLM_API_KEY is set but LLM_MODEL/LLM_BASE_URL is missing (half-configured)"
-      )
+        "LLM_API_KEY is set but LLM_MODEL/LLM_BASE_URL is missing (half-configured)",
+      ),
     );
   } else {
     checks.push(check("llm-config", "warn", "pass", "LLM provider is fully configured"));
@@ -401,8 +423,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
           "llm-budget",
           "warn",
           "warn",
-          "MODULE_GENERATED_DELIVERABLES defaults to on but LLM_DAILY_TOKEN_BUDGET is unset; the seeded admin configuration would be uncapped per day"
-        )
+          "MODULE_GENERATED_DELIVERABLES defaults to on but LLM_DAILY_TOKEN_BUDGET is unset; the seeded admin configuration would be uncapped per day",
+        ),
       );
     } else {
       const parsed = Number.parseInt(value(env, "LLM_DAILY_TOKEN_BUDGET"), 10);
@@ -413,8 +435,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
               "llm-budget",
               "warn",
               "warn",
-              "LLM_DAILY_TOKEN_BUDGET default must be a positive integer"
-            )
+              "LLM_DAILY_TOKEN_BUDGET default must be a positive integer",
+            ),
       );
     }
 
@@ -428,8 +450,8 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
               "llm-order-cap",
               "warn",
               "warn",
-              "LLM_MAX_TOKENS_PER_ORDER default must be a positive integer"
-            )
+              "LLM_MAX_TOKENS_PER_ORDER default must be a positive integer",
+            ),
       );
     } else {
       checks.push(
@@ -437,20 +459,15 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
           "llm-order-cap",
           "warn",
           "warn",
-          "LLM_MAX_TOKENS_PER_ORDER is unset; the 8000-token default applies"
-        )
+          "LLM_MAX_TOKENS_PER_ORDER is unset; the 8000-token default applies",
+        ),
       );
     }
   }
 
   if (!present(env, "SENTRY_DSN") && !present(env, "ANALYTICS_ID")) {
     checks.push(
-      check(
-        "analytics",
-        "warn",
-        "warn",
-        "No analytics/monitoring key is configured (optional)"
-      )
+      check("analytics", "warn", "warn", "No analytics/monitoring key is configured (optional)"),
     );
   } else {
     checks.push(check("analytics", "warn", "pass", "Analytics/monitoring is configured"));

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import postgres from "postgres";
+import { postgresJsConnectionString } from "@/infrastructure/db/urls";
 import { resolveEmailTransport } from "@/modules/email/transport";
-import { describeLlmConfigForDiagnostics, getLlmConfig } from "@/modules/ai-deliverables/llm-config";
+import {
+  describeLlmConfigForDiagnostics,
+  getLlmConfig,
+} from "@/modules/ai-deliverables/llm-config";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +23,7 @@ export async function GET() {
     ready = false;
   } else {
     try {
-      const sql = postgres(dbUrl, { max: 1, connect_timeout: 3 });
+      const sql = postgres(postgresJsConnectionString(dbUrl), { max: 1, connect_timeout: 3 });
       await sql`select 1`;
       await sql.end();
       checks.database = "ok";
@@ -32,8 +36,7 @@ export async function GET() {
   // Optional integrations are reported but never block readiness. A configured
   // service is `ok`; an absent one is `not_configured`; a contradictory
   // production config is `fail` without taking the whole app out of rotation.
-  checks.storage =
-    process.env.S3_ENDPOINT || process.env.S3_BUCKET_NAME ? "ok" : "not_configured";
+  checks.storage = process.env.S3_ENDPOINT || process.env.S3_BUCKET_NAME ? "ok" : "not_configured";
   const mail = resolveEmailTransport();
   checks.mail = mail.blocked ? "fail" : mail.transport ? "ok" : "not_configured";
   try {

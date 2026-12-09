@@ -4,6 +4,7 @@ import {
   PaymentOrderInput,
   PaymentProviderAdapter,
   PaymentProviderError,
+  WebhookValidationError,
   PaymentSessionResult,
   requireIdempotencyKey,
   toHttpPaymentError,
@@ -57,7 +58,7 @@ export class ConektaAdapter implements PaymentProviderAdapter {
   verifyWebhookSignature(
     rawBody: string,
     signatureHeader: string,
-    secret = resolveWebhookSecret()
+    secret = resolveWebhookSecret(),
   ): boolean {
     if (!signatureHeader || !rawBody) return false;
 
@@ -66,7 +67,7 @@ export class ConektaAdapter implements PaymentProviderAdapter {
     try {
       return crypto.timingSafeEqual(
         Buffer.from(computed, "hex"),
-        Buffer.from(signatureHeader.trim(), "hex")
+        Buffer.from(signatureHeader.trim(), "hex"),
       );
     } catch {
       return false;
@@ -76,13 +77,31 @@ export class ConektaAdapter implements PaymentProviderAdapter {
   parseWebhookEvent(
     rawBody: string,
     signatureHeader: string,
-    secret = resolveWebhookSecret()
+    secret = resolveWebhookSecret(),
   ): ParsedWebhookEvent {
     if (!this.verifyWebhookSignature(rawBody, signatureHeader, secret)) {
-      throw new Error("Invalid Conekta webhook signature");
+      throw new WebhookValidationError();
     }
 
-    const event = JSON.parse(rawBody) as {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      throw new WebhookValidationError();
+    }
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !("data" in parsed) ||
+      !parsed.data ||
+      typeof parsed.data !== "object" ||
+      !("object" in parsed.data) ||
+      !parsed.data.object ||
+      typeof parsed.data.object !== "object"
+    ) {
+      throw new WebhookValidationError();
+    }
+    const event = parsed as {
       id: string;
       type: string;
       data: {
@@ -99,7 +118,7 @@ export class ConektaAdapter implements PaymentProviderAdapter {
     const orderId = obj.metadata?.orderId || obj.metadata?.order_id;
 
     if (!orderId) {
-      throw new Error(`Conekta event ${event.id} does not contain an orderId in metadata`);
+      throw new WebhookValidationError();
     }
 
     let status: ParsedWebhookEvent["status"] = "pending";
@@ -129,7 +148,7 @@ export class ConektaAdapter implements PaymentProviderAdapter {
    */
   async createPaymentSession(
     order: PaymentOrderInput,
-    idempotencyKey: string
+    idempotencyKey: string,
   ): Promise<PaymentSessionResult> {
     const apiKey = process.env.CONEKTA_PRIVATE_KEY?.trim();
     if (!apiKey) {

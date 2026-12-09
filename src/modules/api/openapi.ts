@@ -367,6 +367,32 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           },
         },
       },
+      "/api/v1/account/export": {
+        get: {
+          tags: ["Account"],
+          summary: "Download the customer's data export",
+          description:
+            "One JSON bundle scoped to the authenticated session user. Download only; no target-user parameter.",
+          security: bearerSecurity,
+          responses: {
+            200: {
+              description: "Account export bundle",
+              content: {
+                "application/json": {
+                  schema: { type: "object", additionalProperties: true },
+                },
+              },
+              headers: {
+                "Content-Disposition": {
+                  description: "Attachment filename",
+                  schema: { type: "string" },
+                },
+              },
+            },
+            ...authResponses,
+          },
+        },
+      },
       "/api/v1/account/bookings": {
         get: {
           tags: ["Account"],

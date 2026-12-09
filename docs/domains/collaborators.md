@@ -48,3 +48,5 @@ by createdAt then ID descending; bookings by scheduledStartAt then ID descending
 exceptions by startsAt then ID descending. Assignment predicates remain in SQL
 before limit/offset, and collaborator results retain operational-only money opacity.
 Weekly availability remains a complete seven-day editor, not a paginated list.
+
+Expected collaborator order denials use typed public error contracts, without exposing database exception details.

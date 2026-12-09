@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
+import { postgresJsConnectionString } from "../../src/infrastructure/db/urls";
 import { LEGAL_LOCALES } from "../../src/modules/compliance/types";
 import { readMigrationPlan } from "../migrations/plan";
 import { releaseDir, updateState, type SmokeCheckResult } from "./state";
@@ -33,6 +34,9 @@ function check(name: string, ok: boolean, detail: string): SmokeCheckResult {
 async function main(): Promise<void> {
   const tag = argValue("--tag") ?? process.env.RELEASE_TAG;
   const sha = argValue("--sha") ?? process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? "unknown";
+  // Contract migrations run while MAINTENANCE_MODE is active, so storefront
+  // pages are expected to answer 503 rather than 200.
+  const contractMode = process.argv.includes("--contract");
   const baseUrl = (
     argValue("--base-url") ??
     process.env.APP_URL ??
@@ -69,11 +73,12 @@ async function main(): Promise<void> {
     const response = await fetchWithTimeout(`${baseUrl}${pathname}`);
     const html = await response.text();
     const leaksLocalhost = /(?:localhost|127\.0\.0\.1)/i.test(html);
+    const expectedStatus = contractMode ? 503 : 200;
     checks.push(
       check(
         `page:${pathname}`,
-        response.status === 200 && !leaksLocalhost,
-        `status ${response.status}${leaksLocalhost ? ", localhost in HTML" : ""}`,
+        response.status === expectedStatus && !leaksLocalhost,
+        `status ${response.status} (expected ${expectedStatus})${leaksLocalhost ? ", localhost in HTML" : ""}`,
       ),
     );
   }
@@ -107,7 +112,11 @@ async function main(): Promise<void> {
 
   const directUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.PROD_DATABASE_URL_UNPOOLED;
   if (directUrl) {
-    const sql = postgres(directUrl, { max: 1, connect_timeout: 10, onnotice: () => {} });
+    const sql = postgres(postgresJsConnectionString(directUrl), {
+      max: 1,
+      connect_timeout: 10,
+      onnotice: () => {},
+    });
     try {
       const rows = await sql<{ count: number }[]>`
         select count(*)::int as count from drizzle.__drizzle_migrations

@@ -32,11 +32,7 @@ export function verifyPasswordScrypt(password: string, storedHash: string): bool
 
 export async function authenticateUserCredentials(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, normalizedEmail))
-    .limit(1);
+  const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
 
   if (!user || !user.passwordHash) {
     return null;
@@ -54,6 +50,13 @@ export async function authenticateUserCredentials(email: string, password: strin
   };
 }
 
+export class AccountAlreadyExistsError extends Error {
+  constructor() {
+    super("Account with this email already exists");
+    this.name = "AccountAlreadyExistsError";
+  }
+}
+
 export async function registerCustomerAccount(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
   const [existing] = await db
@@ -63,7 +66,7 @@ export async function registerCustomerAccount(email: string, password: string) {
     .limit(1);
 
   if (existing) {
-    throw new Error("Account with this email already exists");
+    throw new AccountAlreadyExistsError();
   }
 
   const passwordHash = hashPasswordScrypt(password);

@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { registerCustomerAccount } from "@/modules/identity/auth-session";
+import {
+  AccountAlreadyExistsError,
+  registerCustomerAccount,
+} from "@/modules/identity/auth-session";
 import { createSessionToken } from "@/modules/identity/service";
 import { ApiError, handleApi, json, parseJsonBody } from "../../_lib/http";
 import { SESSION_TTL_SECONDS, setSessionCookie } from "../../_lib/auth";
@@ -16,7 +19,7 @@ export const POST = handleApi(async (request) => {
   try {
     user = await registerCustomerAccount(input.email, input.password);
   } catch (error) {
-    if (error instanceof Error && /already exists/i.test(error.message)) {
+    if (error instanceof AccountAlreadyExistsError) {
       throw new ApiError(409, "email_taken", "An account with this email already exists");
     }
     throw error;

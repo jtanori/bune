@@ -37,13 +37,15 @@ export default async function NewProductPage({ params, searchParams }: NewProduc
         </Alert>
       )}
 
-      {error && (
+      {error === "invalid_input" && (
         <Alert tone="danger" live="assertive" className="mt-4">
-          {error === "invalid_input"
-            ? t("createInvalidInput")
-            : error === "duplicate_slug"
-              ? t("createDuplicate")
-              : `Error: ${error}`}
+          {t("createInvalidInput")}
+        </Alert>
+      )}
+
+      {error === "duplicate_slug" && (
+        <Alert tone="danger" live="assertive" className="mt-4">
+          {t("createDuplicate")}
         </Alert>
       )}
 

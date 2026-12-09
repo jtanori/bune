@@ -196,15 +196,15 @@ that BLOCK; use an approved direct connection rather than bypassing legal reads.
 
 **BLOCK** (any failure exits 1):
 
-| Variable                                    | Rule                                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                              | present; `postgres://` or `postgresql://`; not localhost/127.0.0.1                               |
-| `NEXT_PUBLIC_APP_URL` / `APP_URL`           | present; `https://`; not localhost                                                               |
-| `STRIPE_WEBHOOK_SECRET`                     | required when `STRIPE_SECRET_KEY` is set; no dev/CI default                                      |
-| `CONEKTA_WEBHOOK_SECRET`                    | required when `CONEKTA_PRIVATE_KEY` is set; legacy `CONEKTA_SECRET_KEY` accepted; no dev default |
-| `CRON_SECRET`                               | present (fail-closed worker)                                                                     |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | present; not `commerce`/`commerce-dev`                                                           |
-| `SMTP_HOST`                                 | present; not localhost                                                                           |
+| Variable                                    | Rule                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Database URLs                               | Both explicit; distinct usernames, direct migration endpoint, `sslmode=verify-full&sslrootcert=system` |
+| `NEXT_PUBLIC_APP_URL` / `APP_URL`           | present; `https://`; not localhost                                                                     |
+| `STRIPE_WEBHOOK_SECRET`                     | required when `STRIPE_SECRET_KEY` is set; no dev/CI default                                            |
+| `CONEKTA_WEBHOOK_SECRET`                    | required when `CONEKTA_PRIVATE_KEY` is set; legacy `CONEKTA_SECRET_KEY` accepted; no dev default       |
+| `CRON_SECRET`                               | present (fail-closed worker)                                                                           |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | present; not `commerce`/`commerce-dev`                                                                 |
+| `SMTP_HOST`                                 | present; not localhost                                                                                 |
 
 **WARN** (collected, non-fatal):
 
@@ -217,7 +217,6 @@ that BLOCK; use an approved direct connection rather than bypassing legal reads.
 | `CRON_SECRET` shorter than 16 chars                   | weak-secret warning                          |
 | `MAINTENANCE_MODE` invalid                            | must be `true` or `false`                    |
 | `DATABASE_URL` pooled without `DATABASE_URL_UNPOOLED` | migrations/admin scripts will use the pooler |
-| Neon URL without `sslmode=require`                    | TLS should be explicit                       |
 
 Other audit checks: log-hygiene/OPENAI-boundary/committed-credentials/localhost-config
 (`check-security-smoke.ts`), journal/file/snapshot consistency + applied migrations + destructive-op
@@ -275,7 +274,16 @@ expand migration → insert-only legal seed → applied-count check → legal co
 check → Vercel API deploy → smoke → evidence. The
 applied-migration check never runs before the migration.
 
-**Required GitHub `production` environment secrets:** `PROD_*` audit/runtime values,
+**Required GitHub `production` environment secrets:** `PROD_DATABASE_URL` is the
+protected audit copy of the restricted runtime URL; `PROD_DATABASE_URL_UNPOOLED`
+is the separately privileged direct migration URL. Existing installations that
+stored the direct URL under both names must deliberately update the protected
+`PROD_DATABASE_URL` copy after reviewing access and rotation procedures; the push
+tool skips existing values unless explicitly forced. Static release checks require
+separate usernames and verified-TLS URL settings; actual Vercel configuration,
+certificate validation and privileges require independent hosted verification.
+
+`PROD_*` audit/runtime values,
 `PROD_DATABASE_URL_UNPOOLED`, `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_ORG_ID`,
 `NEON_API_KEY`, `NEON_PROJECT_ID`, and `BACKUP_PASSPHRASE` (dump fallback only). Runtime
 values live in Vercel; the GitHub copies are for the audit and migration steps. Use the
@@ -290,10 +298,18 @@ Preview scope.
 ### Contract migrations (separate, manual)
 
 Contract migrations run only through `.github/workflows/contract-migration.yml` with
-`confirm_contract=true` and `n1_verified=true`, after the dual-write code release is live,
-a backup exists, and maintenance mode is active and verified. Label the contract PR
-`migration:contract` and merge it only after the dual-write release has soaked. The workflow
-never deploys and never auto-rolls back. Recovery is a restore from the recorded backup.
+`tag`, `previous_tag`, `confirm_contract=true` and `n1_verified=true`, after the
+dual-write code release is live, a backup exists, and maintenance mode is active
+and verified. The workflow runs `n1-check.ts --contract` so the previous journal
+must be a prefix and every added non-expand migration must be an approved
+contract migration. Label the contract PR `migration:contract` and merge it only
+after the dual-write release has soaked. The workflow never deploys and never
+auto-rolls back. Recovery is a restore from the recorded backup.
+
+`npm run db:migrate` refuses pending contract migrations on non-local targets
+unless `ALLOW_CONTRACT_MIGRATIONS=true`. The contract workflow sets that only
+after its approval, maintenance, backup and N-1 gates; disposable local
+databases are exempt so rehearsals can still apply the full journal.
 
 ### Rollback
 
@@ -742,3 +758,36 @@ The first entry is
 [`2026-12-09-database-outage-drill.md`](incidents/2026-12-09-database-outage-drill.md),
 a drill rather than a real incident, so that the process has been used before it
 is needed.
+
+### Dump fallback secret handling
+
+The release backup dump fallback requires a POSIX runner. It passes a sanitized
+connection URI without a password through `PGDATABASE` and writes the escaped
+password to a private `PGPASSFILE` in a 0700 temporary directory. The dump is
+created there, checked with `pg_restore --list`, encrypted, and only then
+published in the release directory. The temporary directory and an incomplete
+publish file are removed on normal completion or caught failure. Child-process
+output is not included in backup failure logs. PostgreSQL connection parameters
+in the environment may still be visible to privileged processes; use an isolated
+runner and restrict access to release artifacts and encryption keys.
+
+Abrupt runner termination or SIGKILL can leave the temporary directory and
+plaintext dump behind. Use encrypted ephemeral runner storage and an operator-
+controlled cleanup/retention policy; do not collect temporary files as CI
+artifacts. GitHub-hosted runners are destroyed after the job; on self-hosted
+runners the operator must clear abandoned `release-backup-*` temp directories and
+keep the runner temp volume ephemeral and encrypted. A catalog listing is not a
+restore test. Real dump/encryption/restore and artifact-access verification
+remain pre-production release gates (#80).
+
+### Staged audit-log guard (contract migration 0013)
+
+Migration 0013 blocks non-superuser audit row modification and truncation, except
+the existing nested actor foreign-key nulling on user deletion. It is a contract
+migration and blocks the standard release flow until the separately authorized
+contract process is used. Do not apply before verifying runtime and owner grants,
+retention/actor-attribution requirements, old-version compatibility and backup
+and rollback procedures. Removing guards is a privileged schema operation, not
+a code rollback. Superusers and table owners can bypass the control; a runtime
+role must not possess those capabilities. Independent audit export, alerting and
+privacy/retention approval remain open pre-production release gates.

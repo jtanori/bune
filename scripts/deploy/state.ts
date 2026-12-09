@@ -23,9 +23,11 @@ export interface ReleaseState {
   n1?: {
     previous: string;
     current: string;
+    mode?: "expand" | "contract";
     compatible: boolean;
     checkedAt: string;
     nonExpand: string[];
+    contract?: string[];
   };
   startedAt: string;
   updatedAt: string;

@@ -542,7 +542,10 @@
     "mfaSecretLabel": "Secret",
     "noOrdersHint": "Orders you place appear here with their status and a link to the receipt.",
     "noDeliverablesHint": "Digital files generated for your orders — PDFs and reports — become downloadable here.",
-    "noSessionsHint": "Consultations you book appear here with the join link as the time approaches."
+    "noSessionsHint": "Consultations you book appear here with the join link as the time approaches.",
+    "dataTitle": "Your data",
+    "dataDescription": "Download a JSON copy of your profile, orders, bookings, deliverables and newsletter preferences.",
+    "dataButton": "Download my data"
   },
   "pdp": {
     "description": "Description & Details",

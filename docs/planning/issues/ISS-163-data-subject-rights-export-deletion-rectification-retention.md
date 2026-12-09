@@ -1,7 +1,7 @@
 # ISS-163: Data-subject rights: export, deletion, rectification, retention
 
 - **Issue**: ISS-163
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Partially implemented — the account-linked export ships, with two ownership limits recorded (historical guest orders with null `user_id`, and newsletter-by-email until address ownership is verified). Deletion/anonymization, rectification, the ARCO inbox, and retention jobs remain.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `compliance`, `privacy` (LFPDPPP ARCO)
 - **Subsystem**: new `src/modules/privacy/**`, `src/app/[locale]/account/page.tsx`, new `src/app/[locale]/admin/arco/`, `src/app/api/v1/account/export/route.ts`, `docs/domains/compliance.md`, `docs/operations/OPERATIONS.md`
@@ -42,7 +42,7 @@ GLOBAL-AUDIT **G-G01, G-G04**: no data-subject rights are implemented.
 
 ## Acceptance criteria
 
-- [ ] Export endpoint returns a complete bundle for the signed-in user (and 404s for others).
+- [ ] Export endpoint returns a complete bundle for the signed-in user (and 404s for others). — **Partial:** `GET /api/v1/account/export` is session-scoped with no target parameter; tests cover the bundle, cross-user exclusion, secret/staff-note exclusion, skipped deliverables, and `401`. Still missing: historical guest orders with null `user_id` and newsletter-by-email, both pending a verified ownership workflow.
 - [ ] Deletion request → grace period → anonymization verified by integration test (financial records intact).
 - [ ] ARCO inbox records requests, due dates, and responses; audit rows written.
 - [ ] Retention table documented and enforced by scheduled jobs with dry-run evidence.

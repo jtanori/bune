@@ -169,14 +169,13 @@ export const POST = handleApi<{ id: string }>(async (request, context) => {
         buffer: Buffer.from(fileBytes),
         contentType: mime,
       });
-    } catch (error) {
+    } catch {
       // PRODUCT-CONTRACT invariant 6: an integration reports an explicit state.
       // A dead MinIO/S3 is `not_configured`, not an anonymous 500.
       throw new ApiError(
         503,
         "storage_not_configured",
         "Object storage is unavailable, so the image was not saved",
-        { cause: error instanceof Error ? error.message : "unknown" },
       );
     }
 

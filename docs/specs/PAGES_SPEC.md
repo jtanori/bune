@@ -16,23 +16,24 @@ This specification defines the **route structure, required data contracts, layou
 
 Every public and customer-facing route is wrapped in the localized root shell:
 
-| Slot / Provider | Component | Responsibility |
-| :--- | :--- | :--- |
-| `NextIntlClientProvider` | `next-intl` | Supplies bilingual translations (`en`, `es-MX`) |
+| Slot / Provider                       | Component                                             | Responsibility                                                                                                                                                                                                 |
+| :------------------------------------ | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NextIntlClientProvider`              | `next-intl`                                           | Supplies bilingual translations (`en`, `es-MX`)                                                                                                                                                                |
 | Generated theme CSS + `ThemeProvider` | `src/app/layout.tsx`, `src/themes/theme-provider.tsx` | Root layout loads the checked-in preset CSS; the locale layout server-renders allowlisted `data-theme`, `data-mode`, and `data-density`. The client provider is switcher context only and does not inject CSS. |
-| `CookieConsentProvider` | `src/components/consent/*` | Manages GDPR/Privacy consent state (`commerce_cookie_consent`) |
-| `CartProvider` | `src/components/cart/cart-provider.tsx` | Manages client cart items, quantities, and slide-over drawer state |
-| `PromoBar` (Slot) | `Header` top bar | Announces store-wide promotions (e.g. free shipping threshold) |
-| `Header` (Slot) | `src/components/layout/header.tsx` | `[BrandLogo] <-> [Nav Menu] <-> [Search, Locale, Cart, AccountPopover]` |
-| `CartDrawer` | `src/components/cart/cart-drawer.tsx` | Slide-over cart with free-shipping progress bar & checkout trigger |
-| `Footer` (Slot) | `src/components/layout/footer.tsx` | 4-column institutional links, newsletter, and copyright; copy and link labels resolve through the `Navigation` catalog (`footerTagline`, `footerCopyright`, `footerLinks.*`) |
-| `CookieBanner` | `src/components/consent/cookie-banner.tsx` | Non-intrusive bottom consent banner + granular modal |
+| `CookieConsentProvider`               | `src/components/consent/*`                            | Manages GDPR/Privacy consent state (`commerce_cookie_consent`)                                                                                                                                                 |
+| `CartProvider`                        | `src/components/cart/cart-provider.tsx`               | Manages client cart items, quantities, and slide-over drawer state                                                                                                                                             |
+| `PromoBar` (Slot)                     | `Header` top bar                                      | Announces store-wide promotions (e.g. free shipping threshold)                                                                                                                                                 |
+| `Header` (Slot)                       | `src/components/layout/header.tsx`                    | `[BrandLogo] <-> [Nav Menu] <-> [Search, Locale, Cart, AccountPopover]`                                                                                                                                        |
+| `CartDrawer`                          | `src/components/cart/cart-drawer.tsx`                 | Slide-over cart with free-shipping progress bar & checkout trigger                                                                                                                                             |
+| `Footer` (Slot)                       | `src/components/layout/footer.tsx`                    | 4-column institutional links, newsletter, and copyright; copy and link labels resolve through the `Navigation` catalog (`footerTagline`, `footerCopyright`, `footerLinks.*`)                                   |
+| `CookieBanner`                        | `src/components/consent/cookie-banner.tsx`            | Non-intrusive bottom consent banner + granular modal                                                                                                                                                           |
 
 ---
 
 ## 3. Storefront Page Specifications
 
 ### 3.1 Marketing Landing Page (`/[locale]`)
+
 - **File:** `src/app/[locale]/page.tsx`
 - **i18n Namespace:** `Home`
 - **Ordered Layout Slots:**
@@ -51,6 +52,7 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Layout tokens:** The §3.3 container, gutter, header-height, and z-index values live separately in `ThemePreset.layoutTokens`. They style a surface; they do not configure which sections render.
 
 ### 3.2 Filterable Catalog Page (`/[locale]/catalog`)
+
 - **File:** `src/app/[locale]/catalog/page.tsx`
 - **Route data:** `catalog-data.ts` owns query parsing, reads, enrichment, filtering, and sorting so
   the page remains a composition surface. Loading renders through `StorefrontTemplate` with
@@ -78,6 +80,7 @@ Every public and customer-facing route is wrapped in the localized root shell:
   `"catalog-empty"` respectively.
 
 ### 3.3 Interactive Product Detail Page (`/[locale]/products/[slug]`)
+
 - **File:** `src/app/[locale]/products/[slug]/page.tsx`
 - **Route data:** `product-data.ts` owns product/variant/image/option reads and enrichment; the page
   keeps metadata, JSON-LD, slot composition, and the `CommerceScreen` boundary. The client controller
@@ -117,6 +120,7 @@ Every public and customer-facing route is wrapped in the localized root shell:
   §5.3 Cart region order).
 
 ### 3.4 Checkout & Order Confirmation (`/[locale]/checkout` & `/[locale]/orders/[orderNumber]`)
+
 - **Files:** `src/app/[locale]/checkout/page.tsx`, `src/app/[locale]/orders/[orderNumber]/page.tsx`
 - **i18n Namespaces:** `Checkout`, `orders`
 - **Transactional Contract:**
@@ -135,7 +139,7 @@ Every public and customer-facing route is wrapped in the localized root shell:
   the buyer can retry). The unconfigured deterministic flow lands on
   `/orders/<n>?placed=1&payment=payment_not_configured`, where the order page renders the
   `Checkout.paymentNotConfigured` notice. A `session_created` result without a `redirectUrl`
-  routes to the order page *without* `placed=1` — an order that could not be sent for payment is
+  routes to the order page _without_ `placed=1` — an order that could not be sent for payment is
   never presented as placed.
 
 ### 3.5 Institutional & Legal Pages
@@ -147,12 +151,12 @@ audited transitions `open → read → replied` plus `spam ↔ open` (ISS-167).
 **Inbox empty states (state 1 — inbox zero):** the empty region resolves through
 `classifyContactInboxEmpty` (`src/app/[locale]/admin/contact/contact-inbox-empty.tsx`):
 
-| Condition | Region | `data-inbox-state` |
-|---|---|---|
-| the whole inbox has never received a message | first-run copy | `first-run` |
-| `?status=all` with history but nothing unhandled | `Admin.inboxZeroAll` — an affirmative all-clear | `inbox-zero` |
-| `?status=open` with nothing waiting on a person | `Admin.inboxZero` | `inbox-zero` |
-| any other status tab that is empty while mail exists | `Admin.contactEmpty` + a "view all messages" link | `filtered` |
+| Condition                                            | Region                                            | `data-inbox-state` |
+| ---------------------------------------------------- | ------------------------------------------------- | ------------------ |
+| the whole inbox has never received a message         | first-run copy                                    | `first-run`        |
+| `?status=all` with history but nothing unhandled     | `Admin.inboxZeroAll` — an affirmative all-clear   | `inbox-zero`       |
+| `?status=open` with nothing waiting on a person      | `Admin.inboxZero`                                 | `inbox-zero`       |
+| any other status tab that is empty while mail exists | `Admin.contactEmpty` + a "view all messages" link | `filtered`         |
 
 The distinction is the contract: an empty `spam` tab must never be announced as
 inbox zero, or the operator stops trusting the badge.
@@ -199,7 +203,7 @@ best-effort send with its own recorded state.
 - **Four components in a fixed order** — storefront, database, email, storage —
   probed by `src/modules/status/health.ts` (pure) through
   `src/modules/status/service.ts` (real dependencies). See
-  [ADR-042](../adr/ADR-042-status-page-reports-facts.md).
+  [ADR-043](../adr/ADR-043-status-page-reports-facts.md).
 - **States:** `operational` / `degraded` / `outage` / `not_configured`. Overall is
   `outage` if any component is, else `degraded` if any is, else `ok`. A component
   that is not configured does **not** make the page look unwell.
@@ -255,6 +259,7 @@ owner editor/consent scope.
 ## 4. Authenticated Portal Specifications
 
 ### 4.1 Customer Account Portal (`/[locale]/account`)
+
 - **File:** `src/app/[locale]/account/page.tsx`
 - **i18n Namespace:** `Account`
 - **5-Tab Architecture (`?tab=`):**
@@ -262,9 +267,10 @@ owner editor/consent scope.
   2. `sessions`: Upcoming & past 1-on-1 consultations with **Join Video Room**, **Voice-Only Mode**, and self-serve **Cancel** (enforcing the 24-hour cutoff rule).
   3. `orders`: Order history list with status badges and totals.
   4. `deliverables`: Generated AI PDF digital deliverables ready for download.
-  5. `security`: Password update form and TOTP Two-Factor Authentication controls.
+  5. `security`: Password update form, TOTP Two-Factor Authentication controls, and **Download my data** (`GET /api/v1/account/export`, session-scoped JSON attachment).
 
 ### 4.2 Shared Admin & Collaborator Portal (`/[locale]/admin/*`)
+
 - **Directory:** `src/app/[locale]/admin/`
 - **i18n Namespaces:** `Admin`, `Collaborator`
 - **Role-Scoped Capabilities (`src/modules/auth/permissions.ts`):**
@@ -319,7 +325,7 @@ while keeping route behavior and business rules intact:
 
 To replace one region without editing the route file:
 
-~~~tsx
+```tsx
 import { registerSlotOverride } from "@/themes";
 
 function CustomEditorialHero({ title, subtitle }: { title: string; subtitle: string }) {
@@ -333,7 +339,7 @@ function CustomEditorialHero({ title, subtitle }: { title: string; subtitle: str
 
 // Register from a statically bundled ThemePack during app initialization:
 registerSlotOverride("HeroSection", CustomEditorialHero);
-~~~
+```
 
 A full-page implementation belongs in a typed `CommerceScreensPack` (`src/themes/screen-registry.tsx`),
 registered through the static screen-pack activation path. Do not add page-composition booleans or
@@ -348,6 +354,7 @@ honors the canonical base URL from `siteUrl()` (`APP_URL` → `NEXT_PUBLIC_APP_U
 — the single source of truth for absolute URLs (SEO-AC-06).
 
 ### 6.1 Metadata contract (`generateMetadata`)
+
 - **Shared builder:** `buildPageMetadata({ locale, path, title, description?, images?, type? })`
   in `src/modules/seo/metadata.ts` returns a Next `Metadata` object with:
   - `alternates.canonical` — absolute, locale-prefixed URL for the current locale.
@@ -366,8 +373,10 @@ honors the canonical base URL from `siteUrl()` (`APP_URL` → `NEXT_PUBLIC_APP_U
   `?q=&category=&attr_*` URLs do not fragment indexability.
 
 ### 6.2 JSON-LD (structured data)
+
 Pure, unit-tested builders live in `src/modules/seo/json-ld.ts` (no DB/Next
 imports). All emit an explicit `@context: "https://schema.org"`.
+
 - **Placement:** rendered as a raw inline `<script type="application/ld+json">`
   (not `next/script`) so the markup is guaranteed to be present in the SSR HTML
   for crawlers and rich-snippet validators. Payloads pass through
@@ -384,6 +393,7 @@ imports). All emit an explicit `@context: "https://schema.org"`.
   grid with sequential `position` and absolute, locale-prefixed product URLs.
 
 ### 6.3 Sitemap & robots
+
 - **`src/app/sitemap.ts`** (`MetadataRoute.Sitemap`): DB-driven at runtime.
   Emits static `/[locale]` + `/[locale]/catalog` entries and one entry per
   **non-archived** product PDP for **every** routed locale, each with
@@ -396,8 +406,10 @@ imports). All emit an explicit `@context: "https://schema.org"`.
   references the sitemap. Never exposes admin/API/order/booking internals.
 
 ### 6.4 Newsletter lead capture
+
 The footer `<NewsletterSection>` (`src/components/sections/newsletter-section.tsx`)
 submits to `subscribeNewsletterAction` (`src/app/actions/newsletter.ts`), which:
+
 - validates + normalizes the email (`modules/marketing/newsletter.ts`: trim →
   lowercase → Zod `email`), persists to `newsletter_subscribers` via
   `ON CONFLICT DO NOTHING` on the `lower(email)` unique index (migration 0005)
@@ -405,9 +417,9 @@ submits to `subscribeNewsletterAction` (`src/app/actions/newsletter.ts`), which:
 - returns `{ status: "subscribed" | "duplicate" | "invalid" | "error" }`;
 - silently drops honeypot (`website` field) bot submissions;
 - **never logs the email address** (PII log-hygiene rule).
-The section respects `storeConfig.features.enableNewsletter` (SEO-AC-05) and all
-copy (`Home.newsletter*`) exists in en + es-MX. One-click unsubscribe is out of
-scope for v1; removal is manual SQL until the ISS-117 Phase 3 admin viewer ships.
+  The section respects `storeConfig.features.enableNewsletter` (SEO-AC-05) and all
+  copy (`Home.newsletter*`) exists in en + es-MX. One-click unsubscribe is out of
+  scope for v1; removal is manual SQL until the ISS-117 Phase 3 admin viewer ships.
 
 ## 7. Admin Commerce Screens (`ISS-117` Phase 1 + `ISS-116` Prompts tab)
 
@@ -415,6 +427,7 @@ Shipped admin surfaces (all server components; capability re-checked per page �
 see `ADMIN_SPEC.md`):
 
 ### 7.1 Orders (`/admin/orders`, `/admin/orders/[orderNumber]`)
+
 List: status filter + search over order number and customer email; per-row
 assign (`assignOrderAction`) and status (`updateOrderStatusAction`) controls.
 Detail: the immutable purchase snapshot — line items with `options_snapshot`
@@ -424,14 +437,16 @@ cancel, and assign actions. Refunds remain manual at the payment provider until
 the payout integration lands; the detail page says so.
 
 ### 7.2 Products (`/admin/products`, `/admin/products/[id]/edit`)
+
 List: search, productType/archive filters, stock badges highlighted at or below
 `storeConfig.inventory.lowStockThreshold`. Edit: tab container with
-*Details* (scalars, attributes, variants, customization options — nested rows
+_Details_ (scalars, attributes, variants, customization options — nested rows
 serialized as JSON hidden fields consumed by `updateProductAction`) and
-*Prompts* (§7.3). Variants are reconciled, never deleted; omitted variants are
+_Prompts_ (§7.3). Variants are reconciled, never deleted; omitted variants are
 deactivated.
 
 ### 7.3 Prompts tab (`ISS-116`)
+
 Renders the 5 deterministic drafts from `buildMarketingPrompts`
 (`seo-meta-description`, `short-ad-copy`, `long-form-description`,
 `email-announcement`, `bullet-features`) in the active locale (en / es-MX), each
@@ -512,3 +527,5 @@ inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Thei
 route guard resolves before the page-local loading boundary; segment loading
 must not wrap denial. Preserve existing redirect destinations (inventory: login;
 other capability denials: admin), data queries, scoped pagination and frozen props.
+
+Booking actions return fixed failure messages for unexpected errors rather than raw provider or database diagnostics.

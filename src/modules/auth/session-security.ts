@@ -65,11 +65,7 @@ export async function revalidateActorInTransaction(
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(
-      and(
-        eq(sessions.token, sid),
-        gt(sessions.expiresAt, new Date()),
-        eq(users.isActive, true),
-      ),
+      and(eq(sessions.token, sid), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)),
     )
     .limit(1)
     .for("update", { of: users });
@@ -82,7 +78,10 @@ export async function revalidateActorInTransaction(
 // credentials. Try-locks avoid queueing a burst behind the writer. If that
 // writer rolls back, concurrent attempts skipped during its transaction are
 // not recorded; a subsequent rejection can try again.
-export async function recordSessionRejection(reason: RejectionReason, database: typeof db = db): Promise<void> {
+export async function recordSessionRejection(
+  reason: RejectionReason,
+  database: typeof db = db,
+): Promise<void> {
   const write = async (): Promise<boolean> => {
     try {
       return await database.transaction(async (tx) => {
@@ -91,25 +90,32 @@ export async function recordSessionRejection(reason: RejectionReason, database: 
           sql`select pg_try_advisory_xact_lock(1936028517, ${bucket}) as acquired`,
         );
         if (!lock?.acquired) return false;
-        const [recent] = await tx.select({ id: adminAuditLog.id }).from(adminAuditLog).where(and(
-          eq(adminAuditLog.action, "security.session_rejected"),
-          sql`${adminAuditLog.after}->>'reason' = ${reason}`,
-          gt(adminAuditLog.createdAt, sql`now() - interval '1 hour'`),
-        )).limit(1);
+        const [recent] = await tx
+          .select({ id: adminAuditLog.id })
+          .from(adminAuditLog)
+          .where(
+            and(
+              eq(adminAuditLog.action, "security.session_rejected"),
+              sql`${adminAuditLog.after}->>'reason' = ${reason}`,
+              gt(adminAuditLog.createdAt, sql`now() - interval '1 hour'`),
+            ),
+          )
+          .limit(1);
         if (!recent) {
           await tx.insert(adminAuditLog).values({
-            actorUserId: null, action: "security.session_rejected", entityType: "session",
-            entityId: null, after: { reason },
+            actorUserId: null,
+            action: "security.session_rejected",
+            entityType: "session",
+            entityId: null,
+            after: { reason },
           });
         }
         return true;
       });
-    } catch (error) {
+    } catch {
       // Authentication remains fail-closed, but a logging outage must not turn a
       // rejected credential into a 500. Never include the credential in logs.
-      logger.error("Unable to record session rejection", {
-        error: error instanceof Error ? error.name : "error",
-      });
+      logger.error("Unable to record session rejection");
       return false;
     }
   };
@@ -136,7 +142,10 @@ export async function revokeSessions(input: RevokeSessionsInput): Promise<number
   // is authoritative.
   if (!actor || !can(actor.role, "users:manage")) throw new Error("Forbidden");
   const assertedActor = actor;
-  if (targetUserId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+  if (
+    targetUserId !== undefined &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)
+  ) {
     throw new Error("Invalid user ID");
   }
 
@@ -150,13 +159,21 @@ export async function revokeSessions(input: RevokeSessionsInput): Promise<number
     }
 
     if (targetUserId !== undefined) {
-      const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, targetUserId)).limit(1);
+      const [target] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, targetUserId))
+        .limit(1);
       if (!target) throw new Error("User not found");
     }
 
-    const deleted = targetUserId === undefined
-      ? await tx.delete(sessions).returning({ id: sessions.id })
-      : await tx.delete(sessions).where(eq(sessions.userId, targetUserId)).returning({ id: sessions.id });
+    const deleted =
+      targetUserId === undefined
+        ? await tx.delete(sessions).returning({ id: sessions.id })
+        : await tx
+            .delete(sessions)
+            .where(eq(sessions.userId, targetUserId))
+            .returning({ id: sessions.id });
 
     await tx.insert(adminAuditLog).values({
       actorUserId: currentActor.id,
