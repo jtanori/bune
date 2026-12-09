@@ -918,3 +918,23 @@ only from server-rendered theme cookies. Per-gate counts, environment fidelity
 limits and PR #154 CI evidence are in
 [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md). This addendum does
 not mark GitHub issue #109 Done; the issue remains open for owner closeout review.
+
+## 19. Token expansion II addendum — 2026-12-09
+
+The §3.3 families are present in `src/themes/types.ts`/`presets.ts`, generated into
+`themes.css`, mapped in `tailwind.config.ts`, and covered by
+`tests/unit/design-tokens.test.ts`: typography (12 sizes + leadings, weights, tracking), spacing
+(primitive + semantic), shape, elevation, motion, layout/z-index, component geometry, and
+comfortable/compact density.
+
+This pass closes the safe remaining migration:
+
+- all eight `text-[10px]` / `text-[11px]` arbitrary values in component code were replaced with the
+  `text-3xs` / `text-2xs` token utilities (0 arbitrary text values remain);
+- all `max-w-7xl` containers were replaced with `max-w-page`; both resolve to the same 80rem value;
+- reduced-motion and density contracts were already covered by the token tests.
+
+**Not claimed complete:** responsive `px-4 sm:px-6 lg:px-8` gutters remain in the legacy storefront
+sections. The current `space-page-x` token is 1rem, so replacing them would change the visual layout;
+that belongs with the ISS-204 storefront-template migration. The broader static gate work remains
+ISS-207.

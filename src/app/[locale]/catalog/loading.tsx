@@ -1,7 +1,7 @@
 /** Catalog loading skeleton (audit F-P03). Mirrors the 12-card grid. */
 export default function CatalogLoading() {
   return (
-    <div className="mx-auto max-w-7xl animate-pulse px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-page animate-pulse px-4 py-12 sm:px-6 lg:px-8">
       <div className="h-8 w-56 rounded bg-zinc-200" />
       <div className="mt-2 h-4 w-96 max-w-full rounded bg-zinc-100" />
       <div className="mt-8 flex gap-3">

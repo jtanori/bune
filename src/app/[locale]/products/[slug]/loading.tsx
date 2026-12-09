@@ -1,7 +1,7 @@
 /** PDP loading skeleton (audit F-P03). Mirrors gallery + buy-box columns. */
 export default function ProductLoading() {
   return (
-    <div className="mx-auto max-w-7xl animate-pulse px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-page animate-pulse px-4 py-12 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <div className="aspect-square rounded-2xl bg-zinc-100" />

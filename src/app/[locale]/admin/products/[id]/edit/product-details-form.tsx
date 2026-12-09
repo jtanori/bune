@@ -258,7 +258,7 @@ export function ProductDetailsForm({
       <section className="space-y-3">
         <div>
           <h2 className="text-sm font-bold uppercase text-fg-muted">{labels.attributesSection}</h2>
-          <p className="text-[11px] text-fg-muted">{labels.attributesHint}</p>
+          <p className="text-2xs text-fg-muted">{labels.attributesHint}</p>
         </div>
         {attributes.map((row, index) => (
           <div key={index} className="flex items-center gap-2" data-testid="attribute-row">
@@ -309,7 +309,7 @@ export function ProductDetailsForm({
       <section className="space-y-3">
         <div>
           <h2 className="text-sm font-bold uppercase text-fg-muted">{labels.variantsSection}</h2>
-          <p className="text-[11px] text-fg-muted">{labels.variantsHint}</p>
+          <p className="text-2xs text-fg-muted">{labels.variantsHint}</p>
         </div>
         {variants.map((variant, index) => (
           <div
@@ -470,7 +470,7 @@ export function ProductDetailsForm({
       <section className="space-y-3">
         <div>
           <h2 className="text-sm font-bold uppercase text-fg-muted">{labels.optionsSection}</h2>
-          <p className="text-[11px] text-fg-muted">{labels.optionsHint}</p>
+          <p className="text-2xs text-fg-muted">{labels.optionsHint}</p>
         </div>
         {options.map((option, index) => (
           <div
