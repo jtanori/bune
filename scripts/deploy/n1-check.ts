@@ -20,9 +20,11 @@ export interface JournalEntry {
 export interface N1Result {
   currentTag: string;
   previousTag: string;
+  mode: "expand" | "contract";
   compatible: boolean;
   prefix: boolean;
   nonExpand: string[];
+  contract: string[];
   added: string[];
 }
 
@@ -51,30 +53,45 @@ export function compareJournals(
   current: JournalEntry[],
   previous: JournalEntry[],
   phases: ReadonlyMap<string, "expand" | "contract" | null>,
+  mode: "expand" | "contract" = "expand",
 ): N1Result {
   const prefix = previous.every((entry, index) => current[index]?.tag === entry.tag);
   const added = current.slice(previous.length).map((entry) => entry.tag);
   const nonExpand = added.filter(
     (tag) => !LEGACY_MIGRATIONS.has(tag) && phases.get(tag) !== "expand",
   );
+  const contract = nonExpand.filter((tag) => phases.get(tag) === "contract");
+  // Ordinary releases may add expand migrations only. A contract release is
+  // expected to add contract migrations on top of a compatible prefix; it must
+  // not smuggle in any other non-expand change.
+  const compatible =
+    mode === "contract"
+      ? prefix && contract.length > 0 && nonExpand.length === contract.length
+      : prefix && nonExpand.length === 0;
   return {
     currentTag,
     previousTag,
-    compatible: prefix && nonExpand.length === 0,
+    mode,
+    compatible,
     prefix,
     nonExpand,
+    contract,
     added,
   };
 }
 
-export function evaluateN1(currentTag: string, previousTag: string): N1Result {
+export function evaluateN1(
+  currentTag: string,
+  previousTag: string,
+  mode: "expand" | "contract" = "expand",
+): N1Result {
   const current = readJournalAt(currentTag);
   const previous = readJournalAt(previousTag);
   const phases = new Map<string, "expand" | "contract" | null>();
   for (const entry of current) {
     phases.set(entry.tag, parseMigrationPhase(readMigrationAt(currentTag, entry.tag)));
   }
-  return compareJournals(currentTag, previousTag, current, previous, phases);
+  return compareJournals(currentTag, previousTag, current, previous, phases, mode);
 }
 
 function main(): void {
@@ -85,19 +102,23 @@ function main(): void {
     process.exit(1);
   }
 
-  const result = evaluateN1(currentTag, previousTag);
+  const mode = process.argv.includes("--contract") ? "contract" : "expand";
+  const result = evaluateN1(currentTag, previousTag, mode);
   const json = process.argv.includes("--json");
   if (json) {
     console.log(JSON.stringify(result, null, 2));
   } else {
-    console.log(`[n1-check] ${previousTag} -> ${currentTag}`);
+    console.log(`[n1-check] ${previousTag} -> ${currentTag} (${mode})`);
     console.log(`[n1-check] prefix: ${result.prefix ? "yes" : "no"}`);
     console.log(
       `[n1-check] added migrations: ${result.added.length ? result.added.join(", ") : "none"}`,
     );
-    if (result.nonExpand.length) {
+    if (
+      result.nonExpand.length &&
+      (mode === "expand" || result.contract.length !== result.nonExpand.length)
+    ) {
       console.error(
-        `[n1-check] BLOCK: non-expand migration(s) between releases: ${result.nonExpand.join(", ")}`,
+        `[n1-check] BLOCK: unexpected non-expand migration(s): ${result.nonExpand.join(", ")}`,
       );
     }
     console.log(`[n1-check] ${result.compatible ? "compatible" : "NOT compatible"}`);
@@ -109,9 +130,11 @@ function main(): void {
       n1: {
         previous: previousTag,
         current: currentTag,
+        mode: result.mode,
         compatible: result.compatible,
         checkedAt: new Date().toISOString(),
         nonExpand: result.nonExpand,
+        contract: result.contract,
       },
     });
   }

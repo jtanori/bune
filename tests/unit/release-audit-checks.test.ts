@@ -15,7 +15,10 @@ import { checkVerificationDebt } from "../../scripts/check-verification-debt";
 import { isBlockingFailure, renderReportSection } from "../../scripts/release-audit/types";
 
 const validEnv: Record<string, string | undefined> = {
-  DATABASE_URL: "postgres://app:pass@db.prod.example.com:5432/commerce",
+  DATABASE_URL:
+    "postgres://app:pass@db-pooler.prod.example.com:5432/commerce?sslmode=verify-full&sslrootcert=system",
+  DATABASE_URL_UNPOOLED:
+    "postgres://migrator:pass@db.prod.example.com:5432/commerce?sslmode=verify-full&sslrootcert=system",
   NEXT_PUBLIC_APP_URL: "https://shop.example.com",
   STRIPE_SECRET_KEY: "sk_live_example",
   STRIPE_WEBHOOK_SECRET: "whsec_live_example",
@@ -93,17 +96,17 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
   });
 
   it("blocks a missing or localhost database URL", () => {
-    expect(blocking(checkEnvContract({ ...validEnv, DATABASE_URL: "" }), "database-url")?.status).toBe(
-      "fail"
-    );
+    expect(
+      blocking(checkEnvContract({ ...validEnv, DATABASE_URL: "" }), "database-url")?.status,
+    ).toBe("fail");
     expect(
       blocking(
         checkEnvContract({
           ...validEnv,
           DATABASE_URL: "postgres://commerce:commerce@localhost:5433/commerce",
         }),
-        "database-url"
-      )?.status
+        "database-url",
+      )?.status,
     ).toBe("fail");
   });
 
@@ -111,14 +114,14 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
     expect(
       blocking(
         checkEnvContract({ ...validEnv, NEXT_PUBLIC_APP_URL: "http://localhost:3000" }),
-        "public-app-url"
-      )?.status
+        "public-app-url",
+      )?.status,
     ).toBe("fail");
     expect(
       blocking(
         checkEnvContract({ ...validEnv, NEXT_PUBLIC_APP_URL: "http://shop.example.com" }),
-        "public-app-url"
-      )?.status
+        "public-app-url",
+      )?.status,
     ).toBe("fail");
   });
 
@@ -126,8 +129,8 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
     expect(
       blocking(
         checkEnvContract({ ...validEnv, STRIPE_WEBHOOK_SECRET: undefined }),
-        "stripe-webhook-secret"
-      )?.status
+        "stripe-webhook-secret",
+      )?.status,
     ).toBe("fail");
     expect(
       blocking(
@@ -135,8 +138,8 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
           ...validEnv,
           STRIPE_WEBHOOK_SECRET: "whsec_default_dev_secret",
         }),
-        "stripe-webhook-secret"
-      )?.status
+        "stripe-webhook-secret",
+      )?.status,
     ).toBe("fail");
     expect(
       blocking(
@@ -144,19 +147,19 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
           ...validEnv,
           CONEKTA_WEBHOOK_SECRET: "key_default_dev_secret",
         }),
-        "conekta-webhook-secret"
-      )?.status
+        "conekta-webhook-secret",
+      )?.status,
     ).toBe("fail");
   });
 
   it("blocks dev-default S3 credentials and a missing cron secret", () => {
     expect(
       blocking(checkEnvContract({ ...validEnv, S3_ACCESS_KEY_ID: "commerce" }), "s3-credentials")
-        ?.status
+        ?.status,
     ).toBe("fail");
-    expect(blocking(checkEnvContract({ ...validEnv, CRON_SECRET: "" }), "cron-secret")?.status).toBe(
-      "fail"
-    );
+    expect(
+      blocking(checkEnvContract({ ...validEnv, CRON_SECRET: "" }), "cron-secret")?.status,
+    ).toBe("fail");
   });
 
   /**
@@ -258,16 +261,41 @@ describe("Unit: release audit Neon URL diagnostics (DBM-AC-11)", () => {
     expect(checks.find((entry) => entry.check === "database-url-pooled")?.status).toBe("pass");
   });
 
-  it("warns on a Neon URL without sslmode=require and passes with it", () => {
-    const neon = "postgres://app:pass@ep-cool.us-east-1.aws.neon.tech/commerce";
-    const missing = checkEnvContract({ ...validEnv, DATABASE_URL: neon });
-    expect(missing.find((entry) => entry.check === "database-url-ssl")?.status).toBe("warn");
-
-    const present = checkEnvContract({
-      ...validEnv,
-      DATABASE_URL: `${neon}?sslmode=require`,
-    });
-    expect(present.find((entry) => entry.check === "database-url-ssl")?.status).toBe("pass");
+  it("blocks unverified TLS, identical roles and ambiguous URL options", () => {
+    const runtime = validEnv.DATABASE_URL!;
+    const direct = validEnv.DATABASE_URL_UNPOOLED!;
+    expect(blocking(checkEnvContract(validEnv), "database-verified-tls")?.status).toBe("pass");
+    expect(blocking(checkEnvContract(validEnv), "database-role-separation")?.status).toBe("pass");
+    for (const unsafe of [
+      runtime.replace("verify-full", "require"),
+      runtime.replace("&sslrootcert=system", ""),
+      `${runtime}&sslmode=disable`,
+      `${runtime}&host=evil.test`,
+      `${runtime}&ssl=false`,
+      "postgres://app:synthetic-credential-unique@127.0.0.1/db?sslmode=verify-full&sslrootcert=system",
+    ]) {
+      const checks = checkEnvContract({ ...validEnv, DATABASE_URL: unsafe });
+      expect(blocking(checks, "database-verified-tls")?.status).toBe("fail");
+      expect(JSON.stringify(checks)).not.toContain("synthetic-credential-unique");
+    }
+    expect(
+      blocking(
+        checkEnvContract({ ...validEnv, DATABASE_URL_UNPOOLED: direct.replace("migrator", "app") }),
+        "database-role-separation",
+      )?.status,
+    ).toBe("fail");
+    expect(
+      blocking(
+        checkEnvContract({ ...validEnv, DATABASE_URL_UNPOOLED: undefined }),
+        "database-role-separation",
+      )?.status,
+    ).toBe("fail");
+    expect(
+      blocking(
+        checkEnvContract({ ...validEnv, NODE_TLS_REJECT_UNAUTHORIZED: "0" }),
+        "database-verified-tls",
+      )?.status,
+    ).toBe("fail");
   });
 });
 
@@ -307,12 +335,12 @@ describe("Unit: release audit security smoke (REL-AC-03)", () => {
     expect(
       scanLocalhostConfig([
         { path: "src/config/store.config.ts", content: 'const url = "http://localhost:9000"' },
-      ]).status
+      ]).status,
     ).toBe("fail");
     expect(
       scanLocalhostConfig([
-        { path: "src/config/store.config.ts", content: '// http://localhost:9000\nconst ok = 1;' },
-      ]).status
+        { path: "src/config/store.config.ts", content: "// http://localhost:9000\nconst ok = 1;" },
+      ]).status,
     ).toBe("pass");
   });
 
@@ -323,7 +351,7 @@ describe("Unit: release audit security smoke (REL-AC-03)", () => {
           path: "src/config/store.config.ts",
           content: "const ok = 1; // http://localhost:9000 is dev-only",
         },
-      ]).status
+      ]).status,
     ).toBe("pass");
     expect(
       scanLocalhostConfig([
@@ -331,7 +359,7 @@ describe("Unit: release audit security smoke (REL-AC-03)", () => {
           path: "src/config/store.config.ts",
           content: "/* http://localhost:9000 */\nconst ok = 2;",
         },
-      ]).status
+      ]).status,
     ).toBe("pass");
     // A URL inside a string literal survives comment stripping.
     expect(
@@ -340,7 +368,7 @@ describe("Unit: release audit security smoke (REL-AC-03)", () => {
           path: "src/config/store.config.ts",
           content: 'const url = "http://localhost:9000"; // see above',
         },
-      ]).status
+      ]).status,
     ).toBe("fail");
   });
 
@@ -383,15 +411,13 @@ describe("Unit: release audit migration safety (REL-AC-04)", () => {
   });
 
   it("fails a missing/orphaned migration file", () => {
-    expect(
-      checkJournalConsistency(journal, [files[0]!], snapshots).status
-    ).toBe("fail");
+    expect(checkJournalConsistency(journal, [files[0]!], snapshots).status).toBe("fail");
     expect(
       checkJournalConsistency(
         journal,
         [...files, { name: "0002_orphan.sql", content: "select 1;" }],
-        snapshots
-      ).status
+        snapshots,
+      ).status,
     ).toBe("fail");
   });
 
@@ -463,7 +489,7 @@ describe("Unit: verification-debt and report formatting", () => {
     expect(markdown).toContain("## Demo");
     expect(markdown).toContain("bad \\| value");
     expect(isBlockingFailure([{ check: "x", severity: "warn", status: "fail", detail: "" }])).toBe(
-      false
+      false,
     );
   });
 });

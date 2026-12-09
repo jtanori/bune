@@ -25,7 +25,7 @@ export default function LocaleError({
   useEffect(() => {
     // Structured logging arrives with ISS-158; keep the digest so a support
     // ticket can be correlated with a server log line.
-    console.error("[route-error]", { digest: error.digest, message: error.message });
+    console.error("[route-error]", { digest: error.digest });
   }, [error]);
 
   return (

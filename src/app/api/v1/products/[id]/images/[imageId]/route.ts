@@ -42,12 +42,11 @@ export const GET = handleApi<{ id: string; imageId: string }>(async (_request, c
   let bytes: Buffer;
   try {
     bytes = await storageService.downloadFile(image.key);
-  } catch (error) {
+  } catch {
     throw new ApiError(
       503,
       "storage_not_configured",
       "Object storage is unavailable, so the image cannot be read",
-      { cause: error instanceof Error ? error.message : "unknown" },
     );
   }
 

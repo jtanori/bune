@@ -11,11 +11,7 @@ import { getEffectiveLlmConfig, getEffectiveLlmBudgetConfig } from "@/modules/se
 import { resolveModulePolicy } from "@/modules/settings/policy";
 import { composeDeliverablePrompts } from "./prompts";
 import { renderDeliverableToPdfBuffer } from "./renderer";
-import {
-  AiDeliverableJobPayload,
-  AiDeliverableJobPayloadSchema,
-  DeliverableInput,
-} from "./types";
+import { AiDeliverableJobPayload, AiDeliverableJobPayloadSchema, DeliverableInput } from "./types";
 import {
   CUSTOMER_NOTES_MAX_LENGTH,
   LlmBudgetConfig,
@@ -28,7 +24,6 @@ import {
   getLlmBudgetConfig,
   isCostAlertDue,
   isFallbackDeliverable,
-  sanitizeProviderError,
 } from "./cost-controls";
 import { createLogger } from "@/infrastructure/logging/logger";
 
@@ -68,7 +63,12 @@ export interface LlmSpendSummary {
   today: LlmSpendWindow;
   last7Days: LlmSpendWindow;
   last30Days: LlmSpendWindow;
-  topSpenders: Array<{ userId: string | null; email: string | null; tokens: number; costUsd: number }>;
+  topSpenders: Array<{
+    userId: string | null;
+    email: string | null;
+    tokens: number;
+    costUsd: number;
+  }>;
   budget: LlmBudgetConfig;
   dailyUsagePercent: number | null;
   alertDue: boolean;
@@ -114,7 +114,10 @@ export class AiDeliverablesService {
    * goes through the settings layer, which is request-cached and reads the
    * database; tests keep their explicit `budgetConfig`/`aiAdapter` overrides.
    */
-  private async resolveRuntime(): Promise<{ budget: LlmBudgetConfig; adapter: AiGeneratorAdapter }> {
+  private async resolveRuntime(): Promise<{
+    budget: LlmBudgetConfig;
+    adapter: AiGeneratorAdapter;
+  }> {
     const budget = this.budgetOverride ?? (await getEffectiveLlmBudgetConfig());
     const adapter =
       this.adapterOverride ??
@@ -133,7 +136,7 @@ export class AiDeliverablesService {
    */
   async enqueueGenerationJob(
     payload: AiDeliverableJobPayload,
-    options: { skipCustomerRateLimit?: boolean } = {}
+    options: { skipCustomerRateLimit?: boolean } = {},
   ): Promise<string> {
     const validated = AiDeliverableJobPayloadSchema.parse(payload);
     const { budget } = await this.resolveRuntime();
@@ -143,7 +146,7 @@ export class AiDeliverablesService {
     const policy = await resolveModulePolicy();
     if (!policy.enabled) {
       throw new Error(
-        `module_disabled: generated deliverables are ${policy.reason === "missing_provider_key" ? "enabled but the provider key is missing" : "disabled in admin settings"}`
+        `module_disabled: generated deliverables are ${policy.reason === "missing_provider_key" ? "enabled but the provider key is missing" : "disabled in admin settings"}`,
       );
     }
 
@@ -163,7 +166,7 @@ export class AiDeliverablesService {
     const orderTokens = await this.getOrderTokensUsed(validated.orderId, undefined, budget);
     if (orderTokens.pendingOrDone >= budget.maxTokensPerOrder) {
       throw new Error(
-        `order_budget_exceeded: order ${validated.orderNumber} already used ${orderTokens.pendingOrDone} of ${budget.maxTokensPerOrder} tokens`
+        `order_budget_exceeded: order ${validated.orderNumber} already used ${orderTokens.pendingOrDone} of ${budget.maxTokensPerOrder} tokens`,
       );
     }
 
@@ -191,7 +194,7 @@ export class AiDeliverablesService {
    */
   async processGenerationJob(
     rawPayload: Record<string, unknown>,
-    options: { jobId?: string } = {}
+    options: { jobId?: string } = {},
   ): Promise<GenerationJobResult> {
     const payload = AiDeliverableJobPayloadSchema.parse(rawPayload);
     const { budget, adapter } = await this.resolveRuntime();
@@ -255,7 +258,7 @@ export class AiDeliverablesService {
         dailyTokensUsed: dailyUsage,
       });
       throw new Error(
-        `${SKIPPED_BUDGET_ERROR}: ${decision.reason} (used ${decision.used} + requested ${decision.requested} > limit ${decision.limit})`
+        `${SKIPPED_BUDGET_ERROR}: ${decision.reason} (used ${decision.used} + requested ${decision.requested} > limit ${decision.limit})`,
       );
     }
 
@@ -331,7 +334,7 @@ export class AiDeliverablesService {
   private async recordSkippedBudget(
     payload: AiDeliverableJobPayload,
     reason: string,
-    detail: Record<string, unknown>
+    detail: Record<string, unknown>,
   ): Promise<void> {
     logger.warn("Generation skipped for budget", {
       orderNumber: payload.orderNumber,
@@ -357,11 +360,11 @@ export class AiDeliverablesService {
           ...detail,
         } satisfies DeliverableMetadata,
       });
-    } catch (error) {
+    } catch {
       // The job must still fail with the budget reason; do not mask it.
       logger.warn("Could not record skipped-budget row", {
         orderNumber: payload.orderNumber,
-        reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
+        reason: "operation failed",
       });
     }
   }
@@ -382,16 +385,19 @@ export class AiDeliverablesService {
         before: null,
         after: row.after,
       });
-    } catch (error) {
+    } catch {
       logger.warn("Audit write failed", {
         action: row.action,
-        reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
+        reason: "operation failed",
       });
     }
   }
 
   /** Emits at most one `llm_cost_alert` audit row per UTC day. */
-  private async recordDailyCostAlertOnce(dailyTokensUsed: number, budget: LlmBudgetConfig): Promise<void> {
+  private async recordDailyCostAlertOnce(
+    dailyTokensUsed: number,
+    budget: LlmBudgetConfig,
+  ): Promise<void> {
     try {
       const [existing] = await this.db
         .select({ id: adminAuditLog.id })
@@ -399,8 +405,8 @@ export class AiDeliverablesService {
         .where(
           and(
             eq(adminAuditLog.action, "llm_cost_alert"),
-            sql`${adminAuditLog.createdAt} >= date_trunc('day', now() at time zone 'utc')`
-          )
+            sql`${adminAuditLog.createdAt} >= date_trunc('day', now() at time zone 'utc')`,
+          ),
         )
         .limit(1);
 
@@ -428,9 +434,9 @@ export class AiDeliverablesService {
         capToday,
         alertPct: budget.costAlertPct,
       });
-    } catch (error) {
+    } catch {
       logger.warn("Cost-alert write failed", {
-        reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
+        reason: "operation failed",
       });
     }
   }
@@ -439,7 +445,7 @@ export class AiDeliverablesService {
   private async getOrderTokensUsed(
     orderId: string,
     excludeJobId?: string,
-    budget?: LlmBudgetConfig
+    budget?: LlmBudgetConfig,
   ): Promise<{ stored: number; pendingOrDone: number }> {
     const [storedRow] = await this.db
       .select({
@@ -457,13 +463,14 @@ export class AiDeliverablesService {
           eq(jobs.name, JOB_NAME),
           sql`${jobs.payload}->>'orderId' = ${orderId}`,
           sql`${jobs.status} in ('pending', 'processing')`,
-          excludeJobId ? sql`${jobs.id} <> ${excludeJobId}` : sql`true`
-        )
+          excludeJobId ? sql`${jobs.id} <> ${excludeJobId}` : sql`true`,
+        ),
       );
 
     // A pending job has no measured usage yet: reserve the per-order cap so a
     // duplicate enqueue cannot double-spend before the first run finishes.
-    const cap = (budget ?? this.budgetOverride ?? (await getEffectiveLlmBudgetConfig())).maxTokensPerOrder;
+    const cap = (budget ?? this.budgetOverride ?? (await getEffectiveLlmBudgetConfig()))
+      .maxTokensPerOrder;
     const reserved = pendingJobs.length > 0 ? cap : 0;
     const stored = storedRow?.tokens ?? 0;
     return { stored, pendingOrDone: stored + reserved };
@@ -487,8 +494,8 @@ export class AiDeliverablesService {
       .where(
         and(
           eq(deliverables.userId, userId),
-          sql`${deliverables.createdAt} >= now() - (${Math.floor(windowMs / 1000)} * interval '1 second')`
-        )
+          sql`${deliverables.createdAt} >= now() - (${Math.floor(windowMs / 1000)} * interval '1 second')`,
+        ),
       );
     return row?.count ?? 0;
   }
@@ -525,12 +532,14 @@ export class AiDeliverablesService {
         .from(deliverables)
         .where(sql`${deliverables.createdAt} >= now() - interval '30 days'`)
         .groupBy(deliverables.userId)
-        .orderBy(sql`coalesce(sum(coalesce((${deliverables.metadata}->'tokens'->>'totalTokens')::int, 0)), 0) desc`)
+        .orderBy(
+          sql`coalesce(sum(coalesce((${deliverables.metadata}->'tokens'->>'totalTokens')::int, 0)), 0) desc`,
+        )
         .limit(5),
       this.getDailyTokensUsed(),
     ]);
 
-    const toWindow = (row: typeof today[number] | undefined): LlmSpendWindow => ({
+    const toWindow = (row: (typeof today)[number] | undefined): LlmSpendWindow => ({
       tokens: row?.tokens ?? 0,
       costUsd: Math.round((row?.costUsd ?? 0) * 1_000_000) / 1_000_000,
       generations: row?.generations ?? 0,
@@ -589,7 +598,7 @@ export class AiDeliverablesService {
             createdAt: item.createdAt,
             fallback: isFallbackDeliverable(item.metadata as Record<string, unknown>),
           };
-        })
+        }),
     );
   }
 }

@@ -15,7 +15,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[global-error]", { digest: error.digest, message: error.message });
+    console.error("[global-error]", { digest: error.digest });
   }, [error]);
 
   return (
@@ -38,7 +38,14 @@ export default function GlobalError({
             The page could not be rendered. Please retry — if it keeps failing, contact support.
           </p>
           {error.digest ? (
-            <p style={{ marginTop: "0.5rem", fontSize: "0.75rem", fontFamily: "monospace", color: "#a1a1aa" }}>
+            <p
+              style={{
+                marginTop: "0.5rem",
+                fontSize: "0.75rem",
+                fontFamily: "monospace",
+                color: "#a1a1aa",
+              }}
+            >
               Reference: {error.digest}
             </p>
           ) : null}

@@ -51,7 +51,9 @@ function main(): void {
     `- **Rollback**: ${state.rollback ? `${state.rollback.status} ${state.rollback.target ?? ""}` : "none"}`,
     `- **N-1**: ${
       state.n1
-        ? `${state.n1.previous} -> ${state.n1.current}: ${state.n1.compatible ? "compatible" : "INCOMPATIBLE"}`
+        ? state.n1.mode === "contract"
+          ? `${state.n1.previous} -> ${state.n1.current}: contract check ${state.n1.compatible ? "passed" : "FAILED"} (not old-code N-1 compatibility)`
+          : `${state.n1.previous} -> ${state.n1.current}: ${state.n1.compatible ? "compatible" : "INCOMPATIBLE"}`
         : "not recorded"
     }`,
     "",

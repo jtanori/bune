@@ -1,3 +1,4 @@
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { db } from "@/infrastructure/db/client";
 import {
   users,
@@ -262,11 +263,11 @@ export class CollaboratorService {
 
     const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     if (!order) {
-      throw new Error("Order not found");
+      throw new DomainError("not_found", "Order not found");
     }
 
     if (!isStaff(actor.role) && order.assignedToUserId !== actor.id) {
-      throw new Error("Forbidden: order is not assigned to this collaborator");
+      throw new DomainError("forbidden", "Forbidden: order is not assigned to this collaborator");
     }
 
     const [updated] = await db

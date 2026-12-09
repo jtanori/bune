@@ -1,3 +1,11 @@
+/** A verified webhook with invalid signature or malformed payload, safe to reject. */
+export class WebhookValidationError extends Error {
+  constructor() {
+    super("Invalid webhook");
+    this.name = "WebhookValidationError";
+  }
+}
+
 export type PaymentProviderName = "stripe" | "conekta";
 
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "refunded";
@@ -88,10 +96,7 @@ export class PaymentProviderError extends Error {
   }
 }
 
-export function requireIdempotencyKey(
-  provider: PaymentProviderName,
-  idempotencyKey: string
-): void {
+export function requireIdempotencyKey(provider: PaymentProviderName, idempotencyKey: string): void {
   if (!idempotencyKey.trim()) {
     throw new PaymentProviderError({
       provider,
@@ -103,7 +108,7 @@ export function requireIdempotencyKey(
 
 export function toNetworkPaymentError(
   provider: PaymentProviderName,
-  error: unknown
+  error: unknown,
 ): PaymentProviderError {
   const name =
     error && typeof error === "object" && "name" in error
@@ -149,7 +154,7 @@ function extractErrorMessage(payload: unknown): string | null {
 
 export async function toHttpPaymentError(
   provider: PaymentProviderName,
-  response: Response
+  response: Response,
 ): Promise<PaymentProviderError> {
   const bodyText = await response.text().catch(() => "");
   let detail: string | null = null;
@@ -178,6 +183,6 @@ export interface PaymentProviderAdapter {
   parseWebhookEvent(rawBody: string, signatureHeader: string, secret?: string): ParsedWebhookEvent;
   createPaymentSession(
     order: PaymentOrderInput,
-    idempotencyKey: string
+    idempotencyKey: string,
   ): Promise<PaymentSessionResult>;
 }

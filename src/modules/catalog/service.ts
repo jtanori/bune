@@ -1,3 +1,4 @@
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { eq, and, inArray, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../infrastructure/db/client";
 import {
@@ -65,9 +66,7 @@ export class CatalogService {
       conditions.push(or(ilike(products.title, term), ilike(products.slug, term))!);
     }
     if (options?.attributes && Object.keys(options.attributes).length > 0) {
-      conditions.push(
-        sql`${products.attributes} @> ${JSON.stringify(options.attributes)}::jsonb`
-      );
+      conditions.push(sql`${products.attributes} @> ${JSON.stringify(options.attributes)}::jsonb`);
     }
 
     return db.query.products.findMany({
@@ -199,7 +198,7 @@ export class CatalogService {
             weightGrams: variantInput.weightGrams ?? null,
             dimensionsJson: variantInput.dimensionsJson ?? null,
           })
-            .returning();
+          .returning();
 
         if (!variant) throw new Error("Failed to create variant");
 
@@ -218,7 +217,7 @@ export class CatalogService {
             url: img.url,
             altText: img.altText,
             sortOrder: img.sortOrder,
-          }))
+          })),
         );
       }
 
@@ -246,7 +245,7 @@ export class CatalogService {
               value: value.value,
               priceDeltaInCents: value.priceDeltaInCents,
               sortOrder: value.sortOrder,
-            }))
+            })),
           );
         }
       }
@@ -281,7 +280,7 @@ export class CatalogService {
         .where(eq(products.id, id))
         .returning();
 
-      if (!product) throw new Error("Product not found");
+      if (!product) throw new DomainError("not_found", "Product not found");
 
       // --- Variants: update existing (by id) or insert new -----------------
       const existingVariantIds = new Set<string>();
@@ -301,12 +300,7 @@ export class CatalogService {
               isActive: variantInput.isActive,
               updatedAt: new Date(),
             })
-            .where(
-              and(
-                eq(productVariants.id, variantInput.id),
-                eq(productVariants.productId, id),
-              ),
-            );
+            .where(and(eq(productVariants.id, variantInput.id), eq(productVariants.productId, id)));
         } else {
           const [variant] = await tx
             .insert(productVariants)
@@ -365,9 +359,7 @@ export class CatalogService {
               sortOrder: optionInput.sortOrder,
               updatedAt: new Date(),
             })
-            .where(
-              and(eq(productOptions.id, optionId), eq(productOptions.productId, id)),
-            );
+            .where(and(eq(productOptions.id, optionId), eq(productOptions.productId, id)));
         } else {
           const [option] = await tx
             .insert(productOptions)

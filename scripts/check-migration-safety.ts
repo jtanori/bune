@@ -6,6 +6,7 @@ import {
   hasExplicitMigrationDatabaseUrl,
   isPooledDatabaseUrl,
   migrationDatabaseUrl,
+  postgresJsConnectionString,
 } from "../src/infrastructure/db/urls";
 import { finishChecker, hasFlag, rootFromArgv, type AuditCheck } from "./release-audit/types";
 
@@ -259,7 +260,7 @@ function readMigrationFiles(root: string): {
 }
 
 async function countAppliedMigrations(databaseUrl: string): Promise<number> {
-  const sql = postgres(databaseUrl, {
+  const sql = postgres(postgresJsConnectionString(databaseUrl), {
     max: 1,
     connect_timeout: 10,
     onnotice: () => {},

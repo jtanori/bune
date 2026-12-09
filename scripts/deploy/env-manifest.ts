@@ -40,18 +40,19 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   // --- Runtime + audit copies --------------------------------------------
   {
     source: "DATABASE_URL",
-    targets: "vercel",
+    targets: "both",
+    githubNames: ["PROD_DATABASE_URL"],
     required: true,
     secret: true,
-    note: "Neon pooled runtime URL; never used for migrations",
+    note: "Neon pooled runtime URL; GitHub audit copy is PROD_DATABASE_URL; never used for migrations",
   },
   {
     source: "DATABASE_URL_UNPOOLED",
     targets: "github",
-    githubNames: ["PROD_DATABASE_URL", "PROD_DATABASE_URL_UNPOOLED"],
+    githubNames: ["PROD_DATABASE_URL_UNPOOLED"],
     required: true,
     secret: true,
-    note: "Neon direct URL. GitHub needs both names: PROD_DATABASE_URL supplies the preflight audit, PROD_DATABASE_URL_UNPOOLED runs migrations/backups.",
+    note: "Neon direct migration/backup URL; GitHub receives PROD_DATABASE_URL_UNPOOLED.",
   },
   { source: "APP_URL", targets: "both", required: true },
   { source: "NEXT_PUBLIC_APP_URL", targets: "both", required: true },

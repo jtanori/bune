@@ -12,13 +12,17 @@ on:
         description: "Release tag containing the contract migration (v*)"
         required: true
         type: string
+      previous_tag:
+        description: "Previous v* release tag for the contract N-1 compatibility check"
+        required: true
+        type: string
       confirm_contract:
         description: "I confirm the dual-write code release is live"
         required: true
         type: boolean
         default: false
       n1_verified:
-        description: "I confirm the contract PR's N-1 job is green"
+        description: "I confirm the expand release's N-1 job is green and the app is contract-schema ready"
         required: true
         type: boolean
         default: false
@@ -46,13 +50,37 @@ jobs:
           fetch-depth: 0
 
       - name: Resolve tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
+          case "${INPUT_TAG}" in
+            v*) ;;
+            *) echo "tag must be a v* release" >&2; exit 1 ;;
+          esac
           git fetch --tags --force
-          SHA="$(git rev-parse "${{ inputs.tag }}^{commit}")"
+          SHA="$(git rev-parse "${INPUT_TAG}^{commit}")"
           {
-            echo "RELEASE_TAG=${{ inputs.tag }}"
+            echo "RELEASE_TAG=${INPUT_TAG}"
             echo "RELEASE_SHA=$SHA"
           } >> "$GITHUB_ENV"
+
+      - name: Verify approved contract release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          case "${INPUT_TAG}" in
+            v*) ;;
+            *) echo "tag must be a v* release" >&2; exit 1 ;;
+          esac
+          gh release view "${INPUT_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "${RELEASE_SHA}" origin/main
+
+      - name: Check out the selected tag
+        run: |
+          git checkout --detach "${RELEASE_SHA}"
+          test "$(git rev-parse HEAD)" = "${RELEASE_SHA}"
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
@@ -62,6 +90,16 @@ jobs:
 
       - name: Install Dependencies
         run: npm ci
+
+      - name: Contract N-1 compatibility
+        env:
+          INPUT_PREVIOUS_TAG: ${{ inputs.previous_tag }}
+        run: |
+          case "${INPUT_PREVIOUS_TAG}" in
+            v*) ;;
+            *) echo "previous_tag must be a v* release" >&2; exit 1 ;;
+          esac
+          npx tsx scripts/deploy/n1-check.ts --current "${RELEASE_TAG}" --previous "${INPUT_PREVIOUS_TAG}" --contract --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
 
       - name: Preflight contract-only
         env:
@@ -100,6 +138,7 @@ jobs:
       - name: Apply contract migrations
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          ALLOW_CONTRACT_MIGRATIONS: "true"
         run: |
           if [ -z "${DATABASE_URL_UNPOOLED}" ]; then
             echo "PROD_DATABASE_URL_UNPOOLED is required" >&2
@@ -121,7 +160,7 @@ jobs:
           NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
           LEGAL_ROUTES_ENABLED: ${{ vars.LEGAL_ROUTES_ENABLED }}
-        run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+        run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}" --contract
 
       - name: Write evidence
         if: always()

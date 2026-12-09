@@ -27,12 +27,16 @@ export function redact(value: unknown, key = "", depth = 0): unknown {
   if (depth > 6) return "[truncated]";
   if (Array.isArray(value)) return value.map((entry) => redact(entry, key, depth + 1));
   if (value instanceof Error) {
-    return { name: value.name, message: value.message, stack: value.stack };
+    // Even Error.name is caller-controlled. Do not serialize message, stack,
+    // causes or custom properties: they can contain SQL, PII or credentials.
+    return { type: "Error" };
   }
   if (value && typeof value === "object") {
     const output: Record<string, unknown> = {};
     for (const [entryKey, entryValue] of Object.entries(value as Record<string, unknown>)) {
-      if (SECRET_KEY.test(entryKey)) {
+      if (/^(error|err|cause)$/i.test(entryKey)) {
+        output[entryKey] = "[redacted-error]";
+      } else if (SECRET_KEY.test(entryKey)) {
         output[entryKey] = entryKey.toLowerCase() === "email" ? "[redacted-email]" : "[redacted]";
       } else {
         output[entryKey] = redact(entryValue, entryKey, depth + 1);

@@ -1,3 +1,4 @@
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { z } from "zod";
 import { cartService } from "@/modules/cart/service";
 import { orderService } from "@/modules/orders/service";
@@ -96,7 +97,7 @@ export async function createCheckoutSession(
   const legalBundle = await readLegalBundle(input.locale);
   const cart = await cartService.getCart(input.cartId);
   if (!cart || cart.items.length === 0) {
-    throw new Error("Cart is empty or not found.");
+    throw new DomainError("not_found", "Cart is empty or not found.");
   }
 
   const shippingInCents = shippingForSubtotal(cart.subtotalInCents);

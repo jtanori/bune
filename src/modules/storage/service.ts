@@ -85,7 +85,9 @@ export class StorageService {
     );
 
     if (!response.Body) {
-      throw new Error(`Empty body returned for storage key '${key}'`);
+      // Do not embed the object key: callers must not be able to surface
+      // storage paths through an error message or log line.
+      throw new Error("Storage object returned an empty body");
     }
 
     const byteArray = await response.Body.transformToByteArray();

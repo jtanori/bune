@@ -51,7 +51,10 @@ afterAll(() => {
 });
 
 const validProdEnv: Record<string, string> = {
-  DATABASE_URL: "postgres://app:pass@db.prod.example.com:5432/commerce",
+  DATABASE_URL:
+    "postgres://app:pass@db-pooler.prod.example.com:5432/commerce?sslmode=verify-full&sslrootcert=system",
+  DATABASE_URL_UNPOOLED:
+    "postgres://migrator:pass@db.prod.example.com:5432/commerce?sslmode=verify-full&sslrootcert=system",
   NEXT_PUBLIC_APP_URL: "https://shop.example.com",
   APP_URL: "https://shop.example.com",
   STRIPE_SECRET_KEY: "sk_live_example",

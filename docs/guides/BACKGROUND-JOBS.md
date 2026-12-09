@@ -43,3 +43,5 @@ Cadence trade-off: at a 5-minute cadence, expired slots are released within ~20 
 than 15; reminder windows may also fire up to 5 minutes late. Document the chosen cadence.
 
 Avoid GitHub Actions as a per-minute scheduler on private repositories — billed minutes add up.
+
+New job failures persist only fixed public failure codes; budget refusals retain the `skipped_budget` prefix for the retry guard. Historical rows are not rewritten.

@@ -1,3 +1,4 @@
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError, type ZodTypeAny, type z } from "zod";
@@ -87,6 +88,9 @@ export function toErrorResponse(error: unknown): NextResponse {
   if (error instanceof ApiError) {
     return errorResponse(error.status, error.code, error.message, error.details);
   }
+  if (error instanceof DomainError) {
+    return errorResponse(error.status, error.code, error.publicMessage);
+  }
   if (error instanceof LegalConsentError) {
     return errorResponse(error.code === "consent_required" ? 422 : 503, error.code, error.message);
   }
@@ -112,24 +116,9 @@ export function toErrorResponse(error: unknown): NextResponse {
     });
   }
 
-  const message = error instanceof Error ? error.message : "Unknown error";
-  if (/not found/i.test(message)) {
-    return errorResponse(404, "not_found", message);
-  }
-  if (/forbidden/i.test(message)) {
-    return errorResponse(403, "forbidden", message);
-  }
-  if (/unauthori[sz]ed/i.test(message)) {
-    return errorResponse(401, "unauthorized", message);
-  }
-
-  // Never leak internals in production. The message is useful in local/dev
-  // tests and is deliberately omitted from production responses.
-  return errorResponse(
-    500,
-    "internal_error",
-    process.env.NODE_ENV === "production" ? "Internal server error" : message,
-  );
+  // Unknown exceptions are not a domain contract. Their message, stack and
+  // causes can contain SQL, credentials, provider output or customer data.
+  return errorResponse(500, "internal_error", "Internal server error");
 }
 
 /** Generous cap: real API payloads (checkout, product edits) are a few KB. */

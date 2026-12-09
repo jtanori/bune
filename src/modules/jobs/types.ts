@@ -23,7 +23,7 @@ export interface JobRecord {
 
 export type JobHandler = (
   payload: Record<string, unknown>,
-  job: JobRecord
+  job: JobRecord,
 ) => Promise<Record<string, unknown> | void>;
 
 /**
@@ -32,11 +32,14 @@ export type JobHandler = (
  * It lives in the jobs module so the worker never has to import an optional
  * feature module (ADR-025). A handler signals "do not retry" by throwing a
  * subclass; `failJob` then marks the job failed immediately and keeps the
- * message in `lastError`.
+ * fixed public code in `lastError`.
  */
 export class TerminalJobError extends Error {
   readonly terminal = true;
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly publicCode: "terminal_failure" | "skipped_budget" = "terminal_failure",
+  ) {
     super(message);
     this.name = "TerminalJobError";
   }
@@ -46,6 +49,16 @@ export class TerminalJobError extends Error {
 export function isTerminalJobError(error: unknown): boolean {
   return (
     error instanceof TerminalJobError ||
-    (typeof error === "object" && error !== null && (error as { terminal?: unknown }).terminal === true)
+    (typeof error === "object" &&
+      error !== null &&
+      (error as { terminal?: unknown }).terminal === true)
   );
+}
+
+/** Only fixed codes are persisted; exception messages may contain secrets or PII. */
+export function safeJobFailure(error: unknown): string {
+  if (error instanceof TerminalJobError && error.publicCode === "skipped_budget") {
+    return "skipped_budget: generation refused";
+  }
+  return "Job failed";
 }

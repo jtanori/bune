@@ -161,9 +161,11 @@ export async function updateProductAction(formData: FormData): Promise<void> {
   try {
     await catalogService.updateProduct(productId, input);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown";
-    // Unique violation on slug (or any constraint failure) → friendly redirect.
-    if (/duplicate key|unique|slug/i.test(message)) {
+    // Classify only the typed Postgres unique violation. Matching on arbitrary
+    // exception text would let unrelated errors (or provider/database messages
+    // that happen to contain "slug") drive the redirect, and is the pattern
+    // DBSEC-03 requires us to avoid.
+    if (isUniqueViolation(error)) {
       redirect(`${back}?error=slug_taken`);
     }
     redirect(`${back}?error=save_failed`);

@@ -1,3 +1,4 @@
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { eq, and } from "drizzle-orm";
 import { db } from "../../infrastructure/db/client";
 import { carts, cartItems } from "../../infrastructure/db/schema";
@@ -23,10 +24,7 @@ export class CartService {
 
     if (existing) return existing.id;
 
-    const [created] = await db
-      .insert(carts)
-      .values({ guestSessionId })
-      .returning();
+    const [created] = await db.insert(carts).values({ guestSessionId }).returning();
 
     if (!created) throw new Error("Failed to create guest cart");
 
@@ -34,11 +32,7 @@ export class CartService {
   }
 
   async getOrCreateUserCart(userId: string): Promise<string> {
-    const [existing] = await db
-      .select()
-      .from(carts)
-      .where(eq(carts.userId, userId))
-      .limit(1);
+    const [existing] = await db.select().from(carts).where(eq(carts.userId, userId)).limit(1);
 
     if (existing) return existing.id;
 
@@ -98,15 +92,14 @@ export class CartService {
             value: value.value,
             priceDeltaInCents: value.priceDeltaInCents,
           })),
-        })
+        }),
       );
       const selectedOptions = resolveSelections(definitions, item.selectedOptions ?? {});
       const optionsDeltaInCents = computeOptionsDeltaInCents(selectedOptions);
       // Charged line total includes server-computed customization deltas, so
       // subtotal === sum(totalPriceInCents) and checkout snapshots stay
       // consistent with order_items (unit * quantity === total).
-      const totalPriceInCents =
-        (unitPriceInCents + optionsDeltaInCents) * item.quantity;
+      const totalPriceInCents = (unitPriceInCents + optionsDeltaInCents) * item.quantity;
       const availableStock = item.variant.inventoryLevel?.availableStock ?? 0;
 
       subtotalInCents += totalPriceInCents;
@@ -149,7 +142,7 @@ export class CartService {
       where: (v, { eq }) => eq(v.id, input.variantId),
       columns: { productId: true },
     });
-    if (!variant) throw new Error("Variant not found");
+    if (!variant) throw new DomainError("not_found", "Variant not found");
 
     const definitions = await catalogService.loadOptionDefinitions(variant.productId);
     const selectedOptions = normalizeSelections(definitions, input.selectedOptions);
@@ -163,9 +156,7 @@ export class CartService {
     const variantLines = await db
       .select()
       .from(cartItems)
-      .where(
-        and(eq(cartItems.cartId, cartId), eq(cartItems.variantId, input.variantId))
-      );
+      .where(and(eq(cartItems.cartId, cartId), eq(cartItems.variantId, input.variantId)));
 
     const variantTotal = variantLines.reduce((sum, line) => sum + line.quantity, 0);
     const targetQuantity = variantTotal + input.quantity;
@@ -179,7 +170,7 @@ export class CartService {
     // spec — cart_items has no DB uniqueness on (cart_id, variant_id)).
     const inputKey = stableSelectionsKey(selectedOptions);
     const existingItem = variantLines.find(
-      (line) => stableSelectionsKey(line.selectedOptions ?? {}) === inputKey
+      (line) => stableSelectionsKey(line.selectedOptions ?? {}) === inputKey,
     );
 
     if (existingItem) {
@@ -229,9 +220,7 @@ export class CartService {
   }
 
   async removeItem(cartId: string, itemId: string) {
-    await db
-      .delete(cartItems)
-      .where(and(eq(cartItems.id, itemId), eq(cartItems.cartId, cartId)));
+    await db.delete(cartItems).where(and(eq(cartItems.id, itemId), eq(cartItems.cartId, cartId)));
     return this.getCart(cartId);
   }
 
@@ -256,15 +245,9 @@ export class CartService {
 
     const userCartId = await this.getOrCreateUserCart(userId);
 
-    const guestItems = await db
-      .select()
-      .from(cartItems)
-      .where(eq(cartItems.cartId, guestCart.id));
+    const guestItems = await db.select().from(cartItems).where(eq(cartItems.cartId, guestCart.id));
 
-    const userLines = await db
-      .select()
-      .from(cartItems)
-      .where(eq(cartItems.cartId, userCartId));
+    const userLines = await db.select().from(cartItems).where(eq(cartItems.cartId, userCartId));
 
     // Running per-variant totals so the stock clamp accounts for every line
     // referencing the same variant (customization lines share a variant).
@@ -278,14 +261,17 @@ export class CartService {
       const available = stock?.availableStock ?? 0;
 
       const currentTotal = variantTotals.get(gItem.variantId) ?? 0;
-      const addQuantity = Math.max(0, Math.min(available, currentTotal + gItem.quantity) - currentTotal);
+      const addQuantity = Math.max(
+        0,
+        Math.min(available, currentTotal + gItem.quantity) - currentTotal,
+      );
       if (addQuantity === 0) continue;
 
       const guestKey = stableSelectionsKey(gItem.selectedOptions ?? {});
       const existingUserItem = userLines.find(
         (line) =>
           line.variantId === gItem.variantId &&
-          stableSelectionsKey(line.selectedOptions ?? {}) === guestKey
+          stableSelectionsKey(line.selectedOptions ?? {}) === guestKey,
       );
 
       if (existingUserItem) {

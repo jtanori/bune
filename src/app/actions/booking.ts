@@ -1,5 +1,6 @@
 "use server";
 
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { getCurrentUser } from "@/modules/auth/service";
 import {
   getAvailableSlotsForVariant,
@@ -8,7 +9,11 @@ import {
   rescheduleBooking,
 } from "@/modules/booking/service";
 
-export async function getAvailableBookingSlotsAction(variantId: string, startDateIso: string, endDateIso: string) {
+export async function getAvailableBookingSlotsAction(
+  variantId: string,
+  startDateIso: string,
+  endDateIso: string,
+) {
   try {
     const slots = await getAvailableSlotsForVariant({
       variantId,
@@ -24,8 +29,12 @@ export async function getAvailableBookingSlotsAction(variantId: string, startDat
         availableCollaboratorIds: s.availableCollaboratorIds,
       })),
     };
-  } catch (error: any) {
-    return { success: false, error: error.message || "Failed to fetch slots", slots: [] };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof DomainError ? error.publicMessage : "Failed to fetch slots",
+      slots: [],
+    };
   }
 }
 
@@ -52,8 +61,11 @@ export async function reserveBookingSlotAction(formData: FormData) {
     });
 
     return { success: true, bookingNumber: booking.bookingNumber };
-  } catch (error: any) {
-    return { success: false, error: error.message || "Slot reservation failed." };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof DomainError ? error.publicMessage : "Slot reservation failed.",
+    };
   }
 }
 
@@ -69,12 +81,19 @@ export async function customerCancelBookingAction(bookingNumber: string, reason?
       role: user.role,
     });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error.message || "Cancellation failed." };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof DomainError ? error.publicMessage : "Cancellation failed.",
+    };
   }
 }
 
-export async function customerRescheduleBookingAction(bookingNumber: string, newStartIso: string, newEndIso: string) {
+export async function customerRescheduleBookingAction(
+  bookingNumber: string,
+  newStartIso: string,
+  newEndIso: string,
+) {
   const user = await getCurrentUser();
   if (!user) return { success: false, error: "Unauthorized" };
 
@@ -87,7 +106,10 @@ export async function customerRescheduleBookingAction(bookingNumber: string, new
       role: user.role,
     });
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error.message || "Reschedule failed." };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof DomainError ? error.publicMessage : "Reschedule failed.",
+    };
   }
 }

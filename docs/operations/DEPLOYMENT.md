@@ -26,10 +26,10 @@ and `scripts/deploy/push-env.ts` writes both sides.
 
 Rules:
 
-- `DATABASE_URL` is the Neon **pooled** runtime endpoint and goes to **Vercel only**.
-- `DATABASE_URL_UNPOOLED` is the Neon **direct** endpoint. It is written to both
-  GitHub names: `PROD_DATABASE_URL` (preflight/audit) and
-  `PROD_DATABASE_URL_UNPOOLED` (migrations, backup).
+- `DATABASE_URL` is the Neon **pooled** runtime endpoint; it goes to Vercel and
+  to the protected GitHub environment as `PROD_DATABASE_URL` for audit.
+- `DATABASE_URL_UNPOOLED` is the Neon **direct** endpoint, written to GitHub as
+  `PROD_DATABASE_URL_UNPOOLED` for migrations and backup.
 - `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_API_KEY`,
   `NEON_PROJECT_ID`, and `BACKUP_PASSPHRASE` are **GitHub-only** and keep their
   unprefixed names.
@@ -53,7 +53,11 @@ Rules:
 2. Copy both connection strings:
    - **Pooled** (hostname contains `-pooler`): this becomes `DATABASE_URL` in Vercel.
    - **Direct**: this becomes `DATABASE_URL_UNPOOLED` in `.env.production`.
-   - Keep `sslmode=require` in both URLs. Do not put the direct URL in Vercel.
+   - Use distinct runtime and migration database users. Set
+     `sslmode=verify-full&sslrootcert=system` in both URLs, using supported
+     libpq and Node trust stores; do not put the direct URL in Vercel. The
+     release gate checks URL shape only, not live certificate validation or
+     effective privileges. Verify both endpoints and credentials separately.
 3. Create a Neon API key and record the project ID. They become
    `NEON_API_KEY` / `NEON_PROJECT_ID` in GitHub; the release workflow uses them
    to create a branch backup before every expand migration.
@@ -88,8 +92,8 @@ personal all-projects token.
 
 | Key                                                                                                                                                      | Vercel | GitHub | Notes                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                                                                                           | R      | —      | Pooled Neon runtime URL                                                                                                |
-| `DATABASE_URL_UNPOOLED`                                                                                                                                  | —      | R      | Written to `PROD_DATABASE_URL` and `PROD_DATABASE_URL_UNPOOLED`                                                        |
+| `DATABASE_URL`                                                                                                                                           | R      | R      | Pooled runtime URL; GitHub copy is `PROD_DATABASE_URL`                                                                 |
+| `DATABASE_URL_UNPOOLED`                                                                                                                                  | —      | R      | Written to `PROD_DATABASE_URL_UNPOOLED`                                                                                |
 | `APP_URL`                                                                                                                                                | R      | R      | Canonical HTTPS origin; written to `PROD_APP_URL`                                                                      |
 | `NEXT_PUBLIC_APP_URL`                                                                                                                                    | R      | R      | Public HTTPS origin; written to `PROD_NEXT_PUBLIC_APP_URL`                                                             |
 | `CRON_SECRET`                                                                                                                                            | R      | R      | Worker fail-closed secret; written to `PROD_CRON_SECRET`                                                               |
@@ -232,8 +236,8 @@ npx tsx scripts/deploy/preflight.ts --tag vX.Y.Z --sha <sha> --dry-run
 
 Checklist:
 
-- [ ] `DATABASE_URL` is pooled and exists only in Vercel.
-- [ ] `DATABASE_URL_UNPOOLED` exists under both GitHub names.
+- [ ] `DATABASE_URL` is the pooled runtime URL: present in Vercel and as the GitHub `PROD_DATABASE_URL` audit copy.
+- [ ] `PROD_DATABASE_URL_UNPOOLED` holds the direct migration URL; it is not the runtime URL.
 - [ ] Deploy credentials are GitHub-only and unprefixed.
 - [ ] `production` environment exists and its policy allows only `main`/`v*`.
 - [ ] `RELEASE_GATE_ENABLED` is the repository variable, not a secret.

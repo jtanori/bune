@@ -23,17 +23,17 @@ Sources: `modules/payments/{stripe,conekta,service,checkout}.ts`, `app/actions/c
 Adapters expose `createPaymentSession(order, idempotencyKey)` using native `fetch` (no provider SDKs).
 The input is a database-independent projection, `PaymentOrderInput`:
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | `string` | Internal order id; sent as provider metadata. |
-| `orderNumber` | `string` | Human-readable order number; sent as provider metadata. |
-| `totalInCents` | `number` | Integer minor units. |
-| `currency` | `string` | ISO 4217 code. |
-| `customerEmail` | `string \| null` (optional) | Stripe `customer_email`; Conekta `customer_info.email`. |
-| `customerName` | `string \| null` (optional) | Conekta `customer_info.name`; defaults to `Customer`. |
-| `items` | `PaymentOrderItem[]` (optional) | `{ title, unitPriceInCents, quantity }`; maps to Stripe/Conekta line items. |
-| `successUrl` | `string` (optional) | Provider-hosted return URL; required by Stripe. |
-| `cancelUrl` | `string` (optional) | Provider-hosted cancel/failure URL; required by Stripe. |
+| Field           | Type                            | Notes                                                                       |
+| --------------- | ------------------------------- | --------------------------------------------------------------------------- |
+| `id`            | `string`                        | Internal order id; sent as provider metadata.                               |
+| `orderNumber`   | `string`                        | Human-readable order number; sent as provider metadata.                     |
+| `totalInCents`  | `number`                        | Integer minor units.                                                        |
+| `currency`      | `string`                        | ISO 4217 code.                                                              |
+| `customerEmail` | `string \| null` (optional)     | Stripe `customer_email`; Conekta `customer_info.email`.                     |
+| `customerName`  | `string \| null` (optional)     | Conekta `customer_info.name`; defaults to `Customer`.                       |
+| `items`         | `PaymentOrderItem[]` (optional) | `{ title, unitPriceInCents, quantity }`; maps to Stripe/Conekta line items. |
+| `successUrl`    | `string` (optional)             | Provider-hosted return URL; required by Stripe.                             |
+| `cancelUrl`     | `string` (optional)             | Provider-hosted cancel/failure URL; required by Stripe.                     |
 
 The result is a discriminated union:
 
@@ -42,10 +42,10 @@ The result is a discriminated union:
 
 Provider-specific semantics:
 
-| Provider | Session API | `externalId` | `clientSecret` | `redirectUrl` |
-|---|---|---|---|---|
-| Stripe | Checkout Sessions (`/v1/checkout/sessions`) | Session id (`cs_...`) | `null` | Hosted Checkout URL |
-| Conekta | Orders (`/orders`) with hosted checkout | Order id (`ord_...`) | `null` | Hosted checkout URL (`checkout.url`) |
+| Provider | Session API                                 | `externalId`          | `clientSecret` | `redirectUrl`                        |
+| -------- | ------------------------------------------- | --------------------- | -------------- | ------------------------------------ |
+| Stripe   | Checkout Sessions (`/v1/checkout/sessions`) | Session id (`cs_...`) | `null`         | Hosted Checkout URL                  |
+| Conekta  | Orders (`/orders`) with hosted checkout     | Order id (`ord_...`)  | `null`         | Hosted checkout URL (`checkout.url`) |
 
 Both adapters require a non-empty idempotency key. A blank key throws a `PaymentProviderError` with
 code `invalid_idempotency_key` before any network call. Both enforce a 30-second request timeout.
@@ -155,12 +155,10 @@ presented as a placed order.
 `tests/integration/payments-checkout.test.ts` (checkout-persist → webhook upsert, and
 cancel → fresh order retry). Integration suites run in CI Gate 4; the checkout journey runs in Gate 6.
 
-
 ## Legal acceptance at checkout (ISS-126)
 
 Both `checkoutAction` and `/api/v1/checkout` now require explicit terms/privacy
-acceptance; API `acceptTerms` / `acceptPrivacy` are literal true and omission is
-422. The shared `createCheckoutSession` validates acceptance and the order schema,
+acceptance; API `acceptTerms` / `acceptPrivacy` are literal true and omission is 422. The shared `createCheckoutSession` validates acceptance and the order schema,
 then resolves idempotency before consulting current legal readiness. Only a new
 order resolves versions/time from the uncached DB, never client version fields.
 Unknown/legal-unready live state rejects new orders before provider/stock side
@@ -173,3 +171,5 @@ attempts that create a new order receive the new submit's snapshot. Nullable
 legacy/internal columns do not weaken the two public transport guards. Booking
 variants use the same path. Pricing, provider retry/compensation and cart-clearing
 rules above are unchanged. See `docs/guides/LEGAL-COMPLIANCE.md`.
+
+Webhook signature/payload validation failures return 400; unexpected processing failures return a generic 500 so providers can retry, without exposing internal error details.

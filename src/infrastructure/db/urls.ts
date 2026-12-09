@@ -109,3 +109,19 @@ export function describeDatabaseUrl(url: string): string {
     return "unparseable";
   }
 }
+
+/**
+ * Remove libpq-only query parameters that postgres.js does not consume.
+ *
+ * `sslrootcert` is meaningful to libpq/`pg_dump`, but postgres.js leaves it in
+ * the query object and forwards it as a server startup parameter, which
+ * PostgreSQL rejects. `sslmode=verify-full` is what actually enables verified
+ * TLS in postgres.js; custom CA files belong to the libpq tools. The rest of
+ * the query is preserved verbatim (no form re-encoding).
+ */
+export function postgresJsConnectionString(url: string): string {
+  return url.replace(/([?&])sslrootcert=[^&]*(&|$)/, (_match, prefix: string, trailing: string) => {
+    if (trailing === "&") return prefix === "?" ? "?" : "&";
+    return "";
+  });
+}

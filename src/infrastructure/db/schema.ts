@@ -36,15 +36,12 @@ export const users = pgTable(
     ...timestamps,
   },
   (table) => [
-    check(
-      "users_role_check",
-      sql`${table.role} in ('customer', 'collaborator', 'admin', 'owner')`
-    ),
+    check("users_role_check", sql`${table.role} in ('customer', 'collaborator', 'admin', 'owner')`),
     // Admin browse order is (created_at desc, id desc); role-filtered lists
     // (customers) share the suffix. Measured for #144 / ISS-217, ADR-039.
     index("idx_users_created_id").on(table.createdAt, table.id),
     index("idx_users_role_created_id").on(table.role, table.createdAt, table.id),
-  ]
+  ],
 );
 
 export const sessions = pgTable(
@@ -58,7 +55,7 @@ export const sessions = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("idx_sessions_token").on(table.token)]
+  (table) => [index("idx_sessions_token").on(table.token)],
 );
 
 /**
@@ -73,18 +70,22 @@ export const appSettings = pgTable("app_settings", {
 });
 
 /**
- * Append-only administrative audit trail (ISS-124). No update/delete action is
- * exposed; role and owner changes write one row with actor, before, and after.
+ * Administrative audit trail (ISS-124). No update/delete action is exposed.
+ * Contract migration 0013 adds non-superuser mutation guards; the actor FK may
+ * still be nulled by user deletion. Owners/superusers can bypass these guards,
+ * so independent audit export and least-privilege grants remain necessary.
  */
-export const adminAuditLog = pgTable("admin_audit_log", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
-  action: varchar("action", { length: 100 }).notNull(),
-  entityType: varchar("entity_type", { length: 100 }).notNull(),
-  entityId: varchar("entity_id", { length: 255 }),
-  before: jsonb("before").$type<Record<string, unknown> | null>(),
-  after: jsonb("after").$type<Record<string, unknown> | null>(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+export const adminAuditLog = pgTable(
+  "admin_audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    action: varchar("action", { length: 100 }).notNull(),
+    entityType: varchar("entity_type", { length: 100 }).notNull(),
+    entityId: varchar("entity_id", { length: 255 }),
+    before: jsonb("before").$type<Record<string, unknown> | null>(),
+    after: jsonb("after").$type<Record<string, unknown> | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("idx_admin_audit_log_created").on(table.createdAt),
@@ -102,7 +103,10 @@ export const legalSettings = pgTable(
     id: integer("id").primaryKey().default(1),
     // CAS token for identity and jurisdiction edits; never a client-authored value.
     revision: integer("revision").notNull().default(1),
-    complianceMode: varchar("compliance_mode", { length: 10 }).$type<"demo" | "live">().notNull().default("demo"),
+    complianceMode: varchar("compliance_mode", { length: 10 })
+      .$type<"demo" | "live">()
+      .notNull()
+      .default("demo"),
     jurisdictionPacks: jsonb("jurisdiction_packs").$type<string[]>().notNull().default([]),
     legalName: text("legal_name"),
     tradeName: text("trade_name"),
@@ -140,22 +144,40 @@ export const legalDocuments = pgTable(
     pack: varchar("pack", { length: 80 }).notNull(),
     locale: varchar("locale", { length: 20 }).notNull(),
     version: integer("version").notNull().default(1),
-    status: varchar("status", { length: 20 }).$type<"draft" | "published" | "archived">().notNull().default("draft"),
+    status: varchar("status", { length: 20 })
+      .$type<"draft" | "published" | "archived">()
+      .notNull()
+      .default("draft"),
     title: text("title").notNull(),
     summary: text("summary").notNull(),
-    sections: jsonb("sections").$type<Array<{ id: string; title: string; body: string }>>().notNull(),
-    requiredIdentityFields: jsonb("required_identity_fields").$type<string[]>().notNull().default([]),
+    sections: jsonb("sections")
+      .$type<Array<{ id: string; title: string; body: string }>>()
+      .notNull(),
+    requiredIdentityFields: jsonb("required_identity_fields")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
     reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (table) => [
-    unique("legal_documents_key_pack_locale_unique").on(table.documentKey, table.pack, table.locale),
+    unique("legal_documents_key_pack_locale_unique").on(
+      table.documentKey,
+      table.pack,
+      table.locale,
+    ),
     check("legal_documents_version_positive", sql`${table.version} > 0`),
-    check("legal_documents_status_check", sql`${table.status} in ('draft', 'published', 'archived')`),
+    check(
+      "legal_documents_status_check",
+      sql`${table.status} in ('draft', 'published', 'archived')`,
+    ),
     check("legal_documents_sections_array", sql`jsonb_typeof(${table.sections}) = 'array'`),
-    check("legal_documents_fields_array", sql`jsonb_typeof(${table.requiredIdentityFields}) = 'array'`),
+    check(
+      "legal_documents_fields_array",
+      sql`jsonb_typeof(${table.requiredIdentityFields}) = 'array'`,
+    ),
   ],
 );
 
@@ -170,12 +192,16 @@ export const legalDocumentVersions = pgTable(
   "legal_document_versions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    documentId: uuid("document_id").notNull().references(() => legalDocuments.id, { onDelete: "restrict" }),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => legalDocuments.id, { onDelete: "restrict" }),
     version: integer("version").notNull(),
     status: varchar("status", { length: 20 }).$type<"draft" | "published" | "archived">().notNull(),
     title: text("title").notNull(),
     summary: text("summary").notNull(),
-    sections: jsonb("sections").$type<Array<{ id: string; title: string; body: string }>>().notNull(),
+    sections: jsonb("sections")
+      .$type<Array<{ id: string; title: string; body: string }>>()
+      .notNull(),
     createdBy: uuid("created_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     reviewedBy: uuid("reviewed_by"),
@@ -184,7 +210,10 @@ export const legalDocumentVersions = pgTable(
   (table) => [
     unique("legal_document_versions_document_version_unique").on(table.documentId, table.version),
     check("legal_document_versions_version_positive", sql`${table.version} > 0`),
-    check("legal_document_versions_status_check", sql`${table.status} in ('draft', 'published', 'archived')`),
+    check(
+      "legal_document_versions_status_check",
+      sql`${table.status} in ('draft', 'published', 'archived')`,
+    ),
     check("legal_document_versions_sections_array", sql`jsonb_typeof(${table.sections}) = 'array'`),
   ],
 );
@@ -192,17 +221,19 @@ export const legalDocumentVersions = pgTable(
 // ---------------------------------------------------------------------------
 // 2. Catalog & Products
 // ---------------------------------------------------------------------------
-export const categories = pgTable("categories", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: varchar("name", { length: 255 }).notNull(),
-  slug: varchar("slug", { length: 255 }).notNull().unique(),
-  description: text("description"),
-  parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, {
-    onDelete: "set null",
-  }),
-  isActive: boolean("is_active").notNull().default(true),
-  sortOrder: integer("sort_order").notNull().default(0),
-  ...timestamps,
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: varchar("name", { length: 255 }).notNull(),
+    slug: varchar("slug", { length: 255 }).notNull().unique(),
+    description: text("description"),
+    parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, {
+      onDelete: "set null",
+    }),
+    isActive: boolean("is_active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
   },
   (table) => [
     index("idx_categories_parent").on(table.parentId),
@@ -237,7 +268,7 @@ export const products = pgTable(
     // Measured for #144 / ISS-217, ADR-039.
     index("idx_products_created_id").on(table.createdAt, table.id),
     index("idx_products_type_created_id").on(table.productType, table.createdAt, table.id),
-  ]
+  ],
 );
 
 export const productVariants = pgTable(
@@ -266,22 +297,22 @@ export const productVariants = pgTable(
     index("idx_product_variants_sku").on(table.sku),
     // Inventory browse orders by (sku asc, id asc); measured for #144, ADR-039.
     index("idx_product_variants_sku_id").on(table.sku, table.id),
-  ]
+  ],
 );
 
-export const productImages = pgTable("product_images", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  productId: uuid("product_id")
-    .notNull()
-    .references(() => products.id, { onDelete: "cascade" }),
-  url: text("url").notNull(),
-  altText: varchar("alt_text", { length: 255 }),
-  sortOrder: integer("sort_order").notNull().default(0),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+export const productImages = pgTable(
+  "product_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    altText: varchar("alt_text", { length: 255 }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [
-    index("idx_product_images_product_sort").on(table.productId, table.sortOrder),
-  ],
+  (table) => [index("idx_product_images_product_sort").on(table.productId, table.sortOrder)],
 );
 
 // Purchase-time customizations (ISS-115): per-item personalization/add-ons that
@@ -305,7 +336,7 @@ export const productOptions = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     ...timestamps,
   },
-  (table) => [index("idx_product_options_product").on(table.productId)]
+  (table) => [index("idx_product_options_product").on(table.productId)],
 );
 
 export const productOptionValues = pgTable(
@@ -320,7 +351,7 @@ export const productOptionValues = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     ...timestamps,
   },
-  (table) => [index("idx_product_option_values_option").on(table.optionId)]
+  (table) => [index("idx_product_option_values_option").on(table.optionId)],
 );
 
 // ---------------------------------------------------------------------------
@@ -337,7 +368,7 @@ export const inventoryLevels = pgTable(
     availableStock: integer("available_stock").notNull().default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("idx_inventory_variant").on(table.variantId)]
+  (table) => [index("idx_inventory_variant").on(table.variantId)],
 );
 
 // ---------------------------------------------------------------------------
@@ -355,7 +386,7 @@ export const carts = pgTable(
   (table) => [
     index("idx_carts_user").on(table.userId),
     index("idx_carts_guest").on(table.guestSessionId),
-  ]
+  ],
 );
 
 export const cartItems = pgTable(
@@ -382,7 +413,7 @@ export const cartItems = pgTable(
   (table) => [
     index("idx_cart_items_cart").on(table.cartId),
     index("idx_cart_items_variant").on(table.variantId),
-  ]
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -394,7 +425,9 @@ export const orders = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     orderNumber: varchar("order_number", { length: 100 }).notNull().unique(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-    assignedToUserId: uuid("assigned_to_user_id").references(() => users.id, { onDelete: "set null" }),
+    assignedToUserId: uuid("assigned_to_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
     guestEmail: varchar("guest_email", { length: 255 }),
     status: varchar("status", { length: 50 }).notNull().default("pending_payment"),
     currency: varchar("currency", { length: 3 }).notNull().default("USD"),
@@ -418,7 +451,7 @@ export const orders = pgTable(
     // share the suffix. Measured for #144 / ISS-217, ADR-039.
     index("idx_orders_created_id").on(table.createdAt, table.id),
     index("idx_orders_status_created_id").on(table.status, table.createdAt, table.id),
-  ]
+  ],
 );
 
 export const orderItems = pgTable(
@@ -441,21 +474,18 @@ export const orderItems = pgTable(
     // option names, purchased labels/text and the server-computed price
     // deltas frozen at checkout time. unitPriceInCents already includes the
     // per-unit deltas, so unit * quantity === totalPriceInCents holds.
-    optionsSnapshot: jsonb("options_snapshot")
-      .notNull()
-      .default([])
-      .$type<
-        Array<{
-          optionId: string;
-          optionName: string;
-          valueType: string;
-          valueLabel?: string;
-          text?: string;
-          priceDeltaInCents: number;
-        }>
-      >(),
+    optionsSnapshot: jsonb("options_snapshot").notNull().default([]).$type<
+      Array<{
+        optionId: string;
+        optionName: string;
+        valueType: string;
+        valueLabel?: string;
+        text?: string;
+        priceDeltaInCents: number;
+      }>
+    >(),
   },
-  (table) => [index("idx_order_items_order").on(table.orderId)]
+  (table) => [index("idx_order_items_order").on(table.orderId)],
 );
 
 export const orderAddresses = pgTable(
@@ -475,7 +505,7 @@ export const orderAddresses = pgTable(
     country: varchar("country", { length: 2 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("idx_order_addresses_order").on(table.orderId)]
+  (table) => [index("idx_order_addresses_order").on(table.orderId)],
 );
 
 export const payments = pgTable(
@@ -493,7 +523,7 @@ export const payments = pgTable(
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("idx_payments_order").on(table.orderId)]
+  (table) => [index("idx_payments_order").on(table.orderId)],
 );
 
 export const processedWebhookEvents = pgTable(
@@ -509,7 +539,7 @@ export const processedWebhookEvents = pgTable(
   (table) => [
     unique("uq_webhook_provider_event").on(table.provider, table.eventId),
     index("idx_webhook_events_key").on(table.provider, table.eventId),
-  ]
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -538,21 +568,23 @@ export const jobs = pgTable(
     // #144 / ISS-217, ADR-039.
     index("idx_jobs_created_id").on(table.createdAt, table.id),
     index("idx_jobs_status_created_id").on(table.status, table.createdAt, table.id),
-  ]
+  ],
 );
 
-export const deliverables = pgTable("deliverables", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  orderId: uuid("order_id")
-    .notNull()
-    .references(() => orders.id, { onDelete: "cascade" }),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-  title: varchar("title", { length: 255 }).notNull(),
-  storagePath: varchar("storage_path", { length: 500 }).notNull(),
-  contentType: varchar("content_type", { length: 100 }).notNull().default("application/pdf"),
-  fileSize: integer("file_size").notNull(),
-  metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+export const deliverables = pgTable(
+  "deliverables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    title: varchar("title", { length: 255 }).notNull(),
+    storagePath: varchar("storage_path", { length: 500 }).notNull(),
+    contentType: varchar("content_type", { length: 100 }).notNull().default("application/pdf"),
+    fileSize: integer("file_size").notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("idx_deliverables_order").on(table.orderId),
@@ -653,103 +685,109 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
 // ---------------------------------------------------------------------------
 // 7. Booking & Collaborator Portal
 // ---------------------------------------------------------------------------
-export const collaboratorProfiles = pgTable("collaborator_profiles", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .unique()
-    .references(() => users.id, { onDelete: "cascade" }),
-  displayName: text("display_name").notNull(),
-  bio: text("bio"),
-  timezone: text("timezone").notNull().default("America/New_York"),
-  isAcceptingBookings: boolean("is_accepting_bookings").notNull().default(true),
-  ...timestamps,
+export const collaboratorProfiles = pgTable(
+  "collaborator_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    displayName: text("display_name").notNull(),
+    bio: text("bio"),
+    timezone: text("timezone").notNull().default("America/New_York"),
+    isAcceptingBookings: boolean("is_accepting_bookings").notNull().default(true),
+    ...timestamps,
   },
-  (table) => [
-    index("idx_collaborator_profiles_accepting").on(table.isAcceptingBookings),
-  ],
+  (table) => [index("idx_collaborator_profiles_accepting").on(table.isAcceptingBookings)],
 );
 
-export const collaboratorAvailability = pgTable("collaborator_availability", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  collaboratorId: uuid("collaborator_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  dayOfWeek: integer("day_of_week").notNull(),
-  startMinutes: integer("start_minutes").notNull(),
-  endMinutes: integer("end_minutes").notNull(),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+export const collaboratorAvailability = pgTable(
+  "collaborator_availability",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    collaboratorId: uuid("collaborator_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    dayOfWeek: integer("day_of_week").notNull(),
+    startMinutes: integer("start_minutes").notNull(),
+    endMinutes: integer("end_minutes").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("idx_collab_availability_collab_day").on(table.collaboratorId, table.dayOfWeek),
   ],
 );
 
-export const availabilityExceptions = pgTable("availability_exceptions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  collaboratorId: uuid("collaborator_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
-  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
-  type: text("type").notNull().default("blocked"),
-  reason: text("reason"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+export const availabilityExceptions = pgTable(
+  "availability_exceptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    collaboratorId: uuid("collaborator_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    type: text("type").notNull().default("blocked"),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("idx_availability_exceptions_collab_start").on(table.collaboratorId, table.startsAt),
   ],
 );
 
-export const bookingConfigs = pgTable("booking_configs", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  variantId: uuid("variant_id")
-    .notNull()
-    .unique()
-    .references(() => productVariants.id, { onDelete: "cascade" }),
-  durationMinutes: integer("duration_minutes").notNull().default(30),
-  bufferMinutes: integer("buffer_minutes").notNull().default(0),
-  assigneeMode: text("assignee_mode").notNull().default("any"),
-  collaboratorId: uuid("collaborator_id").references(() => users.id, { onDelete: "set null" }),
-  maxAdvanceDays: integer("max_advance_days").notNull().default(14),
-  minLeadHours: integer("min_lead_hours").notNull().default(4),
-  rescheduleCutoffHours: integer("reschedule_cutoff_hours").notNull().default(24),
-  ...timestamps,
+export const bookingConfigs = pgTable(
+  "booking_configs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    variantId: uuid("variant_id")
+      .notNull()
+      .unique()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+    durationMinutes: integer("duration_minutes").notNull().default(30),
+    bufferMinutes: integer("buffer_minutes").notNull().default(0),
+    assigneeMode: text("assignee_mode").notNull().default("any"),
+    collaboratorId: uuid("collaborator_id").references(() => users.id, { onDelete: "set null" }),
+    maxAdvanceDays: integer("max_advance_days").notNull().default(14),
+    minLeadHours: integer("min_lead_hours").notNull().default(4),
+    rescheduleCutoffHours: integer("reschedule_cutoff_hours").notNull().default(24),
+    ...timestamps,
   },
-  (table) => [
-    index("idx_booking_configs_collaborator").on(table.collaboratorId),
-  ],
+  (table) => [index("idx_booking_configs_collaborator").on(table.collaboratorId)],
 );
 
-export const bookings = pgTable("bookings", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  bookingNumber: text("booking_number").notNull().unique(),
-  orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
-  orderItemId: uuid("order_item_id").references(() => orderItems.id, { onDelete: "set null" }),
-  variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "set null" }),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-  customerEmail: text("customer_email"),
-  customerName: text("customer_name"),
-  collaboratorId: uuid("collaborator_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  scheduledStartAt: timestamp("scheduled_start_at", { withTimezone: true }).notNull(),
-  scheduledEndAt: timestamp("scheduled_end_at", { withTimezone: true }).notNull(),
-  durationMinutes: integer("duration_minutes").notNull().default(30),
-  status: text("status").notNull().default("pending"),
-  meetingProvider: text("meeting_provider").notNull().default("jitsi"),
-  meetingRoomName: text("meeting_room_name"),
-  meetingUrl: text("meeting_url"),
-  voiceOnlyUrl: text("voice_only_url"),
-  customerNotes: text("customer_notes"),
-  collaboratorNotes: text("collaborator_notes"),
-  cancelledBy: text("cancelled_by"),
-  cancelReason: text("cancel_reason"),
-  rescheduledFromId: uuid("rescheduled_from_id"),
-  reminder24hSentAt: timestamp("reminder_24h_sent_at", { withTimezone: true }),
-  reminder1hSentAt: timestamp("reminder_1h_sent_at", { withTimezone: true }),
-  ...timestamps,
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookingNumber: text("booking_number").notNull().unique(),
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    orderItemId: uuid("order_item_id").references(() => orderItems.id, { onDelete: "set null" }),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    customerEmail: text("customer_email"),
+    customerName: text("customer_name"),
+    collaboratorId: uuid("collaborator_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scheduledStartAt: timestamp("scheduled_start_at", { withTimezone: true }).notNull(),
+    scheduledEndAt: timestamp("scheduled_end_at", { withTimezone: true }).notNull(),
+    durationMinutes: integer("duration_minutes").notNull().default(30),
+    status: text("status").notNull().default("pending"),
+    meetingProvider: text("meeting_provider").notNull().default("jitsi"),
+    meetingRoomName: text("meeting_room_name"),
+    meetingUrl: text("meeting_url"),
+    voiceOnlyUrl: text("voice_only_url"),
+    customerNotes: text("customer_notes"),
+    collaboratorNotes: text("collaborator_notes"),
+    cancelledBy: text("cancelled_by"),
+    cancelReason: text("cancel_reason"),
+    rescheduledFromId: uuid("rescheduled_from_id"),
+    reminder24hSentAt: timestamp("reminder_24h_sent_at", { withTimezone: true }),
+    reminder1hSentAt: timestamp("reminder_1h_sent_at", { withTimezone: true }),
+    ...timestamps,
   },
   (table) => [
     index("idx_bookings_user").on(table.userId),
@@ -856,8 +894,11 @@ export const newsletterSubscribers = pgTable(
     index("idx_newsletter_created_id").on(table.createdAt, table.id),
     // The status filter on /admin/newsletter shares the browse suffix.
     index("idx_newsletter_status_created_id").on(table.status, table.createdAt, table.id),
-    check("newsletter_subscribers_status_check", sql`${table.status} in ('subscribed', 'unsubscribed')`),
-  ]
+    check(
+      "newsletter_subscribers_status_check",
+      sql`${table.status} in ('subscribed', 'unsubscribed')`,
+    ),
+  ],
 );
 
 // Shared DB-backed fixed-window limiter (ISS-127 AC-12). Deliberately a table
@@ -883,4 +924,3 @@ export const rateLimitBuckets = pgTable(
     index("idx_rate_limit_buckets_expires").on(table.expiresAt),
   ],
 );
-

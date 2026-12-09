@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { hashPassword } from "../../modules/identity/password";
 import { assertDemoSeedAllowed } from "./production-guard";
+import { postgresJsConnectionString } from "./urls";
 
 const connectionString =
   process.env.DATABASE_URL || "postgres://commerce:commerce@localhost:5433/commerce";
@@ -21,7 +22,10 @@ const IDS = {
 export async function runSeeds(): Promise<void> {
   assertDemoSeedAllowed("[db:seed]");
   console.log("[db:seed] connecting to database...");
-  const sql = postgres(connectionString, { max: 1, onnotice: () => {} });
+  const sql = postgres(postgresJsConnectionString(connectionString), {
+    max: 1,
+    onnotice: () => {},
+  });
 
   try {
     console.log("[db:seed] seeding initial users...");
@@ -92,8 +96,8 @@ export async function runSeeds(): Promise<void> {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  runSeeds().catch((err) => {
-    console.error("[db:seed] seed failed:", err);
+  runSeeds().catch(() => {
+    console.error("[db:seed] seed failed");
     process.exit(1);
   });
 }
