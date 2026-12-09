@@ -126,7 +126,8 @@
     "paginationCap": "Se muestran hasta la página {max}. Ajusta los filtros para llegar a productos anteriores.",
     "pageOutOfRangeTitle": "Esa página está más allá del final de los resultados",
     "pageOutOfRangeHint": "Solo {total} productos coinciden con estos filtros, así que la página {page} no tiene nada que mostrar.",
-    "backToFirstPage": "Volver a la primera página"
+    "backToFirstPage": "Volver a la primera página",
+    "recoveryToFirstPage": "Volver a la primera página de resultados"
   },
   "Cart": {
     "title": "Carrito de Compras",

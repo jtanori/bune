@@ -17,23 +17,25 @@ test.describe("Theming override (THEME_PACKS active)", () => {
   test.skip(!process.env.THEME_PACKS, "requires THEME_PACKS=<pack> at server start");
 
   test("renders the registered hero slot override", async ({ page }) => {
-    // Slot overrides come from slot packs (atelier-sample); the screens packs
-    // replace whole screens and register no slots, so this case is about the
-    // pack that actually ships a hero.
+    // Hero slots come from slot packs; a screens pack replaces whole screens
+    // and registers no slots. This case is about the pack that ships a hero.
     test.skip(
-      !process.env.THEME_PACKS?.includes("atelier"),
-      "requires a slot pack (THEME_PACKS=atelier-sample)",
+      Boolean(process.env.THEME_PACKS?.includes("editorial")),
+      "a screens pack supplies no hero slot",
     );
     await page.goto("/en", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-slot="hero"]')).toBeVisible();
   });
 
   test.describe("catalog paging survives a screen override", () => {
-    // Only a *screens* pack replaces CatalogScreen and can discard the route
-    // body; slot packs like atelier-sample leave the default screen (and its
-    // fallback) in place, so there is no override to survive.
+    // Only a screens pack replaces CatalogScreen and can discard the route
+    // body. These skip under the slot pack (still the default for
+    // `test:e2e:theme`) and run under `npm run test:e2e:theme:screens`, which
+    // re-execs this spec with THEME_PACKS=editorial-reference and a runtime
+    // pack, so no rebuild is needed — packs are registered from the
+    // environment at server start, not baked in at build time.
     const screensPack = Boolean(process.env.THEME_PACKS?.includes("editorial"));
-    test.skip(!screensPack, "requires a screens pack (THEME_PACKS=editorial-reference)");
+    test.skip(!screensPack, "requires a screens pack (npm run test:e2e:theme:screens)");
 
     // 30 products seeded behind a unique prefix, browsed through `?q=` so the
     // assertions do not depend on the rest of the shared database.
@@ -102,11 +104,17 @@ test.describe("Theming override (THEME_PACKS active)", () => {
       // discards — so the footer must carry the return trip on its own.
       const footer = page.getByTestId("catalog-pagination").filter({ visible: true });
       await expect(footer).toBeVisible();
-      const previous = footer.getByRole("link", { name: "Previous page" });
-      await expect(previous).toBeVisible();
 
-      await previous.click();
-      await page.waitForURL((url) => url.searchParams.get("page") === "8");
+      // Page 1, not page 8: `?page=` is capped coerced input, so no product
+      // exists at 8 either and stepping down one page at a time would walk
+      // thousands of empty pages.
+      const recovery = footer.getByTestId("catalog-recovery");
+      await expect(recovery).toBeVisible();
+      await expect(recovery).toHaveAttribute("href", `/en/catalog?q=${PREFIX}`);
+
+      await recovery.click();
+      await page.waitForURL((url) => !url.searchParams.has("page"));
+      await expect(page.locator(`text=${PREFIX}29 Fixture`)).toBeVisible();
     });
 
     async function cleanup() {

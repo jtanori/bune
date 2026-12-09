@@ -126,7 +126,8 @@
     "paginationCap": "Showing up to page {max}. Narrow the filters to reach older products.",
     "pageOutOfRangeTitle": "That page is past the end of the results",
     "pageOutOfRangeHint": "Only {total} products match these filters, so page {page} has nothing to show.",
-    "backToFirstPage": "Back to the first page"
+    "backToFirstPage": "Back to the first page",
+    "recoveryToFirstPage": "Back to the first page of results"
   },
   "Cart": {
     "title": "Shopping Cart",

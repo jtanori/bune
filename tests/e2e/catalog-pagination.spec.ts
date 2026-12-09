@@ -157,7 +157,9 @@ test.describe("Catalog pagination (ISS-190)", () => {
     await expect(page.getByTestId("catalog-no-results")).toHaveCount(0);
     await expect(page.locator('a[href*="/products/"]')).toHaveCount(0);
 
-    await page.getByRole("link", { name: "Back to the first page" }).click();
+    // Scoped to the EmptyState: the footer carries its own recovery link with
+    // a distinct accessible name ("Back to the first page of results").
+    await outOfRange.getByRole("link", { name: "Back to the first page" }).click();
     await page.waitForURL((url) => !url.searchParams.has("page"));
     await waitForStreamedContent(page);
     await expect(page.locator('a[href*="/products/"]')).toHaveCount(PAGE_SIZE);

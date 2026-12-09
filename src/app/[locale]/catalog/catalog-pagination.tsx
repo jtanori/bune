@@ -28,13 +28,14 @@ export async function CatalogPagination({
   const t = await getTranslations({ locale, namespace: "Catalog" });
   const href = (page: number) => catalogPageHref(locale, filters, page);
 
-  // Past the end the footer still has to offer a way back: a screen override
-  // may discard the route body, and with it the out-of-range EmptyState. Only
-  // "previous" is rendered there — the page does not exist, so there is no
-  // number to print and nothing honest to link forward to. The EmptyState's
-  // "Back to the first page" handles the same trip in the default rendering;
-  // this is a differently-worded control, so screen readers never meet two
-  // identically-named links.
+  // Past the end the footer has to offer a way back on its own: a screen pack
+  // may draw its own CatalogScreen from `props.products` and discard the route
+  // body, which is where the out-of-range EmptyState lives.
+  //
+  // The link goes to page 1, not `page - 1`. Coercing `?page=` is capped at
+  // MAX_PAGE, so `page=40000` with 30 products would step 39,998 times through
+  // pages that do not exist. Page 1 is the only page guaranteed to exist
+  // whenever the total is non-zero, which is the only time this footer renders.
   if (range.outOfRange) {
     return (
       <nav
@@ -42,9 +43,11 @@ export async function CatalogPagination({
         className="mx-auto mt-10 flex max-w-page flex-wrap items-center gap-3 border-t border-border px-4 pt-6 sm:px-6 lg:px-8"
         data-testid="catalog-pagination"
       >
-        <Button asChild variant="outline" size="sm">
-          <Link prefetch={false} href={href(filters.page - 1)} rel="prev">
-            {t("previousPage")}
+        <Button asChild variant="primary" size="sm">
+          <Link prefetch={false} href={href(1)} data-testid="catalog-recovery">
+            {/* Distinct wording from the EmptyState action it can sit beside:
+                two identically-named links is a real navigation ambiguity. */}
+            {t("recoveryToFirstPage")}
           </Link>
         </Button>
       </nav>

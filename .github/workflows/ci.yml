@@ -152,8 +152,12 @@ jobs:
       - name: Gate 7 - Evidence hygiene
         run: npx tsx scripts/check-evidence-hygiene.ts
 
-      - name: Gate 6b - Themed E2E (THEME_PACKS=atelier-sample)
-        run: THEME_PACKS=atelier-sample npx playwright test tests/e2e/theme-override.spec.ts
+      # Both pack kinds: the slot pack covers the hero override, the screens
+      # pack covers catalog paging when an override discards the route body.
+      # Packs are registered from the environment at server start, so this
+      # needs no rebuild; the script starts and stops each server itself.
+      - name: Gate 6b - Themed E2E (slot + screens packs)
+        run: npm run test:e2e:theme:screens
 
   schema-drift:
     name: Schema drift
