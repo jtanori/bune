@@ -944,6 +944,34 @@ export const componentManifest: ComponentManifestEntry[] = [
     since: "ISS-201",
   },
   {
+    name: "ConsentCheckbox",
+    layer: "molecule",
+    file: "src/components/ui/consent-checkbox.tsx",
+    purpose:
+      "Explicit privacy/terms acceptance: a Checkbox with the policy link outside the toggle target, plus the refusal message.",
+    whenToUse:
+      "Any form that records consent against a legal document — the contact form and the newsletter signup (ISS-127 AC-05/AC-11).",
+    whenNotToUse:
+      "Optional marketing preferences with no legal document behind them (plain Checkbox); a setting that applies immediately (Switch).",
+    status: "stable",
+    ownerSurface: ["contact", "newsletter"],
+    tokens: [
+      "fg-muted",
+      "fg-link",
+      "fg-link-hover",
+      "status-error",
+      "focus-ring",
+      "space-inline",
+    ],
+    a11y: [
+      "label association via id",
+      "required forwarded to the native control",
+      "error announced with role=alert and referenced by aria-describedby",
+      "policy link is a sibling of the label text, never a toggle target",
+    ],
+    since: "ISS-127",
+  },
+  {
     name: "Radio",
     layer: "atom",
     file: "src/components/ui/radio.tsx",

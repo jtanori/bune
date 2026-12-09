@@ -29,6 +29,11 @@ const validEnv: Record<string, string | undefined> = {
   // delivers. `SMTP_HOST` used to be required here and read by nothing.
   EMAIL_PROVIDER: "resend",
   RESEND_API_KEY: "re_production_key",
+  // ISS-127: production email needs a verified sender, a destination for
+  // contact enquiries, and a secret to sign unsubscribe links.
+  EMAIL_FROM: "Store <no-reply@shop.example.com>",
+  CONTACT_EMAIL: "support@shop.example.com",
+  UNSUBSCRIBE_SECRET: "unsubscribe-secret-production-value",
   LLM_API_KEY: "llm-key",
   LLM_MODEL: "gpt-4o",
   LLM_BASE_URL: "https://api.openai.com/v1",

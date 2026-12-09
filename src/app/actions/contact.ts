@@ -7,12 +7,16 @@ import { can } from "@/modules/auth/permissions";
 import {
   CONTACT_HONEYPOT_FIELD,
   ContactError,
+  consentAccepted,
+  deleteContactMessage,
+  retryContactNotification,
   submitContactMessage,
   updateContactMessageStatus,
 } from "@/modules/contact/service";
+import { resolveCommunicationsConsent } from "@/modules/compliance/communications-consent";
 
 /**
- * Contact form submission (ISS-167, STOREFRONT-AUDIT F-S01/F-S02).
+ * Contact form submission (ISS-167, consent added by ISS-127 Phase D).
  *
  * The previous implementation wrapped the mail send in `try { } catch { }` and
  * always returned `{ success: true }`, so a mail outage silently destroyed every
@@ -22,10 +26,17 @@ import {
  * - `stored`   — stored, but notification failed. Honest message: the message
  *                is safe and will be seen in the admin inbox.
  * - `invalid`  — validation failed; field errors are returned for display.
+ * - `consent_required` — the privacy checkbox was not accepted; nothing stored.
  * - `limited`  — rate limited; ask the visitor to retry later.
  * - `unavailable` — the write itself failed; nothing was stored.
  */
-export type ContactFormStatus = "sent" | "stored" | "invalid" | "limited" | "unavailable";
+export type ContactFormStatus =
+  | "sent"
+  | "stored"
+  | "invalid"
+  | "consent_required"
+  | "limited"
+  | "unavailable";
 
 export interface ContactFormResult {
   status: ContactFormStatus;
@@ -33,7 +44,10 @@ export interface ContactFormResult {
   retryAfterMs?: number;
 }
 
-export async function submitContactFormAction(formData: FormData): Promise<ContactFormResult> {
+export async function submitContactFormAction(
+  formData: FormData,
+  locale: string = "en",
+): Promise<ContactFormResult> {
   const raw = {
     name: String(formData.get("name") || "").trim(),
     email: String(formData.get("email") || "").trim(),
@@ -50,6 +64,20 @@ export async function submitContactFormAction(formData: FormData): Promise<Conta
     message: raw.message,
   };
 
+  // Consent is checked before anything is stored, and the version is resolved
+  // server-side from the legal bundle — never trusted from the form.
+  const consent = consentAccepted(formData.get("consent"));
+  let consentVersion: string | null = null;
+  if (consent) {
+    try {
+      consentVersion = (await resolveCommunicationsConsent(locale)).version;
+    } catch {
+      // A legal read that throws (only possible for an unsupported locale) is
+      // still not permission to store an unproven acceptance.
+      consentVersion = null;
+    }
+  }
+
   let result;
   try {
     // Shared with POST /api/v1/contact. The honeypot is read here because only
@@ -57,6 +85,8 @@ export async function submitContactFormAction(formData: FormData): Promise<Conta
     // bot learns nothing, and no row is written.
     result = await submitContactMessage(input, {
       honeypot: formData.get(CONTACT_HONEYPOT_FIELD),
+      consent,
+      consentVersion,
     });
   } catch {
     // The insert itself failed. Say so rather than pretending the enquiry was
@@ -71,6 +101,8 @@ export async function submitContactFormAction(formData: FormData): Promise<Conta
       return { status: "stored" };
     case "invalid":
       return { status: "invalid", fieldErrors: result.fieldErrors };
+    case "consent_required":
+      return { status: "consent_required" };
     case "dropped":
       // A rate-limited visitor gets a retry hint; a honeypot trip gets a
       // success shape so bots cannot distinguish drop reasons. We cannot tell
@@ -109,4 +141,57 @@ export async function updateContactStatusAction(formData: FormData): Promise<voi
 
   revalidatePath(`/${locale}/admin/contact`);
   redirect(`/${locale}/admin/contact?updated=1`);
+}
+
+/**
+ * Re-sends the store notification for a message whose first attempt failed.
+ * This is why persist-first matters: the enquiry survived the outage, so the
+ * fix is a retry, not asking the visitor to send it again.
+ */
+export async function retryContactNotificationAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const id = String(formData.get("id") || "");
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "contact:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  let outcome = "error";
+  try {
+    outcome = await retryContactNotification({ id, actorUserId: user.id });
+  } catch (error) {
+    const code = error instanceof ContactError ? error.code : "error";
+    redirect(`/${locale}/admin/contact?error=${code}`);
+  }
+
+  revalidatePath(`/${locale}/admin/contact`);
+  redirect(`/${locale}/admin/contact?retried=${outcome}`);
+}
+
+/**
+ * Hard delete with confirmation (the form carries `confirm=1`, rendered only
+ * after an explicit second click). Audited by the service.
+ */
+export async function deleteContactMessageAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const id = String(formData.get("id") || "");
+  if (String(formData.get("confirm") || "") !== "1") {
+    redirect(`/${locale}/admin/contact?error=confirmation_required`);
+  }
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "contact:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  try {
+    await deleteContactMessage({ id, actorUserId: user.id });
+  } catch (error) {
+    const code = error instanceof ContactError ? error.code : "error";
+    redirect(`/${locale}/admin/contact?error=${code}`);
+  }
+
+  revalidatePath(`/${locale}/admin/contact`);
+  redirect(`/${locale}/admin/contact?deleted=1`);
 }

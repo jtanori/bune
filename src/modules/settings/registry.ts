@@ -274,17 +274,6 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     fallback: "orders@commerce.local",
   },
   {
-    key: "email.provider",
-    envVar: "EMAIL_PROVIDER",
-    home: "admin-setting",
-    tier: "business",
-    labelKey: "Settings.emailProviderLabel",
-    helpKey: "Settings.emailProviderHelp",
-    schema: z.enum(["mailpit", "resend"]),
-    fallback: "mailpit",
-    options: ["mailpit", "resend"],
-  },
-  {
     key: "legal.smokeRoutesEnabled",
     envVar: "LEGAL_ROUTES_ENABLED",
     home: "admin-setting",
@@ -301,6 +290,24 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
 // ---------------------------------------------------------------------------
 
 export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
+  {
+    // ISS-127 / ADR-036: the transport is a deployment property, not a business
+    // policy. It decides which third party sees customer mail and cannot be
+    // validated without a key an admin form must never render, so it lives in
+    // the environment beside `RESEND_API_KEY` rather than in `app_settings`.
+    // The value is read by `modules/email/transport.ts`, which the release gate
+    // calls with the same arguments — one rule, two consumers.
+    key: "email.provider",
+    envVar: "EMAIL_PROVIDER",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Transport selection is shared with the release gate and must be known " +
+      "before a database is reachable; an admin-editable copy would let the UI " +
+      "and the gate disagree about what production does (G-S04).",
+  },
   {
     key: "orders.proofTtlSeconds",
     envVar: "ORDER_PROOF_TTL_SECONDS",
@@ -440,6 +447,71 @@ export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
     helpKey: null,
   },
   {
+    // ISS-127: the staging escape hatch. Never a policy an operator toggles at
+    // runtime — it exists so one environment can capture mail without claiming
+    // it delivers, and the release gate refuses Mailpit in production unless it
+    // is set (and then reports the exception loudly).
+    key: "email.allowMailpitInProduction",
+    envVar: "EMAIL_ALLOW_MAILPIT_IN_PRODUCTION",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Read by modules/email/transport.ts, which the release gate calls with " +
+      "NODE_ENV=production; flipping it changes whether a deploy is allowed at " +
+      "all, which is a deployment decision rather than a business one.",
+  },
+  {
+    // ISS-127: dev/CI and staging Mailpit endpoint. Not pushed to production;
+    // it is meaningless once EMAIL_PROVIDER=resend.
+    key: "email.mailpitUrl",
+    envVar: "MAILPIT_URL",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Consumed by modules/email/mailpit.ts and only meaningful outside " +
+      "production, where the transport is Resend.",
+  },
+  {
+    key: "email.replyToAddress",
+    envVar: "EMAIL_REPLY_TO",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Deployment-wide default Reply-To, read by modules/email/service.ts. The " +
+      "per-message value (contact notifications) always wins, so this is a " +
+      "fallback for transactional mail rather than an editable recipient.",
+  },
+  {
+    key: "email.contactAcknowledgment",
+    envVar: "CONTACT_ACKNOWLEDGMENT",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Read by modules/contact/service.ts while storing a submission; it " +
+      "decides whether the visitor gets a receipt email, not whether the " +
+      "enquiry is kept.",
+  },
+  {
+    key: "email.contactAddress",
+    envVar: "CONTACT_EMAIL",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Notification recipient for storefront enquiries. Not an admin setting " +
+      "because the contact form must be able to notify someone before any " +
+      "admin can sign in and configure a value.",
+  },
+  {
     key: "owner.setupEmail",
     envVar: "OWNER_SETUP_EMAIL",
     home: "config-var",
@@ -540,6 +612,17 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
   {
     key: "email.resendApiKey",
     envVar: "RESEND_API_KEY",
+    home: "secret",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    sensitive: true,
+  },
+  {
+    // ISS-127 Phase B: signs stateless unsubscribe links. Required in
+    // production; failing closed beats issuing links anyone can forge.
+    key: "email.unsubscribeSecret",
+    envVar: "UNSUBSCRIBE_SECRET",
     home: "secret",
     tier: "operations",
     labelKey: null,

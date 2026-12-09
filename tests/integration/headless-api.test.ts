@@ -657,13 +657,25 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     expect(response.status).toBe(401);
   });
 
-  it("subscribes to the newsletter with case-insensitive dedupe", async () => {
+  it("subscribes to the newsletter with consent and case-insensitive dedupe", async () => {
     const email = `api-newsletter-${unique}@example.com`;
+    // ISS-127 AC-05: a headless client must send explicit consent; without it
+    // the signup is refused server-side whatever the browser would have done.
+    const noConsent = await newsletterPOST(
+      request("/api/v1/newsletter", {
+        method: "POST",
+        body: { email, source: "api-test" },
+      }),
+      emptyContext
+    );
+    expect(noConsent.status).toBe(422);
+    const noConsentBody = (await noConsent.json()) as { error?: { code?: string } };
+    expect(noConsentBody.error?.code).toBe("consent_required");
 
     const first = await newsletterPOST(
       request("/api/v1/newsletter", {
         method: "POST",
-        body: { email, source: "api-test" },
+        body: { email, source: "api-test", consent: true, locale: "en" },
       }),
       emptyContext
     );
@@ -674,7 +686,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     const duplicate = await newsletterPOST(
       request("/api/v1/newsletter", {
         method: "POST",
-        body: { email: email.toUpperCase() },
+        body: { email: email.toUpperCase(), consent: true },
       }),
       emptyContext
     );
@@ -685,7 +697,7 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
     const invalid = await newsletterPOST(
       request("/api/v1/newsletter", {
         method: "POST",
-        body: { email: "not-an-email" },
+        body: { email: "not-an-email", consent: true },
       }),
       emptyContext
     );
@@ -697,11 +709,68 @@ describe("Integration: Headless API journey (zero-cookie client)", () => {
         body: {
           email: `api-honeypot-${unique}@example.com`,
           website: "https://bot.example",
+          consent: true,
         },
       }),
       emptyContext
     );
     expect(honeypot.status).toBe(202);
+  });
+
+  it("never mutates on GET of an unsubscribe link, and unsubscribes idempotently on POST", async () => {
+    // ISS-127 AC-06 at the transport layer: a mail scanner following the link
+    // must not opt anyone out.
+    const { issueUnsubscribeToken } = await import("@/modules/marketing/unsubscribe-token");
+    const unsubscribe = await import("@/app/api/v1/newsletter/unsubscribe/route");
+    const unsubscribeGET = unsubscribe.GET;
+    const unsubscribePOST = unsubscribe.POST;
+    const email = `api-unsub-${unique}@example.com`;
+
+    await newsletterPOST(
+      request("/api/v1/newsletter", { method: "POST", body: { email, consent: true } }),
+      emptyContext,
+    );
+
+    const token = issueUnsubscribeToken({
+      email,
+      consentVersion: "api-test",
+      issuedAt: Math.floor(Date.now() / 1000),
+    });
+    expect(token).toBeTruthy();
+
+    const prefetch = await unsubscribeGET(
+      request(`/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token!)}`),
+      emptyContext,
+    );
+    expect(prefetch.status, await prefetch.clone().text()).toBe(200);
+    const prefetchBody = (await prefetch.json()) as Envelope<{ valid: boolean; email: string }>;
+    expect(prefetchBody.data.valid).toBe(true);
+    // Only the masked address is echoed back.
+    expect(prefetchBody.data.email).not.toBe(email);
+
+    const first = await unsubscribePOST(
+      request(`/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token!)}`, {
+        method: "POST",
+      }),
+      emptyContext,
+    );
+    expect(first.status, await first.clone().text()).toBe(200);
+
+    const second = await unsubscribePOST(
+      request(`/api/v1/newsletter/unsubscribe?token=${encodeURIComponent(token!)}`, {
+        method: "POST",
+      }),
+      emptyContext,
+    );
+    expect(second.status).toBe(200);
+    const secondBody = (await second.json()) as Envelope<{ status: string }>;
+    expect(secondBody.data.status).toBe("already_unsubscribed");
+
+    const tampered = await unsubscribePOST(
+      request("/api/v1/newsletter/unsubscribe?token=not-a-token", { method: "POST" }),
+      emptyContext,
+    );
+    expect(tampered.status).toBe(400);
   });
 
   it("keeps the customer's order scoped to their own account", async () => {

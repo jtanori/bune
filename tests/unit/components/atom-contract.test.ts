@@ -228,6 +228,10 @@ describe("atom inventory (AC-06/AC-07, manifest completeness)", () => {
   const TOKEN_FREE_ATOMS = new Set(["VisuallyHidden"]);
 
   it("records complete, honest metadata for every atom", () => {
+    // The atom contract covers the atoms built by ISS-201. Later issues may add
+    // composable molecules under `ui/` (ISS-127 added `ConsentCheckbox`, a
+    // Checkbox + policy-link molecule), and they still have to pass every
+    // metadata check below; only the `since` pin stays scoped to ISS-201.
     const atoms = componentManifest.filter((entry) => entry.file.startsWith("src/components/ui/"));
     expect(atoms.length).toBeGreaterThanOrEqual(REQUIRED_ATOMS.length);
     for (const atom of atoms) {
@@ -242,7 +246,7 @@ describe("atom inventory (AC-06/AC-07, manifest completeness)", () => {
         expect(atom.tokens.length, atom.name).toBeGreaterThan(0);
       }
       expect(atom.a11y.length, atom.name).toBeGreaterThan(0);
-      expect(atom.since, atom.name).toBe("ISS-201");
+      if (atom.layer === "atom") expect(atom.since, atom.name).toBe("ISS-201");
       expect(["stable", "beta", "deprecated"], atom.name).toContain(atom.status);
     }
   });

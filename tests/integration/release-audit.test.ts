@@ -66,6 +66,10 @@ const validProdEnv: Record<string, string> = {
   // `SMTP_HOST` alone was never enough — nothing read it.
   EMAIL_PROVIDER: "resend",
   RESEND_API_KEY: "re_production_key",
+  // ISS-127: production email contract additions.
+  EMAIL_FROM: "Store <no-reply@shop.example.com>",
+  CONTACT_EMAIL: "support@shop.example.com",
+  UNSUBSCRIBE_SECRET: "unsubscribe-secret-production-value",
   LLM_API_KEY: "llm-key",
   LLM_MODEL: "gpt-4o",
   LLM_BASE_URL: "https://api.openai.com/v1",

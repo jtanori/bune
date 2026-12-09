@@ -788,6 +788,18 @@ export const contactMessages = pgTable(
     notificationStatus: varchar("notification_status", { length: 20 }).notNull().default("pending"),
     notificationError: text("notification_error"),
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    // ISS-127 Phase D: which legal privacy version the visitor accepted and
+    // when. Nullable only for rows stored before consent was required; the
+    // service rejects submissions that arrive without consent.
+    consentVersion: varchar("consent_version", { length: 255 }),
+    privacyAcceptedAt: timestamp("privacy_accepted_at", { withTimezone: true }),
+    // Customer acknowledgment (ISS-127 AC-08): pending | sent | failed |
+    // disabled. Tracked separately from the staff notification because the two
+    // emails have independent deliverability.
+    acknowledgmentStatus: varchar("acknowledgment_status", { length: 20 })
+      .notNull()
+      .default("pending"),
+    acknowledgmentSentAt: timestamp("acknowledgment_sent_at", { withTimezone: true }),
     handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
@@ -802,6 +814,10 @@ export const contactMessages = pgTable(
       "contact_messages_notification_status_check",
       sql`${table.notificationStatus} in ('pending', 'notified', 'failed', 'skipped')`,
     ),
+    check(
+      "contact_messages_acknowledgment_status_check",
+      sql`${table.acknowledgmentStatus} in ('pending', 'sent', 'failed', 'disabled')`,
+    ),
     index("idx_contact_messages_status_created").on(table.status, table.createdAt),
     // The inbox adds the unique id tie-break so the index provides the full
     // browse order (created_at desc, id desc) per status. Measured for #144,
@@ -814,17 +830,57 @@ export const contactMessages = pgTable(
 // Newsletter lead capture. Duplicate protection is enforced at the DB level via
 // a case-insensitive unique index on lower(email); the app normalizes to
 // lowercase before insert, so the index is a backstop rather than the sole guard.
+//
+// ISS-127 Phase B adds the lifecycle columns so opt-out can be honored and
+// consent can be proven: a subscriber is either `subscribed` or `unsubscribed`,
+// never deleted, and every transition carries the legal version it was made
+// under. `subscribed_at`/`unsubscribed_at` are the audit trail; `created_at`
+// and `updated_at` keep their original meaning.
 export const newsletterSubscribers = pgTable(
   "newsletter_subscribers",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     email: varchar("email", { length: 255 }).notNull(),
     source: varchar("source", { length: 100 }).notNull().default("footer"),
+    status: varchar("status", { length: 20 }).notNull().default("subscribed"),
+    // Legal privacy version accepted at subscribe time (ISS-125 bundle id), or
+    // the literal `legacy` for rows that predate consent capture.
+    consentVersion: varchar("consent_version", { length: 255 }),
+    subscribedAt: timestamp("subscribed_at", { withTimezone: true }),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     uniqueIndex("idx_newsletter_subscribers_email_lower").on(sql`lower(${table.email})`),
     // Admin browse order (created_at desc, id desc); measured for #144, ADR-039.
     index("idx_newsletter_created_id").on(table.createdAt, table.id),
+    // The status filter on /admin/newsletter shares the browse suffix.
+    index("idx_newsletter_status_created_id").on(table.status, table.createdAt, table.id),
+    check("newsletter_subscribers_status_check", sql`${table.status} in ('subscribed', 'unsubscribed')`),
   ]
 );
+
+// Shared DB-backed fixed-window limiter (ISS-127 AC-12). Deliberately a table
+// rather than an in-process Map: Vercel runs several instances, so a per-process
+// counter lets a client fan a flood across them. The unique (key, window_start)
+// pair makes the increment a single atomic upsert, which is what lets two
+// instances agree on a count without a lock.
+//
+// `key` is a coarse fingerprint (`ip:…` / `email:…` / `newsletter:…`). It is an
+// operational counter, never joined back to a person, and `expires_at` lets a
+// cleanup job prune whole windows.
+export const rateLimitBuckets = pgTable(
+  "rate_limit_buckets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: varchar("key", { length: 255 }).notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_rate_limit_buckets_key_window").on(table.key, table.windowStart),
+    index("idx_rate_limit_buckets_expires").on(table.expiresAt),
+  ],
+);
+

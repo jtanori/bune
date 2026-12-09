@@ -1,42 +1,42 @@
-import { db } from "@/infrastructure/db/client";
-import { newsletterSubscribers } from "@/infrastructure/db/schema";
-import { desc } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
+import {
+  isNewsletterStatus,
+  type NewsletterStatus,
+} from "@/modules/marketing/newsletter";
+import { listNewsletterExportRows } from "@/modules/marketing/newsletter-service";
 import { serializeSubscribersCsv } from "@/modules/marketing/newsletter-csv";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Newsletter CSV export (ISS-117 DASH-P3-AC-03): streams `text/csv` to
- * admin-only callers (`users:manage`). The response is a ReadableStream so
- * large lists are not fully buffered. PII rule: subscriber emails are the
- * payload by design — nothing here is ever logged.
+ * Newsletter CSV export (ISS-117 DASH-P3-AC-03, lifecycle columns added by
+ * ISS-127 AC-07): streams `text/csv` to admin-only callers (`users:manage`).
+ *
+ * The export applies the **same filters as the page** (`status`, `q`) so what an
+ * operator downloads is what they were looking at — "everyone who unsubscribed
+ * last quarter" is a filtered export, not a manual hunt through a full dump.
+ * The response is a ReadableStream so large lists are not fully buffered.
+ *
+ * PII rule: subscriber emails are the payload by design — nothing here is ever
+ * logged.
  */
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   const user = await getCurrentUser();
   if (!user || !can(user.role, "users:manage")) {
     return new Response("Forbidden", { status: 403 });
   }
 
-  const rows = await db
-    .select({
-      email: newsletterSubscribers.email,
-      source: newsletterSubscribers.source,
-      createdAt: newsletterSubscribers.createdAt,
-    })
-    .from(newsletterSubscribers)
-    .orderBy(desc(newsletterSubscribers.createdAt));
+  const params = new URL(request.url).searchParams;
+  const statusParam = params.get("status");
+  const status: NewsletterStatus | "all" = isNewsletterStatus(statusParam) ? statusParam : "all";
+  const search = params.get("q")?.trim() || undefined;
 
-  const csv = serializeSubscribersCsv(
-    rows.map((row) => ({
-      email: row.email,
-      source: row.source,
-      createdAt: row.createdAt,
-    })),
-  );
+  const rows = await listNewsletterExportRows({ status, search });
+  const csv = serializeSubscribersCsv(rows);
 
-  const filename = `newsletter-subscribers-${new Date().toISOString().slice(0, 10)}.csv`;
+  const suffix = status === "all" ? "" : `-${status}`;
+  const filename = `newsletter-subscribers${suffix}-${new Date().toISOString().slice(0, 10)}.csv`;
   const encoder = new TextEncoder();
   const CHUNK_BYTES = 64 * 1024;
 

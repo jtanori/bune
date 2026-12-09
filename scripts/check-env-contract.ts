@@ -298,6 +298,49 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
       transport.blocked ? transport.detail : `production email transport: ${transport.reason}`,
     ),
   );
+  // ISS-127: production email also needs a verified sender and a destination
+  // for contact enquiries. These are blocks, not warnings: a production deploy
+  // whose contact form has nowhere to send (or whose sender is unverified) is
+  // exactly the silent failure this issue exists to remove. `EMAIL_FROM` is
+  // checked by `REQUIRED_VARS` above; the other two are new here.
+  if (!present(env, "CONTACT_EMAIL")) {
+    checks.push(
+      check(
+        "contact-email",
+        "block",
+        "fail",
+        "CONTACT_EMAIL is required in production: contact-form notifications and the acknowledgement's Reply-To have no destination without it",
+      ),
+    );
+  } else {
+    checks.push(check("contact-email", "block", "pass", "CONTACT_EMAIL is set"));
+  }
+
+  // The unsubscribe link is HMAC-signed. Without the secret, production cannot
+  // issue a link that verifies, so the welcome email is skipped and a subscriber
+  // would have no way out (ISS-127 AC-06). Fail the release instead.
+  if (!present(env, "UNSUBSCRIBE_SECRET")) {
+    checks.push(
+      check(
+        "unsubscribe-secret",
+        "block",
+        "fail",
+        "UNSUBSCRIBE_SECRET is required in production: without it no signed unsubscribe link can be issued (ISS-127 AC-06)",
+      ),
+    );
+  } else if (value(env, "UNSUBSCRIBE_SECRET").trim().length < 16) {
+    checks.push(
+      check(
+        "unsubscribe-secret",
+        "block",
+        "fail",
+        "UNSUBSCRIBE_SECRET is shorter than 16 characters; use a generated secret (openssl rand -base64 32)",
+      ),
+    );
+  } else {
+    checks.push(check("unsubscribe-secret", "block", "pass", "UNSUBSCRIBE_SECRET is set"));
+  }
+
   // SMTP_HOST is still allowed to be set (an operator may keep it while
   // migrating), but a localhost value is now a warning rather than a fictional
   // blocker: with EMAIL_PROVIDER=resend it is genuinely inert.

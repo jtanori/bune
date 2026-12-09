@@ -47,6 +47,16 @@ const PROD_ENV_MAP: Record<string, string> = {
   PROD_S3_BUCKET_NAME: "S3_BUCKET_NAME",
   PROD_SMTP_HOST: "SMTP_HOST",
   PROD_SMTP_PORT: "SMTP_PORT",
+  // ISS-127: production email is Resend with a verified sender, a contact
+  // destination, and a signing secret for unsubscribe links. The env contract
+  // blocks without them, so they must be promotable from the GitHub
+  // environment rather than assumed present.
+  PROD_RESEND_API_KEY: "RESEND_API_KEY",
+  PROD_EMAIL_FROM: "EMAIL_FROM",
+  PROD_EMAIL_REPLY_TO: "EMAIL_REPLY_TO",
+  PROD_CONTACT_EMAIL: "CONTACT_EMAIL",
+  PROD_UNSUBSCRIBE_SECRET: "UNSUBSCRIBE_SECRET",
+  PROD_EMAIL_PROVIDER: "EMAIL_PROVIDER",
   PROD_LLM_API_KEY: "LLM_API_KEY",
   PROD_LLM_MODEL: "LLM_MODEL",
   PROD_LLM_BASE_URL: "LLM_BASE_URL",

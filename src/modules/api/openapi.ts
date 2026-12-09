@@ -212,9 +212,24 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
         post: {
           tags: ["Content"],
           summary: "Send a contact message",
+          description:
+            "Persist-first: 202 means the enquiry is stored, not that mail left the box. " +
+            "Explicit acceptance of the privacy notice is required (ISS-127 AC-11); the recorded " +
+            "version is resolved server-side from the legal bundle, never sent by the client.",
           security: [],
           requestBody: { required: true, content: jsonSchema("ContactMessage") },
-          responses: { 202: jsonResponse("Accepted") },
+          responses: {
+            202: jsonResponse("ContactAccepted", "Stored (a notification failure is recorded on the row)"),
+            422: {
+              description: "Validation failed, or the privacy notice was not accepted",
+              content: jsonSchema("Error"),
+            },
+            429: {
+              description: "Rate limited; retry after the window",
+              content: jsonSchema("Error"),
+            },
+            ...errorResponses(["503", "The contact inbox is temporarily unavailable"]),
+          },
         },
       },
       "/api/v1/newsletter": {
@@ -222,13 +237,72 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           tags: ["Content"],
           summary: "Subscribe to the newsletter",
           description:
-            "Case-insensitive duplicate protection; a repeat signup returns 200 with status=duplicate. The honeypot field is dropped silently.",
+            "Explicit consent is required (ISS-127 AC-05) and the accepted privacy version is recorded. " +
+            "Case-insensitive duplicate protection; a repeat signup returns 200 with status=duplicate, " +
+            "and an address that had unsubscribed returns 200 with status=resubscribed. " +
+            "The honeypot field is dropped silently.",
           security: [],
           requestBody: { required: true, content: jsonSchema("NewsletterRequest") },
           responses: {
             201: jsonResponse("NewsletterResult", "Subscribed"),
-            200: jsonResponse("NewsletterResult", "Duplicate subscription"),
+            200: jsonResponse("NewsletterResult", "Duplicate or re-subscribed"),
+            422: {
+              description: "The privacy notice was not accepted",
+              content: jsonSchema("Error"),
+            },
+            429: {
+              description: "Rate limited; retry after the window",
+              content: jsonSchema("Error"),
+            },
             ...errorResponses(["400", "Invalid email"], ["503", "Newsletter unavailable"]),
+          },
+        },
+      },
+      "/api/v1/newsletter/unsubscribe": {
+        get: {
+          tags: ["Content"],
+          summary: "Check an unsubscribe link",
+          description:
+            "Never mutates. Verifies the signed token and reports whether it is usable, so a mail " +
+            "scanner or link prefetch cannot unsubscribe anyone.",
+          security: [],
+          parameters: [
+            {
+              name: "token",
+              in: "query",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+          responses: {
+            200: jsonResponse("UnsubscribeStatus", "Token is valid"),
+            ...errorResponses(
+              ["400", "Token invalid or expired"],
+              ["503", "Unsubscribe is not configured on this deployment"],
+            ),
+          },
+        },
+        post: {
+          tags: ["Content"],
+          summary: "Unsubscribe (idempotent)",
+          description:
+            "Performs the unsubscribe. A second POST, or an address that was never subscribed, still returns 200.",
+          security: [],
+          parameters: [
+            {
+              name: "token",
+              in: "query",
+              required: false,
+              description: "The signed token; alternatively send it in the JSON body.",
+              schema: { type: "string" },
+            },
+          ],
+          responses: {
+            200: jsonResponse("UnsubscribeStatus", "Unsubscribed, or already unsubscribed"),
+            ...errorResponses(
+              ["400", "Token invalid or expired"],
+              ["503", "Unsubscribe is not configured, or could not be completed"],
+            ),
           },
         },
       },
@@ -1188,6 +1262,32 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
             subject: { type: "string" },
             orderNumber: { type: "string" },
             message: { type: "string" },
+            consent: {
+              description:
+                "Explicit acceptance of the privacy notice. Required: a submission without it is refused.",
+              oneOf: [{ type: "boolean", enum: [true] }, { type: "string", enum: ["on", "true", "1", "yes"] }],
+            },
+            locale: {
+              type: "string",
+              enum: ["en", "es-MX"],
+              description: "Locale used to resolve which privacy version is recorded",
+            },
+          },
+        },
+        ContactAccepted: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                accepted: { type: "boolean" },
+                id: { type: "string", format: "uuid" },
+                notified: {
+                  type: "boolean",
+                  description: "Whether the store notification was delivered; false is stored, not lost",
+                },
+              },
+            },
           },
         },
         NewsletterRequest: {
@@ -1200,6 +1300,15 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
               type: "string",
               description: "Honeypot; any non-empty value is dropped silently",
             },
+            consent: {
+              description: "Explicit acceptance of the privacy notice. Required (ISS-127 AC-05).",
+              oneOf: [{ type: "boolean", enum: [true] }, { type: "string", enum: ["on", "true", "1", "yes"] }],
+            },
+            locale: {
+              type: "string",
+              enum: ["en", "es-MX"],
+              description: "Locale used to resolve which privacy version is recorded",
+            },
           },
         },
         NewsletterResult: {
@@ -1208,7 +1317,24 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
             data: {
               type: "object",
               properties: {
-                status: { type: "string", enum: ["subscribed", "duplicate"] },
+                status: { type: "string", enum: ["subscribed", "duplicate", "resubscribed"] },
+              },
+            },
+          },
+        },
+        UnsubscribeStatus: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: {
+                valid: { type: "boolean", description: "GET only: whether the token is usable" },
+                email: { type: "string", description: "GET only: the masked address" },
+                status: {
+                  type: "string",
+                  enum: ["unsubscribed", "already_unsubscribed"],
+                  description: "POST only",
+                },
               },
             },
           },
