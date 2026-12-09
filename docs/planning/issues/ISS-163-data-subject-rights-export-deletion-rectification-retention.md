@@ -70,10 +70,11 @@ Integration (real DB) + E2E (account portal + admin ARCO).
 
 - Unit: `npx vitest run tests/unit/privacy-*`
 - Integration: `npx vitest run tests/integration/privacy-* tests/integration/account-export.test.ts`
-- E2E: `npx playwright test tests/e2e/privacy-rights.spec.ts tests/e2e/admin-arco.spec.ts` — CI run: <fill from the PR run>
+- E2E: `npx playwright test tests/e2e/privacy-rights.spec.ts tests/e2e/admin-arco.spec.ts` — CI run: https://github.com/jtanori/com/actions/runs/48386267394 (Gate 6 passed)
+- Full CI: the same run passed typecheck, lint, unit, live integration, production build, Playwright, migration drift/phase/rehearsal, gitleaks, and the dependency audit.
 - Migration: schema drift + migration phase/rehearsal gates green (`drizzle/0017_privacy_rectification.sql`).
 - Retention dry-run: `reports/ISS-163-RETENTION-DRY-RUN-2026-12-09.json` (disposable migrated PostgreSQL; sessions/jobs/contact_messages/orders/audit due, applied 0) from `npx tsx scripts/privacy-retention.ts --dry-run --json`.
-- Owner retention sign-off: <name/date/decision>. `RETENTION_MODE` remains `dry_run` until that sign-off.
+- Owner retention sign-off: not yet recorded; `RETENTION_MODE` remains `dry_run`. This is the only open operational gate.
 
 ## Tracker
 
