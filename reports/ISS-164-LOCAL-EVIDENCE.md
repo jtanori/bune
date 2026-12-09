@@ -399,6 +399,26 @@ classification are recorded in the PIR under "Review of this review" — two wer
 prose that described systems which do not exist, which is the class of error a
 drill cannot catch on its own.
 
+**Third round — the measurement was wrong.** The 2.03s in the drill section
+above was measured against a warm `unstable_cache`; with the cache cleared and
+the database frozen before the first request, the anonymous page took **10.2s**
+(three layout reads, each waiting out the pool's 10s `connect_timeout`). And for
+a visitor with a session cookie it never answered at all — hung past 55s. The
+drill only ever probed anonymously, which is why neither showed up.
+
+Fixed in ADR-043: middleware marks `/status`, the layout skips its database
+reads there. Re-measured on a cold server with the database frozen:
+
+```
+anonymous /en/status: 200 in 2.020893s
+signed-in /en/status: 200 in 2.013603s
+es-MX     /es-MX/status: 200 in 2.014767s
+database component: outage   overall: outage
+```
+
+The signed-in E2E test was checked against the bug: disabling the middleware
+header makes the page hang again.
+
 **Not in this bundle, and not claimed:** a live Resend send, a real Vercel
 rollback, and any paging path — there is no pager (ISS-158 Phase D). The drill
 records the same limit.

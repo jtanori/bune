@@ -78,6 +78,35 @@ The status page's 2.03s is the probe's timeout doing its job. The first value
 (5s) meant the page took five seconds to say "outage" — measured, not guessed —
 and was reduced to 2s.
 
+### Correction, measured later the same day
+
+That 2.03s was **not** the page's cost. It was measured against a warm
+`unstable_cache` for legal content: the layout's database reads were already
+resolved, so all that remained was the 2s probe. With `.next/cache` cleared and
+the database frozen before the first request, the same anonymous page took
+**10.2s** — three layout reads (session, legal identity, legal bundle) each
+waiting out the pool's 10s `connect_timeout`, in series.
+
+Worse, and missed entirely by this drill because it only ever probed
+anonymously: for a visitor **with a session cookie** the page never answered at
+all. It hung past 55s. Most people checking a status page mid-incident are
+signed in.
+
+Both are fixed (ADR-043): the middleware marks `/status`, and the layout skips
+its database reads on that route. Re-measured after the fix, with no cache and
+the database frozen from the start:
+
+| Case | Before | After |
+| --- | --- | --- |
+| anonymous `/en/status` | 10.2s | **2.02s** |
+| `/en/status` with a session cookie | never (hung >55s) | **2.02s** |
+| `/es-MX/status` | not measured | **2.02s** |
+
+The lesson is the drill's own: it tested the case that was easiest to test
+(anonymous `curl`) and reported the number it got. Nothing in the procedure
+required a signed-in request, so nothing caught the path almost every real
+visitor takes.
+
 ### 3. Maintenance mode (still during the outage)
 
 ```

@@ -96,7 +96,7 @@ connection-pool exhaustion, or a paused project.
 ## Review of this review
 
 The PIR had a second reader before merge — an automated reviewer — and it found
-eleven problems in the drill artifacts across two rounds. All eleven were real. That is worth writing
+thirteen problems in the drill artifacts across three rounds. All thirteen were real. That is worth writing
 down, because "the drill passed" is exactly the claim a blameless review must be
 most suspicious of:
 
@@ -113,6 +113,8 @@ most suspicious of:
 | Mailpit with `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION` reported `operational` while capturing mail | `health.ts` | Green page on a staging config that delivers nothing |
 | The database probe keyed on `DATABASE_URL` and reported `not_configured` for a `POSTGRES_URL` deployment — which `runtimeDatabaseUrl()` supports | `service.ts` | The page denying the database the app was using |
 | `pgrep -f postgres` also matches the shell running the freeze command, so the shell SIGSTOPs itself and the terminal hangs | drill procedure | Two lost commands during this drill |
+| The reported 2.03s was measured against a warm legal cache; with the cache cold the page took 10.2s, because the layout makes three database reads for every page | drill measurement | **A performance claim that only held for the second request** |
+| With a session cookie the page never answered at all (hung >55s) — the drill only ever probed anonymously | drill coverage | **The page was broken for the visitors most likely to use it** |
 
 The ones to remember are the prose that described a non-existent recovery path,
 and the two probes that reported healthy states for configurations that were not

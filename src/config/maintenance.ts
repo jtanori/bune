@@ -56,6 +56,18 @@ export function isMaintenanceBypassedPath(pathname: string): boolean {
   );
 }
 
+/**
+ * The status page is the one route that must render without the database
+ * (ISS-164). The locale layout reads three database-backed things for every
+ * page; the status page skips all of them, and the shell falls back to safe
+ * defaults. Measured with the database frozen: 10.2s before this bypass, because
+ * each skipped read waits out the pool's 10s `connect_timeout`. The trade is a
+ * signed-out header on this one route — see ADR-043.
+ */
+export function isDatabaseFreeStatusPath(pathname: string): boolean {
+  return withoutLocale(pathOnly(pathname))[0] === "status";
+}
+
 /** The worker route is paused so background writes do not race a migration. */
 export function isMaintenancePausedPath(pathname: string): boolean {
   const path = pathOnly(pathname);

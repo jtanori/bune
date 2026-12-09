@@ -56,4 +56,22 @@ test.describe("Status page (ISS-164)", () => {
     await page.goto("/es-MX/status");
     await expect(page.locator("h1")).toHaveText(/estado del servicio/i);
   });
+
+  test("renders for a signed-in visitor", async ({ page }) => {
+    // The regression this exists for: the locale layout reads the session from
+    // the database for every page, so a visitor with a session cookie made
+    // `/status` wait on the database it exists to report on — it never answered
+    // at all against a frozen database, while the anonymous page returned in 2s.
+    // Most people checking a status page mid-incident are signed in.
+    await page.goto("/en/login", { waitUntil: "domcontentloaded" });
+    await page.fill('input[name="email"]', "customer@example.com");
+    await page.fill('input[name="password"]', "CustomerPassword123!");
+    await page.click('button[type="submit"]');
+    await page.waitForURL((url) => !url.pathname.endsWith("/login"), { timeout: 15000 });
+
+    await page.goto("/en/status");
+    await waitForStreamedContent(page);
+    await expect(page.locator('[data-testid="status-overall"]')).toBeVisible();
+    await expect(page.locator('[data-testid="status-component-database"]')).toBeVisible();
+  });
 });

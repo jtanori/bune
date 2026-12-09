@@ -90,3 +90,52 @@ page is a stopgap that is honest about its own limits, and the runbook says so.
 **Derive the verdict from incident records in the database.** Rejected outright: a
 status page that needs the database to answer "is the database down" cannot
 answer the only question it exists for.
+
+## Amendment: the page must render without the database, for everyone
+
+The drill measured `/en/status` at 2.03s during a database outage and this ADR
+recorded that as the page's cost. That number was wrong, and the way it was
+wrong is the reason this section exists.
+
+**What was actually happening.** The locale layout resolves the current user
+(`getCurrentUser()` → a query on `sessions`), the legal identity, and the legal
+bundle — three database reads — for *every* page, including `/status`. With the
+database unable to hand out a connection, each read waits out the pool's 10s
+`connect_timeout`, in series. With `.next/cache` cleared and the database frozen
+before the first request, the anonymous page took **10.2s**. The 2.03s was the
+probe alone, measured against a warm legal cache.
+
+**And for signed-in visitors it did not answer at all.** With a session cookie,
+`getCurrentUser()` cannot return — it has a token and nowhere to validate it —
+and the request hung past 55s. Every earlier measurement was anonymous, so this
+was invisible. Most people checking a status page mid-incident are signed in.
+
+**Why the obvious fixes do not work.** Each was tried and rejected:
+
+- A nested `status/layout.tsx` cannot opt out of the parent layout; Next.js runs
+  both, so the parent's reads still happen.
+- A `statement_timeout` on the pool does nothing here. It is enforced by the
+  server, so a server that is not scheduling cannot enforce it. Measured: 5s
+  bound, 12s frozen, query neither rejected nor timed out.
+- A route group to give `/status` a different root layout means moving ~30 route
+  directories, most of the diff, for one page.
+
+**The decision.** The middleware marks the status route with a request header,
+and the layout skips its three database reads when it sees one. The header is set
+from the path and never trusted from the client — an inbound value on any other
+route is deleted, or a crafted request could render signed-out chrome for other
+pages.
+
+**The trade, stated plainly.** `/status` renders a signed-out header, and the
+legal identity block shows its "unavailable" state. Both are cosmetic; the page
+is not. The fallback identity is the same placeholder the layout already renders
+when the database is down mid-outage, so the page looks like the rest of the site
+during an incident rather than like a second, different failure.
+
+**Measured after the fix**, no cache, database frozen before the first request:
+anonymous 2.02s, signed-in 2.02s, `/es-MX/status` 2.02s. An E2E test covers the
+signed-in path, and it was checked against the bug — disabling the header makes
+it hang again.
+
+The general lesson belongs in the runbook: a status page's claims should be
+measured the way a customer encounters them, and "anonymous `curl`" is not that.

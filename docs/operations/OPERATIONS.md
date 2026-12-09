@@ -722,11 +722,23 @@ the machine; on a shared host that freezes unrelated databases, which is how a
 drill becomes an incident. It also matches the shell running the freeze command,
 which then SIGSTOPs itself and appears to hang. Resolve the PIDs first:
 
+**Freeze** (phase 2, and keep it frozen through phase 3):
+
 ```bash
-PIDS=$(ps -eo pid,args | grep -E "native/bin/postgres|^ *[0-9]+ postgres:" \
+PIDS=$(ps -eo pid,args | grep -E "bin/postgres|^ *[0-9]+ postgres:" \
   | grep -v grep | awk '{print $1}')
-for p in $PIDS; do kill -STOP $p; done   # freeze
-for p in $PIDS; do kill -CONT $p; done   # recover
+echo "freezing: $PIDS"          # must include the master (`bin/postgres -D ...`)
+for p in $PIDS; do kill -STOP $p; done
+```
+
+Do **not** resume until the outage *and* maintenance checks have run. Pasting a
+freeze and a resume as one block means the database comes back before either
+check executes, and both pass for the wrong reason.
+
+**Recover** (phase 4, after the checks):
+
+```bash
+for p in $PIDS; do kill -CONT $p; done
 ```
 
 Freeze **all** postgres PIDs, not just the postmaster: the client backends keep
@@ -735,8 +747,17 @@ serving pooled connections, so freezing the postmaster alone produces a false
 hung, check `ps -o stat -p <pid>` for `T` before blaming the database. See
 `reports/drills/incident-outage-2026-12-09.md`.
 
+**Probe `/status` as a signed-in visitor too, not just with `curl`.** The first
+run of this drill only ever used anonymous requests, and missed that the page
+never answered for a visitor with a session cookie — the locale layout resolves
+the session from the database for every page. The visitors most likely to check
+a status page during an incident are the ones who are logged in. Keep a session
+cookie from a seeded account and repeat the phase-2 check with it; the page must
+answer in about the probe timeout either way (ADR-043).
+
 Then write the review. Fix whatever the drill finds in the runbook itself: the
-first run of this drill found `/status` gated behind maintenance mode.
+first run of this drill found `/status` gated behind maintenance mode, and a
+later one found it unreachable for signed-in visitors.
 
 ### Post-incident review (within 5 business days, SEV-1/SEV-2)
 
