@@ -214,6 +214,17 @@ it: `order_addresses` (shipping PII, read by the collaborator projection),
 `collaborator_*` tables. Cross-tenant reads against those remain governed only by
 application predicates. Extending coverage is follow-up work.
 
+### The fixture suite is regression coverage, not deployment evidence
+
+`tests/integration/rls-policy-enforcement.test.ts` refuses hosted targets, always
+creates a disposable database, and creates its own login with default
+inheritance. A green run therefore says the _policy shapes_ do what this ADR
+says. It cannot say that the deployed login works: it cannot see a login that is
+a member of `app_rls_runtime` without inheriting its grants, and it cannot see one
+that bypasses RLS. The cutover check has to run through the actual pooled
+credential on the real target (permitted read succeeds, cross-tenant read returns
+zero rows, `pg_has_role(...,'USAGE')` is true) before traffic is restored.
+
 ### Still not verified
 
 Not proven here, and not to be claimed: that the production runtime role is

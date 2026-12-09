@@ -20,10 +20,20 @@
 --
 -- The policy shapes cannot be made "harmless while unenforced": they are only
 -- safe once the runtime is `app_rls_runtime` and every ownership path sets its
--- context. Preconditions before applying: the runtime credential is
--- `app_rls_runtime` (or a grantee of it), call sites are converted, and
--- `tests/integration/rls-policy-enforcement.test.ts` passes against the target.
--- See ADR-042 and reports/ISS-156-RLS-ASSESSMENT.md.
+-- context. Preconditions before applying: call sites are converted, and the
+-- deployed login is proven to work under these policies through the *actual
+-- pooled credential* — a permitted read succeeds, a cross-tenant read returns
+-- zero rows, and `pg_has_role(current_user,'app_rls_runtime','USAGE')` is true
+-- (MEMBER alone is not enough; a WITH INHERIT FALSE member reports MEMBER=true
+-- and still gets 42501). Run that against the real target before restoring
+-- traffic.
+--
+-- `tests/integration/rls-policy-enforcement.test.ts` is NOT that check and must
+-- not be used as deployment evidence: it refuses hosted targets, always creates
+-- a disposable database, and creates its own login with default inheritance. It
+-- is policy regression coverage — it proves the policy shapes do what ADR-042
+-- says, and it cannot detect a deployed login that bypasses RLS or fails to
+-- inherit. See ADR-042 and reports/ISS-156-RLS-ASSESSMENT.md.
 --
 -- Threat model, stated plainly: this is defense in depth against an accidentally
 -- omitted ownership predicate. It is not protection against arbitrary SQL, a
