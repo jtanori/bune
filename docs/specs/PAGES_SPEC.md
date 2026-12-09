@@ -203,7 +203,7 @@ best-effort send with its own recorded state.
 - **Four components in a fixed order** — storefront, database, email, storage —
   probed by `src/modules/status/health.ts` (pure) through
   `src/modules/status/service.ts` (real dependencies). See
-  [ADR-043](../adr/ADR-043-status-page-reports-facts.md).
+  [ADR-044](../adr/ADR-044-status-page-reports-facts.md).
 - **States:** `operational` / `degraded` / `outage` / `not_configured`. Overall is
   `outage` if any component is, else `degraded` if any is, else `ok`. A component
   that is not configured does **not** make the page look unwell.
