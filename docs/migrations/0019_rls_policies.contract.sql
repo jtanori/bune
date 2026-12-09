@@ -20,13 +20,37 @@
 --
 -- The policy shapes cannot be made "harmless while unenforced": they are only
 -- safe once the runtime is `app_rls_runtime` and every ownership path sets its
--- context. Preconditions before applying: call sites are converted, and the
--- deployed login is proven to work under these policies through the *actual
--- pooled credential* — a permitted read succeeds, a cross-tenant read returns
--- zero rows, and `pg_has_role(current_user,'app_rls_runtime','USAGE')` is true
+-- context.
+--
+-- Precondition that must hold *before* applying: every call site is converted,
+-- and the target's role topology is decided (the runtime inherits from
+-- app_rls_runtime, or the policies are retargeted at the real login — see
+-- ADR-042).
+--
+-- Precondition that can only be checked *after* applying, in the same window:
+-- the deployed login works under these policies through the *actual pooled
+-- credential* — a permitted read succeeds, a cross-tenant read returns zero
+-- rows, and `pg_has_role(current_user,'app_rls_runtime','USAGE')` is true
 -- (MEMBER alone is not enough; a WITH INHERIT FALSE member reports MEMBER=true
--- and still gets 42501). Run that against the real target before restoring
--- traffic.
+-- and still gets 42501).
+--
+-- Order matters and is easy to get backwards: this migration is what turns the
+-- policies on, so the check can only be meaningful AFTER it is applied. The
+-- cutover is one window: apply 0019, run the through-the-credential check, and
+-- restore traffic only if it passes. If it fails, roll back rather than serving
+-- traffic on unverified enforcement — there is no "check first, apply later"
+-- variant, because before applying there is nothing to check.
+--
+-- One more precondition that is easy to miss because it has nothing to do with
+-- the application: the release's **backup** must still work. FORCE also applies
+-- to a non-superuser owner, and pg_dump runs with `row_security = off`, so a
+-- dump taken as a role that owns these tables without BYPASSRLS aborts with
+-- "query would be affected by row-level security policy". `scripts/deploy/
+-- backup.ts` dumps as DATABASE_URL_UNPOOLED — the migration identity — so that
+-- is exactly the case unless the backup path is verified. Do not "fix" this with
+-- --enable-row-security: that exits 0 with an incomplete dump. Take the dump
+-- under a dedicated BYPASSRLS backup identity, or confirm the Neon branch
+-- snapshot path is the one in force, and prove it by restoring before cutover.
 --
 -- `tests/integration/rls-policy-enforcement.test.ts` is NOT that check and must
 -- not be used as deployment evidence: it refuses hosted targets, always creates

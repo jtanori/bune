@@ -95,9 +95,21 @@ Both were reproduced on PostgreSQL 19 in this workspace, not reasoned about:
    the runtime credential may well be neither the owner nor `app_rls_runtime`.
 
 The deployment therefore has to satisfy one of two states before 0019 is applied:
-the runtime inherits from `app_rls_runtime`, or the policies are re-pointed at the
-actual runtime role. Neither is verified here, and neither can be until the
-hosted role is inspected.
+
+1. **Inheritance.** The runtime login inherits from `app_rls_runtime`. Policies
+   and grants stay as written; the operational step is
+   `GRANT app_rls_runtime TO <runtime_login> WITH INHERIT TRUE`.
+2. **Retarget.** The runtime login is named by the policies and grants instead:
+   replace `TO app_rls_runtime` in each `CREATE POLICY` with the real login (or
+   a role it inherits), and re-issue the grants against it. This is the safer
+   option when the operator cannot or will not grant role membership, and it
+   removes the inheritance question entirely — at the cost that the committed
+   file no longer describes production, so the retarget must be captured as a
+   reviewed change rather than a manual edit applied at cutover.
+
+Neither is verified here, and neither can be until the hosted role is inspected.
+Whichever is chosen, the check is the same: through the actual pooled credential,
+a permitted read succeeds and a cross-tenant read returns zero rows.
 
 **Membership alone is not enough, and this is a real cutover trap.** Measured on
 PG19: a login granted the role `WITH INHERIT FALSE` reports
@@ -213,6 +225,23 @@ it: `order_addresses` (shipping PII, read by the collaborator projection),
 `account_deletion_requests`, `email_verification_tokens` and the
 `collaborator_*` tables. Cross-tenant reads against those remain governed only by
 application predicates. Extending coverage is follow-up work.
+
+### FORCE breaks the logical backup unless the dump identity bypasses RLS
+
+`scripts/deploy/backup.ts` prefers a Neon branch (a storage-level snapshot, which
+is unaffected) and falls back to `pg_dump` as `DATABASE_URL_UNPOOLED` — the
+migration identity, which owns these tables. `pg_dump` sets
+`row_security = off` deliberately so a backup either captures every row or fails
+loudly. After `FORCE`, a non-superuser owner is subject to the policies, so that
+dump **aborts**: `query would be affected by row-level security policy`.
+Not a defect in this migration, but a release-blocking interaction with it: the
+release requires a verified backup _before_ applying migrations, and if the Neon
+path is unavailable the fallback it depends on is the one that now fails.
+
+The fix is a dedicated backup identity with `BYPASSRLS` (or relying on the branch
+snapshot and saying so), validated by _restoring_ before cutover. `pg_dump
+--enable-row-security` must not be used: it exits 0 with a silently incomplete
+dump. Both preconditions are recorded in the contract migration.
 
 ### The fixture suite is regression coverage, not deployment evidence
 
