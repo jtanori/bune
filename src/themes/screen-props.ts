@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type {
   CatalogScreenProps,
   CheckoutScreenProps,
@@ -132,6 +133,12 @@ export function toOrderConfirmationScreenProps(input: {
   currency: string;
   status: string;
   items: Array<{ title: string; quantity: number; unitPriceInCents: number }>;
+  deliverables?: Array<{
+    id: string;
+    title: string;
+    contentType: string;
+    isFallback: boolean;
+  }>;
 }): OrderConfirmationScreenProps {
   return {
     locale: input.locale,
@@ -144,6 +151,12 @@ export function toOrderConfirmationScreenProps(input: {
       quantity: item.quantity,
       unitPriceInCents: item.unitPriceInCents,
     })),
+    deliverables: input.deliverables?.map((item) => ({
+      id: item.id,
+      title: item.title,
+      contentType: item.contentType,
+      isFallback: item.isFallback,
+    })),
   };
 }
 
@@ -152,11 +165,13 @@ export function toInstitutionalScreenProps(input: {
   title: string;
   description?: string;
   contentHtml?: string;
+  children?: ReactNode;
 }): InstitutionalPageScreenProps {
   return {
     locale: input.locale,
     title: input.title,
     description: input.description,
     contentHtml: input.contentHtml,
+    children: input.children,
   };
 }

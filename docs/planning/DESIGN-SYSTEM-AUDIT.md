@@ -918,3 +918,33 @@ only from server-rendered theme cookies. Per-gate counts, environment fidelity
 limits and PR #154 CI evidence are in
 [`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md). This addendum does
 not mark GitHub issue #109 Done; the issue remains open for owner closeout review.
+
+## 20. ISS-204 storefront default/slot closeout — 2026-12-09
+
+This addendum resolves the remaining ISS-204 contract gaps recorded in §15 and supersedes the stale
+ISS-204 items 4, 10, and 12 in §18. It does not rewrite the original DS-M02/DS-M03 baseline evidence.
+
+- All ten `CommerceScreen` keys have built-in default surfaces. `CommerceScreen` now forwards the
+  route fallback to registered overrides as `children` (unless the route supplied explicit children),
+  so About/Contact/FAQ bodies and order-confirmation download actions are no longer lost on override.
+- `InstitutionalPageScreenProps.children` is populated by its prop builder.
+  `OrderConfirmationScreenProps.deliverables` carries public metadata while the authorized download
+  controls remain in route-authored `children`.
+- `SurfaceStateBoundary` retains a stable `data-surface` marker in every state. Catalog loading and
+  empty results are wired through `StorefrontTemplate`; all ten defaults and state forwarding are
+  covered by `tests/integration/surfaces/storefront-contract.test.tsx`.
+- The PDP controller delegates to `PdpMediaGallery`, `PdpBuyBox`, `PdpDetails`, and `PdpBooking`, with
+  regression coverage in `tests/unit/pdp-split.test.tsx`.
+- Catalog and PDP route data loaders were extracted so every localized `page.tsx` is within 250 lines
+  (largest: 245). The integration surface suite enforces the budget.
+- All 14 declared slots have runtime `<StoreSlot>` usages. The usage gate now strips comments so
+  documentation cannot satisfy a runtime requirement.
+
+Local evidence: 96 unit files / 1,351 tests, 51 integration files / 286 tests, production build, 66
+Playwright tests plus the themed override test, typecheck, lint, catalog freshness, and theme CSS
+freshness all pass. The sandbox uses PostgreSQL 19, s3rver, an HTTP Mailpit stub, and npm-distributed
+Chromium rather than CI's exact service/browser versions; those limits and the transient first E2E
+failure are recorded in [`reports/ISS-204-VERIFICATION.md`](../../reports/ISS-204-VERIFICATION.md).
+
+The aggregate `. /tmp/ci-env.sh && LD_LIBRARY_PATH=/tmp/libs/lib npm run verify` command also completed
+with exit 0; all eight gates passed. The generated report is `reports/FINAL_RELEASE_REPORT.md`.

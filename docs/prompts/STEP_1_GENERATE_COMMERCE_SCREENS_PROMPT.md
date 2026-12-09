@@ -12,11 +12,11 @@ SHARED PREAMBLE — read before anything else
 3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
    or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
    and a regenerated catalog in the same change.
-4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
-   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
-   the shared template wrapping route-authored markup. Do not describe that as ten
-   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
-   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+4. Honest status: ISS-204's default-screen and slot work is implemented. All ten keys have
+   built-in defaults, route-authored content is available to overrides as children, all 14 slots
+   have runtime usages, and tests/integration/surfaces exists. Only LandingScreen and CatalogScreen
+   have bundled pack overrides; that is pack coverage, not missing default implementations.
+   tests/e2e/theme-matrix.spec.ts and scripts/audit/design-system.ts still do not exist (ISS-207).
 5. Never change: unchecked required terms/privacy with policy links outside the labels and
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
@@ -61,8 +61,7 @@ STRUCTURE
   screens/CheckoutScreen.tsx     CheckoutScreenProps: locale, items, subtotalInCents, currency,
                                  stripePublicKey?, conektaPublicKey?
   screens/OrderConfirmationScreen.tsx OrderConfirmationScreenProps: locale, orderNumber, totalInCents,
-                                 currency, status, items  (see CONTENT LIMIT: do not ship this
-                                 override; the route's deliverable downloads are not in the props)
+                                 currency, status, items, deliverables?, children?
   screens/AboutScreen.tsx        InstitutionalPageScreenProps: locale, title, description?, contentHtml?, children?
   screens/ContactScreen.tsx      InstitutionalPageScreenProps
   screens/FaqScreen.tsx          InstitutionalPageScreenProps
@@ -75,21 +74,20 @@ details, booking, related; form, summary, consent, submit, error; status, items,
 actions) are *compositions inside the screen*, not extra props. Use the props you are given and
 render the regions from them; never invent a prop the type does not declare.
 
-CONTENT LIMIT — read before promising any screen
-The built-in default renders the route's own markup; an **override replaces that markup and only
-receives `CommerceScreenPropsMap[name]`**. Three routes therefore cannot be overridden without losing
-their content:
+CONTENT CONTRACT — read before promising any screen
+The built-in default renders the route's own markup. `CommerceScreen` also passes that markup to a
+registered override as `children` unless the route supplied an explicit `children` value. An override
+that replaces the page must render `children` (or reproduce every route-owned behavior) rather than
+silently dropping it.
 
-| Screen | Content that lives only in route markup | Status |
+| Screen | Route-owned content available to the override | Rule |
 |---|---|---|
-| `AboutScreen`, `ContactScreen`, `FaqScreen` | The page body: About's values grid, the contact form, and the translated FAQ Q&A are passed as `fallback` (`<CommerceScreen … fallback={content} />`). `InstitutionalPageScreenProps` carries `title`, `description`, `contentHtml?`, `children?` — and `toInstitutionalScreenProps` fills none of the last two, so an override loses the body. | Leave unoverridden until the contract carries the content (ISS-204) |
-| `TermsScreen`, `PrivacyScreen` | `children` are passed (rendered legal content), so an override can render them — but it must keep draft/integrity warnings outside itself. | Overridable, invariants apply |
-| `OrderConfirmationScreen` | AI-deliverable download buttons (`DeliverableDownloadButton`, keyed by deliverable id, with the ISS-157 fallback badge) are rendered in route markup, and `OrderConfirmationScreenProps` carries no deliverable ids. An override drops buyers' download links. | Leave unoverridden until the contract carries deliverables |
+| `AboutScreen`, `ContactScreen`, `FaqScreen` | The values grid, contact form, and translated FAQ Q&A are populated into `InstitutionalPageScreenProps.children` by `toInstitutionalScreenProps`. | Render `children` inside the custom composition. |
+| `TermsScreen`, `PrivacyScreen` | Safe rendered legal content is passed as `children`; draft/integrity warnings remain outside the screen. | Render `children`; never replace policy copy. |
+| `OrderConfirmationScreen` | Public deliverable metadata is in `deliverables`; the complete route markup, including authorized download actions and the ISS-157 fallback badge, is in `children`. | Render `children` to preserve downloads, or reproduce the authorized action contract without bypassing it. |
 
-For About/Contact/FAQ/OrderConfirmation, "override" would mean an empty-but-pretty screen that silently
-removes the page's actual function — a regression, not a theme. Do not write a screen that claims to
-replace them; say so in the handoff and leave the default in place. Adding `faqItems` or
-`deliverables` to the contract is a reviewed contract change (ISS-204), not a pack decision.
+A screen that omits `children` may be valid only when it intentionally reproduces all of that route's
+content and behavior. "Empty but pretty" is a regression, not a theme.
 
 REGISTRATION (how a pack becomes visible)
 - `registerCommerceScreensPack(pack)` (src/themes/screen-registry.tsx) registers screens in-process.

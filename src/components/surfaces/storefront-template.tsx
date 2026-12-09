@@ -12,8 +12,8 @@ export interface StorefrontTemplateProps extends SurfaceStateProps {
 
 export function StorefrontTemplate(props: StorefrontTemplateProps) {
   return (
-    <SurfaceStateBoundary {...props}>
-      <section data-surface="storefront">{props.children}</section>
+    <SurfaceStateBoundary {...props} surface="storefront">
+      <section>{props.children}</section>
     </SurfaceStateBoundary>
   );
 }

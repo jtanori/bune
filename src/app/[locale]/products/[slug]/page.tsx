@@ -4,15 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toProductDetailScreenProps } from "@/themes/screen-props";
 import { db } from "@/infrastructure/db/client";
-import {
-  products,
-  productVariants,
-  inventoryLevels,
-  productImages,
-  productOptions,
-  productOptionValues,
-} from "@/infrastructure/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { products, productImages } from "@/infrastructure/db/schema";
+import { eq } from "drizzle-orm";
 import { ProductDetailClient } from "@/components/pdp/product-detail-client";
 import { BookingSlotPicker } from "@/components/pdp/booking-slot-picker";
 import { PdpMediaGalleryFallback } from "@/components/pdp/pdp-media-gallery";
@@ -22,6 +15,7 @@ import { absoluteUrl } from "@/modules/seo/site-url";
 import { buildPageMetadata } from "@/modules/seo/metadata";
 import { productPageJsonLd, serializeJsonLd } from "@/modules/seo/json-ld";
 import { productImageUrl } from "@/modules/catalog/image-upload";
+import { loadProductPageData } from "./product-data";
 
 interface ProductPageProps {
   params: Promise<{
@@ -35,9 +29,7 @@ interface ProductPageProps {
  * title/description, canonical URL, hreflang alternates, OG + Twitter cards.
  * Archived/unknown slugs get empty metadata (the page itself 404s).
  */
-export async function generateMetadata({
-  params,
-}: ProductPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
 
   const [product] = await db
@@ -70,81 +62,10 @@ export async function generateMetadata({
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { locale, slug } = await params;
+  const data = await loadProductPageData(slug);
+  if (!data) notFound();
 
-  const [product] = await db
-    .select()
-    .from(products)
-    .where(eq(products.slug, slug))
-    .limit(1);
-
-  if (!product || product.isArchived) {
-    notFound();
-  }
-
-  const rawVariants = await db
-    .select()
-    .from(productVariants)
-    .where(eq(productVariants.productId, product.id));
-
-  const enrichedVariants = await Promise.all(
-    rawVariants.map(async (v) => {
-      const [inv] = await db
-        .select()
-        .from(inventoryLevels)
-        .where(eq(inventoryLevels.variantId, v.id))
-        .limit(1);
-
-      return {
-        id: v.id,
-        name: v.name,
-        sku: v.sku,
-        priceInCents: v.priceInCents,
-        // ISS-113: display-only sale price; checkout always charges priceInCents.
-        compareAtPriceInCents: v.compareAtPriceInCents ?? null,
-        currency: v.currency,
-        availableStock: inv?.availableStock ?? 0,
-      };
-    })
-  );
-
-  const images = await db
-    .select()
-    .from(productImages)
-    .where(eq(productImages.productId, product.id))
-    .orderBy(productImages.sortOrder);
-
-  // Purchase-time customizations (ISS-115): option definitions with values,
-  // ordered for deterministic rendering. Deltas shown here are display-only;
-  // checkout re-resolves pricing server-side.
-  const optionRows = await db
-    .select()
-    .from(productOptions)
-    .where(eq(productOptions.productId, product.id))
-    .orderBy(productOptions.sortOrder);
-
-  const valueRows =
-    optionRows.length > 0
-      ? await db
-          .select()
-          .from(productOptionValues)
-          .where(inArray(productOptionValues.optionId, optionRows.map((o) => o.id)))
-          .orderBy(productOptionValues.sortOrder)
-      : [];
-
-  const customOptions = optionRows.map((option) => ({
-    id: option.id,
-    name: option.name,
-    type: option.type as "select" | "text" | "checkbox",
-    required: option.required,
-    values: valueRows
-      .filter((value) => value.optionId === option.id)
-      .map((value) => ({
-        id: value.id,
-        value: value.value,
-        priceDeltaInCents: value.priceDeltaInCents,
-      })),
-  }));
-
+  const { product, enrichedVariants, images, customOptions } = data;
   const firstVariant = enrichedVariants[0];
   const slotProduct: PdpSlotProps["product"] = {
     id: product.id,
@@ -176,7 +97,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     variantId: string;
     durationMinutes: number;
   }) => {
-    const variant = enrichedVariants.find((v) => v.id === variantId) ?? firstVariant;
+    const variant = enrichedVariants.find((candidate) => candidate.id === variantId) ?? firstVariant;
     if (!variant) return null;
     return (
       <BookingSlotPicker
@@ -209,8 +130,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
       title: product.title,
       description: product.description,
       images: images.map((image) =>
-      absoluteUrl(productImageUrl(product.id, image.id, image.url)),
-    ),
+        absoluteUrl(productImageUrl(product.id, image.id, image.url)),
+      ),
       offers: enrichedVariants.map((variant) => ({
         priceInCents: variant.priceInCents,
         currency: variant.currency,
@@ -283,4 +204,3 @@ export default async function ProductPage({ params }: ProductPageProps) {
     </>
   );
 }
-

@@ -125,4 +125,49 @@ describe("default commerce screen surfaces", () => {
     expect(html).toContain("Theme screen");
     expect(html).not.toContain('data-surface="storefront"');
   });
+
+  it("passes route-authored content to a screen override as children", () => {
+    registerCommerceScreen("AboutScreen", ({ children }) => (
+      <aside data-testid="theme-screen">{children}</aside>
+    ));
+    const html = renderToStaticMarkup(
+      <CommerceScreen
+        name="AboutScreen"
+        props={SCREEN_PROPS.AboutScreen}
+        fallback={<p data-testid="route-body">About body</p>}
+      />
+    );
+    expect(html).toContain('data-testid="theme-screen"');
+    expect(html).toContain('data-testid="route-body"');
+  });
+
+  it("preserves an explicitly null children value for an override", () => {
+    registerCommerceScreen("AboutScreen", ({ children }) => (
+      <aside data-testid="theme-screen">{children === null ? "explicit null" : "fallback"}</aside>
+    ));
+    const html = renderToStaticMarkup(
+      <CommerceScreen
+        name="AboutScreen"
+        props={{ ...SCREEN_PROPS.AboutScreen, children: null }}
+        fallback={<p>route body</p>}
+      />
+    );
+    expect(html).toContain("explicit null");
+    expect(html).not.toContain("fallback");
+  });
+
+  it("forwards selected surface state and state content to the default", () => {
+    const html = renderToStaticMarkup(
+      <CommerceScreen
+        name="CatalogScreen"
+        props={SCREEN_PROPS.CatalogScreen}
+        fallback={<p>Products</p>}
+        state="empty"
+        stateContent={{ empty: <p>No products yet</p> }}
+      />
+    );
+    expect(html).toContain('data-surface-state="empty"');
+    expect(html).toContain("No products yet");
+    expect(html).not.toContain(">Products<");
+  });
 });

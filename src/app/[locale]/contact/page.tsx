@@ -37,6 +37,7 @@ export default async function ContactPage({
         locale,
         title: t("contactTitle"),
         description: t("contactSubtitle"),
+        children: content,
       })}
       fallback={content}
     />

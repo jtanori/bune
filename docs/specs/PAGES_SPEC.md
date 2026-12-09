@@ -52,6 +52,9 @@ Every public and customer-facing route is wrapped in the localized root shell:
 
 ### 3.2 Filterable Catalog Page (`/[locale]/catalog`)
 - **File:** `src/app/[locale]/catalog/page.tsx`
+- **Route data:** `catalog-data.ts` owns query parsing, reads, enrichment, filtering, and sorting so
+  the page remains a composition surface. Loading renders through `StorefrontTemplate` with
+  `state="loading"`; no-result renders pass `state="empty"` while keeping the header and filters.
 - **Slot:** Every result card renders through `<StoreSlot name="ProductCard">` with a client fallback
   (`src/components/catalog/product-card-slot.tsx`). Slot props are serializable (no callbacks or server-only objects).
 - **i18n Namespace:** `Catalog`
@@ -76,6 +79,9 @@ Every public and customer-facing route is wrapped in the localized root shell:
 
 ### 3.3 Interactive Product Detail Page (`/[locale]/products/[slug]`)
 - **File:** `src/app/[locale]/products/[slug]/page.tsx`
+- **Route data:** `product-data.ts` owns product/variant/image/option reads and enrichment; the page
+  keeps metadata, JSON-LD, slot composition, and the `CommerceScreen` boundary. The client controller
+  delegates to `PdpMediaGallery`, `PdpBuyBox`, `PdpDetails`, and `PdpBooking`.
 - **i18n Namespaces:** `pdp`, `Booking`
 - **Behavior by `product.productType`:**
   - `physical`: Renders variant pills, stock status badge, quantity stepper, and Add to Cart button.
@@ -186,8 +192,10 @@ content is escaped plain text; no raw HTML/MDX rendering.
 
 `PrivacyScreen`/`TermsScreen` overrides receive safe document markup as `children`.
 They must preserve the legal content/version information; the mandatory banner
-remains outside the override. See `docs/domains/compliance.md` for caching,
-identity resolution, seeding and the owner editor/consent scope.
+remains outside the override. About/Contact/FAQ overrides also receive their
+route-authored body as `children` through `toInstitutionalScreenProps`. See
+`docs/domains/compliance.md` for caching, identity resolution, seeding and the
+owner editor/consent scope.
 
 ---
 
@@ -251,8 +259,10 @@ while keeping route behavior and business rules intact:
 - Use a typed `StorefrontSlotName` override to customize one region while the contracted screen keeps
   its order and states.
 - Use a `CommerceScreensPack` when replacing a complete page surface. The screen receives its typed
-  props and must preserve the route's data, navigation, SEO, consent, legal, checkout, inventory, and
-  booking contracts.
+  props plus the route fallback as `children` (unless the route supplied explicit children) and must
+  preserve the route's data, navigation, SEO, consent, legal, checkout, inventory, and booking
+  contracts. `OrderConfirmationScreen` additionally receives public deliverable metadata; rendering
+  `children` retains the authorized download actions.
 
 To replace one region without editing the route file:
 

@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-M03, DS-H02
 - **GitHub**: #110
-- **Status**: Backlog (blocked) — depends on ISS-203 (template patterns) in addition to ISS-200/201. Storefront surfaces must match the admin template vocabulary rather than invent a second one. Released when ISS-203 merges.
+- **Status**: Verification — implementation and local gates are complete; hosted CI evidence is pending. Depends on ISS-200/201/203 template patterns, which are merged.
 
 ## Problem
 
@@ -85,3 +85,56 @@ npm run lint
 - [ ] No tests, types, or lint weakened to pass
 - [ ] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached
+
+## Implementation closeout — 2026-12-09
+
+Status: Verification. The source, tests, generated catalog, and documentation are complete on branch
+`arena/73cd11d3-com`; the issue remains open until the pull request records hosted CI evidence and the
+owner accepts the local-versus-CI limitations below.
+
+### Delivered implementation
+
+- AC-01: `src/components/surfaces/commerce-screen-defaults.tsx` now provides all ten defaults.
+  Institutional props receive route-authored `children`; order-confirmation props receive public
+  deliverable metadata while keeping authorized download controls in `children`.
+- AC-02: every one of the 14 declared slots has a runtime `<StoreSlot>` usage. The source guard strips
+  comments before checking, so documentation cannot satisfy the gate.
+- AC-03: `PromoBar` and `CartDrawer` resolve through slots in the localized layout; no orphan
+  `CartDrawerSlotProps` remains.
+- AC-04: `SurfaceStateBoundary` keeps a stable `data-surface` marker in every state. All ten defaults
+  forward state and state content; catalog loading and empty routes are wired.
+- AC-05: checkout/legal integration and browser suites remain green. The source guards pin the legal
+  identity/draft warning boundary, `LegalConsent`, and `checkoutAction`.
+- AC-06: catalog/PDP data loaders were extracted; every localized page is at most 245 lines. The
+  integration surface suite enforces the 250-line bound.
+
+PDP composition is split into `PdpMediaGallery`, `PdpBuyBox`, `PdpDetails`, and `PdpBooking`, retaining
+server-authored media/booking slots and fallback content. The five named templates now share
+`SurfaceStateBoundary` rather than duplicating state markup.
+
+### Verification evidence
+
+The exact commands, acceptance matrix, screen matrix, slot report, and limitations are in
+[`reports/ISS-204-VERIFICATION.md`](../../../reports/ISS-204-VERIFICATION.md).
+
+- Unit: 96 files / 1,351 tests passed (includes the 75-test focused surface/PDP/props suite).
+- Surface integration: 34 tests passed.
+- Integration: 51 files / 286 tests passed.
+- Browser: 66 Playwright tests passed with one theme test skipped by design, then that theme test
+  passed separately with `THEME_PACKS=atelier-sample`. This includes checkout consent/journey/payment
+  states, legal documents/owner/outage, storefront, catalog sale attributes, and PDP SEO/JSON-LD.
+- Static: typecheck, lint, catalog generation/freshness, theme CSS freshness, and diff whitespace check
+  passed. Production build generated 22 static pages.
+
+The sandbox substitutes embedded PostgreSQL 19, s3rver, an HTTP Mailpit stub, and npm-distributed
+Chromium for CI's PostgreSQL 16, MinIO, real Mailpit, and Playwright-managed browser. `npm run verify`
+was not invoked as a single shell command because of those service/browser assumptions; all of its
+constituent gates were run individually and are recorded above. Hosted CI evidence remains pending.
+
+### Aggregate gate
+
+`. /tmp/ci-env.sh && LD_LIBRARY_PATH=/tmp/libs/lib npm run verify` completed with exit 0 on
+2026-12-09: all 8 gates passed, including 1,351 unit tests, 286 integration tests, the production
+build, 66 browser tests plus the intentionally skipped themed case, and the themed override test.
+The generated result is in `reports/FINAL_RELEASE_REPORT.md`; sandbox-specific execution notes are
+appended there and detailed in `reports/ISS-204-VERIFICATION.md`.

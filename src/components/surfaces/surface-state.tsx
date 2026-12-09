@@ -16,17 +16,24 @@ export interface SurfaceStateProps {
  * Shared state boundary. The route chooses the state and supplies its content;
  * this component only selects the region and exposes loading semantics.
  */
+export interface SurfaceStateBoundaryProps extends SurfaceStateProps {
+  /** Stable machine-readable surface name, retained in every state. */
+  surface?: string;
+}
+
 export function SurfaceStateBoundary({
   state = "ready",
   stateContent,
   children,
   errorLabelledBy,
-}: SurfaceStateProps) {
+  surface,
+}: SurfaceStateBoundaryProps) {
   const hasStateContent = stateContent != null && Object.prototype.hasOwnProperty.call(stateContent, state);
   const content = hasStateContent ? stateContent[state] : children;
 
   return (
     <div
+      data-surface={surface}
       data-surface-state={state}
       aria-busy={state === "loading" ? true : undefined}
       role={state === "error" && errorLabelledBy ? "region" : undefined}

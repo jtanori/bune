@@ -1,7 +1,16 @@
 import type { ReactNode } from "react";
+import type { SurfaceState, SurfaceStateProps } from "@/components/surfaces/surface-state";
 
-export interface LandingScreenProps {
+/** Shared presentation state and route-authored content for every screen. */
+export interface CommerceScreenBaseProps {
   locale: string;
+  /** Route-owned markup/actions. Overrides may render it to preserve behavior. */
+  children?: ReactNode;
+  state?: SurfaceState;
+  stateContent?: SurfaceStateProps["stateContent"];
+}
+
+export interface LandingScreenProps extends CommerceScreenBaseProps {
   heroBadge?: string;
   featuredProducts?: Array<{
     id: string;
@@ -19,8 +28,7 @@ export interface LandingScreenProps {
   }>;
 }
 
-export interface CatalogScreenProps {
-  locale: string;
+export interface CatalogScreenProps extends CommerceScreenBaseProps {
   products: Array<{
     id: string;
     slug: string;
@@ -35,8 +43,7 @@ export interface CatalogScreenProps {
   totalCount: number;
 }
 
-export interface ProductDetailScreenProps {
-  locale: string;
+export interface ProductDetailScreenProps extends CommerceScreenBaseProps {
   product: {
     id: string;
     slug: string;
@@ -61,8 +68,7 @@ export interface ProductDetailScreenProps {
  * and submit through checkoutAction or
  * POST /api/v1/checkout. Never supply policy versions/timestamps or bypass the
  * shared server consent gate by calling order persistence (ISS-126). */
-export interface CheckoutScreenProps {
-  locale: string;
+export interface CheckoutScreenProps extends CommerceScreenBaseProps {
   items: Array<{
     variantId: string;
     title: string;
@@ -75,8 +81,7 @@ export interface CheckoutScreenProps {
   conektaPublicKey?: string;
 }
 
-export interface OrderConfirmationScreenProps {
-  locale: string;
+export interface OrderConfirmationScreenProps extends CommerceScreenBaseProps {
   orderNumber: string;
   totalInCents: number;
   currency: string;
@@ -86,14 +91,19 @@ export interface OrderConfirmationScreenProps {
     quantity: number;
     unitPriceInCents: number;
   }>;
+  /** Public deliverable metadata; download actions remain route-owned. */
+  deliverables?: Array<{
+    id: string;
+    title: string;
+    contentType: string;
+    isFallback: boolean;
+  }>;
 }
 
-export interface InstitutionalPageScreenProps {
-  locale: string;
+export interface InstitutionalPageScreenProps extends CommerceScreenBaseProps {
   title: string;
   description?: string;
   contentHtml?: string;
-  children?: ReactNode;
 }
 
 export type CommerceScreenName =

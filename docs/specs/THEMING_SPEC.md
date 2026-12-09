@@ -35,7 +35,7 @@ A preset is visual configuration only. It may not hide/reorder page regions or c
 consent, checkout, inventory, booking, authorization, or legal behavior. Use the typed slot and screen
 registries for region/surface replacements.
 
-### 1.1 What is shipped (measured 2026-12-08, `main@6af03b5`)
+### 1.1 What is shipped (measured 2026-12-09, ISS-204 working tree)
 
 | Piece | State |
 |---|---|
@@ -44,13 +44,15 @@ registries for region/surface replacements.
 | Generated CSS | `src/themes/generated/themes.css`, deterministic, 75,439 bytes / 8,106 bytes gzip; `theme:check` green |
 | Contrast | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts` |
 | Storefront slots | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>` |
-| Screen contracts | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template |
-| Bundled **screen pack** overrides | **2 of 10** (`LandingScreen`, `CatalogScreen` in `editorial-reference`) — **ISS-204 is still open** |
+| Screen contracts | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template and integration contract coverage |
+| Bundled **screen pack** overrides | **2 of 10** (`LandingScreen`, `CatalogScreen` in `editorial-reference`); additional pack coverage is optional and separate from default-screen completeness |
+| Surface states | `ready`/`loading`/`empty`/`error`/`unauthorized` supported by the shared boundary; catalog loading and empty routes are wired |
 | Admin/account/auth surfaces | `AdminShell` + `AdminTemplate` (22 admin TSX files), `AccountSurface`, `AuthTemplate`, `ErrorTemplate` |
 | Palette-class debt | 350 palette utilities in 27 files (comment-stripped census) |
 
 Two things are deliberately not claimed: the UI is not "fully themed" (ISS-205 owns adoption and
-density migration), and ten screen *contracts* are not ten screen *implementations* (ISS-204).
+density migration), and two bundled screen-pack overrides are not ten bundled pack implementations.
+The ten built-in default surfaces are complete; pack authors may add more overrides incrementally.
 
 ## 2. Semantic Design Token Contract
 
@@ -308,7 +310,7 @@ Three integrations are worth calling out:
 - `BookingSlotPicker` renders on `productType === "booking"` and wraps the existing client picker
   (`src/components/pdp/booking-slot-picker.tsx`) with the `{ variantId, durationMinutes }` slot contract.
 
-### 5.2 Shipped screen wiring (honest status — ISS-204 open)
+### 5.2 Shipped screen wiring (ISS-204 defaults and slots)
 
 All ten `<CommerceScreen>` route keys are wired: landing, catalog, product detail, checkout, order
 confirmation, about, contact, FAQ, terms, privacy (terms and privacy render through
@@ -317,14 +319,18 @@ confirmation, about, contact, FAQ, terms, privacy (terms and privacy render thro
 - **Built-in defaults:** all ten keys resolve to a template in
   `src/components/surfaces/commerce-screen-defaults.tsx` — `StorefrontTemplate` for seven,
   `CheckoutTemplate` for checkout, `LegalTemplate` for terms and privacy. The default wraps
-  **route-authored markup**; it does not supply the page's regions.
-- **Pack overrides:** only `LandingScreen` and `CatalogScreen` have bundled pack implementations
-  (`src/themes/screens-packs/editorial-reference/index.ts`). The other eight have no pack
-  implementation yet; that gap, the remaining `PriceBlock`/`QuantityStepper` molecules, and the
-  surface contract tests are ISS-204's open scope.
+  **route-authored markup** and retains a stable `data-surface` marker in every state.
+- **Override content:** `CommerceScreen` passes the route fallback to a registered override as
+  `children` unless the route supplied an explicit children value. Institutional prop builders
+  populate that body, and `OrderConfirmationScreenProps` also carries public `deliverables`
+  metadata while `children` retain authorized download actions.
+- **Pack overrides:** `LandingScreen` and `CatalogScreen` have bundled pack implementations
+  (`src/themes/screens-packs/editorial-reference/index.ts`). The other eight do not need bundled
+  overrides to satisfy the default-screen contract; pack coverage can grow independently.
 - **States:** `SurfaceStateBoundary` accepts `ready|loading|empty|error|unauthorized` and
-  `stateContent`, but no route passes them today. The contract exists; the per-route state wiring is
-  part of ISS-204.
+  `stateContent`. Catalog loading renders through `StorefrontTemplate`, and catalog results pass
+  `empty` when no products match. `tests/integration/surfaces/storefront-contract.test.tsx` covers
+  all ten defaults, state forwarding, slot overrides, and invariant source guards.
 
 ## Legal content boundary (ISS-125)
 
@@ -387,6 +393,8 @@ other capability denials: admin), data queries, scoped pagination and frozen pro
 | Generated CSS freshness + gzip budget | `npm run theme:check` |
 | Slot usage or reservation | `tests/unit/storefront-slot-usage.test.ts` |
 | Screen default for every key | `tests/unit/commerce-screen-defaults.test.tsx` |
+| All 10 screen contracts, states, slot overrides, invariants | `tests/integration/surfaces/storefront-contract.test.tsx` |
+| PDP controller split and region regression | `tests/unit/pdp-split.test.tsx` |
 | Palette-free admin/account/auth files | `tests/unit/surfaces/palette-gate.test.ts` |
 | Component manifest completeness | `tests/unit/component-catalog.test.ts`, `tests/unit/components/atom-contract.test.ts`, `npm run catalog:check` |
 | Runtime attributes / no injected style | `tests/e2e/theme-token-contract.spec.ts` (needs a browser) |

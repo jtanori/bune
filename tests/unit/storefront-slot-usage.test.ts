@@ -13,12 +13,20 @@ function collectSource(path: string): string[] {
   });
 }
 
+/** Comments document intent; they must not satisfy a runtime usage gate. */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1")
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+}
+
 const sourceFiles = collectSource(SOURCE_ROOT);
-const sourceText = sourceFiles.map((path) => readFileSync(path, "utf8")).join("\n");
+const sourceText = stripComments(sourceFiles.map((path) => readFileSync(path, "utf8")).join("\n"));
 
 describe("Storefront slot coverage", () => {
   it.each(STOREFRONT_SLOT_NAMES)("renders or explicitly reserves %s", (slotName) => {
-    const rendered = new RegExp(`<StoreSlot\\b[^>]*\\bname=[\"']${slotName}[\"']`).test(sourceText);
+    const rendered = new RegExp(`<StoreSlot\\b[^>]*\\bname=[\\"']${slotName}[\\"']`).test(sourceText);
     const reserved = new RegExp(`@slot-reserved\\s+${slotName}\\b`).test(sourceText);
     expect(rendered || reserved, `${slotName} needs a StoreSlot usage or an @slot-reserved annotation`).toBe(true);
   });

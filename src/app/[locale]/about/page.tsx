@@ -60,6 +60,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
         locale,
         title: t("aboutTitle"),
         description: t("aboutSubtitle"),
+        children: content,
       })}
       fallback={content}
     />

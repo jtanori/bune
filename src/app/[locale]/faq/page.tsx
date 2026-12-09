@@ -71,6 +71,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
         locale,
         title: tPages("faqPageTitle"),
         description: tPages("faqPageSubtitle"),
+        children: content,
       })}
         fallback={content}
       />
