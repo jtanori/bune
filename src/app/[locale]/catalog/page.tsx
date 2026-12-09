@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { ProductCardSlotFallback } from "@/components/catalog/product-card-slot";
 import { CommerceScreen } from "@/themes/screen-registry";
@@ -54,6 +55,7 @@ function SearchGlyph() {
 
 export default async function CatalogPage({ params, searchParams }: CatalogPageProps) {
   const { locale } = await params;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const t = await getTranslations({ locale, namespace: "Catalog" });
   const {
     allCategories,
@@ -179,6 +181,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
       <script
         id="catalog-item-list-json-ld"
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(catalogItemList) }}
       />
       <CommerceScreen

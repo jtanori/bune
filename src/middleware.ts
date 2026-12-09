@@ -1,5 +1,5 @@
 import createMiddleware from "next-intl/middleware";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
 import {
   corsPreflightHeaders,
@@ -16,6 +16,7 @@ import {
   isMaintenancePausedPath,
   MAINTENANCE_HTML,
 } from "./config/maintenance";
+import { buildContentSecurityPolicy, createNonce, type CspPolicy } from "@/infrastructure/security/csp";
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -25,18 +26,50 @@ const MAINTENANCE_HEADERS = {
   "X-Robots-Tag": "noindex",
 };
 
+interface SecurityContext {
+  nonce: string;
+  policy: CspPolicy;
+}
+
+function securityContext(): SecurityContext {
+  const nonce = createNonce();
+  const policy = buildContentSecurityPolicy({
+    nonce,
+    production: process.env.NODE_ENV === "production",
+    development: process.env.NODE_ENV === "development",
+    reportOnly: process.env.CSP_REPORT_ONLY === "true",
+    reportUri: process.env.CSP_REPORT_URI,
+    jitsiBaseUrl: process.env.JITSI_BASE_URL,
+    s3Endpoint: process.env.S3_ENDPOINT,
+  });
+  return { nonce, policy };
+}
+
 function requestIdFor(request: NextRequest): string {
   return request.headers.get("x-request-id")?.trim() || crypto.randomUUID();
 }
 
-function withRequestId(response: NextResponse, requestId: string): NextResponse {
+function withSecurityHeaders(
+  response: NextResponse,
+  requestId: string,
+  security: SecurityContext,
+): NextResponse {
   response.headers.set("x-request-id", requestId);
+  response.headers.set(security.policy.headerName, security.policy.value);
   return response;
 }
 
-function forwardedRequestHeaders(request: NextRequest, requestId: string): Headers {
+function forwardedRequestHeaders(
+  request: NextRequest,
+  requestId: string,
+  security: SecurityContext,
+): Headers {
   const headers = new Headers(request.headers);
   headers.set("x-request-id", requestId);
+  headers.set("x-nonce", security.nonce);
+  // Next.js reads the nonce from the enforcing request header to stamp its own
+  // scripts, even while the response is report-only.
+  headers.set("Content-Security-Policy", security.policy.value);
   return headers;
 }
 
@@ -66,65 +99,85 @@ function corsDeniedResponse(): NextResponse {
   );
 }
 
-function handleApiCors(request: NextRequest, requestId: string): NextResponse {
+function handleApiCors(
+  request: NextRequest,
+  requestId: string,
+  security: SecurityContext,
+): NextResponse {
   const origin = request.headers.get("origin");
   const allowlistConfigured = isCorsAllowlistConfigured();
   const originDenied = Boolean(origin) && allowlistConfigured && !isCorsOriginAllowed(origin);
 
   if (request.method === "OPTIONS") {
-    if (originDenied) return withRequestId(corsDeniedResponse(), requestId);
+    if (originDenied) return withSecurityHeaders(corsDeniedResponse(), requestId, security);
     const headers =
       origin && isCorsOriginAllowed(origin) ? corsPreflightHeaders(origin) : { Vary: "Origin" };
-    return withRequestId(new NextResponse(null, { status: 204, headers }), requestId);
+    return withSecurityHeaders(new NextResponse(null, { status: 204, headers }), requestId, security);
   }
 
-  if (originDenied) return withRequestId(corsDeniedResponse(), requestId);
+  if (originDenied) return withSecurityHeaders(corsDeniedResponse(), requestId, security);
 
   const response = NextResponse.next({
-    request: { headers: forwardedRequestHeaders(request, requestId) },
+    request: { headers: forwardedRequestHeaders(request, requestId, security) },
   });
   for (const [key, value] of Object.entries(corsResponseHeaders(origin))) {
     response.headers.set(key, value);
   }
-  return withRequestId(response, requestId);
+  return withSecurityHeaders(response, requestId, security);
 }
 
 export default function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const requestId = requestIdFor(request);
+  const security = securityContext();
 
   // Maintenance window: storefront + storefront APIs return 503; admin,
   // login, health, readiness, spec, internals, and static assets stay up.
   if (isMaintenanceMode()) {
     if (isMaintenancePausedPath(pathname)) {
-      return withRequestId(maintenanceApiResponse("jobs_paused"), requestId);
+      return withSecurityHeaders(maintenanceApiResponse("jobs_paused"), requestId, security);
     }
     if (!isMaintenanceBypassedPath(pathname)) {
       return pathname.startsWith("/api/")
-        ? withRequestId(maintenanceApiResponse("maintenance_mode"), requestId)
-        : withRequestId(maintenancePageResponse(), requestId);
+        ? withSecurityHeaders(
+            maintenanceApiResponse("maintenance_mode"),
+            requestId,
+            security,
+          )
+        : withSecurityHeaders(maintenancePageResponse(), requestId, security);
     }
   }
 
   // API + spec surface: CORS, never the locale middleware.
   if (pathname.startsWith("/api") || pathname === "/spec" || pathname.startsWith("/spec/")) {
     return isApiOrSpecPath(pathname)
-      ? handleApiCors(request, requestId)
-      : withRequestId(
-          NextResponse.next({ request: { headers: forwardedRequestHeaders(request, requestId) } }),
+      ? handleApiCors(request, requestId, security)
+      : withSecurityHeaders(
+          NextResponse.next({
+            request: { headers: forwardedRequestHeaders(request, requestId, security) },
+          }),
           requestId,
+          security,
         );
   }
 
   // Optional API-only deployment: storefront pages 404, admin/login/API/spec stay.
   if (isHeadlessStorefrontOnly() && isStorefrontPath(pathname)) {
-    return withRequestId(new NextResponse("Not Found", { status: 404 }), requestId);
+    return withSecurityHeaders(new NextResponse("Not Found", { status: 404 }), requestId, security);
   }
 
-  return withRequestId(intlMiddleware(request), requestId);
+  // Pages: next-intl runs on a request whose headers carry the nonce/CSP so the
+  // rendered document (including rewrites) can stamp inline scripts.
+  const localizedRequest = new NextRequest(request, {
+    headers: forwardedRequestHeaders(request, requestId, security),
+  });
+  return withSecurityHeaders(intlMiddleware(localizedRequest), requestId, security);
 }
 
 export const config = {
-  // Include /api so the CORS branch runs; /_next, /_vercel and static files are skipped.
+  // Include /api so the CORS branch runs; /_next, /_vercel and static files are
+  // skipped. Prefetches are deliberately NOT excluded here: the matcher applies
+  // to every method, so a header-only exclusion would let a crafted POST skip
+  // maintenance mode and CORS. Prefetch responses are still safe to stamp.
   matcher: ["/((?!_next|_vercel|.*\\..*).*)"],
 };

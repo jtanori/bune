@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toProductDetailScreenProps } from "@/themes/screen-props";
@@ -62,6 +63,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { locale, slug } = await params;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const data = await loadProductPageData(slug);
   if (!data) notFound();
 
@@ -175,6 +177,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       <script
         id="pdp-product-json-ld"
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
       />
       <CommerceScreen

@@ -1,7 +1,7 @@
 # ISS-161: Nonce-based CSP and tightened asset origins
 
 - **Issue**: ISS-161
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Implemented and verified 2026-12-09 via PR #165: nonce-based CSP enforced in middleware, no `unsafe-inline`/production `unsafe-eval`, origins enumerated, report sink live, and Playwright E2E passed with zero CSP violation reports.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P2 — `security`
 - **Subsystem**: `next.config.ts`, new `middleware.ts`, `src/app/[locale]/layout.tsx`
@@ -29,10 +29,10 @@ GLOBAL-AUDIT **G-SEC02, G-SEC05**: the CSP in `next.config.ts` is largely decora
 
 ## Acceptance criteria
 
-- [ ] No `unsafe-eval` in production CSP; `unsafe-inline` removed from `script-src`.
-- [ ] `img-src`/`connect-src` enumerate only the hosts the app actually uses.
-- [ ] Playwright E2E passes under the enforced policy (no console CSP violations).
-- [ ] Report-only → enforce transition documented.
+- [x] No `unsafe-eval` in production CSP; `unsafe-inline` removed from `script-src`. — `script-src` is `'self' 'nonce-…'`; `unsafe-eval` is development-only.
+- [x] `img-src`/`connect-src` enumerate only the hosts the app actually uses. — `'self'`, `data:`, `blob:`, the demo Unsplash origin, and the configured `S3_ENDPOINT`; `frame-src` uses `JITSI_BASE_URL`.
+- [x] Playwright E2E passes under the enforced policy (no console CSP violations). — Full System Verification passed; the run logged zero `/api/csp-report` violations.
+- [x] Report-only → enforce transition documented. — `CSP_REPORT_ONLY`/`CSP_REPORT_URI` and the staged rollout are documented in SECURITY.md, OPERATIONS.md, and ADR-041. A build-time 404 was found to ship nonce-less inline scripts and was made dynamic.
 
 ## Verification level
 
