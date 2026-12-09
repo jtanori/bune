@@ -58,8 +58,10 @@ there is only one implementation.
 | `UNSUBSCRIBE_SECRET` | secret | production | Signs unsubscribe links. Required in production; ≥16 characters. |
 
 The release gate (`scripts/check-env-contract.ts`) blocks a production deploy
-without a delivering transport, `EMAIL_FROM` (seeded default present),
-`CONTACT_EMAIL`, or `UNSUBSCRIBE_SECRET`. All of them are carried by
+without a delivering transport, `CONTACT_EMAIL`, or `UNSUBSCRIBE_SECRET`.
+`EMAIL_FROM` seeds the admin `email.fromAddress` setting, but the gate does not
+currently validate it independently; confirm the sender is verified on the
+provider domain. The gated variables are carried by
 `scripts/deploy/env-manifest.ts`, `.env.production.example`, the preflight
 `PROD_*` map, and the CI/release fixtures, so a deploy cannot satisfy the gate
 with a value the promotion script never pushes.

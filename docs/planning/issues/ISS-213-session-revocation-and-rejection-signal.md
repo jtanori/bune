@@ -1,5 +1,7 @@
 # ISS-213 — No way to revoke one user's sessions, and a rejected cookie leaves no trace
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
 - **Status**: Proposed
 - **Severity**: Medium
 - **Findings**: (new — surfaced while implementing ISS-212)

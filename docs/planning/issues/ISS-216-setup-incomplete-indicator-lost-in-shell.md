@@ -1,7 +1,11 @@
 # ISS-216 — the admin shell no longer shows the incomplete-setup reminder
 
+> **Historical scratch (resolved; no separate GitHub issue; ADR-037).** The fix
+> shipped in PR #134. This file is kept for reference only; do not treat it as
+> current status or an instruction set.
+
 - **Issue**: ISS-216
-- **Status**: Open
+- **Status**: Resolved — fixed on PR #134 before merge (see _Resolution_ below)
 - **Epic**: `EPIC-011` (surface migration) / ISS-203 Stream B follow-up
 - **Priority**: P2 — `ui`, `accessibility`
 - **Subsystem**: `src/components/surfaces/admin/admin-shell.tsx`, `src/app/[locale]/admin/layout.tsx`, `src/app/[locale]/admin/setup/page.tsx`

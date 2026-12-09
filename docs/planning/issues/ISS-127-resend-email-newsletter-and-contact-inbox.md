@@ -298,7 +298,7 @@ Modeled on common shared-inbox/helpdesk behavior:
 npx vitest run tests/unit/email-provider.test.ts tests/unit/unsubscribe-token.test.ts
 npx vitest run tests/integration/newsletter-lifecycle.test.ts \
   tests/integration/contact-inbox.test.ts tests/integration/contact-rate-limit.test.ts
-npx playwright test tests/e2e/contact-inbox.spec.ts tests/e2e/newsletter-unsubscribe.spec.ts
+npx playwright test tests/e2e/contact-admin.spec.ts tests/e2e/newsletter-unsubscribe.spec.ts
 RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
 bash scripts/verify.sh
 ```

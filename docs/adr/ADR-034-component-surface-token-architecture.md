@@ -1,6 +1,6 @@
 # ADR-034: Component, Surface, and Token Architecture
 
-- **Status:** Proposed — implemented by ISS-200…ISS-205 / ISS-210 as of 2026-12-08; formal acceptance is still the design-system owner's decision (spec §8.4 item 1). This ADR does not claim the migration is complete: ISS-204 (storefront screen-pack extraction) and ISS-205 (token adoption) remain open.
+- **Status:** Proposed — implemented by ISS-200…ISS-205 / ISS-210 (all closed as of 2026-12-09); formal acceptance remains the design-system owner's decision (spec §8.4 item 1). The migration is not claimed complete: remaining gaps are recorded in the design-system audit/spec.
 - **Date:** 2026-12-06
 - **Amends:** [ADR-016](./ADR-016-design-tokens-theme.md) (design tokens and theme architecture). ADR-016's *intent* stands; its vocabulary and its "edit CSS variables in `globals.css`" consequence are superseded here.
 - **Related:** `docs/specs/DESIGN-SYSTEM_SPEC.md` (the normative standard this ADR accepts), `docs/planning/DESIGN-SYSTEM-AUDIT.md` (evidence `DS-H01`…`DS-L03`), `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, `docs/specs/ADMIN_SPEC.md`, ADR-030 (documentation sync), ISS-160 (Next 16 / Tailwind 4), ISS-161 (CSP), ISS-162 (ISR/CDN).

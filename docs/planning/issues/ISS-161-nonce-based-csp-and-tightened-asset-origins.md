@@ -1,5 +1,8 @@
 # ISS-161: Nonce-based CSP and tightened asset origins
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
+
 - **Issue**: ISS-161
 - **Status**: Implemented and verified 2026-12-09 via PR #165: nonce-based CSP enforced in middleware, no `unsafe-inline`/production `unsafe-eval`, origins enumerated, report sink live, and Playwright E2E passed with zero CSP violation reports.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
@@ -40,8 +43,6 @@ E2E + manual browser console check
 
 ## Tracker
 
-1. Create the GitHub issue, paste the number into the `GitHub` field above.
-2. `npx tsx scripts/sync-issue-plans.ts ISS-161 --dry-run` → review the diff.
-3. `npx tsx scripts/sync-issue-plans.ts ISS-161 --apply` → the spec becomes the issue body.
+ADR-037 retired `sync-issue-plans.ts`; the GitHub issue body is the system of record. This file is scratch and may be archived when the issue closes.
 
 <!-- synced-by: sync-issue-plans -->

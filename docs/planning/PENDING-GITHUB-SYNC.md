@@ -14,9 +14,9 @@ granted on the repository, and PRs can be created — only issue _writes_ are
 denied by the token.
 
 This is the failure already documented in
-[`docs/operations/SETUP.md`](../../operations/SETUP.md) §"Status of the
-docs-to-issues sync". The spec files remain the canonical record until someone
-with a properly-scoped token runs the commands below.
+[`docs/operations/SETUP.md`](../operations/SETUP.md) §"Status of the
+docs-to-issues sync". GitHub issues are the canonical record (ADR-037); this file
+exists only to record the historical constraint.
 
 **Do not work around it** by editing issue bodies by hand: `sync-issue-plans.ts`
 guards drift with a marker, and a hand edit desynchronises the guard.

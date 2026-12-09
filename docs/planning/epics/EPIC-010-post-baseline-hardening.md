@@ -1,6 +1,6 @@
 # EPIC-010: Post-Baseline Production Hardening (FUNCTIONAL to FINISHED)
 
-- **Status**: Open
+- **Status**: Open — every child is closed except `ISS-130`, which is blocked on owner evidence (one run against a real downstream repository), not on code.
 - **GitHub**: #1
 - **Baseline Commit**: `bed0a78`
 - **Audit Reference**: Codebase Reality Audit (2026-12-02)
@@ -11,37 +11,29 @@ Transition the remaining 6 `FUNCTIONAL` subsystems identified in the post-baseli
 
 ## Child Issues
 
-- [x] `ISS-101`: Enforce TOTP MFA verification during sign-in — 2026-12-03: AC-4 suite
-      authored (`tests/integration/auth-mfa.test.ts`, 5 tests, PR #30) and green against live
-      PostgreSQL on CI run 47062942666 (all six gates ✓). Was prematurely checked once before;
-      now genuinely closed — see issue file's Resolution section.
-- [ ] `ISS-102`: Schedule & wire booking lifecycle background jobs (slot expiry & reminders) —
-      audit 2026-12-03: delivered via ISS-110's sweep design; AC-2 assertion gap; integration
-      re-run pending. Was prematurely checked; see issue file.
-- [ ] `ISS-103`: Replace stubbed booking email logger with real SMTP/Mailpit templates —
-      audit 2026-12-03: reminder path wired, but confirm/reschedule/cancel call sites are missing
-      in `booking/service.ts`. Was prematurely checked; see issue file.
-- [ ] `ISS-104`: Wire `<StoreSlot>` and `<CommerceScreen>` into storefront routes
-- [ ] `ISS-105`: Implement outbound payment intent/session creation for Stripe & Conekta
-- [x] `ISS-106`: Harden test harness: source-referenced i18n key scanner & Jitsi unit tests
-- [x] `ISS-107`: Replace `reports/latest.md` symlink with portable file copy in `scripts/verify.sh`
-- [x] `ISS-108`: Generalize LLM configuration to OpenAI-compatible providers
-- [x] `ISS-111`: Establish ADR-030 Continuous Documentation Standard & reconcile stale/empty docs
-- [x] `ISS-109`: TOTP clock-drift tolerance (closed)
-- [x] `ISS-110`: Booking reminders + scheduler deployment (closed)
-- [x] `ISS-112`: Standardize multi-agent git worktree workflow
-- [ ] `ISS-113`: Expand product core (sale price, attributes, logistics, custom options)
-- [ ] `ISS-114`: System-wide marketing & SEO (sitemap, JSON-LD, newsletter)
+GitHub issue state is the record (ADR-037); the checkboxes below reflect the closed children as of 2026-12-09.
+
+- [x] `ISS-101` — Enforce TOTP MFA verification during sign-in ([#2](https://github.com/jtanori/com/issues/2), closed)
+- [x] `ISS-102` — Schedule & wire booking lifecycle background jobs ([#3](https://github.com/jtanori/com/issues/3), closed)
+- [x] `ISS-103` — Replace stubbed booking email logger with real templates ([#4](https://github.com/jtanori/com/issues/4), closed)
+- [x] `ISS-104` — Wire `<StoreSlot>` and `<CommerceScreen>` into storefront routes ([#5](https://github.com/jtanori/com/issues/5), closed)
+- [x] `ISS-105` — Outbound payment intent/session creation for Stripe & Conekta ([#6](https://github.com/jtanori/com/issues/6), closed)
+- [x] `ISS-106` — Harden test harness: i18n key scanner & Jitsi unit tests ([#7](https://github.com/jtanori/com/issues/7), closed)
+- [x] `ISS-107` — Replace `reports/latest.md` symlink with a portable file copy ([#8](https://github.com/jtanori/com/issues/8), closed)
+- [x] `ISS-108` — Generalize LLM configuration to OpenAI-compatible providers ([#9](https://github.com/jtanori/com/issues/9), closed)
+- [x] `ISS-109` — TOTP clock-drift tolerance ([#10](https://github.com/jtanori/com/issues/10), closed)
+- [x] `ISS-110` — Booking reminders + scheduler deployment ([#11](https://github.com/jtanori/com/issues/11), closed)
+- [x] `ISS-111` — ADR-030 continuous documentation standard ([#12](https://github.com/jtanori/com/issues/12), closed)
+- [x] `ISS-112` — Multi-agent worktree workflow ([#13](https://github.com/jtanori/com/issues/13), closed)
+- [x] `ISS-113` — Expand product core (sale price, attributes, logistics, custom options) ([#14](https://github.com/jtanori/com/issues/14), closed)
+- [x] `ISS-114` — System-wide marketing & SEO (sitemap, JSON-LD, newsletter) ([#15](https://github.com/jtanori/com/issues/15), closed)
 
 ## Release engineering
 
-- [ ] `ISS-128`: Reliable production promotion and migration execution
-      (single-environment) — shipped in `v0.1.1` (see #57).
-- [x] `ISS-129`: Deployment setup tooling and environment promotion (PR A) —
-      Done via [PR #73](https://github.com/jtanori/com/pull/73) (merged `451198a`).
-- [ ] `ISS-130`: Starter distribution and downstream upgrade path (PR B) — **blocked on
-      owner**, not on code: docs, `STARTER_VERSION`, and the read-only
-      `scripts/upgrade-check.sh` merged in [PR #76](https://github.com/jtanori/com/pull/76)
-      (`451198a`) and all eight ACs are checked. The last criterion is one recorded run
-      against a real downstream repository, which this repo cannot supply. See
-      `docs/planning/issues/ISS-130-starter-distribution-and-downstream-upgrades.md`.
+- [x] `ISS-128` — Reliable production promotion and migration execution ([#57](https://github.com/jtanori/com/issues/57), closed; shipped in `v0.1.1`)
+- [x] `ISS-129` — Deployment setup tooling and environment promotion ([#59](https://github.com/jtanori/com/issues/59), closed; [PR #73](https://github.com/jtanori/com/pull/73), merged `451198a`)
+- [ ] `ISS-130` — Starter distribution and downstream upgrade path ([#60](https://github.com/jtanori/com/issues/60)) — **blocked on owner**, not on code: docs, `STARTER_VERSION`, and the read-only `scripts/upgrade-check.sh` merged in [PR #76](https://github.com/jtanori/com/pull/76) (`451198a`) and all eight ACs are checked. The last criterion is one recorded run against a real downstream repository, which this repo cannot supply. See `docs/planning/issues/ISS-130-starter-distribution-and-downstream-upgrades.md`.
+
+## Closing
+
+Close this epic when `ISS-130`'s owner evidence is recorded or the item is explicitly carved out. Everything else is closed with evidence on its own issue.

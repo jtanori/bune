@@ -506,10 +506,12 @@ Companion references: [email providers](../guides/EMAIL-PROVIDERS.md) ·
 ### "A contact enquiry was stored but staff never saw it"
 
 The row is safe. `/admin/contact` shows `Notified: failed` with the recorded
-error; use **Retry** on that row after fixing the mail configuration. Retrying a
-message that was already notified is a no-op by design (no double notification).
-The visitor may already have received the acknowledgement — the two emails have
-independent delivery state.
+error. The retry action exists in `src/app/actions/contact.ts` but the inbox does
+not render a control for it yet ([#175](https://github.com/jtanori/com/issues/175));
+until then, coordinate a re-send through `retryContactNotification` rather than
+deleting the row. Retrying a message that was already notified is a no-op by
+design (no double notification). The visitor may already have received the
+acknowledgement — the two emails have independent delivery state.
 
 ### "Someone wants to unsubscribe but has no link"
 
