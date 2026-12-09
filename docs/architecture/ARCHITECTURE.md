@@ -71,6 +71,40 @@ Details per domain: `docs/domains/*.md`; map in `DOMAIN-MAP.md`.
 - AI deliverables: job -> provider adapter or deterministic fallback -> PDF -> MinIO -> presigned URL.
 - Payments: order created `pending_payment` -> provider webhook (HMAC + replay ledger) -> paid/cancelled + stock.
 
+### Storefront browsing data access (ISS-190 / #176)
+
+Home, catalog and PDP browse reads follow one boundary:
+
+- **Route adapter → module query.** `catalog-data.ts` and `product-data.ts` are thin route-owned
+  adapters (the file names `PAGES_SPEC` §3.1–3.3 already requires). Query parsing lives in
+  `src/modules/catalog/browse-filters.ts` (pure: whitelists, caps, wildcard escaping — no DB), the
+  query shape in `src/modules/catalog/browse.ts`, and the shared bounded-page policy in
+  `src/lib/pagination.ts` (used by the admin lists too — one policy, two footers). Routes never
+  filter, sort, slice or enrich in JavaScript.
+- **Constant statements, not N+1.** Catalog pages issue **two** statements (count + page rows) plus
+  the category filter list; the home strip is **one** relational read (products + variants +
+  inventory); PDP is **one** relational read (product + every variant + inventory + images +
+  options). Measured before/after on the same database: catalog 69 → 4 and home 19 → 3 statements
+  at 33 products, and the catalog stays at 4 at 333 products where the old loop grew per row.
+  `tests/integration/catalog-storefront.test.ts` pins the counts with a `debug` client.
+- **Display variant.** Cards price and stock from the first variant ordered `is_active DESC,
+  created_at, id` (active preferred, all-inactive fallback); PDP keeps every variant. A correlated
+  `left join lateral ... limit 1` is the probe.
+- **Two-stage page shape.** `loadCatalogPage` selects the page's row ids first and projects the
+  display variant for those rows in the same statement. Correlating the lateral across the whole
+  sort walk measured **63.2 ms vs 3.4 ms** at offset 9,480 on the 10k seed, so the predicate order
+  ("filter and sort first, probe second") is part of the query contract, not an implementation
+  detail. `inStock`/`price-*` pull the probe into the first stage because they need it as a
+  predicate/sort key; the default order does not.
+- **Rendering.** All three routes export `dynamic = "force-dynamic"` because the localized shell
+  reads cookies (theme/session) and catalog/PDP read request headers (`searchParams`, CSP nonce).
+  That is measured behaviour, not a new cache decision: `revalidate` is inert under it. A cacheable
+  storefront shell would need its own ADR; CDN headers and tag invalidation belong to #83.
+- **Index policy.** No index was added. At 10,000 products the shipped shape runs page 1 in 0.6 ms,
+  the deepest page in 3.4 ms and the slowest case (`price-asc`, a sort over the display price) in
+  33.9 ms against a 250 ms budget; the partial browse index measured inside that noise band.
+  `scripts/bench/storefront-catalog.ts` re-measures before any index is considered.
+
 ### Legal rendering and governance (ISS-125/126 / ADR-032)
 
 `/[locale]/{privacy,terms,cookies,shipping,refunds,accessibility}` → shared server

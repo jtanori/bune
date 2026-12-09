@@ -92,6 +92,18 @@ Cart/checkout correctly use `force-dynamic`; the browsing pages should use
 + `generateStaticParams` decision recorded; add an E2E that creates a product
 and sees it without redeploy.
 
+**Re-baselined 2026-12-09 (ISS-190 / #176) — the premise was wrong.** Measured on
+the production build *before* any code change: `/en`, `/en/catalog` and
+`/en/products/<slug>` are all `ƒ (Dynamic)` in the build route table and all
+return `Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate`
+with no `x-nextjs-cache`. They were never prerendered — the localized shell reads
+cookies (theme/session) and catalog/PDP read request headers (`searchParams`,
+CSP nonce) — so `revalidate = 60` has nothing to invalidate. #176 now states the
+measured mode explicitly (`export const dynamic = "force-dynamic"`) and covers
+the no-redeploy property by test (`product-visibility-no-redeploy.spec.ts`). The
+cacheable-shell split is the only path to ISR here and needs its own ADR; CDN
+headers and tag invalidation stay with ISS-162 / #83.
+
 **F-C02 · Inactive variants purchasable on PDP (C).**
 `products/[slug]/page.tsx:80-84` selects all variants with no `isActive`
 filter. `catalogService.getProductBySlug` filters `isActive = true`, but the
@@ -124,6 +136,13 @@ catalog stock badge reflects one variant only; JSON-LD `sku` is the first
 variant's. **Fix (M):** price *range* (min–max) + total/min stock across
 active variants; PDP defaults to the first *in-stock* variant.
 
+**Partially addressed, deliberately not closed (2026-12-09, ISS-190 / #176).**
+The catalog no longer takes `variants[0]` blindly: the display variant is the
+first by `is_active DESC, created_at, id` (active preferred, all-inactive
+fallback) and home uses the same rule, so card price and stock agree. Price
+ranges, total stock across active variants, inactive-variant purchase blocking,
+and PDP defaults remain **ISS-192** — #176 does not touch PDP variant selection.
+
 ### 2.2 Performance & scaling
 
 **F-P01 · N+1 queries on every browsing page (H).**
@@ -135,11 +154,25 @@ query (`db.query.products.findMany({ with: { variants: { with: {
 inventoryLevel: true } } } })` — the pattern `catalogService` already uses)
 or `inArray` batching.
 
+**Resolved 2026-12-09 (ISS-190 / #176).** Home is one relational read, PDP one
+relational read, and the catalog is two statements (count + page) plus the
+category list — pinned by statement-count tests on a `debug` client and by
+before/after HTTP measurements (catalog 69 → 4 statements at 33 products; home
+19 → 3). The catalog count stayed at 4 while the fixture count went 33 → 333,
+which is the property that was missing.
+
 **F-P02 · Catalog loads everything, filters in memory, renders everything (H).**
 No pagination, no SQL `WHERE` for search/category/stock/attributes, no
 `LIMIT`. `showingCount` counts the filtered set but there is no total, no
 page size, no "load more". **Fix (M):** SQL filtering + pagination (shared
 with admin lists — dashboard D-02).
+
+**Resolved 2026-12-09 (ISS-190 / #176).** Filtering (`q`, `category`, `type`,
+`inStock=1`, `attr_*`), sorting, counting and paging are SQL predicates with a
+24-row window and the ADR-039 depth cap (40,000). The admin lists and the
+storefront share the *policy* (`src/lib/pagination.ts`: cap, page parser,
+literal-search escaping) but keep separate footers, because they page different
+things in different namespaces — no second pagination component was added.
 
 **F-P03 · No images, no `next/image`, no loading states (H).**
 Zero `next/image` imports; no `loading.tsx`/`error.tsx` anywhere under

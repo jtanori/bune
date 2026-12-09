@@ -4,6 +4,33 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## ISS-190 current-branch baseline (`aed0b68`, 2026-12-09)
+
+- Active branch: `arena/aa07484b-com`, clean at issue start, based on
+  `aed0b68356f3550c507ac85bb2e94566c51d34c1`. Node 22.22.3 / npm 10.9.8; Linux
+  x86_64. No `.env.local` existed and none was created.
+- `npm ci` passes (495 packages). `npm run doctor` exits 1 with the seven
+  documented sandbox failures (Docker binary/daemon, `.env.local`, PostgreSQL
+  5433, Mailpit 8026, MinIO 9002); nothing in the environment was modified.
+- Pre-change static gates: `npm run typecheck` **pass**, `npm run lint` **pass**,
+  `npm run catalog:check` pass, `npm run test:unit` **1550 tests / 128 files
+  pass**. `npm run audit:design-system -- --error` reports `newErrors=0`
+  before and after (the catalog route's two allowlist entries were removed in
+  this change, not added).
+- Integration/E2E used the sandbox path from
+  [SANDBOX-TOOLCHAINS](../guides/SANDBOX-TOOLCHAINS.md): embedded PostgreSQL
+  19.0 on port 5433 (not CI's 16), the Mailpit HTTP stub and the s3rver stub,
+  and `@sparticuz/chromium` 158.0.8127.0 driven by `playwright.local.config.ts`
+  (gitignored). This is not a claim of Docker or CI parity.
+- Pre-existing limitation carried forward: the sandbox cannot run
+  `bash scripts/verify.sh` end to end (its Playwright config cannot select the
+  documented local Chromium fallback and its integration gate expects the
+  Compose stack). The individual gates were run separately and are reported
+  individually; hosted CI remains the full-gate evidence.
+- Measurement fixtures created for the before/after statement counts
+  (`iss190tmp-*` products in the local dev database) were deleted after the
+  measurement; the database was verified back at 3 products.
+
 ## ISS-203 current-branch baseline (`9f61350b`, 2026-12-08)
 
 - Active branch: `arena/55dd4c6c-com`, clean at issue start, based on

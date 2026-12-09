@@ -50,20 +50,64 @@ Every public and customer-facing route is wrapped in the localized root shell:
   (`data-testid="featured-grid-empty"`).
 - **Composition:** The legacy root `ThemePreset.layout` field and its page-visibility/style values were removed by ISS-200. Presets provide visual tokens only; they do not hide or reorder page regions. Use a `CommerceScreensPack` or typed slot override to customize a region while preserving route and business behavior.
 - **Layout tokens:** The §3.3 container, gutter, header-height, and z-index values live separately in `ThemePreset.layoutTokens`. They style a surface; they do not configure which sections render.
+- **Featured strip data (ISS-190):** one relational read for the newest 8 products with their
+  display-ordered variants and inventory (constant statements, no per-product follow-up), and a
+  category strip ordered by `sort_order, name` instead of physical order. The page exports
+  `dynamic = "force-dynamic"` for the same measured reason as the catalog.
 
 ### 3.2 Filterable Catalog Page (`/[locale]/catalog`)
 
 - **File:** `src/app/[locale]/catalog/page.tsx`
-- **Route data:** `catalog-data.ts` owns query parsing, reads, enrichment, filtering, and sorting so
-  the page remains a composition surface. Loading renders through `StorefrontTemplate` with
+- **Route data:** `catalog-data.ts` is a thin adapter — parse (`parseCatalogFilters`) → query
+  (`loadCatalogPage` in `src/modules/catalog/browse.ts`) → view model. Filtering, sorting, counting
+  and paging live in SQL; the route composes. Loading renders through `StorefrontTemplate` with
   `state="loading"`; no-result renders pass `state="empty"` while keeping the header and filters.
+- **Rendering mode (ISS-190, measured):** `export const dynamic = "force-dynamic"`. The route reads
+  `searchParams` and the localized shell reads cookies, so it is request-time by construction and
+  `revalidate` would be inert. CDN headers and tag invalidation are #83's scope. The filter bar uses
+  the shared `Input`/`Select`/`Button` atoms — no raw controls.
 - **Slot:** Every result card renders through `<StoreSlot name="ProductCard">` with a client fallback
   (`src/components/catalog/product-card-slot.tsx`). Slot props are serializable (no callbacks or server-only objects).
 - **i18n Namespace:** `Catalog`
-- **Search Params Contract:**
-  - `?q=<string>`: Case-insensitive keyword search on title/description.
-  - `?type=physical|digital|booking`: Filter by product type.
-  - `?sort=featured|price-asc|price-desc|newest`: Deterministic ordering.
+- **Search Params Contract (ISS-190 / #176):** every filter below is a SQL predicate; the route
+  never loads a row it does not render.
+  - `?q=<string>`: Case-insensitive keyword search on **title and description only**, capped at 100
+    characters and wildcard-escaped — a literal `%` or `_` is a character, not a SQL wildcard.
+  - `?category=<slug>`: Matches the category slug; unknown slugs match nothing (never a crash).
+  - `?type=physical|digital|booking|service`: Filter by product type; any other value means no type
+    filter. The select for it is ISS-192 — the value is preserved across GET submissions meanwhile.
+  - `?inStock=1`: Only products whose **display variant** has `available_stock > 0`. Any other value
+    (including `0`) disables the filter.
+  - `?sort=featured|newest|price-asc|price-desc`: `featured` is **newest-first**
+    (`created_at DESC, id DESC`) and `newest` is its explicit alias; the catalog has no
+    merchandising column. `price-*` sorts on the display variant's price with `id` as the tie-break
+    so equal prices never reorder between pages.
+  - `?page=<n>`: 1-based. Absent, malformed, repeated or unsafe values fall back to 1; a valid page
+    beyond `STOREFRONT_MAX_PAGE` (40,000) is clamped so the cap notice is visible instead of
+    silently restarting at page 1.
+- **Display variant (decision 5):** cards show the first variant ordered by
+  `is_active DESC, created_at ASC, id ASC` — an active variant when one exists, otherwise the
+  product's first variant (so an all-inactive product still renders with its real price and stock
+  rather than disappearing or showing `0`). PDP keeps **every** variant; inactive-variant
+  correctness and price ranges belong to ISS-192.
+- **Pagination:** 24 products per page (an even 3/4-column grid), constant two statements per page
+  (count + page rows) plus the category filter list. The route-owned footer
+  (`catalog-pagination.tsx`) renders Previous/Next and the current page; it preserves `q`,
+  `category`, `type`, `inStock`, `sort` and every `attr_*`, and omits `page=1` so the canonical URL
+  stays clean. No second pagination component exists — it reuses `Button` + `Link` and the shared
+  bounded-page helpers in `src/lib/pagination.ts`.
+- **Page-state contract:**
+
+  | Condition                                  | UI                                                                            |
+  | ------------------------------------------ | ----------------------------------------------------------------------------- |
+  | `totalCount === 0` and filters active      | `catalog-no-results` empty state with `Clear all filters`                     |
+  | `totalCount === 0` and no filters          | `catalog-empty` empty state                                                   |
+  | `totalCount > 0` and no rows on this page  | `catalog-page-out-of-range`: honest total + `Back to the first page`          |
+  | page 40,000 with rows remaining            | `role="status"` cap notice instead of Next (ADR-039 wording), no Next link    |
+  | otherwise                                  | grid + `Showing {start}–{end} of {total} products` + Previous/Next             |
+
+  The range line reports `Showing {total} products` (no range) on an out-of-range page, because a
+  page with no rows has no range to report.
   - `?attr_<key>=<value>` (ISS-113): Narrows the grid to products whose public
     `products.attributes[key]` matches (case-insensitive exact match). Multiple `attr_` params
     combine with AND; the filter bar preserves active facets as hidden inputs across GET submissions.
@@ -82,8 +126,11 @@ Every public and customer-facing route is wrapped in the localized root shell:
 ### 3.3 Interactive Product Detail Page (`/[locale]/products/[slug]`)
 
 - **File:** `src/app/[locale]/products/[slug]/page.tsx`
-- **Route data:** `product-data.ts` owns product/variant/image/option reads and enrichment; the page
-  keeps metadata, JSON-LD, slot composition, and the `CommerceScreen` boundary. The client controller
+- **Route data (ISS-190):** `product-data.ts` owns one relational read — product, **every** variant
+  with its inventory level, images, and customization options with values — in a constant number of
+  statements regardless of variant count. No `is_active` filter is applied here (ISS-192 owns that).
+  The page keeps metadata, JSON-LD, slot composition, and the `CommerceScreen` boundary, and exports
+  `dynamic = "force-dynamic"` (it reads the CSP nonce from headers). The client controller
   delegates to `PdpMediaGallery`, `PdpBuyBox`, `PdpDetails`, and `PdpBooking`.
 - **i18n Namespaces:** `pdp`, `Booking`
 - **Behavior by `product.productType`:**
