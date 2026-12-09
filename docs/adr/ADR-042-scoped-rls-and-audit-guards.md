@@ -1,6 +1,8 @@
 # ADR-042: Staged scoped database access and audit guards
 
-- **Status:** Proposed; not evidence of a production deployment or launch approval.
+- **Status:** Proposed — partially implemented. Policies, role and grants are
+  committed and tested; the application is not wired to them, so enforcement is
+  **not active**. Not evidence of a production deployment or launch approval.
 - **Date:** 2026-12-09
 
 ## Decision
@@ -42,6 +44,122 @@ requires an approved privileged operator to disable or remove guards; redeployin
 old code does not reverse the database change. This is not authorization to
 perform a production migration or a restore drill. Privacy/retention decisions
 and the recovery rehearsal remain pre-production gates (#84 and #80).
+
+## RLS policies: committed in two migrations, enforced only for `app_rls_runtime`
+
+Issued as an **expand/contract pair**, because the enforcing half is not additive:
+
+- `0017_rls_role_and_helpers` (**expand**) creates `app_rls_runtime`
+  (`NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`), grants it schema
+  usage, and defines `app_current_user_id()` / `app_current_guest_session()`.
+  It touches no table, so the application cannot behave differently after it.
+- `0018_rls_policies` (**contract**, `allow-destructive`) adds the seven policies
+  and grants, and runs `ENABLE` + `FORCE ROW LEVEL SECURITY`. This is the
+  migration that can take the site down, and it is marked so the release
+  preflight refuses to apply it (`pending-contract`) until the separate contract
+  workflow is used deliberately.
+
+Each table has one `FOR ALL` policy carrying both `USING` and `WITH CHECK`.
+Omitting `WITH CHECK` would leave the insert-side hole open — a session for user
+A could write a row owned by user B — so both arms exist and both are tested.
+Policies are scoped `TO app_rls_runtime` rather than `PUBLIC`, so future roles
+(export, deletion, retention) do not silently inherit row filtering.
+
+### Why the split was necessary: two measured hazards
+
+Both were reproduced on PostgreSQL 19 in this workspace, not reasoned about:
+
+1. **`FORCE` applies to a non-superuser table owner.** With `ENABLE` alone the
+   owner still sees every row; after `FORCE`, a non-superuser owner with no
+   context sees **zero rows** and its `INSERT` fails `42501`. Only a superuser or
+   a `BYPASSRLS` role escapes. So "the app connects as the owner, therefore the
+   migration is inert" is **false** for the ordinary managed-Postgres deployment,
+   where the app role owns its tables without those attributes. It happens to be
+   true for this repo's local superuser, which is exactly the kind of accident
+   that makes a local green run misleading.
+2. **Policy scoping cuts both ways.** A policy `TO app_rls_runtime` gives any
+   _other_ role **no access at all** once RLS is on — measured: the same query
+   returned 1 row before `ENABLE` and 0 rows after, for a role that held a
+   `SELECT` grant. Enabling RLS without matching policies is deny-all, not a
+   no-op. This matters because `scripts/check-env-contract.ts` already requires
+   `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to have **different usernames**, so
+   the runtime credential may well be neither the owner nor `app_rls_runtime`.
+
+The deployment therefore has to satisfy one of two states before 0018 is applied:
+the runtime is a member of `app_rls_runtime`, or the policies are re-pointed at
+the actual runtime role. Neither is verified here, and neither can be until the
+hosted role is inspected.
+
+### Decisions the policies encode
+
+- **Guest orders are not visible under enforcement.** `orders.user_id` can be
+  NULL for guest checkout, and the guest path proves possession with an
+  application-signed token, not a database predicate. There is no column to key a
+  safe guest policy on, so the owner-visible arm requires a non-NULL `user_id`
+  and guest order pages must use the system context.
+- **Guest carts are addressable without a user**, via a separate
+  `app.guest_session_id` context and the opaque session id. A signed-in user
+  cannot reach a guest cart by guessing its id, and one guest cannot read
+  another's cart; both are tested.
+- **Legacy deliverables with `user_id IS NULL`** stay reachable through their
+  order's owner (ACCOUNT-AUDIT U-C05). Without that arm they would become
+  permanently invisible to their rightful owner — a data-loss bug wearing a
+  security fix's clothes.
+- **No `DELETE` grant on `orders`.** Cancellation is a status change; a grant
+  would make accidental hard deletion possible.
+- **RLS filters rows, not columns.** A collaborator who can read an assigned
+  booking reads every column of it, including financial fields. Sensitive
+  projections remain an application and grants concern. The policy does not and
+  cannot fix that.
+
+### What the tests prove
+
+`tests/integration/rls-policy-enforcement.test.ts` (28 tests) runs as a real
+`NOSUPERUSER NOBYPASSRLS` login that owns none of the seven tables, against a
+disposable database migrated through `0018_rls_policies` by name. It asserts role
+and table properties first — owner, forced RLS, no BYPASSRLS — because a single
+privileged attribute would make every later assertion vacuous. Then: cross-tenant
+reads return zero rows for all seven tables; cross-tenant inserts and updates are
+refused on both arms; children cannot be moved to another owner; guest possession
+works and does not leak; legacy NULL-user deliverables resolve through the order;
+missing, malformed and stale context all fail closed; context does not survive a
+commit onto a reused pooled connection, does not survive a rollback, and
+concurrent scopes stay separate.
+
+The suite was checked against the bug: making `orders`' `USING` `true` fails six
+tests. A passing run therefore reflects enforcement, not a decorative policy.
+
+### Two defects the tests found in the first draft
+
+1. **A malformed context raised instead of filtering.** The first helper was
+   `NULLIF(current_setting(...))::uuid`, which throws `invalid input syntax for
+type uuid` for any non-UUID value. One bad context would then 500 every query
+   rather than return nothing — the opposite of failing closed. The helper now
+   validates with a regex and returns NULL, which the policy treats as no match.
+2. **`bookings.collaborator_id` is `NOT NULL`.** The policy was written as if a
+   booking might have no collaborator. That does not change the policy, but it
+   changes what "assigned collaborator" means: every booking has one, so the
+   collaborator arm is always a live access path and is tested as such.
+
+### Regression evidence
+
+`npm run test:integration` is 64 files / 387 tests green against a local
+PostgreSQL with the expand migration applied. Nine of those suites need Mailpit
+and MinIO, which this sandbox has no container runtime for; they were run against
+a local S3-compatible endpoint and a Mailpit-compatible HTTP stub instead, and
+pass. That substitution exercises the application's real client code paths
+through the same URLs, but it is **not** a substitute for running them against
+the compose services in CI, which is where their green result matters.
+
+### Still not verified
+
+Not proven here, and not to be claimed: that the production runtime role is
+non-owner, non-BYPASSRLS, or a member of `app_rls_runtime`; that Neon's pooler
+preserves transaction-local settings as tested (it is PgBouncer in transaction
+mode, and `SET LOCAL` semantics there deserve a hosted check); that the four
+ownership services are scoped; TLS identity verification; and old/new version
+compatibility during any future switch. Because the policies are role-scoped,
+their behavior for the deployed role is a deployment fact, not a repository fact.
 
 ## Verification and limitations
 

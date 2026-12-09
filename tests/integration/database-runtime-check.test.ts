@@ -39,11 +39,16 @@ describe("read-only runtime database check", () => {
       }
     }
   });
-  it("detects elevated owner and missing RLS on real migrated tables", async () => {
+  it("detects elevated owner even though the migrated tables enable and force RLS", async () => {
     const result = await inspectRuntimeDatabase(fixture.client);
     expect(result.role.superuser).toBe(true);
     expect(result.tables).toHaveLength(7);
-    expect(result.tables.every((table) => !table.rls && table.owner_or_member)).toBe(true);
+    // 0018_rls_policies turns RLS on and forces it for every table, so the check
+    // sees enforced-looking tables. That must not read as a pass: this connection
+    // is the owner/superuser, which bypasses row security regardless, and the
+    // check is required to keep flagging it on owner_or_member.
+    expect(result.tables.every((table) => table.rls && table.forced)).toBe(true);
+    expect(result.tables.every((table) => table.owner_or_member)).toBe(true);
     expect(result.audit?.can_update).toBe(true);
     expect(result.certificateVerification).toBe("not verified");
   });

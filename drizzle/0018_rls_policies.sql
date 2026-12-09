@@ -1,0 +1,204 @@
+-- migration-phase: contract
+-- allow-destructive: enabling and forcing RLS on the seven owner tables, without switching the runtime credential, removes the live application's row access and stops guest carts, session bootstrap, payments, jobs and admin. Applied only as an approved, coordinated enforcement release with backups and a rollback plan.
+--
+-- ISS-156 / DBSEC-05, step 2 of 2: row-level security policies, grants, and
+-- ENABLE/FORCE ROW LEVEL SECURITY for the seven customer-owned tables.
+--
+-- ## This migration is NOT additive and will break the application if applied
+-- ## before the runtime is switched. That is why it is a contract migration.
+--
+-- Measured on PostgreSQL 19, not assumed (see ADR-042):
+--
+-- 1. `FORCE ROW LEVEL SECURITY` also applies to a **non-superuser table owner**.
+--    Only a superuser or a BYPASSRLS role escapes it. So the common deployment
+--    where the app's role owns the tables is *not* protected from this
+--    migration: after it, every query in that deployment returns zero rows and
+--    every INSERT fails with 42501.
+-- 2. A policy that is scoped `TO app_rls_runtime` gives any *other* role no
+--    access at all once RLS is enabled — not "full access". Enabling RLS without
+--    policies that match the actual role is deny-all, not a no-op.
+--
+-- The policy shapes cannot be made "harmless while unenforced": they are only
+-- safe once the runtime is `app_rls_runtime` and every ownership path sets its
+-- context. Preconditions before applying: the runtime credential is
+-- `app_rls_runtime` (or a grantee of it), call sites are converted, and
+-- `tests/integration/rls-policy-enforcement.test.ts` passes against the target.
+-- See ADR-042 and reports/ISS-156-RLS-ASSESSMENT.md.
+--
+-- Threat model, stated plainly: this is defense in depth against an accidentally
+-- omitted ownership predicate. It is not protection against arbitrary SQL, a
+-- stolen runtime credential, or a malicious owner. `app.user_id` is settable by
+-- any caller that can run `set_config`, and a superuser or BYPASSRLS role
+-- bypasses row security entirely.
+
+-- ---------------------------------------------------------------------------
+-- Policies
+-- ---------------------------------------------------------------------------
+-- Each table gets one policy for ALL commands with both USING (what is visible)
+-- and WITH CHECK (what may be written). Omitting WITH CHECK would let a session
+-- for user A insert a row owned by user B, which is the insert-side version of
+-- the bug this issue exists to prevent.
+--
+-- The policies are restricted to app_rls_runtime. Leaving them `TO PUBLIC`
+-- would apply them to every future role, including roles that legitimately need
+-- cross-tenant access (export, deletion, retention), and policy changes would
+-- then silently change those paths too.
+
+-- orders: signed-in owner only. Guest orders (user_id IS NULL) are NOT visible:
+-- the proof path is an application-signed token, not a database predicate, so
+-- there is no column a guest policy could safely key on. They remain reachable
+-- through the system context, which is what the guest order page uses.
+DROP POLICY IF EXISTS orders_owner ON orders;
+CREATE POLICY orders_owner ON orders
+  FOR ALL TO app_rls_runtime
+  USING (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+  WITH CHECK (user_id IS NOT NULL AND user_id = public.app_current_user_id());
+
+-- order_items: access derives from the parent order. A row is visible when its
+-- order is visible; a row may be written only into an order the caller owns.
+DROP POLICY IF EXISTS order_items_via_order ON order_items;
+CREATE POLICY order_items_via_order ON order_items
+  FOR ALL TO app_rls_runtime
+  USING (EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.id = order_items.order_id
+      AND o.user_id IS NOT NULL
+      AND o.user_id = public.app_current_user_id()
+  ))
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.id = order_items.order_id
+      AND o.user_id IS NOT NULL
+      AND o.user_id = public.app_current_user_id()
+  ));
+
+-- bookings: the customer sees their own booking; an assigned collaborator sees
+-- the bookings assigned to them. Financial opacity is NOT solved here — RLS
+-- filters rows, not columns — so a collaborator who can read a booking row can
+-- read every column of it. Sensitive projections stay an application/grants
+-- concern, as ADR-042 states.
+DROP POLICY IF EXISTS bookings_participants ON bookings;
+CREATE POLICY bookings_participants ON bookings
+  FOR ALL TO app_rls_runtime
+  USING (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (collaborator_id IS NOT NULL AND collaborator_id = public.app_current_user_id())
+  )
+  WITH CHECK (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (collaborator_id IS NOT NULL AND collaborator_id = public.app_current_user_id())
+  );
+
+-- deliverables: owned by user_id, or — for legacy rows written before ownership
+-- was recorded (ACCOUNT-AUDIT U-C05) — reachable through the owning order.
+-- Without the second arm those rows become permanently invisible, which would be
+-- a data-loss bug disguised as a security fix.
+DROP POLICY IF EXISTS deliverables_owner ON deliverables;
+CREATE POLICY deliverables_owner ON deliverables
+  FOR ALL TO app_rls_runtime
+  USING (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (user_id IS NULL AND EXISTS (
+      SELECT 1 FROM orders o
+      WHERE o.id = deliverables.order_id
+        AND o.user_id IS NOT NULL
+        AND o.user_id = public.app_current_user_id()
+    ))
+  )
+  WITH CHECK (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (user_id IS NULL AND EXISTS (
+      SELECT 1 FROM orders o
+      WHERE o.id = deliverables.order_id
+        AND o.user_id IS NOT NULL
+        AND o.user_id = public.app_current_user_id()
+    ))
+  );
+
+-- carts: the signed-in owner, or a verified guest possession. The guest arm
+-- requires the guest session id from the transaction context, and the user arm
+-- requires an authenticated id; a cart with user_id NULL cannot be read by a
+-- signed-in user who merely guesses its id.
+DROP POLICY IF EXISTS carts_owner_or_guest ON carts;
+CREATE POLICY carts_owner_or_guest ON carts
+  FOR ALL TO app_rls_runtime
+  USING (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (guest_session_id IS NOT NULL AND guest_session_id = public.app_current_guest_session())
+  )
+  WITH CHECK (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (guest_session_id IS NOT NULL AND guest_session_id = public.app_current_guest_session())
+  );
+
+-- cart_items: access derives from the parent cart, using the same two arms.
+DROP POLICY IF EXISTS cart_items_via_cart ON cart_items;
+CREATE POLICY cart_items_via_cart ON cart_items
+  FOR ALL TO app_rls_runtime
+  USING (EXISTS (
+    SELECT 1 FROM carts c
+    WHERE c.id = cart_items.cart_id
+      AND (
+        (c.user_id IS NOT NULL AND c.user_id = public.app_current_user_id())
+        OR (c.guest_session_id IS NOT NULL AND c.guest_session_id = public.app_current_guest_session())
+      )
+  ))
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM carts c
+    WHERE c.id = cart_items.cart_id
+      AND (
+        (c.user_id IS NOT NULL AND c.user_id = public.app_current_user_id())
+        OR (c.guest_session_id IS NOT NULL AND c.guest_session_id = public.app_current_guest_session())
+      )
+  ));
+
+-- sessions: self only. This is the arm that makes session *bootstrap* impossible
+-- under enforcement: resolving a cookie token to a user id needs to read the
+-- row before the user id is known. That circularity is why bootstrap must run in
+-- the system context, and why the runtime switch cannot happen before the
+-- conversion — turning this on early logs every visitor out.
+DROP POLICY IF EXISTS sessions_self ON sessions;
+CREATE POLICY sessions_self ON sessions
+  FOR ALL TO app_rls_runtime
+  USING (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+  WITH CHECK (user_id IS NOT NULL AND user_id = public.app_current_user_id());
+
+-- ---------------------------------------------------------------------------
+-- Enable and force
+-- ---------------------------------------------------------------------------
+-- FORCE matters: without it the table *owner* still bypasses its own policies,
+-- so a deployment whose runtime owns the tables would silently enforce nothing.
+-- The runtime therefore must not be the owner (checked by the role attributes
+-- above and verified in the integration tests).
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;
+ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE order_items FORCE ROW LEVEL SECURITY;
+ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bookings FORCE ROW LEVEL SECURITY;
+ALTER TABLE deliverables ENABLE ROW LEVEL SECURITY;
+ALTER TABLE deliverables FORCE ROW LEVEL SECURITY;
+ALTER TABLE carts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE carts FORCE ROW LEVEL SECURITY;
+ALTER TABLE cart_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cart_items FORCE ROW LEVEL SECURITY;
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sessions FORCE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------------
+-- Grants
+-- ---------------------------------------------------------------------------
+-- Least privilege per operation. No DELETE on orders: an order is cancelled by
+-- status, never removed, and a grant makes an accidental hard delete possible.
+-- DELETE is granted on the tables the application genuinely deletes from.
+GRANT SELECT, INSERT, UPDATE ON orders TO app_rls_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON order_items TO app_rls_runtime;
+GRANT SELECT, INSERT, UPDATE ON bookings TO app_rls_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON deliverables TO app_rls_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON carts TO app_rls_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON cart_items TO app_rls_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON sessions TO app_rls_runtime;
+
+-- Sequences are owned by the table owner; the runtime needs usage only for the
+-- serial/identity columns it inserts into.
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rls_runtime;

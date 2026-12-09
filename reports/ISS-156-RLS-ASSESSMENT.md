@@ -56,7 +56,13 @@ identity cannot by itself authenticate that identity to PostgreSQL.
 - Workers, webhooks, admin and owner paths use the same global `db` client today.
   A forced-RLS migration without a deployed, authorized context for every path
   could break the old release immediately. Calling this an additive expand
-  migration does not make it rollback-compatible.
+  migration does not make it rollback-compatible. **Confirmed by measurement
+  (PG19, 2026-12-09):** after `ENABLE` + `FORCE`, a non-superuser table owner
+  with no context reads zero rows and its `INSERT` fails `42501`; and a policy
+  scoped `TO app_rls_runtime` denies every other role (1 row before `ENABLE`,
+  0 after, for a role holding `SELECT`). The enforcing step is therefore shipped
+  as a **contract** migration that the release preflight blocks; only the role
+  and helper functions are in the expand phase.
 - Runtime uses Neon's transaction-mode pooled endpoint; transaction-local
   identity, pool reuse and nested transactions need real pooling tests. Role
   creation/grants and `BYPASSRLS` availability must be checked against the

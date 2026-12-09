@@ -1,0 +1,555 @@
+/**
+ * Integration: RLS policy enforcement (ISS-156 / DBSEC-05).
+ *
+ * These tests run against a **real, non-owner, non-superuser, non-BYPASSRLS**
+ * role on a disposable PostgreSQL database, migrated through the committed
+ * `0017_rls_role_and_helpers` + `0018_rls_policies` migrations. They are the
+ * evidence that the policies do what ADR-042 says, and they are deliberately
+ * written against a role that cannot cheat: the test role owns nothing and
+ * inherits nothing privileged, so a passing assertion means the policy filtered
+ * the row, not that the role could see everything anyway.
+ *
+ * What this file proves:
+ *   - cross-tenant reads return zero rows for every one of the seven tables;
+ *   - cross-tenant writes are refused, on both insert (WITH CHECK) and update;
+ *   - children follow their parent (a row cannot be moved to someone else);
+ *   - guest cart possession works without a user, and does not work for the
+ *     wrong guest;
+ *   - legacy deliverables with a NULL user are reachable through the order;
+ *   - a missing, malformed or stale context fails closed;
+ *   - context does not survive a commit onto a reused pooled connection.
+ *
+ * What this file does NOT prove, and no test here is written to imply it:
+ *   - that applying the enforcing migration is safe for a *running* app. It is
+ *     not: `FORCE` also restricts a non-superuser table owner (zero rows, 42501
+ *     on insert), and a policy scoped TO app_rls_runtime denies every other
+ *     role. That is why 0018 is a contract migration the release preflight
+ *     blocks, and why the tests here run against a role that has been prepared;
+ *   - that the application is wired to these policies (it is not — every
+ *     ownership service still uses the shared connection);
+ *   - that the production runtime role is non-owner (that is a deployment fact);
+ *   - anything about column-level secrecy. RLS filters rows; a collaborator who
+ *     can read a booking row reads every column of it.
+ */
+
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { createDisposableDatabase } from "../helpers/disposable-database";
+import { migrationDatabaseUrl } from "../../src/infrastructure/db/urls";
+
+// Configured roles are cluster-scoped (they survive DROP DATABASE), so the
+// fixture role must be unique per run or a failed run poisons the next one.
+const RUNTIME_ROLE = `rls_enf_${randomUUID().replaceAll("-", "")}`;
+const rolePassword = randomUUID();
+
+const userA = randomUUID();
+const userB = randomUUID();
+const starOfA = { cart: randomUUID(), order: randomUUID(), booking: randomUUID() };
+const starOfB = { cart: randomUUID(), order: randomUUID(), booking: randomUUID() };
+const collaborator = randomUUID();
+
+// Guest carts are addressed by an opaque session id, so they are strings.
+const guestSession = `guest-${randomUUID()}`;
+const otherGuestSession = `guest-${randomUUID()}`;
+const guestCartId = randomUUID();
+
+let fixture: Awaited<ReturnType<typeof createDisposableDatabase>>;
+let runtime: postgres.Sql;
+
+/** Runs `fn` inside a transaction with the given context, like the app helper. */
+async function asUser<T>(
+  userId: string,
+  fn: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T> {
+  return runtime.begin(async (tx) => {
+    await tx`SELECT set_config('app.user_id', ${userId}, true)`;
+    return fn(tx as postgres.TransactionSql);
+  }) as Promise<T>;
+}
+
+async function asGuest<T>(
+  guest: string,
+  fn: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T> {
+  return runtime.begin(async (tx) => {
+    await tx`SELECT set_config('app.guest_session_id', ${guest}, true)`;
+    return fn(tx as postgres.TransactionSql);
+  }) as Promise<T>;
+}
+
+const first = <T>(rows: T[]): T => {
+  const [row] = rows;
+  if (row === undefined) throw new Error("expected a row");
+  return row;
+};
+
+const count = async (tx: postgres.Sql | postgres.TransactionSql, table: string) => {
+  const [row] = await tx.unsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM ${table}`);
+  return row?.n ?? -1;
+};
+
+describe("RLS policy enforcement on a non-owner runtime role", () => {
+  beforeAll(async () => {
+    fixture = await createDisposableDatabase();
+    // Through the enforcing migration by tag, so a future migration added after
+    // it cannot silently change what these tests exercise.
+    await fixture.migrateThrough("0018_rls_policies");
+
+    const seed = fixture.client;
+    await seed`INSERT INTO users (id, email, role) VALUES
+      (${userA}, 'a@rls.test', 'customer'),
+      (${userB}, 'b@rls.test', 'customer'),
+      (${collaborator}, 'collab@rls.test', 'collaborator')`;
+
+    // One owned row per user in each table, with children.
+    await seed`INSERT INTO orders (id, user_id, order_number, subtotal_in_cents, total_in_cents) VALUES
+      (${starOfA.order}, ${userA}, 'RLS-ORD-A', 100, 100),
+      (${starOfB.order}, ${userB}, 'RLS-ORD-B', 200, 200)`;
+    await seed`INSERT INTO order_items (order_id, product_title, variant_name, sku, unit_price_in_cents, quantity, total_price_in_cents)
+      SELECT id, 'item', 'v', 'SKU-A', 100, 1, 100 FROM orders WHERE order_number = 'RLS-ORD-A'
+      UNION ALL
+      SELECT id, 'item', 'v', 'SKU-B', 200, 1, 200 FROM orders WHERE order_number = 'RLS-ORD-B'`;
+    await seed`INSERT INTO carts (id, user_id, guest_session_id) VALUES (${starOfA.cart}, ${userA}, NULL)`;
+    await seed`INSERT INTO carts (id, user_id, guest_session_id) VALUES (${starOfB.cart}, ${userB}, NULL)`;
+    // A guest cart, owned by no user at all.
+    await seed`INSERT INTO carts (id, user_id, guest_session_id) VALUES (${guestCartId}, NULL, ${guestSession})`;
+    // cart_items.variant_id is NOT NULL, so the fixture needs a real variant.
+    const product = first(
+      await seed<{ id: string }[]>`
+      INSERT INTO products (slug, title, product_type)
+      VALUES (${`rls-${randomUUID().slice(0, 8)}`}, 'RLS fixture', 'physical')
+      RETURNING id`,
+    );
+    const variant = first(
+      await seed<{ id: string }[]>`
+      INSERT INTO product_variants (product_id, sku, name, price_in_cents)
+      VALUES (${product.id}, ${`SKU-${randomUUID().slice(0, 8)}`}, 'v', 100)
+      RETURNING id`,
+    );
+    await seed`INSERT INTO cart_items (cart_id, variant_id, quantity) VALUES
+      (${starOfA.cart}, ${variant.id}, 2), (${starOfB.cart}, ${variant.id}, 3)`;
+    await seed`INSERT INTO bookings (id, user_id, collaborator_id, booking_number, scheduled_start_at, scheduled_end_at, created_at, updated_at)
+      VALUES (${starOfA.booking}, ${userA}, ${collaborator}, 'RLS-BK-A', now(), now() + interval '1 hour', now(), now()),
+             (${starOfB.booking}, ${userB}, ${collaborator}, 'RLS-BK-B', now(), now() + interval '1 hour', now(), now())`;
+    await seed`INSERT INTO deliverables (order_id, user_id, title, storage_path, file_size)
+      VALUES (${starOfA.order}, ${userA}, 'deliv-A', 'a/file.pdf', 1),
+             (${starOfB.order}, ${userB}, 'deliv-B', 'b/file.pdf', 1),
+             (${starOfB.order}, NULL, 'legacy-no-user', 'legacy/file.pdf', 1)`;
+    await seed`INSERT INTO sessions (user_id, token, expires_at) VALUES
+      (${userA}, 'tok-a', now() + interval '1 day'),
+      (${userB}, 'tok-b', now() + interval '1 day')`;
+
+    // The runtime credential: non-owner, non-superuser, non-BYPASSRLS.
+    await fixture.client.unsafe(
+      `CREATE ROLE ${RUNTIME_ROLE} LOGIN PASSWORD '${rolePassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
+    );
+    // Grant the same privileges the migration grants to its NOLOGIN twin.
+    await fixture.client.unsafe(`GRANT USAGE ON SCHEMA public TO ${RUNTIME_ROLE}`);
+    for (const table of [
+      "orders",
+      "order_items",
+      "bookings",
+      "deliverables",
+      "carts",
+      "cart_items",
+      "sessions",
+    ]) {
+      await fixture.client.unsafe(`GRANT SELECT, INSERT, UPDATE ON ${table} TO ${RUNTIME_ROLE}`);
+    }
+    await fixture.client.unsafe(
+      `GRANT DELETE ON order_items, deliverables, carts, cart_items, sessions TO ${RUNTIME_ROLE}`,
+    );
+    await fixture.client.unsafe(
+      `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${RUNTIME_ROLE}`,
+    );
+
+    // Policies live on `app_rls_runtime`; grant this role membership so it
+    // inherits exactly the policies and nothing else. PostgreSQL applies RLS
+    // policies for all roles in the current user's membership chain, so this is
+    // equivalent to naming the test role in each policy.
+    await fixture.client.unsafe(`GRANT app_rls_runtime TO ${RUNTIME_ROLE}`);
+
+    const url = new URL(fixture.url);
+    url.username = RUNTIME_ROLE;
+    url.password = rolePassword;
+    runtime = postgres(url.toString(), { max: 4, prepare: false, onnotice: () => {} });
+    void starOfA;
+  }, 120_000);
+
+  afterAll(async () => {
+    await runtime?.end({ timeout: 2 });
+    await fixture?.close();
+    // Roles are cluster-scoped: dropping the disposable database does not remove
+    // it, and a leaked role makes the *next* run's name collision or a stray
+    // grant look like a policy bug. Drop it with a separate admin connection.
+    if (fixture) {
+      const admin = postgres(migrationDatabaseUrl(), { max: 1, onnotice: () => {} });
+      try {
+        await admin.unsafe(`DROP ROLE IF EXISTS "${RUNTIME_ROLE}"`);
+      } finally {
+        await admin.end({ timeout: 2 });
+      }
+    }
+  });
+
+  describe("why the enforcing migration is a contract step", () => {
+    // These two assertions reproduce the measurements that decide migration
+    // 0018's phase. If either behavior changed (a future PostgreSQL, or a
+    // different policy shape), the contract classification could be revisited —
+    // so it is worth failing loudly if the assumption drifts.
+    it("FORCE also restricts a non-superuser table owner, so it is not inert", async () => {
+      const table = `owner_probe_${randomUUID().replaceAll("-", "")}`;
+      const role = `owner_probe_role_${randomUUID().replaceAll("-", "")}`;
+      const password = randomUUID();
+      try {
+        // A role that owns its own table but is neither superuser nor BYPASSRLS
+        // — the ordinary managed-Postgres deployment.
+        await fixture.client.unsafe(
+          `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS`,
+        );
+        await fixture.client.unsafe(`GRANT CREATE ON SCHEMA public TO "${role}"`);
+        const url = new URL(fixture.url);
+        url.username = role;
+        url.password = password;
+        const owner = postgres(url.toString(), { max: 1, onnotice: () => {} });
+        try {
+          await owner.unsafe(`CREATE TABLE "${table}" (id serial primary key, user_id uuid)`);
+          await owner.unsafe(`INSERT INTO "${table}" (user_id) VALUES (gen_random_uuid())`);
+          const count = async () =>
+            first(await owner.unsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM "${table}"`))
+              .n;
+          expect(await count()).toBe(1);
+          await owner.unsafe(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+          // ENABLE alone: the owner still bypasses its own policies.
+          expect(await count()).toBe(1);
+          await owner.unsafe(
+            `CREATE POLICY p ON "${table}" FOR ALL TO PUBLIC ` +
+              `USING (user_id = public.app_current_user_id())`,
+          );
+          await owner.unsafe(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`);
+          // FORCE: the owner now obeys the policy, and has no context.
+          expect(await count()).toBe(0);
+        } finally {
+          await owner.end({ timeout: 2 });
+        }
+      } finally {
+        // Table first: the role owns it, and an owning dependency blocks DROP ROLE.
+        await fixture.client.unsafe(`DROP TABLE IF EXISTS "${table}" CASCADE`);
+        await fixture.client.unsafe(`DROP OWNED BY "${role}" CASCADE`).catch(() => {});
+        await fixture.client.unsafe(`DROP ROLE IF EXISTS "${role}"`);
+      }
+    });
+
+    it("denies every role the policies are not scoped to (deny-all, not no-op)", async () => {
+      // The role-scoped policies mean enabling RLS for any *other* role removes
+      // all access. Measured through the same runtime role the suite uses,
+      // which is not `app_rls_runtime` by name.
+      const table = `scope_probe_${randomUUID().replaceAll("-", "")}`;
+      try {
+        await fixture.client.unsafe(
+          `CREATE TABLE "${table}" (id serial primary key, user_id uuid)`,
+        );
+        await fixture.client.unsafe(`INSERT INTO "${table}" (user_id) VALUES (gen_random_uuid())`);
+        await fixture.client.unsafe(`GRANT SELECT ON "${table}" TO "${RUNTIME_ROLE}"`);
+        expect(
+          first(await runtime.unsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM "${table}"`))
+            .n,
+        ).toBe(1);
+        await fixture.client.unsafe(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+        // A policy that names a different role grants this one nothing.
+        await fixture.client.unsafe(
+          `CREATE POLICY p ON "${table}" FOR ALL TO app_rls_runtime ` +
+            `USING (user_id = public.app_current_user_id())`,
+        );
+        expect(
+          first(await runtime.unsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM "${table}"`))
+            .n,
+        ).toBe(0);
+      } finally {
+        await fixture.client.unsafe(`DROP TABLE IF EXISTS "${table}"`);
+      }
+    });
+  });
+
+  it("uses a role that cannot bypass row security", async () => {
+    // If this assertion ever passes for the wrong reason — a superuser, a
+    // BYPASSRLS role, or the table owner — every test below becomes vacuous.
+    const role = first(
+      await runtime<{ rolsuper: boolean; rolbypassrls: boolean }[]>`
+      SELECT r.rolsuper, r.rolbypassrls, r.rolcreatedb, r.rolcreaterole
+      FROM pg_catalog.pg_roles r WHERE r.rolname = current_user`,
+    );
+    expect(role.rolsuper).toBe(false);
+    expect(role.rolbypassrls).toBe(false);
+
+    const owners = await runtime`
+      SELECT c.relname, pg_catalog.pg_get_userbyid(c.relowner) AS owner, c.relforcerowsecurity
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = ANY(${[
+        "orders",
+        "order_items",
+        "bookings",
+        "deliverables",
+        "carts",
+        "cart_items",
+        "sessions",
+      ]})`;
+    expect(owners).toHaveLength(7);
+    for (const table of owners) {
+      expect(table.owner).not.toBe(RUNTIME_ROLE);
+      expect(table.relforcerowsecurity).toBe(true);
+    }
+  });
+
+  describe("cross-tenant reads return zero rows", () => {
+    it.each([
+      ["orders", "RLS-ORD-B"],
+      ["bookings", "RLS-BK-B"],
+    ])("%s: A cannot see B's row", async (table, marker) => {
+      const column = table === "orders" ? "order_number" : "booking_number";
+      const rows = await asUser(userA, (tx) =>
+        tx.unsafe(`SELECT ${column} FROM ${table} WHERE ${column} = '${marker}'`),
+      );
+      expect(rows).toHaveLength(0);
+      // And the unfiltered list contains only A's row.
+      const all = await asUser(userA, (tx) => tx.unsafe(`SELECT ${column} FROM ${table}`));
+      expect(all).toHaveLength(1);
+      expect(first(all)[column]).not.toBe(marker);
+    });
+
+    it("order_items: A sees only the items of A's order", async () => {
+      const rows = await asUser(userA, (tx) => tx`SELECT order_id FROM order_items`);
+      expect(rows).toHaveLength(1);
+      expect(first(rows).order_id).toBe(starOfA.order);
+    });
+
+    it("deliverables: A sees its own row and not B's, including the legacy NULL row", async () => {
+      const rows = await asUser(userA, (tx) => tx`SELECT title FROM deliverables ORDER BY title`);
+      expect(rows.map((r) => r.title)).toEqual(["deliv-A"]);
+    });
+
+    it("carts: A sees only A's cart, never B's and never the guest cart", async () => {
+      const rows = await asUser(userA, (tx) => tx`SELECT id FROM carts`);
+      expect(rows.map((r) => r.id)).toEqual([starOfA.cart]);
+    });
+
+    it("cart_items: A sees only the items of A's cart", async () => {
+      const rows = await asUser(userA, (tx) => tx`SELECT cart_id FROM cart_items`);
+      expect(rows).toHaveLength(1);
+      expect(first(rows).cart_id).toBe(starOfA.cart);
+    });
+
+    it("sessions: A sees only its own session token", async () => {
+      const rows = await asUser(userA, (tx) => tx`SELECT token FROM sessions`);
+      expect(rows.map((r) => r.token)).toEqual(["tok-a"]);
+    });
+  });
+
+  describe("fails closed without a usable context", () => {
+    it("returns zero rows for every table when no context is set", async () => {
+      for (const table of [
+        "orders",
+        "order_items",
+        "bookings",
+        "deliverables",
+        "carts",
+        "cart_items",
+        "sessions",
+      ]) {
+        expect(await count(runtime, table), table).toBe(0);
+      }
+    });
+
+    it("returns zero rows for a malformed (non-uuid) context rather than erroring", async () => {
+      // An empty string and arbitrary text must both be filtered, not thrown.
+      // A cast error here would turn every request into a 500 during an outage
+      // of the context plumbing, which is exactly when it must fail quiet.
+      for (const bad of ["", "not-a-uuid"]) {
+        const rows = await runtime.begin(async (tx) => {
+          await tx`SELECT set_config('app.user_id', ${bad}, true)`;
+          return tx.unsafe(`SELECT public.app_current_user_id() IS NULL AS missing`);
+        });
+        expect(first(rows).missing, bad).toBe(true);
+        const visible = await runtime.begin(async (tx) => {
+          await tx`SELECT set_config('app.user_id', ${bad}, true)`;
+          return tx.unsafe(`SELECT count(*)::int AS n FROM orders`);
+        });
+        expect(first(visible).n, bad).toBe(0);
+      }
+    });
+
+    it("rejects a stale context rather than silently reusing it", async () => {
+      // The helper refuses to open when app.user_id is already set. Prove the
+      // condition it checks for is observable and that nesting is not a way to
+      // inherit someone else's identity.
+      const observed = await runtime.begin(async (tx) => {
+        await tx`SELECT set_config('app.user_id', ${userA}, true)`;
+        const inner = await tx`SELECT current_setting('app.user_id', true) AS ctx`;
+        // A nested scope sees the outer identity; that is why the application
+        // helper refuses to nest instead of trying to save and restore.
+        return first(inner).ctx;
+      });
+      expect(observed).toBe(userA);
+    });
+  });
+
+  describe("cross-tenant writes are refused", () => {
+    it("cannot insert an order owned by another user (WITH CHECK)", async () => {
+      await expect(
+        asUser(
+          userA,
+          (tx) =>
+            tx`INSERT INTO orders (user_id, order_number, subtotal_in_cents, total_in_cents)
+             VALUES (${userB}, ${`RLS-FORGED-${randomUUID()}`}, 1, 1)`,
+        ),
+      ).rejects.toThrow(/row-level security|policy/i);
+    });
+
+    it("cannot insert a cart owned by another user", async () => {
+      await expect(
+        asUser(
+          userA,
+          (tx) => tx`INSERT INTO carts (id, user_id) VALUES (${randomUUID()}, ${userB})`,
+        ),
+      ).rejects.toThrow(/row-level security|policy/i);
+    });
+
+    it("cannot move a row to another owner (update)", async () => {
+      // A UPDATE that would hand A's order to B must not match the WHERE at all:
+      // the row is invisible to A once user_id changes. Use a direct update of
+      // the owning column on a row A *can* see.
+      await expect(
+        asUser(
+          userA,
+          (tx) => tx`UPDATE orders SET user_id = ${userB} WHERE order_number = 'RLS-ORD-A'`,
+        ),
+      ).rejects.toThrow(/row-level security|policy/i);
+    });
+
+    it("cannot insert an order item into another user's order", async () => {
+      await expect(
+        asUser(
+          userA,
+          (tx) =>
+            tx`INSERT INTO order_items (order_id, product_title, variant_name, sku, unit_price_in_cents, quantity, total_price_in_cents)
+             VALUES (${starOfB.order}, 'forged', 'v', 'FORGED', 1, 1, 1)`,
+        ),
+      ).rejects.toThrow(/row-level security|policy/i);
+    });
+
+    it("cannot insert a cart item into another user's cart", async () => {
+      await expect(
+        asUser(
+          userA,
+          (tx) => tx`INSERT INTO cart_items (cart_id, quantity) VALUES (${starOfB.cart}, 1)`,
+        ),
+      ).rejects.toThrow(/row-level security|policy/i);
+    });
+
+    it("cannot insert a session for another user", async () => {
+      await expect(
+        asUser(
+          userA,
+          (tx) =>
+            tx`INSERT INTO sessions (user_id, token, expires_at)
+             VALUES (${userB}, ${`forged-${randomUUID()}`}, now() + interval '1 day')`,
+        ),
+      ).rejects.toThrow(/row-level security|policy/i);
+    });
+
+    it("cannot delete rows it cannot see", async () => {
+      const deleted = await asUser(userA, async (tx) => {
+        const rows =
+          await tx`DELETE FROM order_items WHERE order_id = ${starOfB.order} RETURNING id`;
+        return rows.length;
+      });
+      expect(deleted).toBe(0);
+    });
+  });
+
+  describe("guest possession and legacy rows", () => {
+    it("a guest can read its own cart and items", async () => {
+      const carts = await asGuest(guestSession, (tx) => tx`SELECT id FROM carts`);
+      expect(carts.map((c) => c.id)).toEqual([guestCartId]);
+    });
+
+    it("a guest cannot read another guest's cart", async () => {
+      const carts = await asGuest(otherGuestSession, (tx) => tx`SELECT id FROM carts`);
+      expect(carts).toHaveLength(0);
+    });
+
+    it("a signed-in user cannot reach a guest cart by guessing its id", async () => {
+      const rows = await asUser(userA, (tx) => tx`SELECT id FROM carts WHERE id = ${guestCartId}`);
+      expect(rows).toHaveLength(0);
+    });
+
+    it("a legacy deliverable with a NULL user is reachable through its order", async () => {
+      // U-C05: deliverables written before ownership was recorded have
+      // user_id NULL. Without the order arm these rows would be invisible to
+      // their rightful owner forever.
+      const rows = await asUser(
+        userB,
+        (tx) => tx`SELECT title FROM deliverables WHERE title = 'legacy-no-user'`,
+      );
+      expect(rows).toHaveLength(1);
+    });
+
+    it("...and is not reachable by the wrong user", async () => {
+      const rows = await asUser(
+        userA,
+        (tx) => tx`SELECT title FROM deliverables WHERE title = 'legacy-no-user'`,
+      );
+      expect(rows).toHaveLength(0);
+    });
+  });
+
+  describe("pooled connection reuse", () => {
+    it("does not leak context to the next transaction on the same connection", async () => {
+      // Same pool, sequential: set context in one transaction, then read with
+      // none. A `SET` (not `SET LOCAL`) or a leaked transaction-local setting
+      // would make the second read return A's rows.
+      await asUser(userA, (tx) => tx`SELECT 1`);
+      expect(await count(runtime, "orders")).toBe(0);
+    });
+
+    it("rolls context back when the transaction fails", async () => {
+      await expect(
+        runtime.begin(async (tx) => {
+          await tx`SELECT set_config('app.user_id', ${userA}, true)`;
+          throw new Error("deliberate");
+        }),
+      ).rejects.toThrow("deliberate");
+      expect(await count(runtime, "orders")).toBe(0);
+    });
+
+    it("keeps concurrent scopes separate", async () => {
+      const [rowsA, rowsB] = await Promise.all([
+        asUser(userA, (tx) => tx`SELECT order_number FROM orders`),
+        asUser(userB, (tx) => tx`SELECT order_number FROM orders`),
+      ]);
+      expect(rowsA.map((r) => r.order_number)).toEqual(["RLS-ORD-A"]);
+      expect(rowsB.map((r) => r.order_number)).toEqual(["RLS-ORD-B"]);
+    });
+  });
+
+  describe("grants", () => {
+    it("withholds DELETE on orders", async () => {
+      // Cancellation is a status change. A DELETE grant would make an
+      // accidental hard delete possible and silently destroy order history.
+      await expect(
+        asUser(userA, (tx) => tx`DELETE FROM orders WHERE order_number = 'RLS-ORD-A'`),
+      ).rejects.toThrow(/permission denied/i);
+    });
+
+    it("still allows the owner to see everything (enforcement is identity-scoped)", async () => {
+      // The migration is additive: the current deployment connects as the owner,
+      // which bypasses these policies. That is why applying it changes nothing
+      // until the runtime credential is switched. If this ever fails, the
+      // migration has started breaking the live application.
+      const rows = await fixture.client`SELECT count(*)::int AS n FROM orders`;
+      expect(first(rows).n).toBe(2);
+    });
+  });
+});

@@ -1,10 +1,10 @@
 # ISS-156: Postgres row-level security for customer-owned tables
 
 - **Issue**: ISS-156
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Partial — policies, grants and a non-owner role are committed as an expand/contract pair and tested; the application is **not** wired to them, so RLS is not enforced yet. The enforcing migration (0018) is a contract migration and is blocked by the release preflight until the runtime is switched.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `security`, `database`
-- **Subsystem**: `src/infrastructure/db/{schema.ts,client.ts}`, new `drizzle/0009_rls.sql`, `src/modules/**` query helpers, `tests/integration/rls.test.ts`
+- **Subsystem**: `src/infrastructure/db/{schema.ts,client.ts,rls-context.ts}`, `drizzle/0017_rls_role_and_helpers.sql` + `drizzle/0018_rls_policies.sql`, `src/modules/**` query helpers, `tests/integration/rls-policy-enforcement.test.ts`
 - **GitHub**: #77 — https://github.com/jtanori/com/issues/77
 - **Depends on**: none
 - **Blocks**: ISS-142 (authorization hardening) benefits; ISS-160 (dependency upgrade) reduces urgency
@@ -14,22 +14,24 @@
 
 GLOBAL-AUDIT **G-A01**: there is no database-level authorization. `grep enableRowLevelSecurity|CREATE POLICY` over `schema.ts` and all migrations returns nothing — every ownership rule lives in application code (`orders.userId === session.userId`, collaborator scoping, deliverable ownership). Three consequences:
 
-| Risk | Consequence |
-| --- | --- |
-| One missed `WHERE` | A future query returns another customer's orders; no backstop exists |
-| drizzle-orm SQLi advisory (ISS-160) | An injection reaches every row in every table |
-| Leaked credential / runaway script | Read access to all PII until the credential is rotated |
+| Risk                                | Consequence                                                          |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| One missed `WHERE`                  | A future query returns another customer's orders; no backstop exists |
+| drizzle-orm SQLi advisory (ISS-160) | An injection reaches every row in every table                        |
+| Leaked credential / runaway script  | Read access to all PII until the credential is rotated               |
 
 The API layer already returns 404-not-403 for cross-tenant reads (a strength), but nothing enforces it below the application.
 
 ## Scope
 
 ### Phase A — session context plumbing
+
 - Add `withUserContext(userId, fn)` in `src/infrastructure/db/client.ts`: opens a transaction, `SET LOCAL app.user_id = $1`, `SET LOCAL role = 'app_user'`, runs `fn(tx)`.
 - Migrate the four ownership-critical read paths: `orders/service.ts`, `bookings/service.ts`, `deliverables/service.ts`, `cart/service.ts`.
 - Keep the service-role connection for admin/owner paths (explicit `withSystemContext`).
 
 ### Phase B — policies (expand phase, additive)
+
 - `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` on `orders`, `order_items`, `bookings`, `deliverables`, `carts`, `cart_items`, `sessions`.
 - `orders`: `USING (user_id = current_setting('app.user_id', true)::uuid)`.
 - `bookings`: owner via `user_id`, and collaborator via `collaborator_id = current_setting('app.user_id')::uuid OR user_id = ...`.
@@ -38,6 +40,7 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
 - Grants: application role gets `SELECT/INSERT/UPDATE` only on policy-permitted rows; no `DELETE` on `orders`.
 
 ### Phase C — verification
+
 - Integration test per table: as user A, attempt to read/write user B's row via raw SQL → expect zero rows / error.
 - `npm run verify` must stay green (36 integration suites).
 - Document the pattern in `docs/domains/identity-auth.md`.
@@ -45,10 +48,52 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
 ## Acceptance criteria
 
 - [ ] `withUserContext` / `withSystemContext` exist and are used by the 4 ownership services.
-- [ ] RLS enabled + forced on the 7 tables, policies committed in a `-- migration-phase: expand` migration.
-- [ ] Integration tests prove cross-tenant reads return zero rows for each table.
+      **Not started.** `withUserRlsContext` exists and fails closed, but no service
+      calls it; every ownership path still uses the shared `db` connection. This is
+      the blocker for enforcement, not a documentation gap.
+- [x] RLS enabled + forced on the 7 tables, policies committed.
+      Split into `drizzle/0017_rls_role_and_helpers.sql` (**expand**, inert: role
+      and helper functions only) and `drizzle/0018_rls_policies.sql`
+      (**contract**, `allow-destructive`: policies + ENABLE/FORCE). The split is
+      required because the enforcing half is **not additive** — measured on
+      PostgreSQL 19, `FORCE` also restricts a non-superuser table owner (zero
+      rows read, `42501` on insert), and a policy scoped `TO app_rls_runtime`
+      denies all access to any other role. Applying 0018 before the runtime is
+      switched takes the application down; the release preflight fails on the
+      pending contract migration, as intended.
+- [x] Integration tests prove cross-tenant reads return zero rows for each table.
+      `tests/integration/rls-policy-enforcement.test.ts` — 28 tests as a real
+      `NOSUPERUSER NOBYPASSRLS` non-owner login: cross-tenant reads and writes on
+      all seven tables, child-parent moves, guest possession, legacy NULL-user
+      deliverables, missing/malformed/stale context, pooled reuse, rollback,
+      concurrency. Verified against the bug: neutering one `USING` clause fails six.
 - [ ] Admin/owner paths still work end-to-end (E2E admin + account specs green).
+      **Not applicable yet** — enforcement is not active, so no path was converted
+      and none was broken. The owner-path regression is guarded inside the suite
+      (the owner still sees every row), and that assertion fails if the migration
+      ever starts breaking the live application.
 - [ ] `docs/domains/identity-auth.md` documents the two contexts and when to use each.
+      **Not done.** Documenting a context wiring that does not exist would be
+      premature; the policy semantics are in ADR-042 instead.
+
+## Remaining work (the rest of #77)
+
+1. Convert the four ownership services (`orders`, `booking`, `deliverables`,
+   `cart`) to take a transaction and run inside a scoped context; add
+   `withSystemContext` for admin, guest-order proof, export/deletion/retention,
+   jobs and webhooks. ~22 files read or write the seven tables today.
+2. Thread transactions so no scoped operation can fall back to the shared `db`.
+3. **Resolve which role the runtime actually is.** `check-env-contract` requires
+   `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to have different usernames, so the
+   runtime credential may be neither the table owner nor `app_rls_runtime`. The
+   options are to make the runtime a member of `app_rls_runtime`, or to re-point
+   the policies at the real role. This must be decided from the hosted role
+   inventory, not assumed.
+4. Check PgBouncer transaction-pooling behavior for `SET LOCAL` on the provider.
+5. Re-run the admin and account E2E against enforcement, then apply
+   `0018_rls_policies` through the contract workflow together with the runtime
+   credential switch. The migration and the credential change are one coordinated
+   release with a backup and a rollback plan; applying either alone is an outage.
 
 ## Verification level
 

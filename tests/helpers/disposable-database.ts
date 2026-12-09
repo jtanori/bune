@@ -36,12 +36,23 @@ export async function createDisposableDatabase() {
     url,
     client,
     connection,
-    async migrateThrough(lastIndex = Number.POSITIVE_INFINITY) {
+    /** Stops after the given journal index, or after the entry whose tag
+     * matches, so a test can pin "the schema as of this migration" without
+     * hard-coding an index that shifts when migrations are inserted earlier. */
+    async migrateThrough(through: number | string = Number.POSITIVE_INFINITY) {
       const folder = fs.mkdtempSync(path.join(os.tmpdir(), "iss126-migrations-"));
       try {
         const journal = JSON.parse(fs.readFileSync("drizzle/meta/_journal.json", "utf8")) as {
           entries: { idx: number; tag: string }[];
         };
+        let lastIndex: number = typeof through === "number" ? through : Number.POSITIVE_INFINITY;
+        if (typeof through === "string") {
+          const match = journal.entries.find((entry) => entry.tag === through);
+          // Fail loudly: silently migrating everything would let a test that
+          // pins an earlier schema run against a later one and pass vacuously.
+          if (!match) throw new Error(`Unknown migration tag: ${through}`);
+          lastIndex = match.idx;
+        }
         journal.entries = journal.entries.filter((entry) => entry.idx <= lastIndex);
         fs.mkdirSync(path.join(folder, "meta"));
         fs.writeFileSync(path.join(folder, "meta/_journal.json"), JSON.stringify(journal));
