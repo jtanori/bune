@@ -79,6 +79,15 @@ export function retentionMode(
   return env.RETENTION_MODE === "enforce" ? "enforce" : "dry_run";
 }
 
+/**
+ * Audit rows are append-only by trigger, so their purge is a separate elevated
+ * maintenance action. The operator CLI reads `RETENTION_AUDIT_PURGE`; the daily
+ * job never sets it. `runRetention` defaults to no audit purge.
+ */
+export function retentionAuditPurgeEnabled(env: Record<string, string | undefined>): boolean {
+  return env.RETENTION_AUDIT_PURGE === "1" || env.RETENTION_AUDIT_PURGE === "true";
+}
+
 function daysAgo(now: Date, days: number): Date {
   return new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 }
@@ -93,8 +102,11 @@ interface RunRetentionInput {
   batchSize?: number;
   database?: Database;
   storage?: { deleteFile(key: string): Promise<void> };
-  /** Test seam: omit to use the real storage adapter. */
-  skipAuditPurge?: boolean;
+  /**
+   * Elevated maintenance opt-in for the audited purge. Defaults to
+   * `RETENTION_AUDIT_PURGE`; the daily job never sets it.
+   */
+  auditPurge?: boolean;
 }
 
 /** Runs one retention pass; dry-run counts without mutating. */
@@ -393,23 +405,30 @@ export async function runRetention(input: RunRetentionInput = {}): Promise<Reten
     .from(adminAuditLog)
     .where(lt(adminAuditLog.createdAt, auditCutoff))
     .limit(batchSize);
+  const auditPurge = input.auditPurge ?? false;
   result.tables.audit = { due: auditRows.length, applied: 0, skipped: 0 };
-  if (mode === "enforce" && !input.skipAuditPurge && auditRows.length > 0) {
-    try {
-      const deleted = await database
-        .delete(adminAuditLog)
-        .where(
-          inArray(
-            adminAuditLog.id,
-            auditRows.map((row) => row.id),
-          ),
-        )
-        .returning({ id: adminAuditLog.id });
-      result.tables.audit.applied = deleted.length;
-    } catch {
+  if (mode === "enforce" && auditRows.length > 0) {
+    if (!auditPurge) {
       result.tables.audit.skipped = auditRows.length;
       result.tables.audit.note =
-        "audit history is append-only; purge requires an elevated maintenance role";
+        "audit purge disabled; run with RETENTION_AUDIT_PURGE=1 using an elevated maintenance role";
+    } else {
+      try {
+        const deleted = await database
+          .delete(adminAuditLog)
+          .where(
+            inArray(
+              adminAuditLog.id,
+              auditRows.map((row) => row.id),
+            ),
+          )
+          .returning({ id: adminAuditLog.id });
+        result.tables.audit.applied = deleted.length;
+      } catch {
+        result.tables.audit.skipped = auditRows.length;
+        result.tables.audit.note =
+          "audit history is append-only; purge requires an elevated maintenance role";
+      }
     }
   }
 

@@ -91,6 +91,22 @@ beforeAll(async () => {
   otherOrderId = otherOrder!.id;
   orderIds.push(otherOrderId);
 
+  // Historical guest order with the same email: ARCO-only, never in the
+  // self-serve bundle (ADR-043 §6).
+  const [guestOrder] = await db
+    .insert(orders)
+    .values({
+      orderNumber: `EXP-${suffix}-GUEST`,
+      userId: null,
+      guestEmail: customerEmail,
+      status: "paid",
+      currency: "USD",
+      subtotalInCents: 700,
+      totalInCents: 700,
+    })
+    .returning({ id: orders.id });
+  orderIds.push(guestOrder!.id);
+
   await db.insert(orderItems).values({
     orderId: customerOrderId,
     productTitle: "Export hoodie",
@@ -191,6 +207,7 @@ describe("Integration: account data export", () => {
     });
     expect(serialized).toContain(`EXP-${suffix}-A`);
     expect(serialized).not.toContain(`EXP-${suffix}-B`);
+    expect(serialized).not.toContain(`EXP-${suffix}-GUEST`);
     expect(serialized).not.toContain(otherEmail);
     expect(serialized).not.toContain("must-not-export");
     expect(serialized).not.toContain("internal staff note");

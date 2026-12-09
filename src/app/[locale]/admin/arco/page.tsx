@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
@@ -119,6 +120,13 @@ async function AdminPrivacyPage({ params, searchParams }: AdminPrivacyPageProps)
               {t("privacyApplyFilter")}
             </Button>
           </form>
+          <Link
+            href={`/${locale}/admin/arco/templates`}
+            className="text-sm underline"
+            data-testid="privacy-templates-link"
+          >
+            {t("privacyTemplatesLink")}
+          </Link>
         </div>
       }
     >

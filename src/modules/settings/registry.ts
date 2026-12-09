@@ -334,6 +334,19 @@ export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
       "not be changed from an admin form mid-run.",
   },
   {
+    // ISS-163: the append-only audit guard makes the purge a separate,
+    // elevated maintenance action, never part of the daily runtime job.
+    key: "privacy.retentionAuditPurge",
+    envVar: "RETENTION_AUDIT_PURGE",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Read only by the operator retention CLI. Purges 2-year-old audit rows; " +
+      "requires an elevated maintenance credential and the explicit flag.",
+  },
+  {
     key: "orders.proofTtlSeconds",
     envVar: "ORDER_PROOF_TTL_SECONDS",
     home: "config-var",

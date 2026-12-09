@@ -550,26 +550,35 @@ the default**: it counts due rows and changes nothing. Enforcement requires
 npx tsx scripts/privacy-retention.ts --dry-run --json
 # after sign-off:
 RETENTION_MODE=enforce npx tsx scripts/privacy-retention.ts --enforce --json
+
+# Audit rows are a separate, elevated maintenance action:
+RETENTION_MODE=enforce RETENTION_AUDIT_PURGE=1 \
+  npx tsx scripts/privacy-retention.ts --enforce --purge-audit --json
 ```
 
-| Data | Action |
-|---|---|
-| `sessions` | delete 30 days after expiry |
-| `rate_limit_buckets` | delete after the window closes |
-| `jobs` | delete 90 days after a terminal state |
-| `processed_webhook_events` | delete 90 days after processing |
-| `email_verification_tokens` | delete 30 days after expiry |
-| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure |
-| `contact_messages` | delete after 2 years |
-| `orders`/`payments`/`order_addresses` | anonymize after 5 years; totals and line items remain |
-| `bookings` | anonymize PII after 2 years; schedule/status remain |
-| `deliverables` | delete the file after 2 years, detach metadata |
-| `admin_audit_log` | 2 years, but the append-only trigger means runtime enforcement is skipped unless run with an elevated maintenance role |
-| `newsletter_subscribers` | never time-purged; keep the suppression row |
+The daily job never purges `admin_audit_log`; an enforcement run without
+`RETENTION_AUDIT_PURGE=1` reports the audit table as skipped. The audit purge
+must use the direct/elevated maintenance credential, because the append-only
+trigger rejects a least-privilege runtime role.
+
+| Data                                             | Action                                                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `sessions`                                       | delete 30 days after expiry                                                                                                    |
+| `rate_limit_buckets`                             | delete after the window closes                                                                                                 |
+| `jobs`                                           | delete 90 days after a terminal state                                                                                          |
+| `processed_webhook_events`                       | delete 90 days after processing                                                                                                |
+| `email_verification_tokens`                      | delete 30 days after expiry                                                                                                    |
+| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure                                                                                                   |
+| `contact_messages`                               | delete after 2 years                                                                                                           |
+| `orders`/`payments`/`order_addresses`            | anonymize after 5 years; totals and line items remain                                                                          |
+| `bookings`                                       | anonymize PII after 2 years; schedule/status remain                                                                            |
+| `deliverables`                                   | delete the file after 2 years, detach metadata                                                                                 |
+| `admin_audit_log`                                | 2 years; the daily job reports it as skipped. Purge only with `RETENTION_AUDIT_PURGE=1` and an elevated maintenance credential |
+| `newsletter_subscribers`                         | never time-purged; keep the suppression row                                                                                    |
 
 `privacy_legal_holds` is loaded for every run; a held entity is skipped and the
 count is visible in the job result. Never edit `RETENTION_MODE` in production
-without an evidence bundle.`
+without an evidence bundle.
 
 ### ARCO request handling (ISS-163)
 
@@ -585,11 +594,18 @@ without an evidence bundle.`
   verification method and reference.
 - Closing: resolving or rejecting requires a response summary. That summary is
   the record of the statutory answer.
-- Holds: hold storage and audited service helpers exist, but the inbox has no
-  hold control and no retention/anonymization path enforces a hold yet. Do not
-  insert or edit `privacy_legal_holds` directly. Escalate a dispute to the
-  privacy owner and keep retention enforcement off until the retention phase
-  ships the audited control.
+- Rectification: an active rectification request shows "Correct contact data".
+  Apply corrections only on open records: guest order email (account emails
+  change through the verified email flow), an order shipping/billing address,
+  or a booking customer name/email. Financial totals, line items, payments, and
+  booking schedule/status are never rewritten.
+- Response templates: `/admin/arco/templates` holds the approved wording for
+  each type and outcome. Copy it into the response summary and replace
+  `{{reference}}`; do not paste customer data into a template.
+- Holds: hold storage and audited service helpers exist; every retention run
+  loads active holds and skips held entities (the skipped count is in the run
+  result). The inbox does not yet expose a hold control; do not insert or edit
+  `privacy_legal_holds` directly. Escalate a dispute to the privacy owner.
 - Escalation: an overdue request is visible in the inbox. If the store cannot
   answer in time, record the reason in the note/response summary and escalate.
   A dedicated deadline-extension action is not shipped yet; do not edit due
