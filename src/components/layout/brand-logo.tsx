@@ -21,7 +21,7 @@ export function BrandLogo({ locale, className = "" }: BrandLogoProps) {
         <span className="text-base font-bold leading-none tracking-tight text-zinc-900">
           {storeConfig.brand.name}
         </span>
-        <span className="mt-0.5 hidden text-[10px] font-medium text-zinc-500 sm:inline">
+        <span className="mt-0.5 hidden text-3xs font-medium text-zinc-500 sm:inline">
           EST. 2025
         </span>
       </div>

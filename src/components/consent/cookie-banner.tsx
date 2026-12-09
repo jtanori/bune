@@ -18,7 +18,7 @@ export function CookieBanner() {
       data-testid="cookie-banner"
       className="fixed bottom-0 inset-x-0 z-40 border-t border-zinc-200 bg-white/95 p-4 shadow-2xl backdrop-blur-md sm:px-6 lg:px-8"
     >
-      <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="mx-auto flex max-w-page flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div className="max-w-2xl">
           <h3 className="text-sm font-bold text-zinc-900">{t("bannerTitle")}</h3>
           <p className="mt-1 text-xs leading-relaxed text-zinc-600">{t("bannerBody")}</p>

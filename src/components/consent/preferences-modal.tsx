@@ -38,7 +38,7 @@ export function CookiePreferencesModal() {
               <p className="text-sm font-semibold text-zinc-900">{t("essentialTitle")}</p>
               <p className="mt-0.5 text-xs text-zinc-500">{t("essentialDesc")}</p>
             </div>
-            <span className="rounded bg-zinc-200 px-2 py-0.5 text-[10px] font-bold text-zinc-700">
+            <span className="rounded bg-zinc-200 px-2 py-0.5 text-3xs font-bold text-zinc-700">
               {t("alwaysActive")}
             </span>
           </div>

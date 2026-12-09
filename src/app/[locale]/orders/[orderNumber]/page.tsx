@@ -106,7 +106,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                     {/* ISS-157: a provider outage must be visible, not silent. */}
                     {isFallbackDeliverable(item.metadata as Record<string, unknown>) && (
                       <p
-                        className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+                        className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-800"
                         data-testid={`fallback-badge-${item.id}`}
                       >
                         {t("fallbackBadge")}

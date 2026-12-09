@@ -12,7 +12,7 @@ export function TrustStrip() {
 
   return (
     <div className="bg-zinc-50 py-24 sm:py-32">
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
+      <div className="mx-auto max-w-page px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center">
           <h2 className="text-base font-semibold leading-7 text-zinc-900">{t("trustTitle")}</h2>
           <p className="mt-2 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
