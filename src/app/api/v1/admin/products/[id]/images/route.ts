@@ -1,17 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { productImages, products } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
 import { catalogService } from "@/modules/catalog/service";
 import { storageService } from "@/modules/storage/service";
 import {
   PRODUCT_IMAGE_MAX_BYTES,
   PRODUCT_IMAGE_MAX_COUNT,
+  PRODUCT_IMAGE_MAX_REQUEST_BYTES,
   PRODUCT_IMAGE_MIME_TYPES,
+  ProductImageBodyTooLargeError,
   isProductImageMime,
   matchesMagicNumber,
+  productImageUrl,
   productImageStorageKey,
+  readBoundedRequestBytes,
 } from "@/modules/catalog/image-upload";
 import { ApiError, handleApi, json } from "@/app/api/v1/_lib/http";
 import { requireApiUser, requireCapability } from "@/app/api/v1/_lib/auth";
@@ -43,38 +47,39 @@ export const POST = handleApi<{ id: string }>(async (request, context) => {
   requireCapability(user, "catalog:manage");
 
   const { id: productId } = await context.params;
-
-  const [product] = await db
-    .select({ id: products.id })
-    .from(products)
-    .where(eq(products.id, productId))
-    .limit(1);
-  if (!product) {
-    throw new ApiError(404, "product_not_found", "No product with that id");
-  }
-
-  const existing = await db
-    .select({ id: productImages.id })
-    .from(productImages)
-    .where(eq(productImages.productId, productId));
-  if (existing.length >= PRODUCT_IMAGE_MAX_COUNT) {
-    throw new ApiError(
-      422,
-      "image_limit_reached",
-      `This product already has ${existing.length} images (limit ${PRODUCT_IMAGE_MAX_COUNT})`,
-    );
-  }
-
   const contentType = request.headers.get("content-type") ?? "";
+  const multipart = contentType.includes("multipart/form-data");
+  const maxBody = multipart ? PRODUCT_IMAGE_MAX_REQUEST_BYTES : PRODUCT_IMAGE_MAX_BYTES;
+
+  let rawBody: Uint8Array;
+  try {
+    rawBody = await readBoundedRequestBytes(request, maxBody);
+  } catch (error) {
+    if (error instanceof ProductImageBodyTooLargeError) {
+      throw new ApiError(
+        413,
+        "file_too_large",
+        `Images must be ${PRODUCT_IMAGE_MAX_BYTES} bytes or smaller`,
+      );
+    }
+    throw error;
+  }
+
   let fileBytes: Uint8Array;
   let mime: string;
   let fileName: string;
   let altText: string | undefined;
 
-  if (contentType.includes("multipart/form-data")) {
+  if (multipart) {
     let form: FormData;
     try {
-      form = await request.formData();
+      const body = rawBody.buffer.slice(
+        rawBody.byteOffset,
+        rawBody.byteOffset + rawBody.byteLength,
+      ) as ArrayBuffer;
+      form = await new Response(body, {
+        headers: { "content-type": contentType },
+      }).formData();
     } catch {
       throw new ApiError(400, "invalid_body", "Expected multipart form data");
     }
@@ -97,18 +102,17 @@ export const POST = handleApi<{ id: string }>(async (request, context) => {
     );
   } else {
     mime = contentType.split(";")[0]?.trim() ?? "";
-    const buffer = await request.arrayBuffer();
-    if (buffer.byteLength === 0) {
+    if (rawBody.byteLength === 0) {
       throw new ApiError(400, "missing_file", "Request body is empty");
     }
-    if (buffer.byteLength > PRODUCT_IMAGE_MAX_BYTES) {
+    if (rawBody.byteLength > PRODUCT_IMAGE_MAX_BYTES) {
       throw new ApiError(
         413,
         "file_too_large",
         `Images must be ${PRODUCT_IMAGE_MAX_BYTES} bytes or smaller`,
       );
     }
-    fileBytes = new Uint8Array(buffer);
+    fileBytes = rawBody;
     fileName = "image";
     altText = AltTextSchema.parse(request.headers.get("x-alt-text") ?? undefined);
   }
@@ -132,43 +136,79 @@ export const POST = handleApi<{ id: string }>(async (request, context) => {
   // the same name must never resolve to one key (see `productImageStorageKey`).
   const key = productImageStorageKey(productId, fileName, mime, Date.now(), randomUUID());
 
-  try {
-    await storageService.uploadFile({
-      key,
-      buffer: Buffer.from(fileBytes),
-      contentType: mime,
-    });
-  } catch (error) {
-    // PRODUCT-CONTRACT invariant 6: an integration reports an explicit state.
-    // A dead MinIO/S3 is `not_configured`, not an anonymous 500.
-    throw new ApiError(
-      503,
-      "storage_not_configured",
-      "Object storage is unavailable, so the image was not saved",
-      { cause: error instanceof Error ? error.message : "unknown" },
-    );
+  const record = await db.transaction(async (tx) => {
+    // The cap is a check-then-insert race without a per-product lock. Hold a
+    // transaction-scoped advisory lock through upload+insert so two concurrent
+    // uploads cannot both see nine rows and write sortOrder 9.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${productId}, 0))`);
+
+    const [product] = await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.id, productId))
+      .limit(1);
+    if (!product) {
+      throw new ApiError(404, "product_not_found", "No product with that id");
+    }
+
+    const existing = await tx
+      .select({ id: productImages.id })
+      .from(productImages)
+      .where(eq(productImages.productId, productId));
+    if (existing.length >= PRODUCT_IMAGE_MAX_COUNT) {
+      throw new ApiError(
+        422,
+        "image_limit_reached",
+        `This product already has ${existing.length} images (limit ${PRODUCT_IMAGE_MAX_COUNT})`,
+      );
+    }
+
+    try {
+      await storageService.uploadFile({
+        key,
+        buffer: Buffer.from(fileBytes),
+        contentType: mime,
+      });
+    } catch (error) {
+      // PRODUCT-CONTRACT invariant 6: an integration reports an explicit state.
+      // A dead MinIO/S3 is `not_configured`, not an anonymous 500.
+      throw new ApiError(
+        503,
+        "storage_not_configured",
+        "Object storage is unavailable, so the image was not saved",
+        { cause: error instanceof Error ? error.message : "unknown" },
+      );
+    }
+
+    const [inserted] = await tx
+      .insert(productImages)
+      .values({
+        productId,
+        // The column is historical; it stores the private object key. Readers
+        // use the stable public path below, never this value directly.
+        url: key,
+        altText: altText ?? null,
+        sortOrder: existing.length,
+      })
+      .returning();
+
+    // Keep the product's `updatedAt` honest: the gallery changed.
+    await tx.update(products).set({ updatedAt: new Date() }).where(eq(products.id, productId));
+    return inserted;
+  });
+
+  if (!record) {
+    throw new ApiError(500, "image_not_saved", "The image row could not be created");
   }
-
-  const [record] = await db
-    .insert(productImages)
-    .values({
-      productId,
-      url: key,
-      altText: altText ?? null,
-      sortOrder: existing.length,
-    })
-    .returning();
-
-  // Keep the product's `updatedAt` honest: the gallery changed.
-  await db.update(products).set({ updatedAt: new Date() }).where(eq(products.id, productId));
 
   return json(
     {
       data: {
-        id: record?.id,
-        url: record?.url,
-        altText: record?.altText,
-        sortOrder: record?.sortOrder,
+        id: record.id,
+        url: productImageUrl(productId, record.id, key),
+        name: key.split("/").pop() ?? "image",
+        altText: record.altText,
+        sortOrder: record.sortOrder,
       },
     },
     { status: 201 },
@@ -192,7 +232,8 @@ export const GET = handleApi<{ id: string }>(async (request, context) => {
   return json({
     data: (product.images ?? []).map((image) => ({
       id: image.id,
-      url: image.url,
+      url: productImageUrl(id, image.id, image.url),
+      name: image.url.split("/").pop() ?? image.url,
       altText: image.altText,
       sortOrder: image.sortOrder,
     })),

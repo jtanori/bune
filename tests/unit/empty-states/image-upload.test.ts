@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   PRODUCT_IMAGE_MAX_BYTES,
   PRODUCT_IMAGE_MAX_COUNT,
+  PRODUCT_IMAGE_MAX_REQUEST_BYTES,
+  ProductImageBodyTooLargeError,
   formatFileSize,
   isProductImageMime,
   matchesMagicNumber,
   partitionProductImageFiles,
   productImageAcceptAttribute,
+  productImageMimeFromKey,
+  productImagePublicPath,
   productImageStorageKey,
+  productImageUrl,
+  readBoundedRequestBytes,
   validateAltText,
 } from "@/modules/catalog/image-upload";
 
@@ -220,5 +226,51 @@ describe("drop zone: formatting and alt text", () => {
   it("enforces the alt-text ceiling that matches the column width", () => {
     expect(validateAltText("a".repeat(255))).toBeNull();
     expect(validateAltText("a".repeat(256))).toBe("alt_length");
+  });
+});
+
+describe("drop zone: request and reader boundary", () => {
+  it("reads exactly the allowed body size", async () => {
+    const bytes = new Uint8Array(128).fill(7);
+    const request = new Request("http://localhost/upload", { method: "POST", body: bytes });
+    expect(await readBoundedRequestBytes(request, 128)).toHaveLength(128);
+  });
+
+  it("stops an oversized stream before buffering the whole body", async () => {
+    const request = new Request("http://localhost/upload", {
+      method: "POST",
+      body: new Uint8Array(256),
+    });
+    await expect(readBoundedRequestBytes(request, 128)).rejects.toBeInstanceOf(
+      ProductImageBodyTooLargeError,
+    );
+  });
+
+  it("reserves a separate multipart allowance but keeps the file cap", () => {
+    expect(PRODUCT_IMAGE_MAX_REQUEST_BYTES).toBeGreaterThan(PRODUCT_IMAGE_MAX_BYTES);
+    expect(PRODUCT_IMAGE_MAX_REQUEST_BYTES - PRODUCT_IMAGE_MAX_BYTES).toBe(64 * 1024);
+  });
+
+  it("builds a stable public path without exposing the storage key", () => {
+    const path = productImagePublicPath("product-1", "image-1");
+    expect(path).toBe("/api/v1/products/product-1/images/image-1");
+    expect(path).not.toContain(".png");
+  });
+
+  it("keeps legacy external image URLs working", () => {
+    expect(productImageUrl("p1", "i1", "products/p1/key.png")).toBe(
+      "/api/v1/products/p1/images/i1",
+    );
+    expect(productImageUrl("p1", "i1", "https://cdn.example.test/image.jpg")).toBe(
+      "https://cdn.example.test/image.jpg",
+    );
+  });
+
+  it("derives the response type from the immutable key extension", () => {
+    expect(productImageMimeFromKey("products/p/a.png")).toBe("image/png");
+    expect(productImageMimeFromKey("products/p/a.jpg")).toBe("image/jpeg");
+    expect(productImageMimeFromKey("products/p/a.webp")).toBe("image/webp");
+    expect(productImageMimeFromKey("products/p/a.avif")).toBe("image/avif");
+    expect(productImageMimeFromKey("products/p/a.bin")).toBeNull();
   });
 });

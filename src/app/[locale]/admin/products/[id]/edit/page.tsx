@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { catalogService } from "@/modules/catalog/service";
 import { buildMarketingPrompts, type PromptLocale } from "@/modules/catalog/marketing-prompts";
+import { productImageUrl } from "@/modules/catalog/image-upload";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { Alert } from "@/components/ui/alert";
 import { ProductEditTabs } from "./product-edit-tabs";
@@ -146,6 +147,8 @@ export default async function EditProductPage({ params, searchParams }: EditProd
     sectionTitle: t("imagesSectionTitle"),
     sectionHint: t("imagesSectionHint"),
     savedBanner: t("imageUploaded"),
+    removedBanner: t("imageRemoved"),
+    removeFailed: t("imageRemoveFailed"),
     dropHere: t("imageDropHere"),
     browse: t("imageBrowse"),
     limits: t("imageLimits"),
@@ -221,7 +224,8 @@ export default async function EditProductPage({ params, searchParams }: EditProd
                 productId={product.id}
                 initialImages={(product.images ?? []).map((image) => ({
                   id: image.id,
-                  url: image.url,
+                  url: productImageUrl(product.id, image.id, image.url),
+                  name: image.url.split("/").pop() ?? image.url,
                   altText: image.altText,
                   sortOrder: image.sortOrder,
                 }))}

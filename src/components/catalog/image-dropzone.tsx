@@ -97,7 +97,7 @@ export interface ImageDropzoneProps {
   onUpload: (file: File, altText: string) => Promise<void>;
   onRetry?: (id: string) => void;
   onRemoveStaged?: (id: string) => void;
-  onRemoveExisting?: (id: string) => void;
+  onRemoveExisting?: (id: string) => void | Promise<void>;
   disabled?: boolean;
   className?: string;
   "data-testid"?: string;
@@ -312,7 +312,7 @@ export function ImageDropzone({
                   variant="ghost"
                   size="sm"
                   aria-label={`${labels.remove} ${image.name}`}
-                  onClick={() => onRemoveExisting(image.id)}
+                  onClick={() => void onRemoveExisting(image.id)}
                 >
                   <span aria-hidden="true">×</span>
                 </IconButton>

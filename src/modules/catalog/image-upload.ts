@@ -217,3 +217,103 @@ export function productImageStorageKey(
   const safeBase = base.length > 0 ? base : "image";
   return `products/${productId}/${now}-${uniqueId}-${safeBase}.${PRODUCT_IMAGE_TYPES[mime].extension}`;
 }
+
+/**
+ * Multipart framing (boundaries, headers, alt text) is small but not zero.
+ * The request body bound allows this overhead; the extracted file is still
+ * checked against `PRODUCT_IMAGE_MAX_BYTES` after parsing.
+ */
+export const PRODUCT_IMAGE_MULTIPART_ALLOWANCE_BYTES = 64 * 1024;
+export const PRODUCT_IMAGE_MAX_REQUEST_BYTES =
+  PRODUCT_IMAGE_MAX_BYTES + PRODUCT_IMAGE_MULTIPART_ALLOWANCE_BYTES;
+
+export class ProductImageBodyTooLargeError extends Error {
+  constructor(public readonly maxBytes: number) {
+    super(`Request body exceeds ${maxBytes} bytes`);
+    this.name = "ProductImageBodyTooLargeError";
+  }
+}
+
+/**
+ * Read a request body without buffering an unbounded stream.
+ *
+ * `Content-Length` is checked first as a cheap rejection, but the stream count
+ * is authoritative: a chunked request or a forged length still stops at the
+ * limit. The caller parses multipart or treats the bytes as a raw image only
+ * after this returns.
+ */
+export async function readBoundedRequestBytes(
+  request: Request,
+  maxBytes: number = PRODUCT_IMAGE_MAX_REQUEST_BYTES,
+): Promise<Uint8Array> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declared = Number(contentLengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new ProductImageBodyTooLargeError(maxBytes);
+    }
+  }
+
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new ProductImageBodyTooLargeError(maxBytes);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+/** Stable public path for an image; the bucket key is never exposed to readers. */
+export function productImagePublicPath(productId: string, imageId: string): string {
+  return `/api/v1/products/${productId}/images/${imageId}`;
+}
+
+/** Legacy create-form rows can contain external URLs; keep them working. */
+export function isExternalImageUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value.trim());
+}
+
+/**
+ * The reader-facing URL for a stored row. New uploads store private keys and
+ * resolve through the stable image route; legacy external URLs pass through.
+ */
+export function productImageUrl(productId: string, imageId: string, storedValue: string): string {
+  return isExternalImageUrl(storedValue)
+    ? storedValue
+    : productImagePublicPath(productId, imageId);
+}
+
+const EXTENSION_MIME: Record<string, ProductImageMime> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  avif: "image/avif",
+};
+
+/** Derive the response type from the immutable storage extension. */
+export function productImageMimeFromKey(key: string): ProductImageMime | null {
+  const extension = key.split(".").pop()?.toLowerCase();
+  return extension ? (EXTENSION_MIME[extension] ?? null) : null;
+}

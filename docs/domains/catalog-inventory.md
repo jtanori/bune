@@ -48,6 +48,25 @@ ISS-115 semantics (implemented):
 - Reads are defensive: a stored selection whose option/value no longer exists is skipped
   (writes are gated by validation, so this only happens after merchant deletions).
 
+## Product image storage contract (ISS-218)
+
+`product_images.url` is a historical column name with two permitted meanings:
+
+- **Uploaded images:** a private object key (`products/<productId>/<ts>-<uuid>-<slug>.<ext>`). Readers
+  resolve a stable public path, `/api/v1/products/{productId}/images/{imageId}`, which streams the
+  object with a derived content type and a cache header. The bucket key is never returned to the
+  storefront, Open Graph metadata, JSON-LD, or admin API.
+- **Legacy create-form images:** an absolute `http(s)` URL. It is passed through unchanged; the public
+  image route redirects to it if requested directly.
+
+Uploads require `catalog:manage`, re-check the declared MIME against magic numbers, enforce the 5 MiB
+file limit and the 10-image per-product cap, and read the request body through a bounded stream before
+parsing multipart. The cap check and insert are serialized per product with a transaction-scoped
+advisory lock, and `sortOrder` is assigned inside that lock. `DELETE
+/api/v1/admin/products/{id}/images/{imageId}` deletes the object, removes the row, and compacts the
+remaining sort order; an external legacy URL is detached without an object-store call. See
+`docs/specs/ADMIN_SPEC.md`/OpenAPI for the admin surface.
+
 ## Admin create form (ISS-170)
 
 The create route requires `catalog:manage` before reading categories; its action
