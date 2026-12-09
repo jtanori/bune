@@ -99,6 +99,27 @@
       "when": 1796802647518,
       "tag": "0013_audit_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796809925205,
+      "tag": "0014_privacy_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796812789884,
+      "tag": "0015_account_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796816774820,
+      "tag": "0016_email_verification",
+      "breakpoints": true
     }
   ]
 }

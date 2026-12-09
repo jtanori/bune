@@ -6,6 +6,7 @@ describe("RBAC Capability Matrix (Customer, Collaborator, Admin)", () => {
     expect(can("customer", "portal:access")).toBe(false);
     expect(can("customer", "orders:view_assigned")).toBe(false);
     expect(can("customer", "users:manage")).toBe(false);
+    expect(can("customer", "privacy:manage")).toBe(false);
     expect(() => assertCan({ role: "customer" }, "portal:access")).toThrow(/Forbidden/);
   });
 
@@ -22,6 +23,7 @@ describe("RBAC Capability Matrix (Customer, Collaborator, Admin)", () => {
     expect(can("collaborator", "users:manage")).toBe(false);
     expect(can("collaborator", "catalog:manage")).toBe(false);
     expect(can("collaborator", "jobs:manage")).toBe(false);
+    expect(can("collaborator", "privacy:manage")).toBe(false);
   });
 
   it("grants admins all store capabilities", () => {
@@ -31,6 +33,7 @@ describe("RBAC Capability Matrix (Customer, Collaborator, Admin)", () => {
     expect(can("admin", "users:manage")).toBe(true);
     expect(can("admin", "catalog:manage")).toBe(true);
     expect(can("admin", "jobs:manage")).toBe(true);
+    expect(can("admin", "privacy:manage")).toBe(true);
   });
 
   it("grants owners every admin capability plus owner-only governance (OWN-AC-01)", () => {

@@ -219,7 +219,10 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           security: [],
           requestBody: { required: true, content: jsonSchema("ContactMessage") },
           responses: {
-            202: jsonResponse("ContactAccepted", "Stored (a notification failure is recorded on the row)"),
+            202: jsonResponse(
+              "ContactAccepted",
+              "Stored (a notification failure is recorded on the row)",
+            ),
             422: {
               description: "Validation failed, or the privacy notice was not accepted",
               content: jsonSchema("Error"),
@@ -388,6 +391,316 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                   schema: { type: "string" },
                 },
               },
+            },
+            ...authResponses,
+          },
+        },
+      },
+      "/api/v1/account/email-verification": {
+        post: {
+          tags: ["Account"],
+          summary: "Send a verification link to the account email",
+          security: bearerSecurity,
+          requestBody: {
+            required: false,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { locale: { type: "string", enum: ["en", "es-MX"] } },
+                },
+              },
+            },
+          },
+          responses: {
+            202: {
+              description: "Verification email accepted for delivery",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: {
+                        type: "object",
+                        properties: {
+                          sent: { type: "boolean" },
+                          expiresAt: { type: "string", format: "date-time" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            429: { description: "Too many attempts", content: jsonSchema("Error") },
+            503: { description: "Email transport unavailable", content: jsonSchema("Error") },
+            ...authResponses,
+          },
+        },
+      },
+      "/api/v1/account/email-verification/confirm": {
+        post: {
+          tags: ["Account"],
+          summary: "Confirm an email verification or change token",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["token"],
+                  properties: { token: { type: "string", minLength: 16, maxLength: 200 } },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: "Token confirmed",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: {
+                        type: "object",
+                        properties: {
+                          purpose: { type: "string", enum: ["verify", "change_email"] },
+                          email: { type: "string", format: "email" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: "Invalid token", content: jsonSchema("Error") },
+            409: { description: "Email changed or taken", content: jsonSchema("Error") },
+            410: { description: "Expired token", content: jsonSchema("Error") },
+          },
+        },
+      },
+      "/api/v1/account/email": {
+        post: {
+          tags: ["Account"],
+          summary: "Start a verified email change",
+          description:
+            "Re-authenticates, then sends a confirmation link to the new address. The account email changes only after confirmation.",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["newEmail", "password"],
+                  properties: {
+                    newEmail: { type: "string", format: "email", maxLength: 255 },
+                    password: { type: "string", maxLength: 200 },
+                    totpCode: { type: "string", maxLength: 20 },
+                    locale: { type: "string", enum: ["en", "es-MX"] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            202: {
+              description: "Change confirmation accepted for delivery",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: {
+                        type: "object",
+                        properties: {
+                          sent: { type: "boolean" },
+                          expiresAt: { type: "string", format: "date-time" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: "Email unchanged or invalid", content: jsonSchema("Error") },
+            403: { description: "Re-authentication failed", content: jsonSchema("Error") },
+            429: { description: "Too many attempts", content: jsonSchema("Error") },
+            503: { description: "Email transport unavailable", content: jsonSchema("Error") },
+            ...authResponses,
+          },
+        },
+      },
+      "/api/v1/account/deletion": {
+        get: {
+          tags: ["Account"],
+          summary: "Read the active account-deletion request",
+          description:
+            "Returns the signed-in subject's scheduled/blocked request, or null. No target-user parameter.",
+          security: bearerSecurity,
+          responses: {
+            200: {
+              description: "Active deletion request or null",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: {
+                        oneOf: [
+                          { $ref: "#/components/schemas/AccountDeletionRequest" },
+                          { type: "null" },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            ...authResponses,
+          },
+        },
+        post: {
+          tags: ["Account"],
+          summary: "Request account deletion",
+          description:
+            "Requires password re-authentication (and TOTP when enabled) plus the literal DELETE confirmation. Schedules a 30-day grace period.",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["password", "confirmation"],
+                  properties: {
+                    password: { type: "string", maxLength: 200 },
+                    totpCode: { type: "string", maxLength: 20 },
+                    confirmation: { type: "string", const: "DELETE" },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: "Deletion scheduled",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: { $ref: "#/components/schemas/AccountDeletionRequest" },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: "Confirmation missing", content: jsonSchema("Error") },
+            403: { description: "Re-authentication failed", content: jsonSchema("Error") },
+            409: { description: "Blocked or already scheduled", content: jsonSchema("Error") },
+            429: { description: "Too many attempts", content: jsonSchema("Error") },
+            ...authResponses,
+          },
+        },
+        delete: {
+          tags: ["Account"],
+          summary: "Cancel a scheduled account deletion",
+          security: bearerSecurity,
+          responses: {
+            200: {
+              description: "Deletion cancelled",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: { $ref: "#/components/schemas/AccountDeletionRequest" },
+                    },
+                  },
+                },
+              },
+            },
+            404: { description: "No active request", content: jsonSchema("Error") },
+            409: { description: "Not cancellable", content: jsonSchema("Error") },
+            ...authResponses,
+          },
+        },
+      },
+      "/api/v1/account/privacy-requests": {
+        get: {
+          tags: ["Account"],
+          summary: "List the signed-in subject's privacy requests",
+          description:
+            "ARCO requests are scoped to the authenticated session user. There is no target-user parameter.",
+          security: bearerSecurity,
+          responses: {
+            200: {
+              description: "Privacy requests",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/PrivacyRequest" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            ...authResponses,
+          },
+        },
+        post: {
+          tags: ["Account"],
+          summary: "Create a privacy request for the signed-in subject",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["type"],
+                  properties: {
+                    type: {
+                      type: "string",
+                      enum: ["access", "rectification", "cancellation", "opposition"],
+                    },
+                    details: { type: "string", maxLength: 5000 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: "Request created",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: { $ref: "#/components/schemas/PrivacyRequest" },
+                    },
+                  },
+                },
+              },
+            },
+            429: {
+              description: "Too many requests",
+              content: jsonSchema("Error"),
             },
             ...authResponses,
           },
@@ -646,10 +959,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
               description: "Image bytes",
               content: { "image/*": { schema: { type: "string", format: "binary" } } },
             },
-            ...errorResponses(
-              ["404", "Image not found"],
-              ["503", "Object storage unavailable"],
-            ),
+            ...errorResponses(["404", "Image not found"], ["503", "Object storage unavailable"]),
           },
         },
       },
@@ -957,8 +1267,18 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           type: "object",
           required: ["shippingAddress", "acceptTerms", "acceptPrivacy"],
           properties: {
-            acceptTerms: { type: "boolean", const: true, description: "Required explicit acceptance; missing/false is 422. Versions are resolved by the server." },
-            acceptPrivacy: { type: "boolean", const: true, description: "Required privacy acceptance, not marketing consent. Unknown/live-unready legal state returns 503 for new orders; existing settled/pending replays preserve original consent." },
+            acceptTerms: {
+              type: "boolean",
+              const: true,
+              description:
+                "Required explicit acceptance; missing/false is 422. Versions are resolved by the server.",
+            },
+            acceptPrivacy: {
+              type: "boolean",
+              const: true,
+              description:
+                "Required privacy acceptance, not marketing consent. Unknown/live-unready legal state returns 503 for new orders; existing settled/pending replays preserve original consent.",
+            },
             guestEmail: {
               type: "string",
               format: "email",
@@ -996,6 +1316,53 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                 order: { $ref: "#/components/schemas/OrderSummary" },
               },
             },
+          },
+        },
+        AccountDeletionRequest: {
+          type: "object",
+          required: ["id", "status", "requestedAt", "scheduledFor"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            status: {
+              type: "string",
+              enum: ["scheduled", "executing", "completed", "cancelled", "blocked"],
+            },
+            requestedAt: { type: "string", format: "date-time" },
+            scheduledFor: { type: "string", format: "date-time" },
+            cancelledAt: { type: ["string", "null"], format: "date-time" },
+            completedAt: { type: ["string", "null"], format: "date-time" },
+            blockedReason: { type: ["string", "null"] },
+          },
+        },
+        PrivacyRequest: {
+          type: "object",
+          required: ["id", "type", "status", "channel", "responseDueAt", "createdAt", "updatedAt"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            type: {
+              type: "string",
+              enum: ["access", "rectification", "cancellation", "opposition"],
+            },
+            status: {
+              type: "string",
+              enum: [
+                "received",
+                "in_review",
+                "awaiting_subject",
+                "resolved",
+                "rejected",
+                "cancelled",
+              ],
+            },
+            channel: { type: "string", enum: ["account", "email", "admin"] },
+            details: { type: ["string", "null"] },
+            responseDueAt: { type: "string", format: "date-time" },
+            executionDueAt: { type: ["string", "null"], format: "date-time" },
+            respondedAt: { type: ["string", "null"], format: "date-time" },
+            responseSummary: { type: ["string", "null"] },
+            closedAt: { type: ["string", "null"], format: "date-time" },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
           },
         },
         OrderSummary: {
@@ -1263,7 +1630,10 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           type: "object",
           properties: {
             id: { type: "string", format: "uuid" },
-            url: { type: "string", description: "Stable public image path; the storage key is private" },
+            url: {
+              type: "string",
+              description: "Stable public image path; the storage key is private",
+            },
             name: { type: "string", description: "Display filename derived from the storage key" },
             altText: { type: ["string", "null"] },
             sortOrder: { type: "integer" },
@@ -1291,7 +1661,10 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
             consent: {
               description:
                 "Explicit acceptance of the privacy notice. Required: a submission without it is refused.",
-              oneOf: [{ type: "boolean", enum: [true] }, { type: "string", enum: ["on", "true", "1", "yes"] }],
+              oneOf: [
+                { type: "boolean", enum: [true] },
+                { type: "string", enum: ["on", "true", "1", "yes"] },
+              ],
             },
             locale: {
               type: "string",
@@ -1310,7 +1683,8 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                 id: { type: "string", format: "uuid" },
                 notified: {
                   type: "boolean",
-                  description: "Whether the store notification was delivered; false is stored, not lost",
+                  description:
+                    "Whether the store notification was delivered; false is stored, not lost",
                 },
               },
             },
@@ -1328,7 +1702,10 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
             },
             consent: {
               description: "Explicit acceptance of the privacy notice. Required (ISS-127 AC-05).",
-              oneOf: [{ type: "boolean", enum: [true] }, { type: "string", enum: ["on", "true", "1", "yes"] }],
+              oneOf: [
+                { type: "boolean", enum: [true] },
+                { type: "string", enum: ["on", "true", "1", "yes"] },
+              ],
             },
             locale: {
               type: "string",

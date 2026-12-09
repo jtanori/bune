@@ -30,6 +30,14 @@ export const RATE_LIMIT_WINDOWS = {
   contact: { windowMs: 10 * 60 * 1000, max: 5 },
   /** Newsletter subscribe attempts, by IP and by normalized email. */
   newsletter: { windowMs: 10 * 60 * 1000, max: 5 },
+  /** Data-subject requests from an authenticated account. */
+  privacy_request: { windowMs: 60 * 60 * 1000, max: 5 },
+  /** Account-deletion requests/cancellations from an authenticated account. */
+  account_deletion: { windowMs: 60 * 60 * 1000, max: 5 },
+  /** Verification email sends for the current address. */
+  email_verification: { windowMs: 60 * 60 * 1000, max: 3 },
+  /** Verification emails for a requested new address. */
+  email_change: { windowMs: 60 * 60 * 1000, max: 3 },
 } as const;
 
 export type RateLimitScope = keyof typeof RATE_LIMIT_WINDOWS;
@@ -59,7 +67,8 @@ export interface RateLimitWindow {
  */
 export function windowStartFor(now: number, windowMs: number): Date {
   if (!Number.isFinite(now) || now <= 0) throw new Error("rate limit requires a real timestamp");
-  if (!Number.isFinite(windowMs) || windowMs <= 0) throw new Error("rate limit window must be positive");
+  if (!Number.isFinite(windowMs) || windowMs <= 0)
+    throw new Error("rate limit window must be positive");
   return new Date(Math.floor(now / windowMs) * windowMs);
 }
 

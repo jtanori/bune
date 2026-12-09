@@ -96,7 +96,7 @@
   `scripts/sync-issue-plans.ts` once GitHub issues are created).
 - **ISS-164 status:** Verification — runbook incident section reviewed against a
   real local drill (`reports/drills/incident-outage-2026-12-09.md`), a public
-  status page (`/[locale]/status`, ADR-043) linked from the footer and error
+  status page (`/[locale]/status`, ADR-044) linked from the footer and error
   boundaries, a post-incident template plus its first use
   (`docs/operations/incidents/`), and a repeatable drill script. The drill found
   two defects the documents had hidden: `/status` was gated behind maintenance

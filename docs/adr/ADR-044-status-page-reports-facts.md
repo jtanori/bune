@@ -1,4 +1,4 @@
-# ADR-043: The Status Page Reports Facts, Not Incidents
+# ADR-044: The Status Page Reports Facts, Not Incidents
 
 - **Status:** Accepted
 - **Date:** 2026-12-09

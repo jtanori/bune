@@ -1,8 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db, Database } from "@/infrastructure/db/client";
-import { adminAuditLog, deliverables, jobs } from "@/infrastructure/db/schema";
+import { adminAuditLog, deliverables, jobs, users } from "@/infrastructure/db/schema";
 import { storageService, StorageService } from "@/modules/storage/service";
 import { jobService, JobService } from "@/modules/jobs/service";
+import { TerminalJobError } from "@/modules/jobs/types";
 import { AiGeneratorAdapter } from "./adapters/interface";
 import { DeterministicAiGeneratorAdapter } from "./adapters/deterministic";
 import { OpenAiStructuredGeneratorAdapter } from "./adapters/openai";
@@ -294,6 +295,21 @@ export class AiDeliverablesService {
       ...(notes.truncated ? { customerNotesTruncated: true } : {}),
       ...(notes.suspected ? { promptInjectionSuspected: true } : {}),
     };
+
+    // ISS-163: a deletion may have deactivated the account while the model was
+    // generating. Do not publish a new file or row for a deleted subject; the
+    // uploaded object is removed and the job terminates without a retry.
+    if (payload.userId) {
+      const [buyer] = await this.db
+        .select({ isActive: users.isActive })
+        .from(users)
+        .where(eq(users.id, payload.userId))
+        .limit(1);
+      if (!buyer?.isActive) {
+        await this.storage.deleteFile(storagePath);
+        throw new TerminalJobError("account_inactive");
+      }
+    }
 
     // 7. Persist deliverable record in Database
     const [record] = await this.db

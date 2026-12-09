@@ -280,7 +280,8 @@ oversight.
 - `GET /api/v1/account/export` is scoped to the authenticated session user by
   id; no request field selects the subject. Unauthenticated calls get `401`.
 - The bundle intentionally contains the subject's own orders, addresses,
-  bookings, deliverables metadata, and order consent receipts. It omits
+  bookings, deliverable metadata, order consent receipts, and — only after email
+  verification — newsletter state. It omits
   password/MFA secrets, sessions, provider payloads/external ids, storage keys,
   staff-only notes, and skipped deliverables.
 - Newsletter rows are keyed only by email and registration does not verify
@@ -290,8 +291,42 @@ oversight.
   can be included.
 - Responses use `Cache-Control: no-store` and an attachment filename; the
   payload is never logged. The account security panel links to the endpoint.
-- Cancellation/anonymization, rectification, the ARCO inbox, and retention purge
-  jobs are not implemented yet (ISS-163 remainder).
+- Cancellation/anonymization, rectification, and retention purge jobs are not
+  implemented yet (ISS-163 remainder).
+
+## ARCO requests (ISS-163 / ADR-043)
+
+- `/admin/arco` requires `privacy:manage` (admin + owner); the page guard and
+  every server action re-check the capability. The account API is session-scoped
+  and rate-limited per account.
+- Request rows store the subject email and the subject's details by design; the
+  audit log stores only ids, type, status, and assignment. Request bodies and
+  emails are never logged.
+- Account requests are keyed by the authenticated user id. Offline requests keep
+  `user_id = NULL` until staff verify identity; there is no target-user
+  parameter on any private-data endpoint.
+- `privacy_legal_holds` stores holds and audits placement/release. The retention
+  run loads active holds and skips held entities; the skipped count is recorded.
+- Retention defaults to dry-run (`RETENTION_MODE`), runs batched and idempotent,
+  and anonymizes financial records rather than deleting aggregates. Audit rows
+  are append-only by trigger; a non-elevated role reports the audit purge as
+  skipped.
+- Email verification/change tokens are 32 random bytes, stored as SHA-256 hashes,
+  expire after 24 hours, are single-use, and are never logged or returned in an
+  API response. A change revokes all sessions and writes an audit row.
+- Deletion requires password re-authentication (plus TOTP when enabled) and the
+  literal `DELETE` confirmation. A 30-day grace period follows; the request is
+  cancellable until execution starts, and self-service is restricted to
+  customers (staff accounts need owner approval).
+- Execution is blocked while an order is `pending_payment`/`paid`/`processing`/
+  `shipped` or a booking is `pending`/`confirmed` in the future. Anonymization is
+  one DB transaction after file deletion; a storage failure leaves the request
+  retryable rather than committing a half-deleted account. The executor
+  deactivates the account before deleting files, re-checks the role and commerce
+  blockers before anonymizing, and checkout re-checks `is_active` under a share
+  lock. It keeps the pseudonymous `users` row, order totals,
+  line items, and payment amounts while removing direct identifiers, clearing
+  provider payloads/metadata, and deleting sessions and generated files.
 
 ## Commerce dashboard RBAC (ISS-117)
 

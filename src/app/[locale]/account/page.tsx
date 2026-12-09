@@ -9,6 +9,14 @@ import { can } from "@/modules/auth/permissions";
 import { logoutAction } from "@/app/actions/auth";
 import { changeCustomerPasswordAction, toggleCustomerMfaAction } from "@/app/actions/portal";
 import {
+  cancelAccountDeletionAction,
+  requestAccountDeletionAction,
+  requestEmailChangeAction,
+  sendEmailVerificationAction,
+} from "@/app/actions/privacy";
+import { getActiveAccountDeletion } from "@/modules/privacy/deletion";
+import { buildAccountSecurityPanelProps } from "./account-labels";
+import {
   isFallbackDeliverable,
   isSkippedDeliverable,
 } from "@/modules/ai-deliverables/cost-controls";
@@ -24,7 +32,16 @@ import DeliverableDownloadButton from "../orders/[orderNumber]/download-button";
 
 interface AccountPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    deletionRequested?: string;
+    deletionCancelled?: string;
+    deletionError?: string;
+    emailError?: string;
+    emailVerificationSent?: string;
+    emailChangeSent?: string;
+    emailVerified?: string;
+  }>;
 }
 
 /**
@@ -37,9 +54,9 @@ interface AccountPageProps {
  */
 export default async function AccountPage({ params, searchParams }: AccountPageProps) {
   const { locale } = await params;
-  const { tab = "overview" } = await searchParams;
+  const query = await searchParams;
+  const { tab = "overview" } = query;
   const sessionUser = await getCurrentUser();
-
   if (!sessionUser) {
     redirect(`/${locale}/login`);
   }
@@ -48,7 +65,6 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
   const t = await getTranslations({ locale, namespace: "Account" });
   const tAuth = await getTranslations({ locale, namespace: "Auth" });
   const tBooking = await getTranslations({ locale, namespace: "Booking" });
-
   const userOrders = await db
     .select()
     .from(orders)
@@ -70,6 +86,24 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     .from(bookings)
     .where(eq(bookings.userId, sessionUser.id))
     .orderBy(desc(bookings.scheduledStartAt));
+
+  const activeDeletion = await getActiveAccountDeletion(sessionUser.id);
+  const securityProps = buildAccountSecurityPanelProps({
+    locale,
+    t,
+    email: sessionUser.email,
+    verified: Boolean(dbUser?.emailVerifiedAt),
+    query,
+    deletion: activeDeletion,
+    changePasswordAction: changeCustomerPasswordAction,
+    toggleMfaAction: toggleCustomerMfaAction,
+    mfaEnabled: Boolean(dbUser?.mfaEnabled),
+    mfaSecret: dbUser?.mfaEnabled ? (dbUser.mfaSecret ?? null) : null,
+    requestDeletionAction: requestAccountDeletionAction,
+    cancelDeletionAction: cancelAccountDeletionAction,
+    sendVerificationAction: sendEmailVerificationAction,
+    changeEmailAction: requestEmailChangeAction,
+  });
 
   const tabs = [
     { id: "overview", label: t("tabOverview") },
@@ -186,29 +220,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           renderAction={(row) => <DeliverableDownloadButton deliverableId={row.id} />}
         />
       }
-      security={
-        <AccountSecurityPanel
-          passwordTitle={t("changePassword")}
-          passwordLabel={t("newPassword")}
-          passwordButton={t("updatePasswordButton")}
-          passwordAction={changeCustomerPasswordAction}
-          mfaTitle={t("mfaTitle")}
-          statusLabel={t("statusLabel")}
-          mfaEnabled={Boolean(dbUser?.mfaEnabled)}
-          enabledLabel={t("mfaEnabled")}
-          disabledLabel={t("mfaDisabled")}
-          mfaSecret={dbUser?.mfaEnabled ? dbUser.mfaSecret : null}
-          secretLabel={t("mfaSecretLabel")}
-          enableLabel={t("enableMfa")}
-          disableLabel={t("disableMfa")}
-          mfaAction={toggleCustomerMfaAction}
-          mfaActionValue={dbUser?.mfaEnabled ? "disable" : "enable"}
-          dataTitle={t("dataTitle")}
-          dataDescription={t("dataDescription")}
-          dataButton={t("dataButton")}
-          dataHref="/api/v1/account/export"
-        />
-      }
+      security={<AccountSecurityPanel {...securityProps} />}
     />
   );
 }

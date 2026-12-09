@@ -267,7 +267,7 @@ owner editor/consent scope.
   2. `sessions`: Upcoming & past 1-on-1 consultations with **Join Video Room**, **Voice-Only Mode**, and self-serve **Cancel** (enforcing the 24-hour cutoff rule).
   3. `orders`: Order history list with status badges and totals.
   4. `deliverables`: Generated AI PDF digital deliverables ready for download.
-  5. `security`: Password update form, TOTP Two-Factor Authentication controls, and **Download my data** (`GET /api/v1/account/export`, session-scoped JSON attachment).
+  5. `security`: Password update form, TOTP Two-Factor Authentication controls, **Download my data** (`GET /api/v1/account/export`, session-scoped JSON attachment), the email-verification/change panel (single-use token; the address changes only after confirmation), and the account-deletion request/cancel flow (`POST/DELETE /api/v1/account/deletion`; 30-day grace, open-commerce blockers, re-authentication). The emailed link lands on `/[locale]/account/verify-email` and confirms with a POST.
 
 ### 4.2 Shared Admin & Collaborator Portal (`/[locale]/admin/*`)
 
@@ -286,6 +286,7 @@ owner editor/consent scope.
     - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
     - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.
     - `/admin/jobs`: Durable PostgreSQL job queue inspector.
+    - `/admin/arco`: Data-subject (ARCO) request inbox (`privacy:manage`). Records offline/email requests, lists access/rectification/cancellation/opposition requests with 20+15 business-day anchors, overdue highlighting, state transitions, and response summaries; every create/update writes an audit row, but the inbox does not display an audit history. Account holders create their own requests through `GET/POST /api/v1/account/privacy-requests`. Legal-hold controls land with the retention phase.
 
 **Shared portal composition (ISS-203):** `admin/layout.tsx` builds the role-aware
 navigation once and renders one `AdminShell`; the shell receives already-filtered

@@ -540,14 +540,90 @@ window boundary and need no intervention. If a whole office is behind one NAT
 address, the limit is per address by design — the alternative is trusting a
 header the client controls.
 
-### Retention
+### Retention (ISS-163)
 
-`rate_limit_buckets` rows are prunable after their window
-(`pruneRateLimitBuckets()`); nothing reads a closed window. Contact messages and
-newsletter subscribers are never deleted automatically: retention policy is an
-operator decision (there is no scheduled job for it in v1). Deleting a contact
-message is an audited admin action; unsubscribed newsletter rows must be kept for
-the suppressions they represent.
+The daily `retention.purge` job runs through the `maintenance` queue. **Dry-run is
+the default**: it counts due rows and changes nothing. Enforcement requires
+`RETENTION_MODE=enforce`, owner sign-off, and a recorded dry-run:
+
+```bash
+npx tsx scripts/privacy-retention.ts --dry-run --json
+# after sign-off:
+RETENTION_MODE=enforce npx tsx scripts/privacy-retention.ts --enforce --json
+```
+
+| Data | Action |
+|---|---|
+| `sessions` | delete 30 days after expiry |
+| `rate_limit_buckets` | delete after the window closes |
+| `jobs` | delete 90 days after a terminal state |
+| `processed_webhook_events` | delete 90 days after processing |
+| `email_verification_tokens` | delete 30 days after expiry |
+| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure |
+| `contact_messages` | delete after 2 years |
+| `orders`/`payments`/`order_addresses` | anonymize after 5 years; totals and line items remain |
+| `bookings` | anonymize PII after 2 years; schedule/status remain |
+| `deliverables` | delete the file after 2 years, detach metadata |
+| `admin_audit_log` | 2 years, but the append-only trigger means runtime enforcement is skipped unless run with an elevated maintenance role |
+| `newsletter_subscribers` | never time-purged; keep the suppression row |
+
+`privacy_legal_holds` is loaded for every run; a held entity is skipped and the
+count is visible in the job result. Never edit `RETENTION_MODE` in production
+without an evidence bundle.`
+
+### ARCO request handling (ISS-163)
+
+- Intake: account holders create their own request at
+  `POST /api/v1/account/privacy-requests` (also listed by `GET`). Staff record
+  email/offline requests in `/admin/arco`; do not create an account request on
+  someone else's behalf without identity proof.
+- Deadlines: the inbox computes 20 business days to respond + 15 business days
+  to execute. Weekends are skipped and holidays are handled by an audited
+  operator extension; do not silently edit a due date in the database.
+- Identity proof: verify the requester before acting. Never paste identity
+  documents into the request details field or audit log; record only the
+  verification method and reference.
+- Closing: resolving or rejecting requires a response summary. That summary is
+  the record of the statutory answer.
+- Holds: hold storage and audited service helpers exist, but the inbox has no
+  hold control and no retention/anonymization path enforces a hold yet. Do not
+  insert or edit `privacy_legal_holds` directly. Escalate a dispute to the
+  privacy owner and keep retention enforcement off until the retention phase
+  ships the audited control.
+- Escalation: an overdue request is visible in the inbox. If the store cannot
+  answer in time, record the reason in the note/response summary and escalate.
+  A dedicated deadline-extension action is not shipped yet; do not edit due
+  dates directly in the database.
+
+### Email verification and change (ISS-163)
+
+- Verification/change links are single-use and expire in 24 hours. Do not ask a
+  customer to forward the link or paste the token into a ticket.
+- If delivery fails, ask the customer to request a new link from the account
+  security tab; the previous token is consumed and cannot be reused.
+- A successful change signs every session out. The customer must sign in with the
+  new address; the old address no longer authenticates.
+- Support cannot mark an address verified manually. If a customer cannot receive
+  mail, follow the delivery-provider runbook; do not bypass the token.
+
+### Account deletion handling (ISS-163)
+
+- The customer requests deletion in the account security tab or via
+  `POST /api/v1/account/deletion`. The request is scheduled 30 days out and is
+  cancellable until execution starts.
+- Do not execute a deletion early. The delayed `privacy` job runs at the
+  deadline; `/api/jobs/process` also sweeps due requests as a safety net.
+- If a request is `blocked`, the cause is an open order or an upcoming/ongoing
+  booking. The customer must resolve it; then cancel the blocked request and
+  request again. Do not delete the order/booking to force the deletion.
+- Execution keeps financial totals and line-item snapshots but removes direct
+  identifiers, sessions, provider payloads, generated files, and the matching
+  newsletter subscription. The `users` row becomes
+  `deleted+<uuid>@invalid` and is inactive.
+- Generated deliverable files are deleted before the DB anonymization commits.
+  A storage failure leaves the request retryable; a repeated job run is safe.
+- The request/cancel/block/completion events are auditable. Do not edit
+  `account_deletion_requests` or anonymized rows directly.
 
 ## Admin commerce operations (ISS-117)
 
@@ -753,7 +829,7 @@ never answered for a visitor with a session cookie — the locale layout resolve
 the session from the database for every page. The visitors most likely to check
 a status page during an incident are the ones who are logged in. Keep a session
 cookie from a seeded account and repeat the phase-2 check with it; the page must
-answer in about the probe timeout either way (ADR-043).
+answer in about the probe timeout either way (ADR-044).
 
 Then write the review. Fix whatever the drill finds in the runbook itself: the
 first run of this drill found `/status` gated behind maintenance mode, and a

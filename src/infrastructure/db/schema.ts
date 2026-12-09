@@ -33,6 +33,9 @@ export const users = pgTable(
     isActive: boolean("is_active").notNull().default(true),
     mfaSecret: varchar("mfa_secret", { length: 255 }),
     mfaEnabled: boolean("mfa_enabled").notNull().default(false),
+    // ISS-163: set only after a token sent to the address is confirmed. The
+    // newsletter/export ownership rules depend on this, never on the typed email.
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -922,5 +925,137 @@ export const rateLimitBuckets = pgTable(
   (table) => [
     uniqueIndex("idx_rate_limit_buckets_key_window").on(table.key, table.windowStart),
     index("idx_rate_limit_buckets_expires").on(table.expiresAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// 13. Data-subject rights (ISS-163 / ADR-043)
+// ---------------------------------------------------------------------------
+// ARCO requests are the durable record of a data-subject request, not a copy of
+// the email that carried it. `subject_email` is the address the requester used
+// for the request; `user_id` is set only when the request came from an
+// authenticated account. The inbox is staff-operated (`privacy:manage`) and
+// every transition writes an `admin_audit_log` row.
+export const privacyRequests = pgTable(
+  "privacy_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    type: varchar("type", { length: 20 }).notNull(),
+    status: varchar("status", { length: 30 }).notNull().default("received"),
+    channel: varchar("channel", { length: 20 }).notNull().default("account"),
+    subjectEmail: varchar("subject_email", { length: 255 }).notNull(),
+    details: text("details"),
+    // LFPDPPP: 20 business days to respond, then 15 business days to execute.
+    // Both are computed at creation and may be extended by an audited action.
+    responseDueAt: timestamp("response_due_at", { withTimezone: true }).notNull(),
+    executionDueAt: timestamp("execution_due_at", { withTimezone: true }),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    responseSummary: text("response_summary"),
+    handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "privacy_requests_type_check",
+      sql`${table.type} in ('access', 'rectification', 'cancellation', 'opposition')`,
+    ),
+    check(
+      "privacy_requests_status_check",
+      sql`${table.status} in ('received', 'in_review', 'awaiting_subject', 'resolved', 'rejected', 'cancelled')`,
+    ),
+    check(
+      "privacy_requests_channel_check",
+      sql`${table.channel} in ('account', 'email', 'admin')`,
+    ),
+    // Inbox work list: active statuses by due date, plus the browse suffix.
+    index("idx_privacy_requests_status_due").on(table.status, table.responseDueAt),
+    index("idx_privacy_requests_user_created").on(table.userId, table.createdAt),
+    index("idx_privacy_requests_created_id").on(table.createdAt, table.id),
+  ],
+);
+
+// Account deletion lifecycle (ISS-163 / ADR-043). Separate from privacy_requests
+// because it has its own executor, cancellation, and commerce blockers. The
+// service serializes active requests on the user row; a partial unique index is
+// deliberately not used so cancelled/completed history remains queryable.
+export const accountDeletionRequests = pgTable(
+  "account_deletion_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).notNull().default("scheduled"),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    blockedReason: text("blocked_reason"),
+    handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "account_deletion_requests_status_check",
+      sql`${table.status} in ('scheduled', 'executing', 'completed', 'cancelled', 'blocked')`,
+    ),
+    index("idx_account_deletion_user_created").on(table.userId, table.createdAt),
+    // Due-work sweep: scheduled rows by deadline.
+    index("idx_account_deletion_status_scheduled").on(table.status, table.scheduledFor),
+  ],
+);
+
+// A hold blocks retention/anonymization for one entity while a dispute, legal
+// claim, or open request is being handled. Rows are released, never deleted.
+export const privacyLegalHolds = pgTable(
+  "privacy_legal_holds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entityType: varchar("entity_type", { length: 50 }).notNull(),
+    entityId: varchar("entity_id", { length: 255 }).notNull(),
+    reason: text("reason").notNull(),
+    placedByUserId: uuid("placed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_privacy_legal_holds_entity").on(table.entityType, table.entityId),
+    index("idx_privacy_legal_holds_active").on(table.releasedAt),
+  ],
+);
+
+
+// Single-use email verification/change tokens (ISS-163 / ADR-043). Only a
+// SHA-256 hash is stored; the raw token exists in the email link and is never
+// logged. A new token for the same user+purpose consumes the previous one.
+export const emailVerificationTokens = pgTable(
+  "email_verification_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: varchar("email", { length: 255 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    purpose: varchar("purpose", { length: 20 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "email_verification_tokens_purpose_check",
+      sql`${table.purpose} in ('verify', 'change_email')`,
+    ),
+    index("idx_email_verification_tokens_user").on(table.userId, table.purpose),
+    index("idx_email_verification_tokens_expires").on(table.expiresAt),
   ],
 );

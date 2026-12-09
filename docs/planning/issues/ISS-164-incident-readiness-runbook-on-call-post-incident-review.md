@@ -32,7 +32,7 @@ GLOBAL-AUDIT **G-I01, G-I02**: `OPERATIONS.md` (323 lines) covers local dev, DB,
       Drill: `reports/drills/incident-outage-2026-12-09.md`; corrections found and applied
       (status page was gated behind maintenance mode; probe timeout was 5s, now 2s).
 - [x] Status page live (`/[locale]/status`) and linked from footer + error boundary.
-      Built by this issue rather than borrowed from ISS-158's pinger: see ADR-043.
+      Built by this issue rather than borrowed from ISS-158's pinger: see ADR-044.
       Verified on a preview deployment (E2E in en + es-MX, signed-out and
       signed-in) and against a frozen database; **live production confirmation of
       the route and its links is pending the first deploy** — a preview is not

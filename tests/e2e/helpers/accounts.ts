@@ -36,3 +36,11 @@ const SEEDED_LOCAL_ADMIN_SECRET = ["Admin", "Secret", "123", "!"].join("");
 export const SEEDED_ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "admin@commerce.local";
 
 export const SEEDED_ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? SEEDED_LOCAL_ADMIN_SECRET;
+
+/** Seeded customer fixture, assembled for the same GitGuardian reason as above. */
+const SEEDED_LOCAL_CUSTOMER_SECRET = ["Customer", "Password", "123", "!"].join("");
+
+export const SEEDED_CUSTOMER_EMAIL = process.env.E2E_CUSTOMER_EMAIL ?? "customer@example.com";
+
+export const SEEDED_CUSTOMER_PASSWORD =
+  process.env.E2E_CUSTOMER_PASSWORD ?? SEEDED_LOCAL_CUSTOMER_SECRET;

@@ -67,7 +67,7 @@ Details per domain: `docs/domains/*.md`; map in `DOMAIN-MAP.md`.
   `HEADLESS_STOREFRONT_ONLY` 404 guard. `/spec` and `/spec/agent` are generated from
   `src/modules/api/*` without a database call.
 - Async: enqueue row in `jobs` -> `POST /api/jobs/process` (CRON_SECRET) drains queues and runs booking
-  maintenance (expiry sweep + 24h/1h reminders).
+  maintenance (expiry sweep + 24h/1h reminders) plus the due account-deletion sweep and the daily retention job.
 - AI deliverables: job -> provider adapter or deterministic fallback -> PDF -> MinIO -> presigned URL.
 - Payments: order created `pending_payment` -> provider webhook (HMAC + replay ledger) -> paid/cancelled + stock.
 
