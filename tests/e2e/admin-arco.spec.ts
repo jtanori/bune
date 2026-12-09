@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { inArray, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { db } from "../../src/infrastructure/db/client";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
 import {
   adminAuditLog,
   orderAddresses,
@@ -13,9 +14,13 @@ import { SEEDED_ADMIN_EMAIL, SEEDED_ADMIN_PASSWORD } from "./helpers/accounts";
 /**
  * ISS-163 (AC-3): staff record a rectification request, apply a contact
  * correction to an open order, and see the recorded correction and approved
- * response templates. The order is planted directly via the DB client, like
- * `admin-order-detail.spec.ts`, because neither seeder creates orders.
+ * response templates. The order is planted through a spec-owned DB client,
+ * like `admin-order-detail.spec.ts`, because neither seeder creates orders.
+ * The client is closed here; later specs keep their own connections.
  */
+const client = postgres(process.env.DATABASE_URL!, { max: 1 });
+const db = drizzle(client);
+
 const suffix = randomUUID().slice(0, 8);
 const orderNumber = `E2E-RECT-${Date.now()}-${suffix}`;
 const subjectEmail = `e2e-rect-${suffix}@example.test`;
@@ -61,8 +66,7 @@ test.afterAll(async () => {
   await db.delete(privacyRequests).where(eq(privacyRequests.subjectEmail, subjectEmail));
   await db.delete(orderAddresses).where(eq(orderAddresses.orderId, orderId));
   await db.delete(orders).where(eq(orders.id, orderId));
-  const { sql } = await import("../../src/infrastructure/db/client");
-  await sql.end({ timeout: 0 });
+  await client.end({ timeout: 0 });
 });
 
 test("records a rectification request and corrects an open order", async ({ page }) => {

@@ -18,6 +18,11 @@ import { isActivePrivacyRequestStatus, type PrivacyRequestRow } from "./requests
  * describes to an open order or booking. Financial snapshots, line items,
  * payments, totals, and booking schedule/status are never touched. Audit rows
  * carry ids and field names only — never the email, name, or address values.
+ *
+ * The target must match the request's identity reference: an account request
+ * requires the record's `user_id`; an offline/guest request requires the
+ * record's contact email to match the request's subject email. One request
+ * records one correction; a second correction needs a new request.
  */
 
 export const RECTIFIABLE_ORDER_STATUSES = [
@@ -38,6 +43,7 @@ export type RectificationErrorCode =
   | "invalid_target"
   | "closed_record"
   | "invalid_fields"
+  | "already_rectified"
   | "account_email_verification_required";
 
 export class RectificationError extends Error {
@@ -88,6 +94,10 @@ function invalidFields(message: string): never {
   throw new RectificationError("invalid_fields", message);
 }
 
+function invalidTarget(message: string): never {
+  throw new RectificationError("invalid_target", message);
+}
+
 function normalizeEmail(value: string): string {
   const email = value.trim().toLowerCase();
   if (!z.string().email().max(255).safeParse(email).success) {
@@ -106,6 +116,10 @@ function parseAddress(address: AddressInput): AddressInput {
   const parsed = AddressSchema.safeParse(address);
   if (!parsed.success) invalidFields("The corrected address is invalid");
   return parsed.data;
+}
+
+function sameEmail(left: string | null, right: string): boolean {
+  return left !== null && left.trim().toLowerCase() === right.trim().toLowerCase();
 }
 
 export interface RectificationResult {
@@ -138,6 +152,12 @@ export async function applyContactRectification(
     if (!isActivePrivacyRequestStatus(request.status)) {
       throw new RectificationError("invalid_status", "This request is already closed");
     }
+    if (request.rectifiedAt || request.rectificationTargetId) {
+      throw new RectificationError(
+        "already_rectified",
+        "This request already records a correction; create a new request for another correction",
+      );
+    }
 
     const fields: string[] = [];
     let targetId: string;
@@ -151,8 +171,13 @@ export async function applyContactRectification(
         .where(eq(orders.orderNumber, orderNumber))
         .limit(1)
         .for("update");
-      if (!order) {
-        throw new RectificationError("invalid_target", "Order not found");
+      if (!order) invalidTarget("Order not found");
+      if (request.userId !== null) {
+        if (order.userId !== request.userId) {
+          invalidTarget("Order does not belong to the request's account");
+        }
+      } else if (!sameEmail(order.guestEmail, request.subjectEmail)) {
+        invalidTarget("Order contact email does not match the request");
       }
       if (!isRectifiableOrderStatus(order.status)) {
         throw new RectificationError(
@@ -176,30 +201,41 @@ export async function applyContactRectification(
       if (input.address) {
         const address = parseAddress(input.address.address);
         const [existing] = await tx
-          .select({ id: orderAddresses.id })
+          .select()
           .from(orderAddresses)
           .where(
             and(eq(orderAddresses.orderId, order.id), eq(orderAddresses.type, input.address.type)),
           )
           .limit(1)
           .for("update");
-        if (!existing) {
-          throw new RectificationError("invalid_target", "Order address not found");
+        if (!existing) invalidTarget("Order address not found");
+
+        const addressUpdate: Partial<typeof orderAddresses.$inferInsert> = {};
+        const addressFields: Array<keyof AddressInput> = [
+          "fullName",
+          "line1",
+          "city",
+          "state",
+          "postalCode",
+          "country",
+        ];
+        for (const key of addressFields) {
+          if (address[key] !== existing[key]) {
+            addressUpdate[key] = address[key];
+            fields.push(`address.${input.address.type}.${key}`);
+          }
         }
-        await tx
-          .update(orderAddresses)
-          .set({
-            fullName: address.fullName,
-            line1: address.line1,
-            line2: address.line2 ?? null,
-            city: address.city,
-            state: address.state,
-            postalCode: address.postalCode,
-            country: address.country,
-          })
-          .where(eq(orderAddresses.id, existing.id));
-        for (const key of Object.keys(address)) {
-          fields.push(`address.${input.address.type}.${key}`);
+        // `line2` is optional: only a provided value changes it, so submitting
+        // the required fields without touching line 2 preserves the old unit.
+        if (address.line2 !== undefined && (address.line2 || null) !== existing.line2) {
+          addressUpdate.line2 = address.line2 || null;
+          fields.push(`address.${input.address.type}.line2`);
+        }
+        if (Object.keys(addressUpdate).length > 0) {
+          await tx
+            .update(orderAddresses)
+            .set(addressUpdate)
+            .where(eq(orderAddresses.id, existing.id));
         }
       }
 
@@ -221,8 +257,13 @@ export async function applyContactRectification(
         .where(eq(bookings.bookingNumber, bookingNumber))
         .limit(1)
         .for("update");
-      if (!booking) {
-        throw new RectificationError("invalid_target", "Booking not found");
+      if (!booking) invalidTarget("Booking not found");
+      if (request.userId !== null) {
+        if (booking.userId !== request.userId) {
+          invalidTarget("Booking does not belong to the request's account");
+        }
+      } else if (!sameEmail(booking.customerEmail, request.subjectEmail)) {
+        invalidTarget("Booking contact email does not match the request");
       }
       if (!isRectifiableBookingStatus(booking.status)) {
         throw new RectificationError(

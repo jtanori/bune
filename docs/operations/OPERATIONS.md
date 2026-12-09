@@ -551,30 +551,33 @@ npx tsx scripts/privacy-retention.ts --dry-run --json
 # after sign-off:
 RETENTION_MODE=enforce npx tsx scripts/privacy-retention.ts --enforce --json
 
-# Audit rows are a separate, elevated maintenance action:
-RETENTION_MODE=enforce RETENTION_AUDIT_PURGE=1 \
-  npx tsx scripts/privacy-retention.ts --enforce --purge-audit --json
+# Audit rows are a separate, elevated maintenance action. Both the env opt-in
+# and --purge-audit are required; the CLI uses DATABASE_URL_UNPOOLED and the
+# role must be a superuser/table owner or the audit table is reported skipped.
+DATABASE_URL_UNPOOLED=<direct-elevated-url> RETENTION_MODE=enforce \
+  RETENTION_AUDIT_PURGE=1 npx tsx scripts/privacy-retention.ts --enforce --purge-audit --json
 ```
 
-The daily job never purges `admin_audit_log`; an enforcement run without
-`RETENTION_AUDIT_PURGE=1` reports the audit table as skipped. The audit purge
-must use the direct/elevated maintenance credential, because the append-only
-trigger rejects a least-privilege runtime role.
+The daily job never purges `admin_audit_log`; an enforcement run without both
+opt-ins reports the audit table as skipped. The audit purge must use the
+`DATABASE_URL_UNPOOLED` direct/elevated maintenance credential; a
+least-privilege runtime role reports the rows as skipped. Active
+`admin_audit_log:<row id>` holds are preserved.
 
-| Data                                             | Action                                                                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `sessions`                                       | delete 30 days after expiry                                                                                                    |
-| `rate_limit_buckets`                             | delete after the window closes                                                                                                 |
-| `jobs`                                           | delete 90 days after a terminal state                                                                                          |
-| `processed_webhook_events`                       | delete 90 days after processing                                                                                                |
-| `email_verification_tokens`                      | delete 30 days after expiry                                                                                                    |
-| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure                                                                                                   |
-| `contact_messages`                               | delete after 2 years                                                                                                           |
-| `orders`/`payments`/`order_addresses`            | anonymize after 5 years; totals and line items remain                                                                          |
-| `bookings`                                       | anonymize PII after 2 years; schedule/status remain                                                                            |
-| `deliverables`                                   | delete the file after 2 years, detach metadata                                                                                 |
-| `admin_audit_log`                                | 2 years; the daily job reports it as skipped. Purge only with `RETENTION_AUDIT_PURGE=1` and an elevated maintenance credential |
-| `newsletter_subscribers`                         | never time-purged; keep the suppression row                                                                                    |
+| Data                                             | Action                                                                                                                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions`                                       | delete 30 days after expiry                                                                                                                                           |
+| `rate_limit_buckets`                             | delete after the window closes                                                                                                                                        |
+| `jobs`                                           | delete 90 days after a terminal state                                                                                                                                 |
+| `processed_webhook_events`                       | delete 90 days after processing                                                                                                                                       |
+| `email_verification_tokens`                      | delete 30 days after expiry                                                                                                                                           |
+| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure                                                                                                                                          |
+| `contact_messages`                               | delete after 2 years                                                                                                                                                  |
+| `orders`/`payments`/`order_addresses`            | anonymize after 5 years; totals and line items remain                                                                                                                 |
+| `bookings`                                       | anonymize PII after 2 years; schedule/status remain                                                                                                                   |
+| `deliverables`                                   | delete the file after 2 years, detach metadata                                                                                                                        |
+| `admin_audit_log`                                | 2 years unless held; the daily job reports it as skipped. Purge only with both `RETENTION_AUDIT_PURGE=1` and `--purge-audit` using an elevated maintenance credential |
+| `newsletter_subscribers`                         | never time-purged; keep the suppression row                                                                                                                           |
 
 `privacy_legal_holds` is loaded for every run; a held entity is skipped and the
 count is visible in the job result. Never edit `RETENTION_MODE` in production

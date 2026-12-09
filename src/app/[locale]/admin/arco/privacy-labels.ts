@@ -100,6 +100,8 @@ export function rectificationErrorMessage(code: string | undefined, t: Translate
       return t("privacyErrorInvalidFields");
     case "account_email_verification_required":
       return t("privacyErrorAccountEmailVerificationRequired");
+    case "already_rectified":
+      return t("privacyErrorAlreadyRectified");
     case "not_found":
       return t("privacyErrorNotFound");
     case "invalid_type":

@@ -80,85 +80,97 @@ export default async function AdminRectifyPage({ params, searchParams }: Rectify
         </AdminFormSection>
       )}
 
-      <AdminFormSection title={t("privacyRectifyOrder")}>
-        <form
-          action={applyRectificationAction}
-          className="flex flex-col gap-3"
-          data-testid="rectify-order-form"
-        >
-          <NativeHiddenInput name="locale" value={locale} />
-          <NativeHiddenInput name="id" value={request.id} />
-          <NativeHiddenInput name="targetType" value="order" />
-          <Field label={t("privacyOrderNumber")} required>
-            <Input name="orderNumber" required maxLength={100} />
-          </Field>
-          <Field label={t("privacyGuestEmail")} hint={t("privacyGuestEmailHint")}>
-            <Input name="guestEmail" type="email" maxLength={255} />
-          </Field>
-          <Field label={t("privacyAddressType")}>
-            <Select name="addressType" defaultValue="shipping">
-              <option value="shipping">{t("privacyAddressShipping")}</option>
-              <option value="billing">{t("privacyAddressBilling")}</option>
-            </Select>
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t("privacyAddressFullName")}>
-              <Input name="fullName" maxLength={255} />
-            </Field>
-            <Field label={t("privacyAddressLine1")}>
-              <Input name="line1" maxLength={255} />
-            </Field>
-            <Field label={t("privacyAddressLine2")}>
-              <Input name="line2" maxLength={255} />
-            </Field>
-            <Field label={t("privacyAddressCity")}>
-              <Input name="city" maxLength={100} />
-            </Field>
-            <Field label={t("privacyAddressState")}>
-              <Input name="state" maxLength={100} />
-            </Field>
-            <Field label={t("privacyAddressPostalCode")}>
-              <Input name="postalCode" maxLength={20} />
-            </Field>
-            <Field label={t("privacyAddressCountry")}>
-              <Input name="country" maxLength={2} />
-            </Field>
-          </div>
-          <div>
-            <Button type="submit" size="sm">
-              {t("privacyApplyCorrection")}
-            </Button>
-          </div>
-        </form>
-      </AdminFormSection>
+      {request.rectifiedAt ? (
+        <Alert tone="info" data-testid="rectify-already">
+          {t("privacyRectifyAlready")}
+        </Alert>
+      ) : (
+        <>
+          <AdminFormSection title={t("privacyRectifyOrder")}>
+            <form
+              action={applyRectificationAction}
+              className="flex flex-col gap-3"
+              data-testid="rectify-order-form"
+            >
+              <NativeHiddenInput name="locale" value={locale} />
+              <NativeHiddenInput name="id" value={request.id} />
+              <NativeHiddenInput name="targetType" value="order" />
+              <Field label={t("privacyOrderNumber")} required>
+                <Input name="orderNumber" required maxLength={100} />
+              </Field>
+              <Field label={t("privacyGuestEmail")} hint={t("privacyGuestEmailHint")}>
+                <Input name="guestEmail" type="email" maxLength={255} />
+              </Field>
+              <Field label={t("privacyAddressType")}>
+                <Select name="addressType" defaultValue="shipping">
+                  <option value="shipping">{t("privacyAddressShipping")}</option>
+                  <option value="billing">{t("privacyAddressBilling")}</option>
+                </Select>
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t("privacyAddressFullName")}>
+                  <Input name="fullName" maxLength={255} />
+                </Field>
+                <Field label={t("privacyAddressLine1")}>
+                  <Input name="line1" maxLength={255} />
+                </Field>
+                <Field label={t("privacyAddressLine2")}>
+                  <Input name="line2" maxLength={255} />
+                </Field>
+                <label className="flex items-center gap-2 text-sm text-fg-default">
+                  <input type="checkbox" name="clearLine2" />
+                  {t("privacyClearLine2")}
+                </label>
+                <Field label={t("privacyAddressCity")}>
+                  <Input name="city" maxLength={100} />
+                </Field>
+                <Field label={t("privacyAddressState")}>
+                  <Input name="state" maxLength={100} />
+                </Field>
+                <Field label={t("privacyAddressPostalCode")}>
+                  <Input name="postalCode" maxLength={20} />
+                </Field>
+                <Field label={t("privacyAddressCountry")}>
+                  <Input name="country" maxLength={2} />
+                </Field>
+              </div>
+              <div>
+                <Button type="submit" size="sm">
+                  {t("privacyApplyCorrection")}
+                </Button>
+              </div>
+            </form>
+          </AdminFormSection>
 
-      <AdminFormSection title={t("privacyRectifyBooking")}>
-        <form
-          action={applyRectificationAction}
-          className="flex flex-col gap-3"
-          data-testid="rectify-booking-form"
-        >
-          <NativeHiddenInput name="locale" value={locale} />
-          <NativeHiddenInput name="id" value={request.id} />
-          <NativeHiddenInput name="targetType" value="booking" />
-          <Field label={t("privacyBookingNumber")} required>
-            <Input name="bookingNumber" required maxLength={100} />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t("privacyCustomerName")}>
-              <Input name="customerName" maxLength={255} />
-            </Field>
-            <Field label={t("privacyCustomerEmail")}>
-              <Input name="customerEmail" type="email" maxLength={255} />
-            </Field>
-          </div>
-          <div>
-            <Button type="submit" size="sm">
-              {t("privacyApplyCorrection")}
-            </Button>
-          </div>
-        </form>
-      </AdminFormSection>
+          <AdminFormSection title={t("privacyRectifyBooking")}>
+            <form
+              action={applyRectificationAction}
+              className="flex flex-col gap-3"
+              data-testid="rectify-booking-form"
+            >
+              <NativeHiddenInput name="locale" value={locale} />
+              <NativeHiddenInput name="id" value={request.id} />
+              <NativeHiddenInput name="targetType" value="booking" />
+              <Field label={t("privacyBookingNumber")} required>
+                <Input name="bookingNumber" required maxLength={100} />
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t("privacyCustomerName")}>
+                  <Input name="customerName" maxLength={255} />
+                </Field>
+                <Field label={t("privacyCustomerEmail")}>
+                  <Input name="customerEmail" type="email" maxLength={255} />
+                </Field>
+              </div>
+              <div>
+                <Button type="submit" size="sm">
+                  {t("privacyApplyCorrection")}
+                </Button>
+              </div>
+            </form>
+          </AdminFormSection>
+        </>
+      )}
     </AdminTemplate>
   );
 }

@@ -103,6 +103,66 @@ export const RESPONSE_TEMPLATES: readonly ResponseTemplate[] = [
   ),
 ];
 
-export function responseTemplatesFor(type: PrivacyRequestType): ResponseTemplate[] {
-  return RESPONSE_TEMPLATES.filter((entry) => entry.type === type);
+const RESPONSE_TEMPLATES_ES_MX_TEXT: Record<string, { title: string; body: string }> = {
+  "access-resolved": {
+    title: "Acceso — completado",
+    body: "Completamos la solicitud de acceso {{reference}}. Proporcionamos una copia de los datos vinculados a la cuenta mediante el enlace seguro de exportación. Si necesitas la información en otro formato, responde a este mensaje.",
+  },
+  "access-rejected": {
+    title: "Acceso — identidad no verificada",
+    body: "No pudimos completar la solicitud de acceso {{reference}} porque no se pudo verificar la identidad del solicitante. Puedes enviar una nueva solicitud con una prueba de identidad válida.",
+  },
+  "access-awaiting_subject": {
+    title: "Acceso — se necesita verificación",
+    body: "Para continuar con la solicitud de acceso {{reference}}, necesitamos verificación de identidad adicional. Responde con la prueba solicitada; no envíes documentos de identidad salvo que el operador haya confirmado un canal seguro.",
+  },
+  "rectification-resolved": {
+    title: "Rectificación — completada",
+    body: "Corregimos los datos de contacto identificados en la solicitud {{reference}} en el registro abierto. No se modificaron los registros financieros, las líneas ni los importes de pago. Si otro registro también necesita corrección, responde con su referencia.",
+  },
+  "rectification-rejected": {
+    title: "Rectificación — no se puede aplicar",
+    body: "No pudimos aplicar la corrección solicitada en {{reference}} porque el registro está cerrado, los datos forman parte de un registro financiero inmutable o no se pudo verificar la identidad. Contacta a soporte si crees que esto es incorrecto.",
+  },
+  "rectification-awaiting_subject": {
+    title: "Rectificación — faltan datos",
+    body: "Para continuar con la solicitud de rectificación {{reference}}, confirma el registro exacto (pedido o reserva) y el dato de contacto corregido. No modificaremos registros financieros ni líneas.",
+  },
+  "cancellation-resolved": {
+    title: "Cancelación — procesada",
+    body: "Procesamos la solicitud de cancelación {{reference}} mediante el ciclo de eliminación de cuenta. La cuenta entra en un periodo de gracia; puedes cancelar la solicitud de eliminación desde la pestaña de seguridad de la cuenta antes de la ejecución. Los registros financieros exigidos por ley se conservan.",
+  },
+  "cancellation-rejected": {
+    title: "Cancelación — bloqueada",
+    body: "No pudimos procesar la solicitud de cancelación {{reference}} porque aún hay un pedido o reserva abiertos que requieren cumplimiento, o no se pudo verificar la identidad. Resuelve la operación abierta o contacta a soporte para continuar.",
+  },
+  "cancellation-awaiting_subject": {
+    title: "Cancelación — confirma en la cuenta",
+    body: "Para continuar con la solicitud de cancelación {{reference}}, usa la pestaña de seguridad de la cuenta para enviar la solicitud de eliminación con reautenticación y la confirmación escrita. Contacta a soporte si no puedes iniciar sesión.",
+  },
+  "opposition-resolved": {
+    title: "Oposición — registrada",
+    body: "Registramos tu oposición en la solicitud {{reference}} y detendremos el tratamiento identificado. El tratamiento exigido por una obligación legal puede continuar según lo descrito en el aviso de privacidad.",
+  },
+  "opposition-rejected": {
+    title: "Oposición — no se puede aplicar",
+    body: "No pudimos aceptar la solicitud de oposición {{reference}} porque el tratamiento es exigido por una obligación legal o no se pudo verificar la identidad. El aviso de privacidad describe cómo escalar.",
+  },
+  "opposition-awaiting_subject": {
+    title: "Oposición — aclara el tratamiento",
+    body: "Para continuar con la solicitud de oposición {{reference}}, indica qué tratamiento o finalidad rechazas. Confirmaremos si aplica una excepción.",
+  },
+};
+
+/** Spanish wording keyed by the same stable ids; English is the fallback. */
+export const RESPONSE_TEMPLATES_ES_MX: readonly ResponseTemplate[] = RESPONSE_TEMPLATES.map(
+  (entry) => ({ ...entry, ...(RESPONSE_TEMPLATES_ES_MX_TEXT[entry.id] ?? {}) }),
+);
+
+export function responseTemplatesFor(
+  type: PrivacyRequestType,
+  locale: string = "en",
+): ResponseTemplate[] {
+  const source = locale === "es-MX" ? RESPONSE_TEMPLATES_ES_MX : RESPONSE_TEMPLATES;
+  return source.filter((entry) => entry.type === type);
 }

@@ -115,18 +115,18 @@ amendment, not a hidden scope cut.
 
 ### 5. Retention is documented and gated
 
-| Data                                                   | Retention                         | Action                                                     |
-| ------------------------------------------------------ | --------------------------------- | ---------------------------------------------------------- |
-| `sessions`                                             | 30 days after expiry              | delete                                                     |
-| `rate_limit_buckets`                                   | window expiry                     | delete                                                     |
-| `jobs`                                                 | 90 days after terminal state      | delete                                                     |
-| `admin_audit_log`                                      | 2 years                           | delete only with `RETENTION_AUDIT_PURGE=1` + elevated role |
-| `privacy_requests`                                     | 5 years after closure             | delete/anonymize                                           |
-| `orders`, `payments`, `order_items`, `order_addresses` | 5 years fiscal                    | anonymize PII; keep financial aggregates                   |
-| `bookings`                                             | 2 years after end                 | anonymize PII                                              |
-| `deliverables`                                         | file 2 years; metadata with order | delete file; keep metadata                                 |
-| `contact_messages`                                     | 2 years                           | delete/anonymize                                           |
-| `newsletter_subscribers`                               | until unsubscribe                 | keep suppression row                                       |
+| Data                                                   | Retention                         | Action                                                                  |
+| ------------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------- |
+| `sessions`                                             | 30 days after expiry              | delete                                                                  |
+| `rate_limit_buckets`                                   | window expiry                     | delete                                                                  |
+| `jobs`                                                 | 90 days after terminal state      | delete                                                                  |
+| `admin_audit_log`                                      | 2 years                           | delete unless held; only with `RETENTION_AUDIT_PURGE=1` + elevated role |
+| `privacy_requests`                                     | 5 years after closure             | delete/anonymize                                                        |
+| `orders`, `payments`, `order_items`, `order_addresses` | 5 years fiscal                    | anonymize PII; keep financial aggregates                                |
+| `bookings`                                             | 2 years after end                 | anonymize PII                                                           |
+| `deliverables`                                         | file 2 years; metadata with order | delete file; keep metadata                                              |
+| `contact_messages`                                     | 2 years                           | delete/anonymize                                                        |
+| `newsletter_subscribers`                               | until unsubscribe                 | keep suppression row                                                    |
 
 Retention runs through the existing durable job queue (`maintenance` queue) and
 the `scripts/privacy-retention.ts` CLI with `RETENTION_MODE=dry_run|enforce`.
@@ -136,8 +136,11 @@ owner sign-off, and recorded dry-run evidence. Every run loads active
 the run result. Audit rows are append-only by trigger, so a runtime role that is
 not an elevated maintenance role reports the audit purge as skipped instead of
 silently claiming it happened. The daily job never purges audit rows; a separate
-operator run sets `RETENTION_AUDIT_PURGE=1` and uses the direct/elevated
-maintenance credential, and that result is part of the evidence bundle.
+operator run sets `RETENTION_AUDIT_PURGE=1` **and** passes `--purge-audit`, uses
+the direct `DATABASE_URL_UNPOOLED` credential, and must authenticate as a
+superuser (or table owner) for the trigger exception. Otherwise the audit table
+is reported as skipped. Audit holds use the `admin_audit_log:<row id>` key and
+are loaded like every other entity hold.
 
 ### 5a. In-flight work during deletion
 

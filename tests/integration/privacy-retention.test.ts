@@ -411,7 +411,7 @@ describe("Integration: retention dry-run and enforcement", () => {
     expect(deletedFiles).toEqual([]);
   });
 
-  it("purges audit rows only with the explicit elevated opt-in", async () => {
+  it("requires the audit opt-in and preserves held audit rows", async () => {
     const skipped = await runRetention({
       mode: "enforce",
       now: NOW,
@@ -426,6 +426,33 @@ describe("Integration: retention dry-run and enforcement", () => {
       await db.select().from(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId)),
     ).toHaveLength(1);
 
+    const [hold] = await db
+      .insert(privacyLegalHolds)
+      .values({
+        entityType: "admin_audit_log",
+        entityId: oldAuditId,
+        reason: "retention test hold",
+      })
+      .returning({ id: privacyLegalHolds.id });
+
+    const held = await runRetention({
+      mode: "enforce",
+      now: NOW,
+      database: db,
+      storage,
+      batchSize: 5_000,
+      auditPurge: true,
+    });
+    expect(held.tables.audit?.skipped).toBeGreaterThanOrEqual(1);
+    expect(
+      await db.select().from(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId)),
+    ).toHaveLength(1);
+
+    await db
+      .update(privacyLegalHolds)
+      .set({ releasedAt: new Date() })
+      .where(eq(privacyLegalHolds.id, hold!.id));
+
     const purged = await runRetention({
       mode: "enforce",
       now: NOW,
@@ -438,5 +465,6 @@ describe("Integration: retention dry-run and enforcement", () => {
     expect(
       await db.select().from(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId)),
     ).toHaveLength(0);
+    await db.delete(privacyLegalHolds).where(eq(privacyLegalHolds.id, hold!.id));
   });
 });

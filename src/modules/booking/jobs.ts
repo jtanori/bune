@@ -43,33 +43,69 @@ interface ReminderRow {
 
 async function dispatchReminders(rows: ReminderRow[], type: ReminderType): Promise<number> {
   let sent = 0;
+  const stampField =
+    type === "booking_reminder_1h" ? bookings.reminder1hSentAt : bookings.reminder24hSentAt;
 
   for (const row of rows) {
     if (!row.customerEmail) continue;
 
+    // Re-read immediately before sending: ARCO rectification can change the
+    // recipient on an open booking. Skip if the recipient or status changed.
+    const [current] = await db
+      .select({
+        id: bookings.id,
+        bookingNumber: bookings.bookingNumber,
+        customerEmail: bookings.customerEmail,
+        customerName: bookings.customerName,
+        scheduledStartAt: bookings.scheduledStartAt,
+        scheduledEndAt: bookings.scheduledEndAt,
+        meetingUrl: bookings.meetingUrl,
+        voiceOnlyUrl: bookings.voiceOnlyUrl,
+        status: bookings.status,
+      })
+      .from(bookings)
+      .where(eq(bookings.id, row.id))
+      .limit(1);
+    if (
+      !current ||
+      current.status !== "confirmed" ||
+      !current.customerEmail ||
+      current.customerEmail !== row.customerEmail
+    ) {
+      continue;
+    }
+
     try {
       await sendBookingEmail({
         type,
-        recipientEmail: row.customerEmail,
-        recipientName: row.customerName ?? "Customer",
-        bookingNumber: row.bookingNumber,
-        scheduledStartAt: row.scheduledStartAt,
-        scheduledEndAt: row.scheduledEndAt,
-        meetingUrl: row.meetingUrl ?? undefined,
-        voiceOnlyUrl: row.voiceOnlyUrl ?? undefined,
+        recipientEmail: current.customerEmail,
+        recipientName: current.customerName ?? "Customer",
+        bookingNumber: current.bookingNumber,
+        scheduledStartAt: current.scheduledStartAt,
+        scheduledEndAt: current.scheduledEndAt,
+        meetingUrl: current.meetingUrl ?? undefined,
+        voiceOnlyUrl: current.voiceOnlyUrl ?? undefined,
       });
 
       const stamp =
         type === "booking_reminder_1h"
           ? { reminder1hSentAt: new Date() }
           : { reminder24hSentAt: new Date() };
-
-      await db
+      // Conditional stamp: if a correction commits while the provider send is
+      // in flight, the recipient comparison fails and the next sweep retries
+      // for the corrected address instead of treating it as already sent.
+      const updated = await db
         .update(bookings)
         .set({ ...stamp, updatedAt: new Date() })
-        .where(eq(bookings.id, row.id));
-
-      sent += 1;
+        .where(
+          and(
+            eq(bookings.id, row.id),
+            isNull(stampField),
+            eq(bookings.customerEmail, current.customerEmail),
+          ),
+        )
+        .returning({ id: bookings.id });
+      if (updated.length > 0) sent += 1;
     } catch {
       // Leave unstamped so the next sweep retries dispatch.
     }
@@ -107,8 +143,8 @@ export async function processUpcomingBookingReminders(): Promise<number> {
         eq(bookings.status, "confirmed"),
         isNull(bookings.reminder1hSentAt),
         gt(bookings.scheduledStartAt, now),
-        lte(bookings.scheduledStartAt, inOneHour)
-      )
+        lte(bookings.scheduledStartAt, inOneHour),
+      ),
     )
     .limit(BATCH_LIMIT);
 
@@ -120,8 +156,8 @@ export async function processUpcomingBookingReminders(): Promise<number> {
         eq(bookings.status, "confirmed"),
         isNull(bookings.reminder24hSentAt),
         gt(bookings.scheduledStartAt, inOneHour),
-        lte(bookings.scheduledStartAt, inOneDay)
-      )
+        lte(bookings.scheduledStartAt, inOneDay),
+      ),
     )
     .limit(BATCH_LIMIT);
 

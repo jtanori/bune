@@ -42,7 +42,7 @@ export default async function AdminPrivacyTemplatesPage({
       {PRIVACY_REQUEST_TYPES.map((type) => (
         <AdminFormSection key={type} title={privacyTypeLabel(type, t)}>
           <div className="space-y-4">
-            {responseTemplatesFor(type).map((entry) => (
+            {responseTemplatesFor(type, locale).map((entry) => (
               <div key={entry.id} data-testid={`privacy-template-${entry.id}`}>
                 <p className="text-sm font-semibold text-fg-default">{entry.title}</p>
                 <pre className="mt-1 whitespace-pre-wrap rounded-control bg-surface-sunken p-3 text-sm text-fg-default">

@@ -287,8 +287,9 @@ per-table due/applied/skipped counts, anonymizes old orders/bookings while keepi
 financial totals and line items, and deletes or detaches old sessions, jobs,
 webhooks, tokens, contact messages, deliverables, and closed request records.
 Audit rows are append-only by trigger. The daily job reports the audit table as
-skipped; purging audit requires `RETENTION_AUDIT_PURGE=1` and the
-direct/elevated maintenance credential.
+skipped; purging audit requires both `RETENTION_AUDIT_PURGE=1` and
+`--purge-audit`, uses `DATABASE_URL_UNPOOLED`, and must run as a superuser (or
+table owner). Holds use the `admin_audit_log:<row id>` key.
 
 ## Privacy-page links
 

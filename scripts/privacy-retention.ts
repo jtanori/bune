@@ -10,6 +10,10 @@
  * The module persists an audit row with counts only. This script never prints
  * row contents, emails, or request bodies.
  */
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import * as schema from "../src/infrastructure/db/schema";
+import { migrationDatabaseUrl, postgresJsConnectionString } from "../src/infrastructure/db/urls";
 import {
   retentionAuditPurgeEnabled,
   runRetention,
@@ -35,25 +39,43 @@ function parseArgs(argv: string[]): {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const auditPurge = args.auditPurge || retentionAuditPurgeEnabled(process.env);
+  const envOptIn = retentionAuditPurgeEnabled(process.env);
+  const auditPurge = args.auditPurge && envOptIn;
   if (args.mode === "enforce") {
     console.warn(
       "[retention] ENFORCE mode: rows will be deleted/anonymized. Ensure owner sign-off and a recorded dry-run.",
     );
   }
+  if (args.auditPurge !== envOptIn) {
+    console.warn(
+      "[retention] audit purge requires both --purge-audit and RETENTION_AUDIT_PURGE=1; keeping audit rows.",
+    );
+  }
   if (auditPurge && args.mode !== "enforce") {
-    console.warn("[retention] --purge-audit only applies with --enforce; ignoring it.");
+    console.warn("[retention] audit purge only applies with --enforce; ignoring it.");
   }
   if (auditPurge && args.mode === "enforce") {
     console.warn(
-      "[retention] audit purge requires an elevated/direct credential; the append-only trigger rejects a least-privilege role.",
+      "[retention] audit purge uses the direct/elevated maintenance credential; a least-privilege role reports rows as skipped.",
     );
   }
-  const result = await runRetention({
-    mode: args.mode,
-    batchSize: args.batch,
-    auditPurge,
+
+  const client = postgres(postgresJsConnectionString(migrationDatabaseUrl()), {
+    max: 1,
+    connect_timeout: 10,
+    onnotice: () => {},
   });
+  let result: Awaited<ReturnType<typeof runRetention>>;
+  try {
+    result = await runRetention({
+      mode: args.mode,
+      batchSize: args.batch,
+      auditPurge,
+      database: drizzle(client, { schema }),
+    });
+  } finally {
+    await client.end({ timeout: 2 });
+  }
   if (args.json) {
     console.log(JSON.stringify(result, null, 2));
     return;

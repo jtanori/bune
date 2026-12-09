@@ -135,6 +135,7 @@ export async function applyRectificationAction(formData: FormData): Promise<void
         postalCode: optionalText(formData, "postalCode"),
         country: optionalText(formData, "country"),
       };
+      const clearLine2 = formData.get("clearLine2") === "on";
       const hasAddress = Object.values(addressValues).some((value) => value !== undefined);
       await applyContactRectification({
         requestId: id,
@@ -149,7 +150,7 @@ export async function applyRectificationAction(formData: FormData): Promise<void
                 address: {
                   fullName: addressValues.fullName ?? "",
                   line1: addressValues.line1 ?? "",
-                  line2: addressValues.line2,
+                  line2: clearLine2 ? "" : addressValues.line2,
                   city: addressValues.city ?? "",
                   state: addressValues.state ?? "",
                   postalCode: addressValues.postalCode ?? "",

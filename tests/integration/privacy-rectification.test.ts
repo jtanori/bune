@@ -17,6 +17,7 @@ const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
 const adminEmail = `rectify-admin-${suffix}@example.test`;
 const collabEmail = `rectify-collab-${suffix}@example.test`;
 const subjectEmail = `rectify-subject-${suffix}@example.test`;
+const wrongEmail = `rectify-wrong-${suffix}@example.test`;
 const correctedEmail = `corrected-${suffix}@example.test`;
 
 let adminId: string;
@@ -24,9 +25,12 @@ let collabId: string;
 let guestOrderId: string;
 let accountOrderId: string;
 let closedOrderId: string;
+let wrongOrderId: string;
 let bookingId: string;
 let orderRequestId: string;
 let bookingRequestId: string;
+let negativeRequestId: string;
+let accountRequestId: string;
 let accessRequestId: string;
 
 beforeAll(async () => {
@@ -64,11 +68,19 @@ beforeAll(async () => {
         subtotalInCents: 1000,
         totalInCents: 1000,
       },
+      {
+        orderNumber: `RECT-${suffix}-WRONG`,
+        guestEmail: wrongEmail,
+        status: "paid",
+        subtotalInCents: 1000,
+        totalInCents: 1000,
+      },
     ])
     .returning({ id: orders.id });
   guestOrderId = orderRows[0]!.id;
   accountOrderId = orderRows[1]!.id;
   closedOrderId = orderRows[2]!.id;
+  wrongOrderId = orderRows[3]!.id;
 
   await db.insert(orderAddresses).values([
     {
@@ -76,6 +88,7 @@ beforeAll(async () => {
       type: "shipping",
       fullName: "Old Name",
       line1: "1 Old St",
+      line2: "Unit 2",
       city: "Old City",
       state: "CA",
       postalCode: "90000",
@@ -107,51 +120,87 @@ beforeAll(async () => {
     .returning({ id: bookings.id });
   bookingId = booking!.id;
 
-  const orderRequest = await createPrivacyRequest({
-    type: "rectification",
-    channel: "admin",
-    subjectEmail,
-    details: "Correct the contact details on the order.",
-    userId: null,
-    actorUserId: adminId,
-  });
-  orderRequestId = orderRequest.id;
+  orderRequestId = (
+    await createPrivacyRequest({
+      type: "rectification",
+      channel: "admin",
+      subjectEmail,
+      details: "Correct the contact details on the order.",
+      userId: null,
+      actorUserId: adminId,
+    })
+  ).id;
 
-  const bookingRequest = await createPrivacyRequest({
-    type: "rectification",
-    channel: "admin",
-    subjectEmail,
-    details: "Correct the contact details on the booking.",
-    userId: null,
-    actorUserId: adminId,
-  });
-  bookingRequestId = bookingRequest.id;
+  bookingRequestId = (
+    await createPrivacyRequest({
+      type: "rectification",
+      channel: "admin",
+      subjectEmail,
+      details: "Correct the contact details on the booking.",
+      userId: null,
+      actorUserId: adminId,
+    })
+  ).id;
 
-  const accessRequest = await createPrivacyRequest({
-    type: "access",
-    channel: "admin",
-    subjectEmail,
-    userId: null,
-    actorUserId: adminId,
-  });
-  accessRequestId = accessRequest.id;
+  negativeRequestId = (
+    await createPrivacyRequest({
+      type: "rectification",
+      channel: "admin",
+      subjectEmail,
+      details: "Negative-path fixture.",
+      userId: null,
+      actorUserId: adminId,
+    })
+  ).id;
+
+  accountRequestId = (
+    await createPrivacyRequest({
+      type: "rectification",
+      channel: "account",
+      subjectEmail: adminEmail,
+      details: "Account email correction fixture.",
+      userId: adminId,
+      actorUserId: adminId,
+    })
+  ).id;
+
+  accessRequestId = (
+    await createPrivacyRequest({
+      type: "access",
+      channel: "admin",
+      subjectEmail,
+      userId: null,
+      actorUserId: adminId,
+    })
+  ).id;
 });
 
 afterAll(async () => {
   await db
     .delete(privacyRequests)
-    .where(inArray(privacyRequests.id, [orderRequestId, bookingRequestId, accessRequestId]));
+    .where(
+      inArray(privacyRequests.id, [
+        orderRequestId,
+        bookingRequestId,
+        negativeRequestId,
+        accountRequestId,
+        accessRequestId,
+      ]),
+    );
   await db.delete(bookings).where(eq(bookings.id, bookingId));
   await db
     .delete(orderAddresses)
     .where(inArray(orderAddresses.orderId, [guestOrderId, closedOrderId]));
-  await db.delete(orders).where(inArray(orders.id, [guestOrderId, accountOrderId, closedOrderId]));
+  await db
+    .delete(orders)
+    .where(inArray(orders.id, [guestOrderId, accountOrderId, closedOrderId, wrongOrderId]));
   await db
     .delete(adminAuditLog)
     .where(
       and(
         eq(adminAuditLog.actorUserId, adminId),
         inArray(adminAuditLog.action, [
+          "privacy.request_created",
           "privacy.rectification_applied",
           "privacy.contact_rectified",
         ]),
@@ -161,7 +210,7 @@ afterAll(async () => {
 });
 
 describe("Integration: staff-mediated rectification", () => {
-  it("corrects a guest order email and address and links the request", async () => {
+  it("corrects a guest order email and only the changed address fields", async () => {
     const result = await applyContactRectification({
       requestId: orderRequestId,
       actorUserId: adminId,
@@ -171,19 +220,18 @@ describe("Integration: staff-mediated rectification", () => {
       address: {
         type: "shipping",
         address: {
-          fullName: "New Name",
-          line1: "9 New St",
-          line2: "Unit 2",
+          fullName: "Old Name",
+          line1: "1 Old St",
+          // line2 intentionally omitted: the stored unit must be preserved.
           city: "New City",
-          state: "TX",
-          postalCode: "73301",
+          state: "CA",
+          postalCode: "90000",
           country: "US",
         },
       },
     });
 
-    expect(result.fields).toContain("guest_email");
-    expect(result.fields).toContain("address.shipping.fullName");
+    expect(result.fields).toEqual(["guest_email", "address.shipping.city"]);
 
     const [order] = await db.select().from(orders).where(eq(orders.id, guestOrderId)).limit(1);
     expect(order?.guestEmail).toBe(correctedEmail);
@@ -195,11 +243,12 @@ describe("Integration: staff-mediated rectification", () => {
       .where(and(eq(orderAddresses.orderId, guestOrderId), eq(orderAddresses.type, "shipping")))
       .limit(1);
     expect(address).toMatchObject({
-      fullName: "New Name",
-      line1: "9 New St",
+      fullName: "Old Name",
+      line1: "1 Old St",
+      line2: "Unit 2",
       city: "New City",
-      state: "TX",
-      postalCode: "73301",
+      state: "CA",
+      postalCode: "90000",
     });
 
     const [request] = await db
@@ -226,8 +275,20 @@ describe("Integration: staff-mediated rectification", () => {
     expect(audit).toHaveLength(1);
     // Audit rows carry ids and field keys only; never the values.
     expect(JSON.stringify(audit[0]?.after)).not.toContain(correctedEmail);
-    expect(JSON.stringify(audit[0]?.after)).not.toContain("New Name");
-    expect(JSON.stringify(audit[0]?.after)).not.toContain("9 New St");
+    expect(JSON.stringify(audit[0]?.after)).not.toContain("Old Name");
+    expect(JSON.stringify(audit[0]?.after)).not.toContain("1 Old St");
+  });
+
+  it("rejects a second correction on the same request", async () => {
+    await expect(
+      applyContactRectification({
+        requestId: orderRequestId,
+        actorUserId: adminId,
+        targetType: "order",
+        orderNumber: `RECT-${suffix}-GUEST`,
+        guestEmail: `second-${suffix}@example.test`,
+      }),
+    ).rejects.toMatchObject({ code: "already_rectified" });
   });
 
   it("corrects booking contact data", async () => {
@@ -248,16 +309,38 @@ describe("Integration: staff-mediated rectification", () => {
     });
   });
 
-  it("rejects closed records, non-rectification requests and account-email changes", async () => {
+  it("binds the target to the request identity and open-record policy", async () => {
     await expect(
       applyContactRectification({
-        requestId: orderRequestId,
+        requestId: negativeRequestId,
         actorUserId: adminId,
         targetType: "order",
         orderNumber: `RECT-${suffix}-CLOSED`,
         guestEmail: correctedEmail,
       }),
     ).rejects.toMatchObject({ code: "closed_record" });
+
+    // A different customer's valid order must not be corrected by this request.
+    await expect(
+      applyContactRectification({
+        requestId: negativeRequestId,
+        actorUserId: adminId,
+        targetType: "order",
+        orderNumber: `RECT-${suffix}-WRONG`,
+        guestEmail: correctedEmail,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_target" });
+
+    // An offline request has no account id; an account order does not match it.
+    await expect(
+      applyContactRectification({
+        requestId: negativeRequestId,
+        actorUserId: adminId,
+        targetType: "order",
+        orderNumber: `RECT-${suffix}-ACCOUNT`,
+        guestEmail: correctedEmail,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_target" });
 
     await expect(
       applyContactRectification({
@@ -268,17 +351,17 @@ describe("Integration: staff-mediated rectification", () => {
         guestEmail: correctedEmail,
       }),
     ).rejects.toMatchObject({ code: "invalid_type" });
+  });
 
+  it("rejects an order email change on an account-owned order", async () => {
     await expect(
       applyContactRectification({
-        requestId: orderRequestId,
+        requestId: accountRequestId,
         actorUserId: adminId,
         targetType: "order",
         orderNumber: `RECT-${suffix}-ACCOUNT`,
         guestEmail: correctedEmail,
       }),
-    ).rejects.toMatchObject({
-      code: "account_email_verification_required",
-    });
+    ).rejects.toMatchObject({ code: "account_email_verification_required" });
   });
 });

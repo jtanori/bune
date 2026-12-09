@@ -405,11 +405,13 @@ export async function runRetention(input: RunRetentionInput = {}): Promise<Reten
     .from(adminAuditLog)
     .where(lt(adminAuditLog.createdAt, auditCutoff))
     .limit(batchSize);
+  const auditDue = auditRows.filter((row) => !isHeld("admin_audit_log", row.id));
+  const heldAudit = auditRows.length - auditDue.length;
   const auditPurge = input.auditPurge ?? false;
-  result.tables.audit = { due: auditRows.length, applied: 0, skipped: 0 };
-  if (mode === "enforce" && auditRows.length > 0) {
+  result.tables.audit = { due: auditRows.length, applied: 0, skipped: heldAudit };
+  if (mode === "enforce" && auditDue.length > 0) {
     if (!auditPurge) {
-      result.tables.audit.skipped = auditRows.length;
+      result.tables.audit.skipped += auditDue.length;
       result.tables.audit.note =
         "audit purge disabled; run with RETENTION_AUDIT_PURGE=1 using an elevated maintenance role";
     } else {
@@ -419,17 +421,19 @@ export async function runRetention(input: RunRetentionInput = {}): Promise<Reten
           .where(
             inArray(
               adminAuditLog.id,
-              auditRows.map((row) => row.id),
+              auditDue.map((row) => row.id),
             ),
           )
           .returning({ id: adminAuditLog.id });
         result.tables.audit.applied = deleted.length;
       } catch {
-        result.tables.audit.skipped = auditRows.length;
+        result.tables.audit.skipped += auditDue.length;
         result.tables.audit.note =
           "audit history is append-only; purge requires an elevated maintenance role";
       }
     }
+  } else if (mode === "enforce" && heldAudit > 0) {
+    result.tables.audit.note = "held audit rows preserved";
   }
 
   try {

@@ -53,15 +53,17 @@ export function PrivacyRequestRow({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {request.type === "rectification" && isActivePrivacyRequestStatus(status) && (
-            <Link
-              href={`/${locale}/admin/arco/${request.id}/rectify`}
-              className="text-xs underline"
-              data-testid={`privacy-rectify-${request.id}`}
-            >
-              {t("privacyRectifyLink")}
-            </Link>
-          )}
+          {request.type === "rectification" &&
+            isActivePrivacyRequestStatus(status) &&
+            !request.rectifiedAt && (
+              <Link
+                href={`/${locale}/admin/arco/${request.id}/rectify`}
+                className="text-xs underline"
+                data-testid={`privacy-rectify-${request.id}`}
+              >
+                {t("privacyRectifyLink")}
+              </Link>
+            )}
           <AdminStatusBadge status={request.status} label={privacyStatusLabel(status, t)} />
           {overdue && (
             <AdminStatusBadge
