@@ -13,4 +13,4 @@ if [ "${#dirs[@]}" -eq 0 ]; then
   echo "No default application directories found to lint." >&2
   exit 1
 fi
-exec eslint --ext .js,.jsx,.ts,.tsx "${dirs[@]}"
+exec eslint --ext .js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx "${dirs[@]}" "$@"

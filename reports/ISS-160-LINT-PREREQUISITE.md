@@ -21,7 +21,9 @@ The script selects the same default directories as the installed Next 15 CLI
 JavaScript/TypeScript extensions. This avoids silently omitting a default
 directory if one is added later. It does not broaden lint to tests or scripts,
 which the previous command did not cover. ESLint configuration is unchanged.
-Next 16's ESLint/config migration and compatibility still need their own work.
+The CLI includes all eight Next 15 default extensions (`.js`, `.mjs`, `.cjs`,
+`.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`) and forwards additional arguments to
+ESLint. Next 16's ESLint/config migration and compatibility still need their own work.
 
 ## Local evidence
 
@@ -33,7 +35,10 @@ Next 16's ESLint/config migration and compatibility still need their own work.
   and 1,360 unit tests passed; integration tests had database-related failures.
   The run timed out after 240 seconds during integration.
 - After the lint change, `npm run lint`, `npm run typecheck`, and
-  `bash -n scripts/lint.sh` passed. `npm run verify` again passed the static
+  `bash -n scripts/lint.sh` passed. After review, `npm run lint -- --max-warnings 0`
+  passed; a temporary argument-capturing executable confirmed that all eight
+  extensions, the selected directory, and the extra arguments reach ESLint.
+  `npm run verify` again passed the static
   checks and all 1,360 unit tests, but had database-related integration failures
   and was stopped after 75 seconds. Build and E2E were not reached. No CI run
   for this change is available yet.
