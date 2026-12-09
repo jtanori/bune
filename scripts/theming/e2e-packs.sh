@@ -37,18 +37,80 @@ if curl -sf "http://localhost:${PORT}/api/health" > /dev/null 2>&1; then
   exit 1
 fi
 
+# Portable process-group isolation. `setsid` does not exist on macOS (Darwin
+# ships no util-linux), and a bare `cmd &` in a non-interactive shell has no job
+# control, so the server would share this script's group and a group kill would
+# take the runner down with it.
+#
+#   setsid      Linux: new session, so its pid is the group id.
+#   perl setpgrp, Perl fallback (macOS): setpgrp(0,0) makes the child leader.
+#   neither     no isolation available — run the child as-is and warn loudly.
+if command -v setsid > /dev/null 2>&1; then
+  LAUNCH="setsid"
+elif command -v perl > /dev/null 2>&1; then
+  LAUNCH="perl"
+else
+  LAUNCH="plain"
+  echo "warning: neither setsid nor perl found; server cleanup uses npx's pid" >&2
+fi
+
+# One cleanup path for normal exit, Ctrl-C and SIGTERM, so an interrupted run
+# never leaves a detached server holding the port for the next invocation.
+ACTIVE_PID=""
+cleanup() {
+  local code=$?
+  if [ -n "$ACTIVE_PID" ]; then
+    stop_server
+  fi
+  exit "$code"
+}
+trap cleanup EXIT INT TERM
+
+stop_server() {
+  [ -n "$ACTIVE_PID" ] || return 0
+  # Negative pid = whole group (when it is a group leader), plain pid = the
+  # unisolated fallback. Both forms are safe to repeat.
+  kill -- -"$ACTIVE_PID" 2>/dev/null || kill "$ACTIVE_PID" 2>/dev/null || true
+  wait "$ACTIVE_PID" 2>/dev/null || true
+  # Do not hand the next pack a port that still answers.
+  local i
+  for i in $(seq 1 40); do
+    curl -sf "http://localhost:${PORT}/api/health" > /dev/null 2>&1 || break
+    sleep 0.25
+  done
+  if curl -sf "http://localhost:${PORT}/api/health" > /dev/null 2>&1; then
+    echo "error: port ${PORT} still answers after teardown; another listener owns it" >&2
+    return 1
+  fi
+  ACTIVE_PID=""
+  return 0
+}
+
 status=0
 
 run_pack() {
   local pack="$1"
   echo "--> themed E2E: THEME_PACKS=${pack}"
 
-  # `setsid` puts the server in its own process group: `$!` is npx's pid, and
-  # signalling only npx leaves the real `next-server` child holding the port.
-  # Without this the second pack's server dies on EADDRINUSE and its tests run
-  # against the first pack's registry — a failure that looks like a code bug.
-  setsid env THEME_PACKS="$pack" npx next start -p "$PORT" > "/tmp/next-${pack}.log" 2>&1 &
-  local server_pid=$!
+  # `$!` is npx's pid; signalling only npx leaves the real `next-server` child
+  # holding the port, and then the second pack's tests silently run against the
+  # first pack's registry — a failure that looks like a code bug. LAUNCH puts
+  # the server in its own process group so the group can be signalled.
+  case "$LAUNCH" in
+    setsid)
+      setsid env THEME_PACKS="$pack" npx next start -p "$PORT" \
+        > "/tmp/next-${pack}.log" 2>&1 &
+      ;;
+    perl)
+      perl -e 'setpgrp(0, 0) or die "setpgrp: $!"; exec @ARGV' env \
+        THEME_PACKS="$pack" npx next start -p "$PORT" > "/tmp/next-${pack}.log" 2>&1 &
+      ;;
+    *)
+      env THEME_PACKS="$pack" npx next start -p "$PORT" \
+        > "/tmp/next-${pack}.log" 2>&1 &
+      ;;
+  esac
+  ACTIVE_PID=$!
 
   # Wait for the server to accept requests rather than sleeping a fixed time.
   local ready=0
@@ -62,7 +124,7 @@ run_pack() {
 
   if [ "$ready" -ne 1 ]; then
     echo "error: server for ${pack} never became ready; see /tmp/next-${pack}.log" >&2
-    kill -- -"$server_pid" 2>/dev/null || true
+    stop_server
     return 1
   fi
 
@@ -70,14 +132,11 @@ run_pack() {
   THEME_PACKS="$pack" PLAYWRIGHT_TEST_BASE_URL="$BASE_URL" \
     npx playwright test tests/e2e/theme-override.spec.ts || rc=$?
 
-  # Negative pid = the whole group, so the port is actually released before the
-  # next pack starts.
-  kill -- -"$server_pid" 2>/dev/null || true
-  wait "$server_pid" 2>/dev/null || true
-  for _ in $(seq 1 40); do
-    curl -sf "http://localhost:${PORT}/api/health" > /dev/null 2>&1 || break
-    sleep 0.25
-  done
+  # Fail the pack if the port is not actually released: continuing would run
+  # the next pack against a stale registry.
+  if ! stop_server; then
+    return 1
+  fi
   return "$rc"
 }
 
