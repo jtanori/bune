@@ -1754,7 +1754,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     name: "AccountSecurityPanel",
     layer: "molecule",
     file: "src/components/surfaces/account/account-sections.tsx",
-    purpose: "Password and session-security entry points for the account holder.",
+    purpose: "Password, MFA, and account-data export entry points for the account holder.",
     whenToUse: "The security section of the account page.",
     whenNotToUse: "Admin user management.",
     status: "stable",

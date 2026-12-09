@@ -255,6 +255,24 @@ No `List-Unsubscribe` headers, no double opt-in, no inbound email parsing, no
 attachments. Each is a decision recorded in the issue and the email guide, not an
 oversight.
 
+## Data-subject export (ISS-163)
+
+- `GET /api/v1/account/export` is scoped to the authenticated session user by
+  id; no request field selects the subject. Unauthenticated calls get `401`.
+- The bundle intentionally contains the subject's own orders, addresses,
+  bookings, deliverables metadata, and order consent receipts. It omits
+  password/MFA secrets, sessions, provider payloads/external ids, storage keys,
+  staff-only notes, and skipped deliverables.
+- Newsletter rows are keyed only by email and registration does not verify
+  address ownership, so the bundle omits them rather than let an account read a
+  subscriber's state by registering their address. Historical orders with a
+  null `user_id` (pre-ISS-180) need a verified ownership workflow before they
+  can be included.
+- Responses use `Cache-Control: no-store` and an attachment filename; the
+  payload is never logged. The account security panel links to the endpoint.
+- Cancellation/anonymization, rectification, the ARCO inbox, and retention purge
+  jobs are not implemented yet (ISS-163 remainder).
+
 ## Commerce dashboard RBAC (ISS-117)
 
 The admin portal re-checks capabilities **per page and per action**, independent of
