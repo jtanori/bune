@@ -152,14 +152,6 @@
     "expires": "2027-03-31"
   },
   {
-    "file": "src/app/[locale]/catalog/page.tsx",
-    "rule": "palette",
-    "max": 11,
-    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
     "file": "src/app/[locale]/checkout/page.tsx",
     "rule": "palette",
     "max": 32,
@@ -385,14 +377,6 @@
   },
   {
     "file": "src/app/[locale]/cart/page.tsx",
-    "rule": "raw-element",
-    "max": 5,
-    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
-    "file": "src/app/[locale]/catalog/page.tsx",
     "rule": "raw-element",
     "max": 5,
     "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
