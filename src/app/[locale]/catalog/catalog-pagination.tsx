@@ -18,13 +18,38 @@ export async function CatalogPagination({
   locale,
   filters,
   range,
+  totalCount,
 }: {
   locale: string;
   filters: CatalogFilters;
   range: PageRange;
+  totalCount: number;
 }) {
   const t = await getTranslations({ locale, namespace: "Catalog" });
   const href = (page: number) => catalogPageHref(locale, filters, page);
+
+  // Past the end the footer still has to offer a way back: a screen override
+  // may discard the route body, and with it the out-of-range EmptyState. Only
+  // "previous" is rendered there — the page does not exist, so there is no
+  // number to print and nothing honest to link forward to. The EmptyState's
+  // "Back to the first page" handles the same trip in the default rendering;
+  // this is a differently-worded control, so screen readers never meet two
+  // identically-named links.
+  if (range.outOfRange) {
+    return (
+      <nav
+        aria-label={t("pagination")}
+        className="mx-auto mt-10 flex max-w-page flex-wrap items-center gap-3 border-t border-border px-4 pt-6 sm:px-6 lg:px-8"
+        data-testid="catalog-pagination"
+      >
+        <Button asChild variant="outline" size="sm">
+          <Link prefetch={false} href={href(filters.page - 1)} rel="prev">
+            {t("previousPage")}
+          </Link>
+        </Button>
+      </nav>
+    );
+  }
 
   return (
     <nav

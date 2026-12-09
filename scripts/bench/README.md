@@ -97,7 +97,9 @@ deletes and re-creates only prefixed `bench-` catalog rows in that database.
 # shell that already exports one of those would migrate *that* database. Bind
 # every alias to the benchmark database for this one command.
 BENCH=postgres://commerce:commerce@localhost:5433/commerce_catalog_bench
-createdb commerce_catalog_bench
+# `createdb` reads libpq defaults (PGHOST/PGPORT/PGUSER), not BENCH, so pass the
+# endpoint explicitly or it creates the database on a different cluster.
+createdb -h localhost -p 5433 -U commerce commerce_catalog_bench
 env DATABASE_URL="$BENCH" DATABASE_URL_UNPOOLED="$BENCH" DIRECT_DATABASE_URL="$BENCH" \
   POSTGRES_URL_NON_POOLING="$BENCH" npm run db:migrate
 
@@ -122,15 +124,15 @@ npx tsx scripts/bench/storefront-catalog.ts --count --plans --json > reports/iss
 Reported statement counts exclude the driver's one-time `pg_catalog.pg_type` introspection, which is
 constant per connection and not a query this code issues.
 
-**What it found (2026-12-09, PostgreSQL 19.0, 10,000 products):** page 1 0.5 ms, deepest real page
-(396) 3.3 ms, `price-asc` 33.2 ms, `inStock=1` 0.4 ms, category 0.5 ms, search 0.4 ms — all inside
-the 250 ms budget. The single-stage lateral shape the plan proposed measured 60.0 ms on the same deep
+**What it found (2026-12-09, PostgreSQL 19.0, 10,000 products):** page 1 0.6 ms, deepest real page
+(396) 3.7 ms, `price-asc` 34.0 ms, `inStock=1` 0.6 ms, category 0.6 ms, search 0.6 ms — all inside
+the 250 ms budget. The single-stage lateral shape the plan proposed measured 64.8 ms on the same deep
 page, which is why the shipped query picks page ids first and projects the display variant second.
 
-Every filtered case is measured with the shipped two-stage shape, joins `categories` the way the
-module does, and selects the same columns (description, currency, compare-at price, stock) — a
-narrower projection reads a plan the route never runs. The search case uses the module's own
-`searchPattern()` escaping rather than a hand-written `ilike` literal.
-**No index was added**: the candidate indexes only moved numbers inside that margin, and the
-existing `idx_products_created_id` + `idx_product_variants_product` already serve the shipped plans.
+Every case — the default pages included — is measured with the shipped two-stage shape, joins
+`categories` the way the module does, and selects the same columns (description, currency,
+compare-at price, stock). A narrower projection reads a plan the route never runs. The search case
+uses the module's own `searchPattern()` escaping rather than a hand-written `ilike` literal, and the
+deep page is the last one that actually holds rows, taken from the live visible count.
+
 These are local numbers, not production latency.

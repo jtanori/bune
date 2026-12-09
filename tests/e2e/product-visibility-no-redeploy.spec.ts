@@ -35,12 +35,26 @@ test.describe("Admin-created products are visible without a redeploy", () => {
     const suffix = randomUUID().slice(0, 8);
     const slug = `${PREFIX}${suffix}`;
     const title = `No Redeploy ${suffix}`;
-    const sql = postgres(assertLocalTestDatabase("product-visibility-no-redeploy.spec.ts"), {
-      max: 2,
-      onnotice: () => {},
-    });
+    const databaseUrl = assertLocalTestDatabase("product-visibility-no-redeploy.spec.ts");
+    const sql = postgres(databaseUrl, { max: 2, onnotice: () => {} });
 
     try {
+      // Provenance before anything is written. Playwright's `reuseExistingServer`
+      // can attach to an app someone else started, and that app may be pointed at
+      // another database — in which case the product would be committed where
+      // this spec's cleanup can never reach it. `/api/ready` deliberately reports
+      // only connectivity (exposing a host/database fingerprint on a public
+      // endpoint is a disclosure of its own), so identity is established the way
+      // an operator would: the app's own seed account must exist in the database
+      // this spec writes to. Disable reuse (CI does) or start the documented
+      // local server when this fails.
+      const seeded = await sql`
+        select 1 as ok from users where email = 'admin@example.com' limit 1`;
+      expect(
+        seeded.length,
+        "the app under test and this spec's SQL client must share one database",
+      ).toBe(1);
+
       await login(page, "admin@example.com", "AdminPassword123!");
       await page.goto("/en/admin/products/new");
       await page.locator('[name="productTitle"]').fill(title);

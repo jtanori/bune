@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T21:04:00.672Z",
+  "generatedAt": "2026-12-09T21:41:45.423Z",
   "scale": 10000,
   "pageSize": 24,
   "budgetMs": 250,
@@ -15,8 +15,8 @@
       "query": "page-1 default sort",
       "page": 1,
       "offset": 0,
-      "executionMs": 0.501,
-      "planningMs": 0.675,
+      "executionMs": 0.598,
+      "planningMs": 0.829,
       "rows": 24,
       "nodes": [
         "Sort",
@@ -46,8 +46,8 @@
       "query": "deepest page single-stage (pre-fix)",
       "page": 396,
       "offset": 9480,
-      "executionMs": 59.958,
-      "planningMs": 0.202,
+      "executionMs": 64.817,
+      "planningMs": 0.234,
       "rows": 20,
       "nodes": [
         "Limit",
@@ -74,8 +74,8 @@
       "query": "deepest page default sort",
       "page": 396,
       "offset": 9480,
-      "executionMs": 3.28,
-      "planningMs": 0.296,
+      "executionMs": 3.653,
+      "planningMs": 0.389,
       "rows": 20,
       "nodes": [
         "Sort",
@@ -105,8 +105,8 @@
       "query": "page-1 price-asc",
       "page": 1,
       "offset": 0,
-      "executionMs": 33.2,
-      "planningMs": 0.351,
+      "executionMs": 34.015,
+      "planningMs": 0.37,
       "rows": 24,
       "nodes": [
         "Sort",
@@ -142,8 +142,8 @@
       "query": "page-1 inStock=1",
       "page": 1,
       "offset": 0,
-      "executionMs": 0.449,
-      "planningMs": 0.421,
+      "executionMs": 0.553,
+      "planningMs": 0.464,
       "rows": 24,
       "nodes": [
         "Sort",
@@ -183,8 +183,8 @@
       "query": "page-1 category filter",
       "page": 1,
       "offset": 0,
-      "executionMs": 0.505,
-      "planningMs": 0.391,
+      "executionMs": 0.568,
+      "planningMs": 0.37,
       "rows": 24,
       "nodes": [
         "Sort",
@@ -217,8 +217,8 @@
       "query": "page-1 search",
       "page": 1,
       "offset": 0,
-      "executionMs": 0.44,
-      "planningMs": 0.312,
+      "executionMs": 0.603,
+      "planningMs": 0.309,
       "rows": 24,
       "nodes": [
         "Sort",
@@ -245,6 +245,6 @@
       ]
     }
   ],
-  "maxExecutionMs": 59.958,
+  "maxExecutionMs": 64.817,
   "withinBudget": true
 }

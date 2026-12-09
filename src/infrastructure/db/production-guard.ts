@@ -12,7 +12,9 @@ export class ProductionGuardError extends Error {
 export function isLocalDatabaseUrl(url: string): boolean {
   if (!url) return false;
   try {
-    const host = new URL(url).hostname.toLowerCase();
+    // `URL.hostname` keeps the brackets around an IPv6 literal, so `[::1]`
+    // never matched the bare `::1` this used to compare against.
+    const host = new URL(url).hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1");
     return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "0.0.0.0";
   } catch {
     return /(?:^|[/:@])(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[/:]|$)/i.test(url);

@@ -140,38 +140,6 @@ const DISPLAY_VARIANT = `
   ) dv on true`;
 
 /**
- * The shape `loadCatalogPage` ships: page ids first, display variant second, in
- * one statement. The single-stage variant below is kept as a measured
- * comparison, not as the shipped query.
- */
-const PAGE_SQL = `
-  with page_ids as (
-    select p.id
-    from products p
-    where p.is_archived = false
-    order by p.created_at desc, p.id desc
-    limit ${PAGE_SIZE} offset $1
-  )
-  select p.id, p.slug, p.title, p.product_type, c.slug as category_slug,
-         dv.price_in_cents, dv.currency, dv.available_stock
-  from page_ids
-  join products p on p.id = page_ids.id
-  left join categories c on c.id = p.category_id
-  ${DISPLAY_VARIANT}
-  order by p.created_at desc, p.id desc`;
-
-/** Pre-fix shape, kept for the before/after evidence attached to #176. */
-const PAGE_SQL_SINGLE_STAGE = `
-  select p.id, p.slug, p.title, p.product_type, c.slug as category_slug,
-         dv.price_in_cents, dv.currency, dv.available_stock
-  from products p
-  left join categories c on c.id = p.category_id
-  ${DISPLAY_VARIANT}
-  where p.is_archived = false
-  order by p.created_at desc, p.id desc
-  limit ${PAGE_SIZE} offset $1`;
-
-/**
  * Every filter/sort the storefront supports, shaped exactly like
  * `loadCatalogPage`: page ids (with the display variant joined *into* stage 1
  * only when the predicate or the sort key needs it), then the projection
@@ -218,6 +186,7 @@ function shippedPageSql(sort: "featured" | "price-asc", options: { inStock?: boo
   ${projectOrder}`;
 }
 
+const PAGE_SQL = shippedPageSql("featured");
 const PRICE_SQL = shippedPageSql("price-asc");
 // Category and search add a predicate to stage 1; both keep the shipped shape.
 const CATEGORY_SQL = shippedPageSql("featured").replace(
@@ -229,6 +198,21 @@ const SEARCH_SQL = shippedPageSql("featured").replace(
   "where p.is_archived = false and (p.title ilike $2 or p.description ilike $2)",
 );
 const INSTOCK_SQL = shippedPageSql("featured", { inStock: true });
+
+/**
+ * Pre-fix shape, kept as the measured comparison: one stage, the lateral
+ * correlated across every row the sort walks past. Its projection matches the
+ * shipped one so the two numbers differ only by query shape.
+ */
+const PAGE_SQL_SINGLE_STAGE = `
+  select p.id, p.slug, p.title, p.description, p.product_type, c.slug as category_slug,
+         dv.price_in_cents, dv.compare_at_price_in_cents, dv.currency, dv.available_stock
+  from products p
+  left join categories c on c.id = p.category_id
+  ${DISPLAY_VARIANT}
+  where p.is_archived = false
+  order by p.created_at desc, p.id desc
+  limit ${PAGE_SIZE} offset $1`;
 
 async function assertSchema(sql: postgres.Sql): Promise<void> {
   for (const table of ["products", "product_variants", "inventory_levels", "categories"]) {

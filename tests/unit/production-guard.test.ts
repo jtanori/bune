@@ -10,6 +10,19 @@ import {
 const LOCAL = "postgres://commerce:commerce@localhost:5433/commerce";
 const REMOTE = "postgres://app:pass@ep-cool-pooler.us-east-1.aws.neon.tech/commerce";
 
+describe("isLocalDatabaseUrl loopback forms", () => {
+  it("treats every loopback literal, IPv6 included, as local", () => {
+    for (const host of ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]) {
+      const url = `postgres://commerce:commerce@${host}:5433/commerce`;
+      expect(isProductionClassified(url, {}), url).toBe(false);
+    }
+  });
+
+  it("still classifies a remote host as production", () => {
+    expect(isProductionClassified("postgres://u:p@db.example.test:5432/x", {})).toBe(true);
+  });
+});
+
 describe("Unit: production-classified database guards (REL2-AC-11)", () => {
   it("classifies local URLs as non-production", () => {
     expect(isLocalDatabaseUrl(LOCAL)).toBe(true);

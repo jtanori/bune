@@ -208,12 +208,19 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
           free to ignore `children`, so a footer nested in the fallback would
           vanish under that pack and strand every shopper on page 1. These
           controls are route policy (which 24 rows exist), not themeable markup. */}
-      {/* Out-of-range recovery needs no sibling: state 3 above is the route's
-          own EmptyState (always drawn, whatever the screen), and it already
-          carries the "back to the first page" action. Duplicating it here
-          produced two identical links for screen readers. */}
-      {!showOutOfRange && totalCount > 0 && (
-        <CatalogPagination locale={locale} filters={filters} range={range} />
+      {/* Paging is a sibling of the replaceable screen, never part of it: a
+          theme pack may render its own CatalogScreen from `props.products` and
+          discard `children`, which would strand every shopper on page 1 (and,
+          past the end, leave no way back — the recovery EmptyState is body
+          content too). Rendered for all three states; `range.outOfRange` gives
+          it the reduced "previous page" form. */}
+      {totalCount > 0 && (
+        <CatalogPagination
+          locale={locale}
+          filters={filters}
+          range={range}
+          totalCount={totalCount}
+        />
       )}
     </>
   );
