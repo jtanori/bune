@@ -8,10 +8,14 @@
 3. `executeDueAccountDeletions()` — the safety net for account-deletion requests whose 30-day
    grace period elapsed. The executor is idempotent and reclaims a stuck `executing` row after an
    hour.
-4. Drains registered worker queues (`deliverables`, `privacy`).
+4. Enqueues one daily `maintenance` / `retention.purge` job (dry-run unless
+   `RETENTION_MODE=enforce`).
+5. Drains registered worker queues (`deliverables`, `privacy`, `maintenance`).
 
 The `privacy` queue runs the delayed `account_deletion_execute` job. The sweep in step 3 exists
 because a lost job must not leave a subject's deletion request stranded after the grace period.
+The `maintenance` queue runs the retention pass; its per-table due/applied/skipped counts land in the
+job result.
 
 ## Handler registration
 

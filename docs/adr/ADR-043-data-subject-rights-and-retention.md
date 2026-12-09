@@ -1,6 +1,6 @@
 # ADR-043: Data-subject rights, deletion, and retention
 
-- **Status**: Proposed (2026-12-09) — Phases 1–3 (ARCO request foundation/inbox, account-deletion lifecycle, and verified email/rectification) implemented; retention, staff-mediated order corrections, and closing E2E remain. Owner acceptance is required before retention enforcement.
+- **Status**: Proposed (2026-12-09) — Phases 1–4 (ARCO request foundation/inbox, account-deletion lifecycle, verified email/rectification, and retention jobs) implemented; staff-mediated order corrections and closing E2E remain. Retention enforcement is gated by `RETENTION_MODE` and owner sign-off. Owner acceptance is required before retention enforcement.
 - **Issues**: #84 / ISS-163
 - **Related**: ADR-023 (security and privacy), ADR-029 (migration workflow), ADR-030 (documentation synchronization), ADR-037 (GitHub is the system of record)
 
@@ -121,12 +121,14 @@ amendment, not a hidden scope cut.
 | `contact_messages`                                     | 2 years                           | delete/anonymize                         |
 | `newsletter_subscribers`                               | until unsubscribe                 | keep suppression row                     |
 
-Retention runs through the existing durable job queue (`maintenance` queue)
-with `RETENTION_MODE=dry_run|enforce`. **Dry-run is the default.** Enforcement
-requires an explicit environment value, owner sign-off, and recorded dry-run
-evidence. `privacy_legal_holds` stores and audits holds; the retention phase
-must call `hasActiveLegalHold` before deleting/anonymizing a held entity. No
-shipped retention path does so yet, so enforcement is deferred and visible.
+Retention runs through the existing durable job queue (`maintenance` queue) and
+the `scripts/privacy-retention.ts` CLI with `RETENTION_MODE=dry_run|enforce`.
+**Dry-run is the default.** Enforcement requires an explicit environment value,
+owner sign-off, and recorded dry-run evidence. Every run loads active
+`privacy_legal_holds` and skips a held entity; the skipped count is recorded in
+the run result. Audit rows are append-only by trigger, so a runtime role that is
+not an elevated maintenance role reports the audit purge as skipped instead of
+silently claiming it happened.
 
 ### 5a. In-flight work during deletion
 

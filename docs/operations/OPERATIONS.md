@@ -540,14 +540,36 @@ window boundary and need no intervention. If a whole office is behind one NAT
 address, the limit is per address by design — the alternative is trusting a
 header the client controls.
 
-### Retention
+### Retention (ISS-163)
 
-`rate_limit_buckets` rows are prunable after their window
-(`pruneRateLimitBuckets()`); nothing reads a closed window. Contact messages and
-newsletter subscribers are never deleted automatically: retention policy is an
-operator decision (there is no scheduled job for it in v1). Deleting a contact
-message is an audited admin action; unsubscribed newsletter rows must be kept for
-the suppressions they represent.
+The daily `retention.purge` job runs through the `maintenance` queue. **Dry-run is
+the default**: it counts due rows and changes nothing. Enforcement requires
+`RETENTION_MODE=enforce`, owner sign-off, and a recorded dry-run:
+
+```bash
+npx tsx scripts/privacy-retention.ts --dry-run --json
+# after sign-off:
+RETENTION_MODE=enforce npx tsx scripts/privacy-retention.ts --enforce --json
+```
+
+| Data | Action |
+|---|---|
+| `sessions` | delete 30 days after expiry |
+| `rate_limit_buckets` | delete after the window closes |
+| `jobs` | delete 90 days after a terminal state |
+| `processed_webhook_events` | delete 90 days after processing |
+| `email_verification_tokens` | delete 30 days after expiry |
+| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure |
+| `contact_messages` | delete after 2 years |
+| `orders`/`payments`/`order_addresses` | anonymize after 5 years; totals and line items remain |
+| `bookings` | anonymize PII after 2 years; schedule/status remain |
+| `deliverables` | delete the file after 2 years, detach metadata |
+| `admin_audit_log` | 2 years, but the append-only trigger means runtime enforcement is skipped unless run with an elevated maintenance role |
+| `newsletter_subscribers` | never time-purged; keep the suppression row |
+
+`privacy_legal_holds` is loaded for every run; a held entity is skipped and the
+count is visible in the job result. Never edit `RETENTION_MODE` in production
+without an evidence bundle.`
 
 ### ARCO request handling (ISS-163)
 
