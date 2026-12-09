@@ -33,6 +33,9 @@ export const users = pgTable(
     isActive: boolean("is_active").notNull().default(true),
     mfaSecret: varchar("mfa_secret", { length: 255 }),
     mfaEnabled: boolean("mfa_enabled").notNull().default(false),
+    // ISS-163: set only after a token sent to the address is confirmed. The
+    // newsletter/export ownership rules depend on this, never on the typed email.
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -1026,5 +1029,33 @@ export const privacyLegalHolds = pgTable(
   (table) => [
     index("idx_privacy_legal_holds_entity").on(table.entityType, table.entityId),
     index("idx_privacy_legal_holds_active").on(table.releasedAt),
+  ],
+);
+
+
+// Single-use email verification/change tokens (ISS-163 / ADR-043). Only a
+// SHA-256 hash is stored; the raw token exists in the email link and is never
+// logged. A new token for the same user+purpose consumes the previous one.
+export const emailVerificationTokens = pgTable(
+  "email_verification_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: varchar("email", { length: 255 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    purpose: varchar("purpose", { length: 20 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "email_verification_tokens_purpose_check",
+      sql`${table.purpose} in ('verify', 'change_email')`,
+    ),
+    index("idx_email_verification_tokens_user").on(table.userId, table.purpose),
+    index("idx_email_verification_tokens_expires").on(table.expiresAt),
   ],
 );

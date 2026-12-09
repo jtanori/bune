@@ -79,6 +79,8 @@ describe("Unit: rate-limit decision (ISS-127 AC-12)", () => {
     expect(Object.keys(RATE_LIMIT_WINDOWS).sort()).toEqual([
       "account_deletion",
       "contact",
+      "email_change",
+      "email_verification",
       "newsletter",
       "privacy_request",
     ]);

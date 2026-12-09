@@ -21,6 +21,12 @@ describe("Unit: headless CORS + storefront toggle middleware", () => {
     expect(new URL(response.headers.get("location")!).pathname).toBe("/es-MX/catalog");
   });
 
+  it("keeps the localized email confirmation page reachable in API-only mode", () => {
+    vi.stubEnv("HEADLESS_STOREFRONT_ONLY", "true");
+    expect(middleware(request("/en/account/verify-email?token=abc")).status).not.toBe(404);
+    expect(middleware(request("/en/account")).status).toBe(404);
+  });
+
   it("reflects an allowlisted origin with Vary and credentials", () => {
     vi.stubEnv("CORS_ALLOWED_ORIGINS", `${ALLOWED},https://www.example.com`);
 

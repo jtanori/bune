@@ -573,6 +573,17 @@ the suppressions they represent.
   A dedicated deadline-extension action is not shipped yet; do not edit due
   dates directly in the database.
 
+### Email verification and change (ISS-163)
+
+- Verification/change links are single-use and expire in 24 hours. Do not ask a
+  customer to forward the link or paste the token into a ticket.
+- If delivery fails, ask the customer to request a new link from the account
+  security tab; the previous token is consumed and cannot be reused.
+- A successful change signs every session out. The customer must sign in with the
+  new address; the old address no longer authenticates.
+- Support cannot mark an address verified manually. If a customer cannot receive
+  mail, follow the delivery-provider runbook; do not bypass the token.
+
 ### Account deletion handling (ISS-163)
 
 - The customer requests deletion in the account security tab or via

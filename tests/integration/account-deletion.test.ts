@@ -23,7 +23,7 @@ import {
   executeAccountDeletion,
   getActiveAccountDeletion,
   requestAccountDeletion,
-  verifyDeletionReauthentication,
+  verifyAccountReauthentication,
   type AccountDeletionStorage,
 } from "@/modules/privacy/deletion";
 import {
@@ -243,11 +243,11 @@ describe("Integration: account deletion lifecycle", () => {
     ).rejects.toMatchObject({ code: "confirmation_required" });
 
     await expect(
-      verifyDeletionReauthentication({ userId: cleanId, password: "wrong-password" }),
+      verifyAccountReauthentication({ userId: cleanId, password: "wrong-password" }),
     ).rejects.toBeInstanceOf(AccountDeletionError);
 
     await expect(
-      verifyDeletionReauthentication({ userId: cleanId, password }),
+      verifyAccountReauthentication({ userId: cleanId, password }),
     ).resolves.toBeUndefined();
   });
 

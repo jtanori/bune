@@ -84,6 +84,20 @@ Registration, credential login, session cookie issuance/validation, MFA settings
   (`OWNER_SETUP_TOKEN`, optional `OWNER_SETUP_EMAIL`) or the `scripts/promote-owner.ts`
   break-glass CLI. Public registration always creates `customer`.
 
+## Email ownership (ISS-163)
+
+- `users.email_verified_at` is set only by confirming a single-use token sent to
+  the address; registration and ordinary sign-in do not set it.
+- `email_verification_tokens` stores a SHA-256 hash, purpose (`verify` /
+  `change_email`), 24-hour expiry, and consumption timestamp. A new token for the
+  same user+purpose consumes the previous one.
+- Changing the email requires password (and TOTP when enabled) re-authentication,
+  sends the confirmation to the **new** address, and only then swaps the address,
+  revokes every session, and audits `identity.email_changed`.
+- The account security tab exposes verification and change; the email link lands
+  on `/[locale]/account/verify-email`, which confirms with a POST (mail scanners
+  prefetching a GET do not mutate the account).
+
 ## MFA (TOTP)
 
 - `modules/identity/totp.ts`: RFC 6238 HMAC-SHA1, 30-second step, 6 digits, 20-byte secret.

@@ -242,7 +242,7 @@ owner editor/consent scope.
   2. `sessions`: Upcoming & past 1-on-1 consultations with **Join Video Room**, **Voice-Only Mode**, and self-serve **Cancel** (enforcing the 24-hour cutoff rule).
   3. `orders`: Order history list with status badges and totals.
   4. `deliverables`: Generated AI PDF digital deliverables ready for download.
-  5. `security`: Password update form, TOTP Two-Factor Authentication controls, **Download my data** (`GET /api/v1/account/export`, session-scoped JSON attachment), and the account-deletion request/cancel flow (`POST/DELETE /api/v1/account/deletion`; 30-day grace, open-commerce blockers, re-authentication).
+  5. `security`: Password update form, TOTP Two-Factor Authentication controls, **Download my data** (`GET /api/v1/account/export`, session-scoped JSON attachment), the email-verification/change panel (single-use token; the address changes only after confirmation), and the account-deletion request/cancel flow (`POST/DELETE /api/v1/account/deletion`; 30-day grace, open-commerce blockers, re-authentication). The emailed link lands on `/[locale]/account/verify-email` and confirms with a POST.
 
 ### 4.2 Shared Admin & Collaborator Portal (`/[locale]/admin/*`)
 

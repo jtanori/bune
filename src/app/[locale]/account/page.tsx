@@ -8,9 +8,14 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { logoutAction } from "@/app/actions/auth";
 import { changeCustomerPasswordAction, toggleCustomerMfaAction } from "@/app/actions/portal";
-import { cancelAccountDeletionAction, requestAccountDeletionAction } from "@/app/actions/privacy";
+import {
+  cancelAccountDeletionAction,
+  requestAccountDeletionAction,
+  requestEmailChangeAction,
+  sendEmailVerificationAction,
+} from "@/app/actions/privacy";
 import { getActiveAccountDeletion } from "@/modules/privacy/deletion";
-import { deletionErrorMessage, deletionPanelState, resolveDeletionNotice } from "./account-labels";
+import { buildAccountSecurityPanelProps } from "./account-labels";
 import {
   isFallbackDeliverable,
   isSkippedDeliverable,
@@ -32,6 +37,10 @@ interface AccountPageProps {
     deletionRequested?: string;
     deletionCancelled?: string;
     deletionError?: string;
+    emailError?: string;
+    emailVerificationSent?: string;
+    emailChangeSent?: string;
+    emailVerified?: string;
   }>;
 }
 
@@ -79,9 +88,22 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     .orderBy(desc(bookings.scheduledStartAt));
 
   const activeDeletion = await getActiveAccountDeletion(sessionUser.id);
-  const deletionError = deletionErrorMessage(query.deletionError, t);
-  const deletionNotice = resolveDeletionNotice(query, t);
-  const deletionState = deletionPanelState(activeDeletion, locale);
+  const securityProps = buildAccountSecurityPanelProps({
+    locale,
+    t,
+    email: sessionUser.email,
+    verified: Boolean(dbUser?.emailVerifiedAt),
+    query,
+    deletion: activeDeletion,
+    changePasswordAction: changeCustomerPasswordAction,
+    toggleMfaAction: toggleCustomerMfaAction,
+    mfaEnabled: Boolean(dbUser?.mfaEnabled),
+    mfaSecret: dbUser?.mfaEnabled ? (dbUser.mfaSecret ?? null) : null,
+    requestDeletionAction: requestAccountDeletionAction,
+    cancelDeletionAction: cancelAccountDeletionAction,
+    sendVerificationAction: sendEmailVerificationAction,
+    changeEmailAction: requestEmailChangeAction,
+  });
 
   const tabs = [
     { id: "overview", label: t("tabOverview") },
@@ -198,50 +220,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           renderAction={(row) => <DeliverableDownloadButton deliverableId={row.id} />}
         />
       }
-      security={
-        <AccountSecurityPanel
-          passwordTitle={t("changePassword")}
-          passwordLabel={t("newPassword")}
-          passwordButton={t("updatePasswordButton")}
-          passwordAction={changeCustomerPasswordAction}
-          mfaTitle={t("mfaTitle")}
-          statusLabel={t("statusLabel")}
-          mfaEnabled={Boolean(dbUser?.mfaEnabled)}
-          enabledLabel={t("mfaEnabled")}
-          disabledLabel={t("mfaDisabled")}
-          mfaSecret={dbUser?.mfaEnabled ? dbUser.mfaSecret : null}
-          secretLabel={t("mfaSecretLabel")}
-          enableLabel={t("enableMfa")}
-          disableLabel={t("disableMfa")}
-          mfaAction={toggleCustomerMfaAction}
-          mfaActionValue={dbUser?.mfaEnabled ? "disable" : "enable"}
-          dataTitle={t("dataTitle")}
-          dataDescription={t("dataDescription")}
-          dataButton={t("dataButton")}
-          dataHref="/api/v1/account/export"
-          deletion={{
-            locale,
-            title: t("deletionTitle"),
-            description: t("deletionDescription"),
-            passwordLabel: t("deletionPasswordLabel"),
-            totpLabel: t("deletionTotpLabel"),
-            confirmationLabel: t("deletionConfirmationLabel"),
-            confirmationHint: t("deletionConfirmationHint"),
-            submitLabel: t("deletionSubmit"),
-            requestAction: requestAccountDeletionAction,
-            cancelAction: cancelAccountDeletionAction,
-            cancelLabel: t("deletionCancel"),
-            scheduledFor: deletionState.scheduledFor,
-            blocked: deletionState.blocked,
-            executing: deletionState.executing,
-            scheduledLabel: t("deletionScheduled"),
-            blockedLabel: t("deletionBlocked"),
-            executingLabel: t("deletionExecuting"),
-            error: deletionError,
-            notice: deletionNotice,
-          }}
-        />
-      }
+      security={<AccountSecurityPanel {...securityProps} />}
     />
   );
 }

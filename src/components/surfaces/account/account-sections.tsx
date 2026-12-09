@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { Money } from "@/components/ui/money";
 import { AccountDeletionPanel, type AccountDeletionPanelProps } from "./account-deletion-panel";
+import { AccountEmailPanel, type AccountEmailPanelProps } from "./account-email-panel";
 
 /**
  * Account page regions (ISS-203, DESIGN-SYSTEM-SPEC.md §5.3 `Account`).
@@ -270,6 +271,7 @@ export function AccountSecurityPanel({
   dataDescription,
   dataButton,
   dataHref,
+  email,
   deletion,
 }: {
   passwordTitle: string;
@@ -292,6 +294,7 @@ export function AccountSecurityPanel({
   dataDescription: string;
   dataButton: string;
   dataHref: string;
+  email: AccountEmailPanelProps;
   deletion: AccountDeletionPanelProps;
 }) {
   return (
@@ -347,6 +350,7 @@ export function AccountSecurityPanel({
         </div>
       </AdminFormSection>
 
+      <AccountEmailPanel {...email} />
       <AccountDeletionPanel {...deletion} />
     </div>
   );

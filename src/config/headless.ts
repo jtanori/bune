@@ -77,6 +77,11 @@ export function isStorefrontPath(pathname: string): boolean {
   if (root === "admin" || root === "login" || root === "owner-setup") {
     return false;
   }
+  // The emailed verification link must still render in an API-only deployment;
+  // confirmation stays a POST, so a link prefetch cannot mutate the account.
+  if (root === "account" && withoutLocale[1] === "verify-email") {
+    return false;
+  }
   return true;
 }
 

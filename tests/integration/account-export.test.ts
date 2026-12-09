@@ -42,7 +42,11 @@ beforeAll(async () => {
   const inserted = await db
     .insert(users)
     .values([
-      { email: customerEmail, role: "customer" },
+      {
+        email: customerEmail,
+        role: "customer",
+        emailVerifiedAt: new Date("2026-01-04T00:00:00.000Z"),
+      },
       { email: otherEmail, role: "customer" },
       { email: `export-collab-${suffix}@example.test`, role: "collaborator" },
     ])
@@ -193,13 +197,17 @@ describe("Integration: account data export", () => {
     expect(serialized).not.toContain("passwordHash");
     expect(serialized).not.toContain(`private/${suffix}/guide.pdf`);
     expect(serialized).not.toContain("Skipped (budget)");
-    expect(serialized).not.toContain("newsletter-v1");
   });
 
   it("includes order, booking, deliverable, newsletter, and consent data", async () => {
     const response = await exportGET(request(customerToken), context);
     const body = (await response.json()) as {
-      orders: Array<{ orderNumber: string; items: unknown[]; addresses: unknown[]; payments: unknown[] }>;
+      orders: Array<{
+        orderNumber: string;
+        items: unknown[];
+        addresses: unknown[];
+        payments: unknown[];
+      }>;
       bookings: Array<{ bookingNumber: string }>;
       deliverables: Array<{ title: string }>;
       newsletter: { status: string } | null;
@@ -215,10 +223,26 @@ describe("Integration: account data export", () => {
     });
     expect(body.bookings.map((row) => row.bookingNumber)).toEqual(bookingNumbers);
     expect(body.deliverables.map((row) => row.title)).toEqual(["Export guide"]);
-    // Newsletter rows are keyed only by email and registration does not verify
-    // ownership, so the bundle must not include them yet.
-    expect(body.newsletter).toBeNull();
-    expect(body.consentReceipts.map((receipt) => receipt.kind)).toEqual(["order"]);
+    expect(body.newsletter).toMatchObject({ status: "subscribed" });
+    expect(body.consentReceipts.map((receipt) => receipt.kind)).toEqual(["order", "newsletter"]);
+  });
+
+  it("omits the newsletter until the address is verified", async () => {
+    await db.update(users).set({ emailVerifiedAt: null }).where(eq(users.id, customerId));
+    try {
+      const response = await exportGET(request(customerToken), context);
+      const body = (await response.json()) as {
+        newsletter: unknown;
+        consentReceipts: Array<{ kind: string }>;
+      };
+      expect(body.newsletter).toBeNull();
+      expect(body.consentReceipts.map((receipt) => receipt.kind)).toEqual(["order"]);
+    } finally {
+      await db
+        .update(users)
+        .set({ emailVerifiedAt: new Date("2026-01-04T00:00:00.000Z") })
+        .where(eq(users.id, customerId));
+    }
   });
 
   it("requires authentication", async () => {
