@@ -79,6 +79,7 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
         { href: href("/customers"), label: tAdmin("customers") },
         { href: href("/users"), label: tAdmin("users") },
         { href: href("/contact"), label: tAdmin("contact"), testId: "nav-contact" },
+        { href: href("/arco"), label: tAdmin("privacy"), testId: "nav-privacy" },
         { href: href("/jobs"), label: tAdmin("jobs") },
         { href: href("/deliverables"), label: tAdmin("deliverables") },
         { href: href("/newsletter"), label: tAdmin("newsletter") },

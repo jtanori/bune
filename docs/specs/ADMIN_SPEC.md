@@ -28,6 +28,7 @@ cookie holds only that token. Forged or expired tokens and users with
 | Jobs page + `drainJobsAction` + `retryJobAction` (ISS-117)                 | `jobs:manage`                                                                                                               |
 | Deliverables list + presigned link action (ISS-117)                        | `orders:view_all` to view; retry button additionally requires `jobs:manage`                                                 |
 | Newsletter list + CSV export route (ISS-117)                               | `users:manage` (route returns `403`, not a redirect)                                                                        |
+| ARCO inbox + `actions/privacy.ts` mutations (ISS-163)                       | `privacy:manage` (admin + owner); page redirects, actions redirect before mutation, and every transition is audited          |
 | Collaborator views (`my-*` pages, collaborator dashboard branch)           | scoped queries; **no monetary fields** — `OperationalAssignedOrder` excludes totals by construction (ISS-117 DASH-P1-AC-05) |
 
 Denied behavior: pages `redirect()` to `/${locale}/admin` (or `/login` when
@@ -118,6 +119,18 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   (this is why the row is written before the mail), and **delete** behind an
   explicit confirmation. Every mutation writes one `admin_audit_log` row; delete
   is audited without the message content. Capability: `contact:manage`.
+- **ARCO inbox** (`/admin/arco`, ISS-163 / ADR-043): records offline/email
+  access, rectification, cancellation, and opposition requests; lists the active
+  work with status tabs, type filter, per-status counts, and overdue highlighting.
+  Rows carry the 20-business-day response anchor, the 15-business-day execution
+  anchor, the response summary, and the assigned handler. Allowed transitions:
+  `received → in_review`; `in_review → awaiting_subject | resolved`; and
+  `awaiting_subject → in_review | resolved`. Any active state may move to
+  `rejected` or `cancelled`; resolving or rejecting requires a summary. Every
+  mutation writes an audit row with ids/status only — never the request body or
+  subject email. The inbox does not display an audit history. Capability:
+  `privacy:manage`. Legal-hold controls (`privacy_legal_holds`) land with the
+  retention phase.
 
 ## Surfaces (planned — later phases)
 

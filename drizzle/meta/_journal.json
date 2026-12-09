@@ -99,6 +99,13 @@
       "when": 1796802647518,
       "tag": "0013_audit_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796809925205,
+      "tag": "0014_privacy_foundation",
+      "breakpoints": true
     }
   ]
 }

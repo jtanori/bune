@@ -290,8 +290,27 @@ oversight.
   can be included.
 - Responses use `Cache-Control: no-store` and an attachment filename; the
   payload is never logged. The account security panel links to the endpoint.
-- Cancellation/anonymization, rectification, the ARCO inbox, and retention purge
-  jobs are not implemented yet (ISS-163 remainder).
+- Cancellation/anonymization, rectification, and retention purge jobs are not
+  implemented yet (ISS-163 remainder).
+
+## ARCO requests (ISS-163 / ADR-043)
+
+- `/admin/arco` requires `privacy:manage` (admin + owner); the page guard and
+  every server action re-check the capability. The account API is session-scoped
+  and rate-limited per account.
+- Request rows store the subject email and the subject's details by design; the
+  audit log stores only ids, type, status, and assignment. Request bodies and
+  emails are never logged.
+- Account requests are keyed by the authenticated user id. Offline requests keep
+  `user_id = NULL` until staff verify identity; there is no target-user
+  parameter on any private-data endpoint.
+- `privacy_legal_holds` stores holds and audits placement/release. Retention and
+  anonymization paths do not exist yet, so no shipped operation enforces a hold;
+  enforcement lands with the retention phase.
+- Deletion will require password re-authentication (plus TOTP when enabled) and
+  a 30-day grace period; self-service is restricted to customers. Anonymization
+  keeps the pseudonymous `users` row and financial totals while removing direct
+  identifiers.
 
 ## Commerce dashboard RBAC (ISS-117)
 

@@ -75,7 +75,7 @@ Registration, credential login, session cookie issuance/validation, MFA settings
 
 - `customer` → no portal capabilities.
 - `collaborator` → assigned orders/bookings only; no financial totals.
-- `admin` → store operations, including `users:manage`; cannot touch owner rows.
+- `admin` → store operations, including `users:manage`, `contact:manage`, and `privacy:manage`; cannot touch owner rows.
 - `owner` → every admin capability plus `legal:manage` and `owners:manage`.
 - Only `owners:manage` may assign/revoke owner or modify an owner row. The last active owner
   cannot be demoted or deactivated. Mutations lock `app_settings('owner_governance')` with

@@ -62,7 +62,12 @@ describe("Unit: rate-limit decision (ISS-127 AC-12)", () => {
     const denied = decideRateLimit(window.max + 1, window, start, start.getTime() + elapsed);
     expect(denied.retryAfterMs).toBe(window.windowMs - elapsed);
     // Never negative, even if the clock is past the window end (a stale row).
-    const stale = decideRateLimit(window.max + 1, window, start, start.getTime() + window.windowMs + 5_000);
+    const stale = decideRateLimit(
+      window.max + 1,
+      window,
+      start,
+      start.getTime() + window.windowMs + 5_000,
+    );
     expect(stale.retryAfterMs).toBe(0);
   });
 
@@ -71,7 +76,11 @@ describe("Unit: rate-limit decision (ISS-127 AC-12)", () => {
   });
 
   it("publishes one policy per scope, sharing the ceiling across public forms", () => {
-    expect(Object.keys(RATE_LIMIT_WINDOWS).sort()).toEqual(["contact", "newsletter"]);
+    expect(Object.keys(RATE_LIMIT_WINDOWS).sort()).toEqual([
+      "contact",
+      "newsletter",
+      "privacy_request",
+    ]);
     for (const scope of Object.keys(RATE_LIMIT_WINDOWS) as Array<keyof typeof RATE_LIMIT_WINDOWS>) {
       expect(RATE_LIMIT_WINDOWS[scope].max).toBeGreaterThan(0);
       expect(RATE_LIMIT_WINDOWS[scope].windowMs).toBeGreaterThan(0);
@@ -112,8 +121,6 @@ describe("Unit: limiter keys (ISS-127 AC-12, PII)", () => {
     expect(rateLimitKey("contact", "")).toBe(rateLimitKey("contact", "unknown"));
     // Truncation happens before hashing, so over-long input stays one key
     // rather than growing the row's varchar.
-    expect(rateLimitKey("contact", "x".repeat(500))).toBe(
-      rateLimitKey("contact", "x".repeat(200)),
-    );
+    expect(rateLimitKey("contact", "x".repeat(500))).toBe(rateLimitKey("contact", "x".repeat(200)));
   });
 });
