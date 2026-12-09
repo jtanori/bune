@@ -1,7 +1,7 @@
 # ISS-204 — Storefront templates, default screens, and slot gaps
 
 - Issue: #110 / ISS-204
-- Revision: `cf143c3` plus the ISS-204 working-tree changes
+- Revision: ISS-204 commit `a228491`, merged with `origin/main` at `c9dab8d` in merge commit `cf658a4`
 - Runner: Arena sandbox
 - Date: 2026-12-09
 - Status: VERIFIED locally; CI run to be linked when the branch PR completes
@@ -146,4 +146,4 @@ The first full browser attempt had one unrelated admin pagination strict-mode fa
 - The Mailpit endpoint is the repository's HTTP-only test stub, not real Mailpit or SMTP.
 - Chromium is the npm-distributed fallback, not CI's Playwright-managed binary.
 - No whole-UI WCAG conformance or visual regression claim is made.
-- The final aggregate command was `. /tmp/ci-env.sh && LD_LIBRARY_PATH=/tmp/libs/lib npm run verify`; all 8 gates passed. The default Playwright cache was pointed at the same npm-distributed Chromium and npm-packaged FFmpeg used above. The first aggregate attempt stopped at Gate 6 because FFmpeg was missing (66 browser setup failures); provisioning the binary and rerunning produced a clean 66-pass/1-skipped browser gate, followed by a passing themed override gate.
+- The aggregate command `. /tmp/ci-env.sh && LD_LIBRARY_PATH=/tmp/libs/lib npm run verify` passed all 8 gates both before and after merging `origin/main` (`c9dab8d`). The default Playwright cache was pointed at the same npm-distributed Chromium and npm-packaged FFmpeg used above. The first aggregate attempt stopped at Gate 6 because FFmpeg was missing (66 browser setup failures); provisioning the binary and rerunning produced a clean 66-pass/1-skipped browser gate, followed by a passing themed override gate. The post-merge run is the final recorded result.
