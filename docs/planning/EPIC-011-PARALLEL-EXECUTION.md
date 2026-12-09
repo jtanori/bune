@@ -1,7 +1,11 @@
 # EPIC-011 — Parallel Execution Plan
 
-- **Status**: Active
-- **Epic**: `EPIC-011` (`EPIC-011-storefront-polish-and-release.md`)
+> **Historical (2026-12-09).** EPIC-011 is closed and its epic/spec files were
+> retired per ADR-037. This document is kept as a record of the parallel-agent
+> coordination plan; paths to deleted specs are historical, not live links.
+
+- **Status**: Historical — EPIC-011 and its children are closed
+- **Epic**: `EPIC-011` (retired; see [`EPICS.md`](./EPICS.md) and the closed GitHub issues)
 - **Baseline**: `main` @ `80fb799`
 - **Purpose**: split the remaining EPIC-011 issues across **two agents working concurrently**
   with **zero file overlap**, per `docs/agent-workflow/WORKFLOW.md` §6 (ISS-112 multi-agent

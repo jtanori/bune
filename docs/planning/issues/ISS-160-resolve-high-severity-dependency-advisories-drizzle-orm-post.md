@@ -1,5 +1,8 @@
 # ISS-160: Resolve high-severity dependency advisories (drizzle-orm, postcss, zod, next-intl)
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
+
 - **Issue**: ISS-160
 - **Status**: Implemented (verified 2026-12-09) — Next 16.5.1 and next-intl 4.17.1 landed in PR #163 (`d14484a`); production audit is zero high/critical with an empty advisory allowlist. Zod 4 and drizzle-orm 0.45.4 were already current.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
@@ -54,8 +57,6 @@ CI (all gates) + Security Gate
 
 ## Tracker
 
-1. Create the GitHub issue, paste the number into the `GitHub` field above.
-2. `npx tsx scripts/sync-issue-plans.ts ISS-160 --dry-run` → review the diff.
-3. `npx tsx scripts/sync-issue-plans.ts ISS-160 --apply` → the spec becomes the issue body.
+ADR-037 retired `sync-issue-plans.ts`; the GitHub issue body is the system of record. This file is scratch and may be archived when the issue closes.
 
 <!-- synced-by: sync-issue-plans -->

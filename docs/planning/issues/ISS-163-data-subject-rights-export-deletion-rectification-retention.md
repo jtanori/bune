@@ -62,8 +62,6 @@ Integration (real DB) + E2E (account portal)
 
 ## Tracker
 
-1. Create the GitHub issue, paste the number into the `GitHub` field above.
-2. `npx tsx scripts/sync-issue-plans.ts ISS-163 --dry-run` → review the diff.
-3. `npx tsx scripts/sync-issue-plans.ts ISS-163 --apply` → the spec becomes the issue body.
+ADR-037 retired `sync-issue-plans.ts`; the GitHub issue body is the system of record. This file is scratch and may be archived when the issue closes.
 
 <!-- synced-by: sync-issue-plans -->

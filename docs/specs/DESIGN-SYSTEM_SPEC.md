@@ -815,7 +815,8 @@ defines the inventory of record and the mandatory preflight.
 `npm run catalog:build`; `npm run catalog:check` is Gate 2b in `scripts/verify.sh` and an explicit
 Gate 2c step in `.github/workflows/ci.yml`. Its rows and summary counts are derived from the manifest,
 so a component that is not in the manifest is not discoverable and fails the gate. This is the
-catalog-freshness slice only; the broader governance gates remain tracked by ISS-207.
+catalog-freshness slice only; the broader governance gates ship in
+`scripts/audit/design-system.ts` (ISS-207).
 
 Manifest entry (required fields):
 
@@ -884,7 +885,7 @@ not a request to extract a standalone component.
 - The unit contract checks that every `src/components/**/*.tsx` file appears in the manifest, every
   manifest path exists, metadata is valid, planned and built names are disjoint, and the generated
   catalog matches exactly. `npm run catalog:check` is Gate 2b in `scripts/verify.sh` and an explicit
-  Gate 2c step in `.github/workflows/ci.yml`; ISS-207 owns the remaining governance gates.
+  Gate 2c step in `.github/workflows/ci.yml`; `scripts/audit/design-system.ts` owns the remaining governance gates (ISS-207).
 - Deprecation: set `status: "deprecated"`, add `replacedBy` naming a built manifest entry, keep a
   one-release alias, add a `@deprecated` note and a migration line in the catalog. Remove only after
   the release that introduced the replacement has shipped.
@@ -1095,7 +1096,7 @@ this spec described `schemaVersion`, `id`, `compatibility`, top-level `tokens.li
 `typography`/`shape`/`elevation`/`motion`/`layout`, `screens`, and `fonts`. None of them is read by the
 code: the id lives on `preset.id`, the token families live on `ThemePreset`, and `fonts` has no loader.
 A pack that carries them passes the current validator because unknown keys are ignored — which is a
-validator gap (ISS-207), not support. Unknown-key rejection, `compatibility` ranges, font loading, and
+validator gap (ISS-207 closed without it; follow-up needed), not support. Unknown-key rejection, `compatibility` ranges, font loading, and
 portal slot keys are future work; adding them is a spec change plus a validator change in one PR.
 
 - A pack with neither `preset` nor any `slots` validates with a warning; a token-only pack is valid.
@@ -1131,7 +1132,7 @@ portal slot keys are future work; adding them is a spec change plus a validator 
 6. Unknown/invalid **cookie** value → validated default + a server warning; never a blank page.
    Unknown **configured** `activeTheme` is different: `getActiveThemePreset()` resolves through
    `getThemePreset()`, which silently returns `minimal-mono`, so the layout sees a valid id and logs
-   nothing. Selecting an unregistered preset is a silent fallback today (ISS-207 owns a warning).
+   nothing. Selecting an unregistered preset is a silent fallback today (not implemented; ISS-207 closed without it, follow-up needed).
 
 ### 6.4 Legal and checkout invariants (non-negotiable)
 
@@ -1245,9 +1246,13 @@ Exists today (names are runnable as written):
 - `tests/unit/component-catalog.test.ts` — manifest/source coverage, metadata, token-mode honesty,
   planned/built disjointness, generated-catalog freshness, and guidance/template links.
 
-Planned, **not present** (do not cite them as passing):
+Theme e2e coverage that exists:
 
-- `tests/e2e/theme-matrix.spec.ts` — one surface × 3 themes × 2 modes × 2 densities (ISS-207).
+- `tests/e2e/theme-token-contract.spec.ts`, `theme-override.spec.ts`, `theme-fallback.spec.ts` — token contract, pack override and fallback paths.
+
+Planned, **not present** (do not cite it as passing):
+
+- A full surface × 3 themes × 2 modes × 2 densities matrix spec.
 
 ### 8.3 Review checklist (PR)
 

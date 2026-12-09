@@ -4,6 +4,10 @@
 batch is one reviewable PR with one command. Written 2026-12-05 against
 `befd513` (main after PR #72 + #73).
 
+> **Historical plan (2026-12-09).** This is the 2026-12-05 batch plan, not a
+> current task list. Several rows are now done or obsolete; GitHub issues are the
+> record (ADR-037). Dated "done/obsolete" markers below are kept as history.
+
 **Short answer to "can we batch the pre-audit issues?":** _partly, and only
 where an issue is still open._ Of the five pre-audit issues that are still
 open, **four are already implemented or waiting on a human check** — scripting
@@ -192,7 +196,7 @@ Ordered by "unblocks the most, costs the least":
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | ~~`npm run issues:state:apply`~~ **obsolete** — script deleted (ADR-037); #15/#18/#29/#50 were closed by hand                                       | —                | The merged PR already unblocked it; the sandbox token is read-only for issues                                                                                                            |
 | 2   | Close #52, #53, #57 by hand with evidence links                                                                                                     | operator         | All three are `Verification`; deliberately never auto-closed. #53/#52 shipped in PR #72, #57 shipped `v0.1.1`                                                                            |
-| 3   | `gh issue create` for the 12 new specs (`ISS-156`…`167`) + paste numbers into each `GitHub:` line, then `npm run issues:sync:apply`                 | operator         | Their bodies are already written; until numbered they are local-only                                                                                                                     |
+| 3   | ~~`gh issue create` for the 12 new specs (`ISS-156`…`167`) + paste numbers into each `GitHub:` line, then `npm run issues:sync:apply`~~ **obsolete** — ADR-037 retired the body-sync script; GitHub issues are the record | — | Their bodies are already live issues; nothing further to sync |
 | 4   | ~~Run `00-run-all.sh --apply` as its own PR~~ **done** — PR #89 `97cc761`                                                                           | agent            | Shipped 2026-12-05T21:15Z, 9/9 checks green                                                                                                                                              |
 | 5   | ISS-160 (dependency majors) — **3 of 4 steps done**, see §5.1.2. Steps 1–2 + the wizard sit together in PR #97, blocked on billing                  | agent            | 3 high advisories, one of them a SQLi in the ORM; conflicts with any concurrent drizzle/zod work                                                                                         |
 | 6   | ~~ISS-131 wizard (owner → disclaimer → legal editors → GO LIVE)~~ **done** — in PR #97                                                              | agent            | Implemented 2026-12-05; merges with item 5 once billing is restored                                                                                                                      |

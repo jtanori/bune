@@ -546,6 +546,12 @@ Nine spec files were written to `docs/planning/issues/` and registered in
 `sync-issue-plans.ts --all --dry-run` currently reviews the 11 pre-existing
 linked specs and skips these nine (no number yet), with zero drift introduced.
 
+> **Tracker note (2026-12-09, ADR-037).** The spec/tracker machinery described
+> in this section was retired. GitHub issues are the record; the child specs were
+> deleted with the spec tree, and the page-audit blocks were re-planned
+> (dashboard `ISS-170`…`179`, account `ISS-180`…`189`, storefront
+> `ISS-190`…`199`). Treat the paragraph above as the 2026-12-05 snapshot it is.
+
 The 25 findings from the three page audits (ISS-131…ISS-155) still lack spec
 files — only `DASHBOARD-AUDIT.md` §14, `ACCOUNT-AUDIT.md` §10 and
 `STOREFRONT-AUDIT.md` §7 tables describe them. Writing those specs is the
@@ -571,8 +577,8 @@ session now, in parallel with the issue pipeline, for four reasons:
    email — launch blockers); (d) observability + LLM hardening
    (ISS-157/158 — before enabling the AI module or taking real traffic);
    (e) features (reviews, wishlist, discounts) last.
-4. **The tracker already handles ordering.** Planning docs are the source
-   of truth; `sync-issue-plans.ts` pushes them to GitHub. New audit issues
+4. **The tracker already handles ordering.** GitHub issues are the source of
+   truth (ADR-037); the planning documents feed them. New audit issues
    slot in by priority — no need to finish one batch before starting the
    next.
 

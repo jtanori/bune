@@ -1,6 +1,6 @@
 # Plan: retire the issue tracker as a system of record
 
-- **Status**: Proposed — awaiting the owner's go-ahead on phases 1–4
+- **Status**: Executed — phases 1–3 shipped 2026-12-07 (commit `2e2cb7a`); phase 4 (evidence tree) deferred. ADR-037 is accepted.
 - **Issue**: #131 — https://github.com/jtanori/com/issues/131
 - **Date**: 2026-12-06
 - **Supersedes (on acceptance)**: ADR-033 §2 ("Tracker scope") and §1's
@@ -197,7 +197,7 @@ Small, and they replace the machinery:
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status drifts once nothing reconciles it     | Accepted explicitly. A human notices, and the alternative was 1,626 lines that also needed watching. The README states the risk rather than hiding it.                |
 | A future agent rebuilds the tracker          | This document + the new ADR state why it was removed. Deletions in phase 2 carry a comment pointing here.                                                             |
-| Design reasoning is lost with the spec       | Archive, never delete. Phase 3's gate is per-issue closure.                                                                                                           |
+| Design reasoning is lost with the spec       | The owner chose deletion; git history (`2e2cb7a^`) retains every spec. Phase 3 is per-issue closure.                                                                   |
 | `ISS-214`/`ISS-215` point at deleted code    | They are closed as won't-fix on acceptance, with this document cited — the fix for both is that the scripts are gone.                                                 |
 | Two contradictions are masked by the cleanup | `ISS-157` (#78 closed, spec says `Verification`) and `ISS-170` (AC-05 unmet, no issue). Both are **excluded from the archive** and resolved before phase 3 completes. |
 
@@ -236,11 +236,17 @@ Both describe defects in code that no longer exists. The fix was deletion.
 
 ```
 Phase 0  this document + issue                    ← PR #128
-Phase 1  stop creating specs; add plan.md         ← next PR
-Phase 2  delete tooling + new ADR                 ← next PR
-Phase 3  archive per closure, excluding #78/ISS-170
-Phase 4  evidence tree                            ← optional, last
+Phase 1  stop creating specs; add plan.md         ← done
+Phase 2  delete tooling + new ADR                 ← done (2e2cb7a)
+Phase 3  delete specs on issue closure            ← done (2e2cb7a)
+Phase 4  evidence tree                            ← deferred
 ```
+
+> **Correction (2026-12-09).** The claim in §9.1 that every inbound link was
+> repointed was not fully true: `EPICS.md` and ADR-032 still linked the deleted
+> EPIC-012 file, which was an **active** epic (only #54 open), not a closed one.
+> EPIC-012 was restored with a historical banner and current status; the live
+> links now resolve. The 41 closed-issue specs remain deleted as recorded above.
 
 Nothing in phases 1–2 depends on the design-system work (`ISS-202`), and
 `ISS-202` should now come **before** phases 3–4. The next feature unit of work

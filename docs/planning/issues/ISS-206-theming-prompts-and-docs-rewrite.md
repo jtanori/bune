@@ -1,5 +1,7 @@
 # ISS-206 — Theming prompts and docs rewrite
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
 - **Epic:** EPIC-014
 - **Source:** DS-L01, DS-L02
 - **GitHub**: #112
