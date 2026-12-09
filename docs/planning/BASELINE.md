@@ -4,6 +4,28 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## ISS-203 current-branch baseline (`9f61350b`, 2026-12-08)
+
+- Active branch: `arena/55dd4c6c-com`, clean at issue start, based on
+  `9f61350b65f7336b6577ce57510ae6e9a3557045`. Node 22.22.3 / npm 10.9.8;
+  Linux x86_64. No `.env.local` existed.
+- `npm run setup` exits 1 at `docker not found` before modifying the environment.
+  `npm run doctor` exits 1 with seven expected sandbox failures: Docker binary/
+  daemon, `.env.local`, PostgreSQL container/port 5433, Mailpit 8026, and MinIO 9002. The environment file remained absent and untouched.
+- `npm ci` passes (476 packages installed; npm reports 15 existing audit findings:
+  12 moderate, 1 high, 2 critical). Before the density E2E test was added,
+  `npm run typecheck`, `npm run lint`, `npm run catalog:check`, and the targeted
+  surface/admin pagination suite passed (136 tests / 4 files). Existing React
+  warnings for `invalid={false}` and submit-only `formAction` are non-fatal.
+- Docker-backed local services are unavailable. Followed the sandbox guide for
+  integration/browser verification with an isolated embedded PostgreSQL database
+  and local Mailpit HTTP / S3-compatible stubs; results and fidelity limits are
+  in the [ISS-203 closeout report](./ISS-203-CLOSEOUT-REVIEW.md). No shared or
+  production database was used. The full `npm run verify` wrapper was not used
+  because its Playwright config cannot select the documented local Chromium
+  fallback. The themed override E2E gate was not run locally; PR #154's hosted
+  Full System Verification later passed the themed gate (run 48176754887).
+
 ## ISS-200 pre-change baseline (`4f1e543`)
 
 - Active branch: `arena/a8fbf90f-com`; clean at the start of the issue, based on

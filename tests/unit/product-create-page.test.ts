@@ -33,6 +33,7 @@ describe("product-create route", () => {
     const html = renderToStaticMarkup(
       await NewProductPage({ params, searchParams: Promise.resolve({ error: "invalid_input" }) }),
     );
+    expect(html).toContain('data-surface="admin-template"');
     for (const field of [
       "productTitle",
       "productSlug",

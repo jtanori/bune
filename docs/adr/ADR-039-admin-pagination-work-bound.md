@@ -54,8 +54,18 @@ to ≈0.0/4.2/48.6 ms at the three probe offsets.
 2. **Visible restriction, never silent.** When the current page is `MAX_PAGE` and the
    lookahead row proves more records exist, the shared footer renders a
    `role="status"` notice (`pagination-cap-*`, en + es-MX) instead of a Next link:
-   deeper pages are refused out loud, and every older row remains reachable through the
-   existing search and filters. No list, export, or KPI is truncated by this bound.
+   deeper pages are refused out loud. Search/filter controls can reach older rows
+   only when their predicates reduce the matching set; they are not a universal
+   cap workaround. `/admin/contact` has status tabs but no within-status search,
+   so a status bucket with over one million messages remains capped. Current
+   paginated views without operator-controlled search/filter are `/admin/users`,
+   `/admin/inventory`, `/admin/newsletter`, `/admin/jobs` (recent and failed),
+   `/admin/deliverables` (generated and failed generations), `/admin/my-orders`,
+   `/admin/my-sessions`, `/admin/my-calendar` exceptions, and
+   `/admin/customers/[id]` histories. If any such scoped result needs rows beyond
+   the cap, add a route-owned filter or cursor pagination before approaching the
+   bound. This is an explicit list limitation, not silent data deletion; exports
+   and KPIs are not truncated by the browse cap.
 3. **Measured indexes ship as an additive expand migration** (`drizzle/0011_keen_proudstar.sql`,
    13 btree indexes): `orders (created_at, id)` and `(status, created_at, id)`;
    `products (created_at, id)` and `(product_type, created_at, id)`;
@@ -90,9 +100,12 @@ to ≈0.0/4.2/48.6 ms at the three probe offsets.
 - The budget is a **local measurement**, not a production latency or CI-parity claim
   (see `scripts/bench/README.md`). The benchmark's `idx_bench_*` candidates exist only in
   the disposable database; production receives the `idx_*` names from the migration.
-- If a real workload legitimately needs to browse past 1,000,000 matching rows in one
-  list, the cap notice is the designed path (filters), and keyset/cursor pagination is
-  the pre-agreed escalation.
+- The browse cap is not a universal filter workaround: filters help only when their
+  predicates reduce the matching set. The fixed-status `/admin/contact` tabs do not
+  split rows within a status, and the unfiltered or fixed-scope lists named in Decision
+  2 have no operator-controlled narrowing. Add route-owned search/filter or adopt the
+  pre-agreed keyset/cursor pagination before a workload needs rows beyond the cap. The
+  local benchmark used 250,000 users, so it did not reach this boundary.
 
 ## Alternatives considered
 

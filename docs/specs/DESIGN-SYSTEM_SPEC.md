@@ -1048,7 +1048,12 @@ Admin gets the same rigor as the storefront:
 | `AdminFilterBar` | search, filters, active-filter chips, reset |
 | `AdminEmptyState` | message + create/import action |
 
-The admin shell must be density-aware (`data-density`) and must not render revenue to collaborators; that rule stays in the authz layer, not in the component.
+The admin shell is density-aware through the root `<html data-density>` contract. `DensitySwitch`
+lives in the shell's utilities slot; it toggles the root attribute and persists the shared cookie,
+while geometry tokens—not per-surface props—change compact sizing. The browser contract in
+`tests/e2e/admin.spec.ts` verifies the actual toggle and reload persistence. The shell must not
+render revenue to collaborators; that rule stays in the authz layer and operational DTOs, not in
+the component.
 
 ### 5.7 Route responsibilities (unchanged)
 

@@ -4,7 +4,10 @@
 - **Scope:** `src/components/**`, `src/app/[locale]/**`, `src/themes/**`, `src/config/store.config.ts`, `tailwind.config.ts`, `src/app/globals.css`, `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, `docs/specs/ADMIN_SPEC.md`, `docs/prompts/*`
 - **Method:** static analysis + local fixture only. No production access, no visual pixel review, no vendor dashboard, no dependency licence review.
 - **Process:** `docs/planning/AUDIT-PROCEDURE.md` §1.7 (added by the same PR that lands this audit).
-- **Status:** Audit complete. Remediation not started.
+- **Status:** Baseline audit complete; remediation had not started at this revision.
+  ISS-203 admin/account/auth remediation is now integrated; see §19 for current
+  local evidence. The counts and verdict below are the historical snapshot, not
+  a current measurement.
 - **Bounded scope:** this audit measures only the **design-system contract** — how visual decisions are named, owned, consumed, and replaced. Behavioural, security, and data findings remain owned by `DASHBOARD-AUDIT.md`, `ACCOUNT-AUDIT.md`, `STOREFRONT-AUDIT.md`, and `GLOBAL-AUDIT.md`; §7 lists cross-references instead of re-filing them.
 
 ---
@@ -893,3 +896,25 @@ API/utility/test rules match shipped atoms, and every utility named in the six p
 resolves in `tailwind.config.ts` (103 candidates checked, 0 invented). Recorded gaps: `Separator` has no
 override-ordering assertion, and `commerce-screen-defaults.tsx` / `surface-state.tsx` still lack manifest
 entries (ISS-210's integration owner). Neither was patched here — both are component work, not docs.
+
+## 19. ISS-203 admin surface closeout — 2026-12-08
+
+The admin/account/auth surface remediation described in §3 and the ISS-203 row
+in §6 is now integrated on `main` through PRs #134, #138 and #141. The surface
+contract is recorded in `docs/specs/ADMIN_SPEC.md` and `DESIGN-SYSTEM_SPEC.md`:
+one prop-driven `AdminShell`, route-owned states and pagination, and a root-scoped
+`data-density` controlled by `DensitySwitch`. The exact page-depth bound and
+measured browse indexes are in ADR-039 / PR #151; they replace the earlier
+unbounded-offset concern.
+
+Current local verification scans 69 admin/account/auth-supporting TSX files and
+finds zero palette utilities; all 25 admin `page.tsx` files are within 250 lines.
+The 24 screen pages use `AdminTemplate`; `/admin/bookings` is a redirect-only
+alias. The product-create and setup wrappers have focused unit assertions. The
+`admin-contract` and `palette-gate` suites pass. A new browser regression in
+`tests/e2e/admin.spec.ts` now clicks Compact and asserts the root attribute,
+cookie and persisted state after reload, rather than inferring switch behavior
+only from server-rendered theme cookies. Per-gate counts, environment fidelity
+limits and PR #154 CI evidence are in
+[`ISS-203-CLOSEOUT-REVIEW.md`](./ISS-203-CLOSEOUT-REVIEW.md). This addendum does
+not mark GitHub issue #109 Done; the issue remains open for owner closeout review.

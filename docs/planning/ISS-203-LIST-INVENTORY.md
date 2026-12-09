@@ -39,8 +39,13 @@ the literal original “every list” wording exempts arbitrary capped queries.
 
 The decisions above are implemented; see the [per-route evidence and current
 verification](./ISS-203-CLOSEOUT-REVIEW.md). All full browse queries fetch 25
-rows plus one lookahead with a unique sort tie-breaker. Dashboard inventory is
-bounded at rendering to 20 rows while its existing KPI input remains complete;
-this work does not redesign dashboard aggregation. No root admin loading file
-is installed, because it changes owner-only denial HTTP statuses through early
-streaming. Dashboard loading is page-local; browse loading is route-local.
+rows plus one lookahead with a unique sort tie-breaker. Valid page input is
+bounded at `MAX_PAGE = 40_000` (offset ≤ 999,975), with a visible status notice
+when lookahead confirms more rows; malformed input normalizes to page 1. The
+bound and the 13 measured browse indexes are documented in
+[ADR-039](../adr/ADR-039-admin-pagination-work-bound.md). Dashboard inventory
+is bounded at rendering to 20 rows while its existing KPI input remains
+complete; this work does not redesign dashboard aggregation. No root admin
+loading file is installed, because it changes owner-only denial HTTP statuses
+through early streaming. Dashboard loading is page-local; browse loading is
+route-local.

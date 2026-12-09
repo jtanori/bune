@@ -140,10 +140,26 @@ Guide: `docs/guides/LEGAL-COMPLIANCE.md`. Tests: `legal-admin`,
 Full admin browse lists use server-side 25-row windows plus one next-page
 lookahead, with unique sort tie-breakers. Products/orders apply search and
 filters in SQL before the window. Pagination links preserve locale and applied
-filters; filter forms/tabs restart at page 1. Out-of-range pages remain empty
-with a previous link. Multiple lists have independent query parameters:
-`failedPage`/`page` for jobs and deliverables, and
-`ordersPage`/`sessionsPage`/`filesPage` for customer histories.
+filters; filter forms/tabs restart at page 1. Malformed, repeated, non-positive,
+or unsafe page values normalize to page 1. Valid page values beyond
+`MAX_PAGE = 40_000` (offset ≤ 999,975) clamp to the cap. At the cap, a
+`role="status"` notice replaces Next only when the lookahead proves more rows.
+Search/filter controls can reach older rows only when their predicates reduce the
+matching set; they are not a universal cap workaround. `/admin/contact` has status
+tabs but no within-status search, so a status bucket with over one million
+messages remains capped. Current paginated views without operator-controlled
+search/filter are `/admin/users`, `/admin/inventory`, `/admin/newsletter`,
+`/admin/jobs` (recent and failed), `/admin/deliverables` (generated and failed
+generations), `/admin/my-orders`, `/admin/my-sessions`, `/admin/my-calendar`
+exceptions, and `/admin/customers/[id]` histories. If any such scoped result
+needs rows beyond the cap, add a route-owned filter or cursor pagination before
+approaching the bound. A request beyond the actual last page but within the cap
+shows the ordinary empty state and Previous.
+The measured work bound and 13 browse indexes are recorded in
+[ADR-039](../adr/ADR-039-admin-pagination-work-bound.md); its PostgreSQL 16.16
+benchmark is local evidence, not a production-latency guarantee. Multiple lists
+have independent query parameters: `failedPage`/`page` for jobs and
+deliverables, and `ordersPage`/`sessionsPage`/`filesPage` for customer histories.
 
 Routes choose windows, query/state behavior and `AdminDataTable.footer` nodes;
 surfaces remain presentation-only. Scoped loading plus query-keyed Suspense
@@ -156,3 +172,41 @@ Bounded previews (dashboard 20, ranked top spenders 5), complete single-order
 constituents and finite editors are explicit exceptions, not silently capped
 browse histories. See the [complete list inventory](../planning/ISS-203-LIST-INVENTORY.md)
 and [per-route verification](../planning/ISS-203-CLOSEOUT-REVIEW.md).
+
+## Shared surface and density contract (ISS-203)
+
+`admin/layout.tsx` performs the UI session check and builds navigation from the
+current actor's role/capabilities. It renders one `AdminShell` with navigation,
+role label, sign-out control and utilities as props. The shell is presentation
+only: it does not fetch, authorize, inspect a role, or decide which links are
+allowed. Layout props contain filtered links, labels and controls, not the
+actor's email/name or customer/order data; the only actor-derived shell display
+is the role label. Page data stays in route-owned children. Each page owns its
+authorization again before data access.
+
+All 24 admin screen pages use `AdminTemplate`, in the order `page-header` →
+optional `toolbar` → `content`; `/admin/bookings` is a redirect-only alias, not
+a screen. Create forms and the first-run wizard use the same template while
+keeping their route-specific fields and workflow content. No page redeclares
+admin shell or navigation chrome.
+`AdminPageHeader` owns the standard page heading and breadcrumbs. Lists use
+`AdminFilterBar` for route-owned GET filters, `AdminDataTable` for the semantic
+table/row/empty/footer structure, and `AdminEmptyState` for a successful empty
+result with an optional next action. Grouped forms can use `AdminFormSection`;
+dashboards use `AdminStatCard` and `AdminStatusBadge`. `AdminStateRegion` presents
+route-supplied loading, empty, error and unauthorized states. Retry actions
+re-run the server query; surfaces never fetch or make an error look like an
+empty list.
+
+Density is global, not a per-page prop: the locale root renders
+`<html data-density="comfortable|compact">`, the topbar `DensitySwitch` updates
+the root attribute and persists the `commerce_theme_density` cookie, and
+component geometry tokens respond to that attribute. The browser contract in
+`tests/e2e/admin.spec.ts` clicks Compact, checks the root attribute and cookie,
+then reloads to prove the choice persists; `theme-token-contract.spec.ts` checks
+token geometry under the compact value.
+
+Account pages use `AccountSurface` and auth pages use `AuthTemplate` where their
+structure is shared; neither inherits admin chrome. Collaborator revenue
+opacity remains a route/service DTO invariant: no surface contract accepts or
+adds `totalInCents`/`subtotalInCents`.
