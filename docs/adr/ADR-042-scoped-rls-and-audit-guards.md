@@ -95,9 +95,20 @@ Both were reproduced on PostgreSQL 19 in this workspace, not reasoned about:
    the runtime credential may well be neither the owner nor `app_rls_runtime`.
 
 The deployment therefore has to satisfy one of two states before 0019 is applied:
-the runtime is a member of `app_rls_runtime`, or the policies are re-pointed at
-the actual runtime role. Neither is verified here, and neither can be until the
+the runtime inherits from `app_rls_runtime`, or the policies are re-pointed at the
+actual runtime role. Neither is verified here, and neither can be until the
 hosted role is inspected.
+
+**Membership alone is not enough, and this is a real cutover trap.** Measured on
+PG19: a login granted the role `WITH INHERIT FALSE` reports
+`pg_has_role(current_user, 'app_rls_runtime', 'MEMBER') = true` and still gets
+`42501` on a table its role was granted. A cutover check written against
+`MEMBER` would therefore pass while the application had lost every privilege.
+The fixture in this repository creates its own login with default inheritance, so
+a green fixture run cannot catch this either. The enforcement release must check
+`pg_has_role(..., 'USAGE')`, or simply prove a read through the actual pooled
+login, and it must decide explicitly whether to grant effective membership or to
+retarget the policies and grants.
 
 ### Decisions the policies encode
 
@@ -143,8 +154,9 @@ and table properties first — owner, forced RLS, no BYPASSRLS — because a sin
 privileged attribute would make every later assertion vacuous. Then: cross-tenant
 reads return zero rows for all seven tables; cross-tenant inserts and updates are
 refused; children cannot be moved to another owner; the assigned collaborator
-reads the order **and its line items**, while remaining unable to update or
-delete them; a
+reads the order **and its line items** (read-only: the `SELECT` policy carries
+the collaborator arm, and no test grants a collaborator an UPDATE, so none is
+claimed); a
 deliverable cannot claim an owner who does not own the parent order; guest
 possession works and does not leak, and does not reach a cart attached to an
 account; legacy NULL-user deliverables resolve through the order; missing, malformed and stale

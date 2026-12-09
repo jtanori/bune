@@ -66,7 +66,7 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
       including the one deploying 0017. It is published with the enforcement
       release, alongside the credential switch.
 - [x] Integration tests prove cross-tenant reads return zero rows for each table.
-      `tests/integration/rls-policy-enforcement.test.ts` — 38 tests as a real
+      `tests/integration/rls-policy-enforcement.test.ts` — 39 tests as a real
       `NOSUPERUSER NOBYPASSRLS` non-owner login: cross-tenant reads and writes on
       all seven tables, child-parent moves, guest possession, legacy NULL-user
       deliverables, missing/malformed/stale context, pooled reuse, rollback,
@@ -75,7 +75,9 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
       line-item read fails one, dropping the parent-order consistency check fails
       two, dropping `user_id IS NULL` from the cart guest arm fails two, and
       merging the order_items read and mutation policies back into one `FOR ALL`
-      lets the DELETE test catch a collaborator deleting line items.
+      lets the DELETE test catch a collaborator deleting line items. One further
+      test pins the cutover trap: a `WITH INHERIT FALSE` member reports
+      `pg_has_role(...,'MEMBER') = true` while losing every grant.
 - [ ] Admin/owner paths still work end-to-end (E2E admin + account specs green).
       **Not applicable yet** — enforcement is not active, so no path was converted
       and none was broken. The owner-path regression is guarded inside the suite
@@ -95,9 +97,12 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
 3. **Resolve which role the runtime actually is.** `check-env-contract` requires
    `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to have different usernames, so the
    runtime credential may be neither the table owner nor `app_rls_runtime`. The
-   options are to make the runtime a member of `app_rls_runtime`, or to re-point
-   the policies at the real role. This must be decided from the hosted role
-   inventory, not assumed.
+   options are to make the runtime inherit from `app_rls_runtime`, or to re-point
+   the policies at the real role. Decided from the hosted role inventory, not
+   assumed. **Membership is not inheritance:** a login granted the role
+   `WITH INHERIT FALSE` still reports `pg_has_role(..., 'MEMBER') = true` while
+   losing every grant (measured, `42501`), so the cutover check must assert
+   `USAGE` or prove a read through the actual pooled login.
 4. Check PgBouncer transaction-pooling behavior for `SET LOCAL` on the provider.
 5. Re-run the admin and account E2E against enforcement, then apply
    `0019_rls_policies` through the contract workflow together with the runtime

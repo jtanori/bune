@@ -415,6 +415,44 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
     });
   });
 
+  describe("cutover trap: membership is not inheritance", () => {
+    it("a WITH INHERIT FALSE member passes a MEMBER check but loses every grant", async () => {
+      // The enforcement release must not write its cutover check against
+      // pg_has_role(...,'MEMBER'): this measures that such a login reports
+      // membership while getting 42501 on a table its role was granted. The
+      // fixture login used by the rest of this file has default inheritance, so
+      // nothing else here would catch the difference.
+      const role = `noinherit_${randomUUID().replaceAll("-", "")}`;
+      const password = randomUUID();
+      try {
+        await fixture.client.unsafe(
+          `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS`,
+        );
+        await fixture.client.unsafe(`GRANT app_rls_runtime TO "${role}" WITH INHERIT FALSE`);
+        const url = new URL(fixture.url);
+        url.username = role;
+        url.password = password;
+        const client = postgres(url.toString(), { max: 1, prepare: false, onnotice: () => {} });
+        try {
+          const membership = first(
+            await client<{ member: boolean; usage: boolean }[]>`
+              SELECT pg_has_role(current_user, 'app_rls_runtime', 'MEMBER') AS member,
+                     pg_has_role(current_user, 'app_rls_runtime', 'USAGE') AS usage`,
+          );
+          // The dangerous half: a MEMBER check says yes.
+          expect(membership.member).toBe(true);
+          // What the cutover check must actually assert is false here.
+          expect(membership.usage).toBe(false);
+          await expect(client`SELECT id FROM orders`).rejects.toThrow(/permission denied/i);
+        } finally {
+          await client.end({ timeout: 2 });
+        }
+      } finally {
+        await fixture.client.unsafe(`DROP ROLE IF EXISTS "${role}"`);
+      }
+    });
+  });
+
   it("uses a role that cannot bypass row security", async () => {
     // If this assertion ever passes for the wrong reason — a superuser, a
     // BYPASSRLS role, or the table owner — every test below becomes vacuous.
