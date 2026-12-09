@@ -132,10 +132,22 @@ retarget the policies and grants.
 - **No `DELETE` grant on `orders`.** Cancellation is a status change; a grant
   would make accidental hard deletion possible.
 - **Collaborator reads mirror the parent order; collaborator writes do not.**
-  `order_items` uses the same owner-or-assigned arms as `orders` on the read
+  `orders`, `bookings` and `order_items` use owner-or-assigned arms on the read
   side, because the collaborator projection returns the order _with its line
   items_ — an owner-only predicate yields `items: []`, a silently wrong answer.
-  The write predicate stays owner-only.
+  **Writes are owner-only on all three.**
+- **RLS cannot separate "may edit status" from "may edit ownership", so it does
+  not try.** A collaborator write arm was implemented and measured: because
+  `WITH CHECK` evaluates the proposed row, an arm requiring only "the caller's
+  own assignment is intact" also accepted
+  `UPDATE orders SET user_id = <collaborator>` — the collaborator took the order.
+  Reading the pre-statement row to forbid that fails too: a `STABLE SECURITY
+DEFINER` helper called from `WITH CHECK` still observes the new row, and a
+  plain self-subquery raises `infinite recursion detected in policy`. Row
+  security decides rows, not columns. Collaborator status changes are therefore
+  **not expressible** here; they belong to an application-authorized path in the
+  system context, and that is follow-up work. The test asserts the honest
+  contract: a collaborator `UPDATE` affects zero rows.
 - **RLS filters rows, not columns.** A collaborator who can read an assigned
   booking reads every column of it, including financial fields. Sensitive
   projections remain an application and grants concern. The policy does not and
@@ -143,7 +155,7 @@ retarget the policies and grants.
 
 ### What the tests prove
 
-`tests/integration/rls-policy-enforcement.test.ts` (36 tests) runs as a real
+`tests/integration/rls-policy-enforcement.test.ts` (42 tests) runs as a real
 `NOSUPERUSER NOBYPASSRLS` login that owns none of the seven tables, against a
 disposable database migrated through `0018` and then the staged `0019` file. The
 login holds **no direct grants** — every privilege and policy arrives through

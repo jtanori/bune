@@ -57,15 +57,18 @@ describe("Unit: RLS migration split (ISS-156)", () => {
     const code = sql.replace(/--[^\n]*/g, "");
     expect(code.match(/\bENABLE\s+ROW\s+LEVEL\s+SECURITY\b/gi)).toHaveLength(7);
     expect(code.match(/\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b/gi)).toHaveLength(7);
-    // Eight policies for seven tables: order_items carries a SELECT policy for
-    // the owner-or-collaborator read arms plus a separate owner-only FOR ALL
-    // policy for mutations, because WITH CHECK does not protect DELETE.
-    expect(code.match(/\bCREATE\s+POLICY\b/gi)).toHaveLength(8);
+    // Ten policies for seven tables. Wherever the read audience is wider than
+    // the write audience, reads and writes are separate policies:
+    //   orders, bookings           - owner-or-collaborator read, owner-only write
+    //   order_items                - same, and MUST be split because WITH CHECK
+    //                                does not protect DELETE
+    // carts, cart_items, deliverables, sessions stay single FOR ALL policies.
+    expect(code.match(/\bCREATE\s+POLICY\b/gi)).toHaveLength(10);
 
     // Every policy is scoped to the runtime role, and every FOR ALL policy
     // carries a WITH CHECK (a read-only SELECT policy needs none).
     const policyBlocks = code.split(/\bCREATE\s+POLICY\b/i).slice(1);
-    expect(policyBlocks).toHaveLength(8);
+    expect(policyBlocks).toHaveLength(10);
     for (const block of policyBlocks) {
       expect(block).toMatch(/\bTO\s+app_rls_runtime\b/);
       if (/\bFOR\s+ALL\b/i.test(block)) expect(block).toMatch(/\bWITH\s+CHECK\b/i);
@@ -74,11 +77,12 @@ describe("Unit: RLS migration split (ISS-156)", () => {
     // The DELETE hazard, stated as an explicit allowlist so a new FOR ALL policy
     // with a non-owner arm cannot slip in. `WITH CHECK` does not apply to DELETE,
     // so such a policy grants that audience deletion too.
-    //   orders        - accepted: the order is assigned to the collaborator and
-    //                   carries no DELETE grant at all.
     //   carts/items   - accepted: a guest mutating its own cart is intended, and
     //                   the account-cart escalation is closed by user_id IS NULL.
-    // Anything else must split reads from mutations (as order_items does).
+    // Anything else must split reads from mutations. Orders and bookings are on
+    // that list deliberately: a collaborator arm inside a FOR ALL policy let the
+    // collaborator satisfy WITH CHECK on a row whose owner it had just
+    // rewritten, so it could take the order (measured).
     const combined = policyBlocks
       .filter(
         (block) =>
@@ -86,10 +90,21 @@ describe("Unit: RLS migration split (ISS-156)", () => {
           /assigned_to_user_id|app_current_guest_session/i.test(block),
       )
       .map((block) => /\bON\s+(\w+)/i.exec(block)![1]);
-    expect(combined.sort()).toEqual(["cart_items", "carts", "orders"]);
+    expect(combined.sort()).toEqual(["cart_items", "carts"]);
     // And the tables that accept the combined shape are exactly those that may:
-    // orders has no DELETE grant, and carts are guest-mutable by design.
+    // carts are guest-mutable by design. Orders have no DELETE grant either way.
     expect(code).not.toMatch(/GRANT[^;]*DELETE[^;]*ON\s+orders\b/i);
+
+    // Owners are the only writers everywhere else: every FOR ALL write policy
+    // must constrain WITH CHECK to the owning column, with no collaborator arm.
+    for (const table of ["orders", "bookings"]) {
+      const writePolicy = policyBlocks.find(
+        (block) =>
+          new RegExp(`\\bON\\s+${table}\\b`, "i").test(block) && /\bFOR\s+ALL\b/i.test(block),
+      );
+      expect(writePolicy, `${table} should have a FOR ALL write policy`).toBeDefined();
+      expect(writePolicy).not.toMatch(/assigned_to_user_id|collaborator_id/);
+    }
   });
 
   it("gives the runtime role no escape hatch", () => {

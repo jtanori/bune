@@ -328,6 +328,66 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
       expect(first(remaining).n).toBeGreaterThan(0);
     });
 
+    it("refuses a collaborator taking ownership of the customer's order", async () => {
+      // WITH CHECK sees the proposed row, so an arm that only requires
+      // `assigned_to_user_id = me` also accepts a rewrite of the customer's
+      // `user_id`. Measured before the fix: ACCEPTED.
+      await fixture.client.unsafe(
+        `UPDATE orders SET assigned_to_user_id = '${collaborator}' WHERE id = '${starOfA.order}'`,
+      );
+      const stolen = await asUser(
+        collaborator,
+        (tx) =>
+          tx`UPDATE orders SET user_id = ${collaborator} WHERE id = ${starOfA.order} RETURNING id`,
+      );
+      expect(stolen).toHaveLength(0);
+
+      // The owner is unchanged.
+      const owner = await fixture.client.unsafe(
+        `SELECT user_id FROM orders WHERE id = '${starOfA.order}'`,
+      );
+      expect(first(owner).user_id).toBe(userA);
+      await fixture.client.unsafe(
+        `UPDATE orders SET assigned_to_user_id = NULL WHERE id = '${starOfA.order}'`,
+      );
+    });
+
+    it("refuses collaborator writes to the order, including a status change", async () => {
+      // Deliberate limit, not an oversight: RLS cannot express "may change
+      // status but not ownership", and approximating it at row level let a
+      // collaborator hand themselves the order. Collaborator status updates are
+      // therefore follow-up work on an application-authorized system-context
+      // path. A zero-row UPDATE here is the honest contract.
+      await fixture.client.unsafe(
+        `UPDATE orders SET assigned_to_user_id = '${collaborator}', status = 'pending' WHERE id = '${starOfA.order}'`,
+      );
+      try {
+        const updated = await asUser(
+          collaborator,
+          (tx) =>
+            tx`UPDATE orders SET status = 'processing' WHERE id = ${starOfA.order} RETURNING status`,
+        );
+        expect(updated).toHaveLength(0);
+      } finally {
+        await fixture.client.unsafe(
+          `UPDATE orders SET assigned_to_user_id = NULL, status = 'pending' WHERE id = '${starOfA.order}'`,
+        );
+      }
+    });
+
+    it("refuses a collaborator taking ownership of the customer's booking", async () => {
+      const stolen = await asUser(
+        collaborator,
+        (tx) =>
+          tx`UPDATE bookings SET user_id = ${collaborator} WHERE id = ${starOfA.booking} RETURNING id`,
+      );
+      expect(stolen).toHaveLength(0);
+      const owner = await fixture.client.unsafe(
+        `SELECT user_id FROM bookings WHERE id = '${starOfA.booking}'`,
+      );
+      expect(first(owner).user_id).toBe(userA);
+    });
+
     it("still refuses collaborator writes to line items", async () => {
       // Reads mirror the parent; writes stay owner-only. Collaborators have no
       // reason to add or edit line items.

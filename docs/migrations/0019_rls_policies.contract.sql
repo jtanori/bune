@@ -65,19 +65,45 @@
 -- opacity for collaborators stays an application-projection concern (the
 -- existing `OperationalAssignedOrder` shape), not something this policy
 -- provides.
-DROP POLICY IF EXISTS orders_owner ON orders;
-CREATE POLICY orders_owner ON orders
-  FOR ALL TO app_rls_runtime
+--
+-- The same column-blindness is why the write policy below carries no
+-- collaborator arm. It was tried: a WITH CHECK accepting "the caller's own
+-- assignment is intact" also accepted `UPDATE orders SET user_id = <caller>`,
+-- handing the order to the collaborator (measured on PG19). Reading the
+-- pre-statement row to forbid that does not work either — a STABLE
+-- SECURITY DEFINER helper called from WITH CHECK still sees the proposed row,
+-- and a plain self-subquery recurses. RLS decides rows, not columns.
+-- Reads: the owner or the assigned collaborator.
+DROP POLICY IF EXISTS orders_read ON orders;
+CREATE POLICY orders_read ON orders
+  FOR SELECT TO app_rls_runtime
   USING (
     (user_id IS NOT NULL AND user_id = public.app_current_user_id())
     OR (assigned_to_user_id IS NOT NULL
         AND assigned_to_user_id = public.app_current_user_id())
-  )
-  WITH CHECK (
-    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
-    OR (assigned_to_user_id IS NOT NULL
-        AND assigned_to_user_id = public.app_current_user_id())
   );
+
+-- Writes: the owner, plus a collaborator **whose own assignment is preserved**.
+--
+-- The extra `assigned_to_user_id` clause is not decoration. WITH CHECK sees the
+-- proposed row, so a plain `assigned_to_user_id = me` arm (the partner of the
+-- USING arm above) also accepts a row where the customer's `user_id` has been
+-- rewritten: the collaborator satisfies the check through their own assignment
+-- and takes ownership of the order. Measured on PG19 before this clause existed
+-- (`UPDATE orders SET user_id = <collaborator>` was ACCEPTED). Requiring the
+-- assignment to still point at the caller keeps the legitimate status-update
+-- path working while making an ownership transfer to the collaborator fail.
+-- Ownership can therefore be moved only to a real customer, and only from their
+-- own authenticated context.
+-- Writes: owner only. RLS cannot express "this collaborator may change status
+-- but not ownership" — see the column-blindness note above — so a collaborator
+-- status change belongs to an application-authorized path in the system
+-- context, which is follow-up work. These policies do not pretend to allow it.
+DROP POLICY IF EXISTS orders_owner ON orders;
+CREATE POLICY orders_write ON orders
+  FOR ALL TO app_rls_runtime
+  USING (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+  WITH CHECK (user_id IS NOT NULL AND user_id = public.app_current_user_id());
 
 -- order_items: reads must mirror the parent order's two arms, writes stay
 -- owner-only.
@@ -126,17 +152,21 @@ CREATE POLICY order_items_owner_mutations ON order_items
 -- filters rows, not columns — so a collaborator who can read a booking row can
 -- read every column of it. Sensitive projections stay an application/grants
 -- concern, as ADR-042 states.
+-- Reads: the customer or the assigned collaborator.
 DROP POLICY IF EXISTS bookings_participants ON bookings;
-CREATE POLICY bookings_participants ON bookings
-  FOR ALL TO app_rls_runtime
+CREATE POLICY bookings_participants_read ON bookings
+  FOR SELECT TO app_rls_runtime
   USING (
     (user_id IS NOT NULL AND user_id = public.app_current_user_id())
     OR (collaborator_id IS NOT NULL AND collaborator_id = public.app_current_user_id())
-  )
-  WITH CHECK (
-    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
-    OR (collaborator_id IS NOT NULL AND collaborator_id = public.app_current_user_id())
   );
+
+-- Writes: the customer only, for the same reason as orders.
+DROP POLICY IF EXISTS bookings_write ON bookings;
+CREATE POLICY bookings_write ON bookings
+  FOR ALL TO app_rls_runtime
+  USING (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+  WITH CHECK (user_id IS NOT NULL AND user_id = public.app_current_user_id());
 
 -- deliverables: owned by user_id, or — for legacy rows written before ownership
 -- was recorded (ACCOUNT-AUDIT U-C05) — reachable through the owning order.

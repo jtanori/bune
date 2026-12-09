@@ -66,7 +66,7 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
       including the one deploying 0017. It is published with the enforcement
       release, alongside the credential switch.
 - [x] Integration tests prove cross-tenant reads return zero rows for each table.
-      `tests/integration/rls-policy-enforcement.test.ts` — 39 tests as a real
+      `tests/integration/rls-policy-enforcement.test.ts` — 42 tests as a real
       `NOSUPERUSER NOBYPASSRLS` non-owner login: cross-tenant reads and writes on
       all seven tables, child-parent moves, guest possession, legacy NULL-user
       deliverables, missing/malformed/stale context, pooled reuse, rollback,
@@ -75,8 +75,10 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
       line-item read fails one, dropping the parent-order consistency check fails
       two, dropping `user_id IS NULL` from the cart guest arm fails two, and
       merging the order_items read and mutation policies back into one `FOR ALL`
-      lets the DELETE test catch a collaborator deleting line items. One further
-      test pins the cutover trap: a `WITH INHERIT FALSE` member reports
+      lets the DELETE test catch a collaborator deleting line items, and giving
+      orders/bookings a collaborator write arm lets the ownership-theft test
+      catch a collaborator taking the customer's order. One further test pins
+      the cutover trap: a `WITH INHERIT FALSE` member reports
       `pg_has_role(...,'MEMBER') = true` while losing every grant.
 - [ ] Admin/owner paths still work end-to-end (E2E admin + account specs green).
       **Not applicable yet** — enforcement is not active, so no path was converted
@@ -93,6 +95,10 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
    `cart`) to take a transaction and run inside a scoped context; add
    `withSystemContext` for admin, guest-order proof, export/deletion/retention,
    jobs and webhooks. ~22 files read or write the seven tables today.
+   **Collaborator status updates on orders and bookings must go through that
+   system-context path with explicit authorization**: the policies make writes
+   owner-only because a collaborator write arm let the collaborator take
+   ownership, and RLS cannot distinguish the two.
 2. Thread transactions so no scoped operation can fall back to the shared `db`.
 3. **Resolve which role the runtime actually is.** `check-env-contract` requires
    `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to have different usernames, so the
