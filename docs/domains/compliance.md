@@ -242,9 +242,24 @@ a new matter gets a new request.
 | Legal holds | `privacy_legal_holds` + service store and audit holds; enforcement is deferred because retention/anonymization paths ship in a later phase. The inbox controls land with that phase. |
 | Account intake | `GET/POST /api/v1/account/privacy-requests` is session-scoped and rate-limited per account (5 per hour). The account UI form and response templates land with the rectification phase. |
 
+## Account deletion (ISS-163)
+
+`POST /api/v1/account/deletion` requires the password (and TOTP when enabled)
+plus the literal `DELETE`. It creates one `account_deletion_requests` row
+scheduled 30 calendar days out; `DELETE` cancels it during the grace period.
+
+| Concern | Contract |
+|---|---|
+| Blockers | The request is refused while an order is `pending_payment`, `paid`, `processing`, or `shipped`, or while a booking is `pending`/`confirmed` in the future. The same rule is re-checked at execution and moves the request to `blocked`. |
+| Roles | Self-service is restricted to `customer`. Staff accounts require an owner-approved request. |
+| Execution | A delayed `privacy` job runs at the deadline, with a daily `executeDueAccountDeletions()` sweep as the safety net. A stuck `executing` row is reclaimed after one hour. |
+| Anonymization | Keeps the pseudonymous `users` row (`deleted+<uuid>@invalid`), order totals, line-item snapshots, and payment amounts. Nulls password/MFA, deletes sessions, clears order metadata/guest email, replaces address/booking PII, clears payment payloads, detaches deliverables after deleting their files, and marks a matching newsletter row unsubscribed. |
+| Financial records | Totals and line items survive so the fiscal record remains accountable. Direct identifiers do not. |
+| Audit | Request, cancel, block, and completion events are written to `admin_audit_log` with ids and counts only. |
+
 Still to implement for ISS-163: rectification workflow (verified email change +
-staff-mediated corrections), cancellation/anonymization with the 30-day grace,
-retention schedule/purge jobs, and the privacy-page links.
+staff-mediated corrections), retention schedule/purge jobs, and the privacy-page
+links.
 
 ## Verification and safe fixtures
 

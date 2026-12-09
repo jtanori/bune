@@ -393,6 +393,105 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           },
         },
       },
+      "/api/v1/account/deletion": {
+        get: {
+          tags: ["Account"],
+          summary: "Read the active account-deletion request",
+          description:
+            "Returns the signed-in subject's scheduled/blocked request, or null. No target-user parameter.",
+          security: bearerSecurity,
+          responses: {
+            200: {
+              description: "Active deletion request or null",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: {
+                        oneOf: [
+                          { $ref: "#/components/schemas/AccountDeletionRequest" },
+                          { type: "null" },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            ...authResponses,
+          },
+        },
+        post: {
+          tags: ["Account"],
+          summary: "Request account deletion",
+          description:
+            "Requires password re-authentication (and TOTP when enabled) plus the literal DELETE confirmation. Schedules a 30-day grace period.",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["password", "confirmation"],
+                  properties: {
+                    password: { type: "string", maxLength: 200 },
+                    totpCode: { type: "string", maxLength: 20 },
+                    confirmation: { type: "string", const: "DELETE" },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: "Deletion scheduled",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: { $ref: "#/components/schemas/AccountDeletionRequest" },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: "Confirmation missing", content: jsonSchema("Error") },
+            403: { description: "Re-authentication failed", content: jsonSchema("Error") },
+            409: { description: "Blocked or already scheduled", content: jsonSchema("Error") },
+            429: { description: "Too many attempts", content: jsonSchema("Error") },
+            ...authResponses,
+          },
+        },
+        delete: {
+          tags: ["Account"],
+          summary: "Cancel a scheduled account deletion",
+          security: bearerSecurity,
+          responses: {
+            200: {
+              description: "Deletion cancelled",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: { $ref: "#/components/schemas/AccountDeletionRequest" },
+                    },
+                  },
+                },
+              },
+            },
+            404: { description: "No active request", content: jsonSchema("Error") },
+            409: { description: "Not cancellable", content: jsonSchema("Error") },
+            ...authResponses,
+          },
+        },
+      },
       "/api/v1/account/privacy-requests": {
         get: {
           tags: ["Account"],
@@ -1069,6 +1168,22 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                 order: { $ref: "#/components/schemas/OrderSummary" },
               },
             },
+          },
+        },
+        AccountDeletionRequest: {
+          type: "object",
+          required: ["id", "status", "requestedAt", "scheduledFor"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            status: {
+              type: "string",
+              enum: ["scheduled", "executing", "completed", "cancelled", "blocked"],
+            },
+            requestedAt: { type: "string", format: "date-time" },
+            scheduledFor: { type: "string", format: "date-time" },
+            cancelledAt: { type: ["string", "null"], format: "date-time" },
+            completedAt: { type: ["string", "null"], format: "date-time" },
+            blockedReason: { type: ["string", "null"] },
           },
         },
         PrivacyRequest: {

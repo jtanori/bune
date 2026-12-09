@@ -1,4 +1,5 @@
 import { aiDeliverableHandler } from "@/modules/ai-deliverables/handler";
+import { accountDeletionHandler } from "@/modules/privacy/deletion";
 import { defaultWorker } from "./worker";
 
 /**
@@ -10,6 +11,7 @@ import { defaultWorker } from "./worker";
  */
 export function registerDefaultHandlers(): void {
   defaultWorker.registerHandler("deliverables", aiDeliverableHandler);
+  defaultWorker.registerHandler("privacy", accountDeletionHandler);
 }
 
 registerDefaultHandlers();

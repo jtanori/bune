@@ -8,6 +8,9 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { logoutAction } from "@/app/actions/auth";
 import { changeCustomerPasswordAction, toggleCustomerMfaAction } from "@/app/actions/portal";
+import { cancelAccountDeletionAction, requestAccountDeletionAction } from "@/app/actions/privacy";
+import { getActiveAccountDeletion } from "@/modules/privacy/deletion";
+import { deletionErrorMessage, deletionPanelState, resolveDeletionNotice } from "./account-labels";
 import {
   isFallbackDeliverable,
   isSkippedDeliverable,
@@ -24,7 +27,12 @@ import DeliverableDownloadButton from "../orders/[orderNumber]/download-button";
 
 interface AccountPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    deletionRequested?: string;
+    deletionCancelled?: string;
+    deletionError?: string;
+  }>;
 }
 
 /**
@@ -37,9 +45,9 @@ interface AccountPageProps {
  */
 export default async function AccountPage({ params, searchParams }: AccountPageProps) {
   const { locale } = await params;
-  const { tab = "overview" } = await searchParams;
+  const query = await searchParams;
+  const { tab = "overview" } = query;
   const sessionUser = await getCurrentUser();
-
   if (!sessionUser) {
     redirect(`/${locale}/login`);
   }
@@ -48,7 +56,6 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
   const t = await getTranslations({ locale, namespace: "Account" });
   const tAuth = await getTranslations({ locale, namespace: "Auth" });
   const tBooking = await getTranslations({ locale, namespace: "Booking" });
-
   const userOrders = await db
     .select()
     .from(orders)
@@ -70,6 +77,11 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     .from(bookings)
     .where(eq(bookings.userId, sessionUser.id))
     .orderBy(desc(bookings.scheduledStartAt));
+
+  const activeDeletion = await getActiveAccountDeletion(sessionUser.id);
+  const deletionError = deletionErrorMessage(query.deletionError, t);
+  const deletionNotice = resolveDeletionNotice(query, t);
+  const deletionState = deletionPanelState(activeDeletion, locale);
 
   const tabs = [
     { id: "overview", label: t("tabOverview") },
@@ -207,6 +219,27 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           dataDescription={t("dataDescription")}
           dataButton={t("dataButton")}
           dataHref="/api/v1/account/export"
+          deletion={{
+            locale,
+            title: t("deletionTitle"),
+            description: t("deletionDescription"),
+            passwordLabel: t("deletionPasswordLabel"),
+            totpLabel: t("deletionTotpLabel"),
+            confirmationLabel: t("deletionConfirmationLabel"),
+            confirmationHint: t("deletionConfirmationHint"),
+            submitLabel: t("deletionSubmit"),
+            requestAction: requestAccountDeletionAction,
+            cancelAction: cancelAccountDeletionAction,
+            cancelLabel: t("deletionCancel"),
+            scheduledFor: deletionState.scheduledFor,
+            blocked: deletionState.blocked,
+            executing: deletionState.executing,
+            scheduledLabel: t("deletionScheduled"),
+            blockedLabel: t("deletionBlocked"),
+            executingLabel: t("deletionExecuting"),
+            error: deletionError,
+            notice: deletionNotice,
+          }}
         />
       }
     />

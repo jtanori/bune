@@ -5,7 +5,13 @@
 1. `processExpiredPendingBookings()` — cancels `pending` bookings older than 15 minutes.
 2. `processUpcomingBookingReminders()` — sends 24h and 1h reminders once, stamped via
    `bookings.reminder_24h_sent_at` / `reminder_1h_sent_at`.
-3. Drains registered worker queues (`deliverables`).
+3. `executeDueAccountDeletions()` — the safety net for account-deletion requests whose 30-day
+   grace period elapsed. The executor is idempotent and reclaims a stuck `executing` row after an
+   hour.
+4. Drains registered worker queues (`deliverables`, `privacy`).
+
+The `privacy` queue runs the delayed `account_deletion_execute` job. The sweep in step 3 exists
+because a lost job must not leave a subject's deletion request stranded after the grace period.
 
 ## Handler registration
 

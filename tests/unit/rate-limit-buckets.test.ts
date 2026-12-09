@@ -77,6 +77,7 @@ describe("Unit: rate-limit decision (ISS-127 AC-12)", () => {
 
   it("publishes one policy per scope, sharing the ceiling across public forms", () => {
     expect(Object.keys(RATE_LIMIT_WINDOWS).sort()).toEqual([
+      "account_deletion",
       "contact",
       "newsletter",
       "privacy_request",

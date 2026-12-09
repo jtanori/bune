@@ -975,6 +975,39 @@ export const privacyRequests = pgTable(
   ],
 );
 
+// Account deletion lifecycle (ISS-163 / ADR-043). Separate from privacy_requests
+// because it has its own executor, cancellation, and commerce blockers. The
+// service serializes active requests on the user row; a partial unique index is
+// deliberately not used so cancelled/completed history remains queryable.
+export const accountDeletionRequests = pgTable(
+  "account_deletion_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).notNull().default("scheduled"),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    blockedReason: text("blocked_reason"),
+    handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "account_deletion_requests_status_check",
+      sql`${table.status} in ('scheduled', 'executing', 'completed', 'cancelled', 'blocked')`,
+    ),
+    index("idx_account_deletion_user_created").on(table.userId, table.createdAt),
+    // Due-work sweep: scheduled rows by deadline.
+    index("idx_account_deletion_status_scheduled").on(table.status, table.scheduledFor),
+  ],
+);
+
 // A hold blocks retention/anonymization for one entity while a dispute, legal
 // claim, or open request is being handled. Rows are released, never deleted.
 export const privacyLegalHolds = pgTable(

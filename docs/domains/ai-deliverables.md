@@ -56,6 +56,9 @@ All pure logic lives in `modules/ai-deliverables/cost-controls.ts` (unit-tested 
 - **Enqueue guards.** An order with an existing deliverable never gets a second job
   (`enqueueGenerationJob` returns `existing:<id>`), the per-order cap is checked before enqueueing,
   and a customer is limited to 3 generations per rolling hour.
+- **Account deletion.** A queued generation re-checks `users.is_active` before publishing. If the
+  account is being anonymized, the uploaded object is deleted and the job terminates with
+  `account_inactive` instead of attaching a new file or row to the deleted subject.
 - **Rate limit** is database-backed (counts `deliverables` rows for the user in the last hour), so
   it holds across serverless instances instead of living in per-instance memory.
 - **Cost attribution.** `computeCostUsd` converts usage with the per-model table in

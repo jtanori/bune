@@ -573,6 +573,25 @@ the suppressions they represent.
   A dedicated deadline-extension action is not shipped yet; do not edit due
   dates directly in the database.
 
+### Account deletion handling (ISS-163)
+
+- The customer requests deletion in the account security tab or via
+  `POST /api/v1/account/deletion`. The request is scheduled 30 days out and is
+  cancellable until execution starts.
+- Do not execute a deletion early. The delayed `privacy` job runs at the
+  deadline; `/api/jobs/process` also sweeps due requests as a safety net.
+- If a request is `blocked`, the cause is an open order or an upcoming/ongoing
+  booking. The customer must resolve it; then cancel the blocked request and
+  request again. Do not delete the order/booking to force the deletion.
+- Execution keeps financial totals and line-item snapshots but removes direct
+  identifiers, sessions, provider payloads, generated files, and the matching
+  newsletter subscription. The `users` row becomes
+  `deleted+<uuid>@invalid` and is inactive.
+- Generated deliverable files are deleted before the DB anonymization commits.
+  A storage failure leaves the request retryable; a repeated job run is safe.
+- The request/cancel/block/completion events are auditable. Do not edit
+  `account_deletion_requests` or anonymized rows directly.
+
 ## Admin commerce operations (ISS-117)
 
 - **Low-stock threshold**: `storeConfig.inventory.lowStockThreshold`
