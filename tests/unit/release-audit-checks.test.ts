@@ -49,11 +49,12 @@ function blocking(checks: ReturnType<typeof checkEnvContract>, id: string) {
 
 describe("Unit: ISS-127 production email contract", () => {
   it("blocks a missing CONTACT_EMAIL and a missing/short UNSUBSCRIBE_SECRET", () => {
-    expect(blocking(checkEnvContract({ ...validEnv, CONTACT_EMAIL: "" }), "contact-email")?.status).toBe(
-      "fail",
-    );
     expect(
-      blocking(checkEnvContract({ ...validEnv, UNSUBSCRIBE_SECRET: "" }), "unsubscribe-secret")?.status,
+      blocking(checkEnvContract({ ...validEnv, CONTACT_EMAIL: "" }), "contact-email")?.status,
+    ).toBe("fail");
+    expect(
+      blocking(checkEnvContract({ ...validEnv, UNSUBSCRIBE_SECRET: "" }), "unsubscribe-secret")
+        ?.status,
     ).toBe("fail");
     // A short secret is still a block: it is a signing key, and a guessable one
     // would let anyone forge an unsubscribe link for any address.

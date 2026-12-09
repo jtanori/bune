@@ -49,9 +49,7 @@ describe("Unit: zod 4 upgrade compatibility (ISS-160)", () => {
 
   it("keeps two-argument records working and documents the v4 code rename", () => {
     expect(SelectedOptionsInputSchema.safeParse({}).success).toBe(true);
-    expect(
-      SelectedOptionsInputSchema.safeParse({ colour: { text: "red" } }).success,
-    ).toBe(true);
+    expect(SelectedOptionsInputSchema.safeParse({ colour: { text: "red" } }).success).toBe(true);
 
     // v4 spelling. If this ever fails, a code-based mapper elsewhere is at risk.
     const issue = z.string().uuid().safeParse("not-a-uuid");

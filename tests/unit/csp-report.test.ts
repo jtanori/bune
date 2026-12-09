@@ -55,10 +55,12 @@ describe("Unit: CSP report normalization", () => {
     expect(normalizeCspReports(null)).toEqual([]);
     expect(normalizeCspReports({ nope: true })).toEqual([]);
     expect(
-      normalizeCspReports([{ "csp-report": { "violated-directive": "script-src; DROP TABLE", "blocked-uri": "inline" } }]),
-    ).toEqual([
-      { directive: "unknown", blockedOrigin: "inline", documentOrigin: "unknown" },
-    ]);
+      normalizeCspReports([
+        {
+          "csp-report": { "violated-directive": "script-src; DROP TABLE", "blocked-uri": "inline" },
+        },
+      ]),
+    ).toEqual([{ directive: "unknown", blockedOrigin: "inline", documentOrigin: "unknown" }]);
   });
 
   it("dedupes identical violations inside the window without hiding new ones", () => {

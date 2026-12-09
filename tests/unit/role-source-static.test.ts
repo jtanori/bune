@@ -96,7 +96,7 @@ describe("Role source-of-truth static guards (ISS-124 AC8)", () => {
     expect(
       violations,
       `unintentional hard-coded admin-role checks — use isStaff()/can()/assertStaff(),\n` +
-        `or add the file to ADMIN_LITERAL_ALLOWLIST with a justification:\n${violations.join("\n")}`
+        `or add the file to ADMIN_LITERAL_ALLOWLIST with a justification:\n${violations.join("\n")}`,
     ).toEqual([]);
   });
 
@@ -115,7 +115,7 @@ describe("Role source-of-truth static guards (ISS-124 AC8)", () => {
 
     expect(
       violations,
-      `role read from a request payload outside target-role validation:\n${violations.join("\n")}`
+      `role read from a request payload outside target-role validation:\n${violations.join("\n")}`,
     ).toEqual([]);
   });
 

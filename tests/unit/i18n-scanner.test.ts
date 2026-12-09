@@ -50,10 +50,10 @@ describe("Unit: i18n key scanner", () => {
   });
 
   it("rejects dynamic keys unless explicitly allowlisted", () => {
-    const source = "const t = useTranslations(\"Booking\"); const x = t(`status.${s}`);";
+    const source = 'const t = useTranslations("Booking"); const x = t(`status.${s}`);';
     expect(scanSourceForUnresolvedKeys(source, catalog).dynamic).toHaveLength(1);
     expect(
-      scanSourceForUnresolvedKeys(source, catalog, [/^status\.\$\{s\}$/]).dynamic
+      scanSourceForUnresolvedKeys(source, catalog, [/^status\.\$\{s\}$/]).dynamic,
     ).toHaveLength(0);
   });
 });

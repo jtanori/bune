@@ -61,10 +61,16 @@ describe("Unit: unsubscribe token format (ISS-127 AC-06)", () => {
 
   it("refuses to issue claims that would break the payload framing", () => {
     expect(
-      issueUnsubscribeToken({ email: "a@b.test", consentVersion: "v|1", issuedAt: NOW_SECONDS }, SECRET),
+      issueUnsubscribeToken(
+        { email: "a@b.test", consentVersion: "v|1", issuedAt: NOW_SECONDS },
+        SECRET,
+      ),
     ).toBeNull();
     expect(
-      issueUnsubscribeToken({ email: "a@b.test\r\nBcc: x@y.test", consentVersion: "v", issuedAt: NOW_SECONDS }, SECRET),
+      issueUnsubscribeToken(
+        { email: "a@b.test\r\nBcc: x@y.test", consentVersion: "v", issuedAt: NOW_SECONDS },
+        SECRET,
+      ),
     ).toBeNull();
     expect(
       issueUnsubscribeToken({ email: "a@b.test", consentVersion: "v", issuedAt: 0 }, SECRET),
@@ -73,13 +79,20 @@ describe("Unit: unsubscribe token format (ISS-127 AC-06)", () => {
 
   it("returns null with no secret, so no caller can send a link that cannot verify", () => {
     expect(
-      issueUnsubscribeToken({ email: "a@b.test", consentVersion: "v", issuedAt: NOW_SECONDS }, null),
+      issueUnsubscribeToken(
+        { email: "a@b.test", consentVersion: "v", issuedAt: NOW_SECONDS },
+        null,
+      ),
     ).toBeNull();
   });
 });
 
 describe("Unit: unsubscribe token verification (ISS-127 AC-06)", () => {
-  const claims = { email: "ada@example.test", consentVersion: "base/privacy/en@3", issuedAt: NOW_SECONDS };
+  const claims = {
+    email: "ada@example.test",
+    consentVersion: "base/privacy/en@3",
+    issuedAt: NOW_SECONDS,
+  };
 
   it("accepts a freshly issued token and returns the claims", () => {
     const token = issueUnsubscribeToken(claims, SECRET)!;
@@ -101,7 +114,9 @@ describe("Unit: unsubscribe token verification (ISS-127 AC-06)", () => {
       verifyUnsubscribeToken(`${forgedPayload}.${signaturePart}`, { secret: SECRET, now: NOW }),
     ).toEqual({ ok: false, reason: "tampered" });
     // The original is untouched by the attempt.
-    expect(verifyUnsubscribeToken(`${payloadPart}.${signaturePart}`, { secret: SECRET, now: NOW }).ok).toBe(true);
+    expect(
+      verifyUnsubscribeToken(`${payloadPart}.${signaturePart}`, { secret: SECRET, now: NOW }).ok,
+    ).toBe(true);
   });
 
   it("rejects a tampered signature, including a truncated one", () => {
@@ -109,14 +124,19 @@ describe("Unit: unsubscribe token verification (ISS-127 AC-06)", () => {
     const [payloadPart, signaturePart] = token.split(".");
     const flipped = signaturePart!.slice(0, -1) + (signaturePart!.endsWith("A") ? "B" : "A");
 
-    expect(verifyUnsubscribeToken(`${payloadPart}.${flipped}`, { secret: SECRET, now: NOW })).toEqual({
+    expect(
+      verifyUnsubscribeToken(`${payloadPart}.${flipped}`, { secret: SECRET, now: NOW }),
+    ).toEqual({
       ok: false,
       reason: "tampered",
     });
     // A short signature is caught by the length check, not by timingSafeEqual
     // throwing on unequal buffers.
     expect(
-      verifyUnsubscribeToken(`${payloadPart}.${signaturePart!.slice(0, 10)}`, { secret: SECRET, now: NOW }),
+      verifyUnsubscribeToken(`${payloadPart}.${signaturePart!.slice(0, 10)}`, {
+        secret: SECRET,
+        now: NOW,
+      }),
     ).toEqual({ ok: false, reason: "tampered" });
   });
 
@@ -146,7 +166,10 @@ describe("Unit: unsubscribe token verification (ISS-127 AC-06)", () => {
     expect(verifyUnsubscribeToken(token, { secret: SECRET, now: NOW }).ok).toBe(true);
     // One second later it is expired, and the reason is distinguishable so the
     // page can tell the subscriber what to do.
-    const expired = verifyUnsubscribeToken(token, { secret: SECRET, now: (oldIssued + UNSUBSCRIBE_TOKEN_MAX_AGE_SECONDS + 1) * 1000 });
+    const expired = verifyUnsubscribeToken(token, {
+      secret: SECRET,
+      now: (oldIssued + UNSUBSCRIBE_TOKEN_MAX_AGE_SECONDS + 1) * 1000,
+    });
     expect(expired).toEqual({ ok: false, reason: "expired" });
   });
 
@@ -178,7 +201,12 @@ describe("Unit: unsubscribe token verification (ISS-127 AC-06)", () => {
   });
 
   it("rejects a payload with the wrong number of fields even when signed", () => {
-    for (const payload of ["ada@example.test|v", "a|b|c|d", "|v|123", "ada@example.test|v|not-a-number"]) {
+    for (const payload of [
+      "ada@example.test|v",
+      "a|b|c|d",
+      "|v|123",
+      "ada@example.test|v|not-a-number",
+    ]) {
       expect(verifyUnsubscribeToken(sign(payload), { secret: SECRET, now: NOW }).ok).toBe(false);
     }
   });
@@ -253,7 +281,11 @@ describe("Unit: unsubscribe URL and page target (ISS-127 AC-06)", () => {
     expect(resolveUnsubscribeTarget(null, { now: NOW })).toEqual({ kind: "invalid" });
 
     const expired = issueUnsubscribeToken(
-      { email: "ada@example.test", consentVersion: "v", issuedAt: NOW_SECONDS - UNSUBSCRIBE_TOKEN_MAX_AGE_SECONDS - 5 },
+      {
+        email: "ada@example.test",
+        consentVersion: "v",
+        issuedAt: NOW_SECONDS - UNSUBSCRIBE_TOKEN_MAX_AGE_SECONDS - 5,
+      },
       SECRET,
     )!;
     expect(resolveUnsubscribeTarget(expired, { now: NOW })).toEqual({ kind: "expired" });

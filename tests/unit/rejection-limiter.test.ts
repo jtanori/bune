@@ -8,7 +8,12 @@ describe("session rejection local backpressure", () => {
     vi.useFakeTimers();
     const limit = createRejectionLimiter();
     let release!: (value: boolean) => void;
-    const work = vi.fn(() => new Promise<boolean>(resolve => { release = resolve; }));
+    const work = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          release = resolve;
+        }),
+    );
     const first = limit("unknown", work);
     await Promise.resolve();
     await Promise.all(Array.from({ length: 100 }, () => limit("unknown", work)));
@@ -30,7 +35,12 @@ describe("session rejection local backpressure", () => {
     vi.useFakeTimers();
     const limit = createRejectionLimiter();
     let release!: (value: boolean) => void;
-    const work = vi.fn(() => new Promise<boolean>(resolve => { release = resolve; }));
+    const work = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          release = resolve;
+        }),
+    );
     const first = limit("unknown", work);
     await Promise.resolve();
     await vi.advanceTimersByTimeAsync(250);

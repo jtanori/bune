@@ -21,10 +21,7 @@ import { describe, expect, it } from "vitest";
  * A static assertion is the honest tool for these: they are invariants about
  * how the action is written, not about a value it returns.
  */
-const source = readFileSync(
-  path.resolve(process.cwd(), "src/app/actions/commerce.ts"),
-  "utf8",
-);
+const source = readFileSync(path.resolve(process.cwd(), "src/app/actions/commerce.ts"), "utf8");
 
 /** The `checkoutAction` body, so assertions cannot drift onto other actions. */
 function checkoutActionBody(): string {

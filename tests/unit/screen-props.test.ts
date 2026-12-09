@@ -77,9 +77,7 @@ describe("Unit: CommerceScreen prop builders", () => {
       currency: "USD",
       status: "pending_payment",
       items: [{ title: "Hoodie", quantity: 2, unitPriceInCents: 1999 }],
-      deliverables: [
-        { id: "d1", title: "Guide", contentType: "pdf", isFallback: true },
-      ],
+      deliverables: [{ id: "d1", title: "Guide", contentType: "pdf", isFallback: true }],
     });
     expect(confirmation.status).toBe("pending_payment");
     expect(confirmation.deliverables).toEqual([

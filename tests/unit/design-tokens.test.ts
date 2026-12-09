@@ -95,8 +95,10 @@ describe("design token contract", () => {
   it("maps every required semantic color to an opacity-capable Tailwind color", () => {
     const colorMappings = nestedStringValues(tailwindConfig.theme?.extend?.colors);
     for (const token of REQUIRED_THEME_COLOR_TOKENS) {
-      expect(colorMappings.some((mapping) => mapping.includes(`--${kebabCase(token)}-rgb`)), token)
-        .toBe(true);
+      expect(
+        colorMappings.some((mapping) => mapping.includes(`--${kebabCase(token)}-rgb`)),
+        token,
+      ).toBe(true);
     }
   });
 
@@ -105,22 +107,31 @@ describe("design token contract", () => {
       const typography = preset.typography;
       expect(Object.keys(typography.fontSize).sort()).toEqual([...THEME_FONT_SIZE_STEPS].sort());
       expect(Object.keys(typography.lineHeight).sort()).toEqual([...THEME_FONT_SIZE_STEPS].sort());
-      expect(Object.keys(typography.fontWeight).sort()).toEqual([...THEME_FONT_WEIGHT_NAMES].sort());
+      expect(Object.keys(typography.fontWeight).sort()).toEqual(
+        [...THEME_FONT_WEIGHT_NAMES].sort(),
+      );
       expect(Object.keys(typography.tracking).sort()).toEqual([...THEME_TRACKING_NAMES].sort());
       expect(Object.keys(typography.leading).sort()).toEqual([...THEME_LEADING_NAMES].sort());
 
       expect(Object.keys(preset.spacing.primitive).sort()).toEqual([...THEME_SPACE_STEPS].sort());
-      expect(Object.keys(preset.spacing).filter((key) => key !== "primitive").sort())
-        .toEqual([...REQUIRED_THEME_SPACING_TOKENS].sort());
+      expect(
+        Object.keys(preset.spacing)
+          .filter((key) => key !== "primitive")
+          .sort(),
+      ).toEqual([...REQUIRED_THEME_SPACING_TOKENS].sort());
       expect(Object.keys(preset.shape).sort()).toEqual([...REQUIRED_THEME_SHAPE_TOKENS].sort());
-      expect(Object.keys(preset.elevation).sort()).toEqual([...REQUIRED_THEME_ELEVATION_TOKENS].sort());
+      expect(Object.keys(preset.elevation).sort()).toEqual(
+        [...REQUIRED_THEME_ELEVATION_TOKENS].sort(),
+      );
       expect(Object.keys(preset.motion).sort()).toEqual([...REQUIRED_THEME_MOTION_TOKENS].sort());
-      expect(Object.keys(preset.layoutTokens).sort())
-        .toEqual([...REQUIRED_THEME_LAYOUT_LENGTH_TOKENS, ...REQUIRED_THEME_Z_INDEX_TOKENS].sort());
+      expect(Object.keys(preset.layoutTokens).sort()).toEqual(
+        [...REQUIRED_THEME_LAYOUT_LENGTH_TOKENS, ...REQUIRED_THEME_Z_INDEX_TOKENS].sort(),
+      );
 
       for (const density of THEME_DENSITIES) {
-        expect(Object.keys(preset.density[density]).sort())
-          .toEqual([...REQUIRED_THEME_GEOMETRY_TOKENS].sort());
+        expect(Object.keys(preset.density[density]).sort()).toEqual(
+          [...REQUIRED_THEME_GEOMETRY_TOKENS].sort(),
+        );
       }
     }
   });
@@ -131,8 +142,10 @@ describe("design token contract", () => {
         it.each(REQUIRED_THEME_CONTRAST_PAIRS)("$role ($minimum:1 minimum)", (pair) => {
           const colors = preset.tokens.semantic.colors[mode];
           const ratio = contrastRatio(colors[pair.foreground], colors[pair.background]);
-          expect(ratio, `${pair.foreground}/${pair.background}: ${ratio.toFixed(2)}:1`)
-            .toBeGreaterThanOrEqual(pair.minimum);
+          expect(
+            ratio,
+            `${pair.foreground}/${pair.background}: ${ratio.toFixed(2)}:1`,
+          ).toBeGreaterThanOrEqual(pair.minimum);
         });
       });
     }
@@ -224,10 +237,7 @@ describe("design token contract", () => {
       for (const [name, value] of Object.entries(comfortable)) {
         expect(shared).toContain(`--${kebabCase(name)}: ${value};`);
       }
-      const compact = cssRule(
-        css,
-        `:root[data-theme="${preset.id}"][data-density="compact"]`,
-      );
+      const compact = cssRule(css, `:root[data-theme="${preset.id}"][data-density="compact"]`);
       for (const [name, value] of Object.entries(preset.density.compact)) {
         expect(compact).toContain(`--${kebabCase(name)}: ${value};`);
       }
@@ -241,7 +251,7 @@ describe("design token contract", () => {
     expect(second).toBe(first);
     expect(checkedIn).toBe(first);
     expect(first).not.toContain(".dark {");
-    expect(first).toContain('@media (prefers-color-scheme: dark)');
+    expect(first).toContain("@media (prefers-color-scheme: dark)");
   });
 
   it("honors reduced-motion preferences through the duration token", () => {
@@ -284,9 +294,16 @@ describe("design token contract", () => {
       ...tailwindConfig,
       content: [{ raw: content, extension: "html" }],
     };
-    const result = await postcss([tailwindcss(config)]).process("@tailwind utilities;", { from: undefined });
+    const result = await postcss([tailwindcss(config)]).process("@tailwind utilities;", {
+      from: undefined,
+    });
     const mappedTokenVariables = [
-      "font-sans", "font-display", "font-mono", "heading-weight", "heading-tracking", "prose-max-width",
+      "font-sans",
+      "font-display",
+      "font-mono",
+      "heading-weight",
+      "heading-tracking",
+      "prose-max-width",
       ...THEME_FONT_SIZE_STEPS.flatMap((step) => [`text-${step}`, `text-${step}-leading`]),
       ...THEME_FONT_WEIGHT_NAMES.map((weight) => `weight-${weight}`),
       ...THEME_TRACKING_NAMES.map((tracking) => `tracking-${tracking}`),
@@ -337,13 +354,14 @@ describe("design token contract", () => {
   });
 
   it("contains no retired undefined semantic color utilities in application source", () => {
-    const retiredUtility = /\b(?:bg|text|border|ring|outline)-(?:primary(?:-(?:\d+|foreground))?|background|foreground|muted(?:-foreground)?|surface-foreground)(?:\/[\d.]+)?\b/;
-    const matches = sourceFiles(path.resolve(process.cwd(), "src"))
-      .flatMap((file) => {
-        const text = readFileSync(file, "utf8");
-        return [...text.matchAll(new RegExp(retiredUtility.source, "g"))]
-          .map((match) => `${path.relative(process.cwd(), file)}: ${match[0]}`);
-      });
+    const retiredUtility =
+      /\b(?:bg|text|border|ring|outline)-(?:primary(?:-(?:\d+|foreground))?|background|foreground|muted(?:-foreground)?|surface-foreground)(?:\/[\d.]+)?\b/;
+    const matches = sourceFiles(path.resolve(process.cwd(), "src")).flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      return [...text.matchAll(new RegExp(retiredUtility.source, "g"))].map(
+        (match) => `${path.relative(process.cwd(), file)}: ${match[0]}`,
+      );
+    });
     expect(matches).toEqual([]);
   });
 

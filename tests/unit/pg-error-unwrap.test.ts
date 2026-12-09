@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isUniqueViolation,
-  PG_UNIQUE_VIOLATION,
-  postgresError,
-} from "@/modules/catalog/errors";
+import { isUniqueViolation, PG_UNIQUE_VIOLATION, postgresError } from "@/modules/catalog/errors";
 
 /**
  * ISS-170 — duplicate-slug detection depends on reading through drizzle's

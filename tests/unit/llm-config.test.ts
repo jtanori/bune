@@ -72,7 +72,7 @@ describe("generic LLM provider configuration", () => {
   it("rejects invalid extra-header JSON", () => {
     const config = getLlmConfig({ LLM_API_KEY: "test-key" });
     expect(() => buildLlmHeaders(config, { LLM_EXTRA_HEADERS_JSON: "{invalid-json" })).toThrow(
-      "LLM_EXTRA_HEADERS_JSON must be valid JSON"
+      "LLM_EXTRA_HEADERS_JSON must be valid JSON",
     );
   });
 });

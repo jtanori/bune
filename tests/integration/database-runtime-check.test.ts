@@ -43,6 +43,10 @@ describe("read-only runtime database check", () => {
     const result = await inspectRuntimeDatabase(fixture.client);
     expect(result.role.superuser).toBe(true);
     expect(result.tables).toHaveLength(7);
+    // Only journaled migrations run here. ISS-156's enforcing migration is
+    // staged outside drizzle/ (a journaled contract migration would block every
+    // release), so the tables are still unprotected — which is exactly the
+    // finding this check reports.
     expect(result.tables.every((table) => !table.rls && table.owner_or_member)).toBe(true);
     expect(result.audit?.can_update).toBe(true);
     expect(result.certificateVerification).toBe("not verified");

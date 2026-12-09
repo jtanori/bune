@@ -2,7 +2,10 @@ import { describe, it, expect } from "vitest";
 import { DeliverableInputSchema, DeliverableContentSchema } from "@/modules/ai-deliverables/types";
 import { composeDeliverablePrompts } from "@/modules/ai-deliverables/prompts";
 import { DeterministicAiGeneratorAdapter } from "@/modules/ai-deliverables/adapters/deterministic";
-import { renderDeliverableToHtml, renderDeliverableToPdfBuffer } from "@/modules/ai-deliverables/renderer";
+import {
+  renderDeliverableToHtml,
+  renderDeliverableToPdfBuffer,
+} from "@/modules/ai-deliverables/renderer";
 
 describe("Unit: AI Deliverables Module", () => {
   it("validates input schemas and prompt composition", () => {

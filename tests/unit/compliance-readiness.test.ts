@@ -138,7 +138,13 @@ describe("shared compliance evaluator", () => {
   });
 
   it("reports defaults as warnings in known demo mode, never as ready", () => {
-    const result = evaluateCompliance(buildLegalBundle({ locale: "en", settings: { complianceMode: "demo", jurisdictionPacks: [] }, databaseAvailable: true }));
+    const result = evaluateCompliance(
+      buildLegalBundle({
+        locale: "en",
+        settings: { complianceMode: "demo", jurisdictionPacks: [] },
+        databaseAvailable: true,
+      }),
+    );
     expect(result).toMatchObject({ ready: false, canRelease: true });
     expect(
       result.checks

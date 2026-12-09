@@ -36,7 +36,9 @@ describe("Unit: nonce-based CSP middleware", () => {
     expect(first.headers.get("x-request-id")).toBeTruthy();
 
     const second = middleware(request("/catalog"));
-    const firstNonce = directive(policy!, "script-src").find((value) => value.startsWith("'nonce-"));
+    const firstNonce = directive(policy!, "script-src").find((value) =>
+      value.startsWith("'nonce-"),
+    );
     const secondNonce = directive(
       second.headers.get("content-security-policy")!,
       "script-src",

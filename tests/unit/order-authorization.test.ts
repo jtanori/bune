@@ -34,9 +34,7 @@ describe("Unit: order access for account-owned orders (ISS-181)", () => {
   it("denies a guest proof against an account-owned order", () => {
     // Important: knowing the buyer's email must not expose an account's
     // orders. This is the escalation a naive "email matches" rule allows.
-    expect(
-      canAccessOrder(ACCOUNT_ORDER, null, { email: "buyer@example.com" }).allowed,
-    ).toBe(false);
+    expect(canAccessOrder(ACCOUNT_ORDER, null, { email: "buyer@example.com" }).allowed).toBe(false);
   });
 
   it("allows admin and owner, and denies a collaborator", () => {
@@ -65,9 +63,7 @@ describe("Unit: order access for guest orders (ISS-181)", () => {
   it("matches the email case-insensitively and ignoring whitespace", () => {
     // A buyer who types their address with different capitalisation in the
     // proof form must not be locked out of their own receipt.
-    expect(
-      canAccessOrder(GUEST_ORDER, null, { email: "  BUYER@Example.COM " }).allowed,
-    ).toBe(true);
+    expect(canAccessOrder(GUEST_ORDER, null, { email: "  BUYER@Example.COM " }).allowed).toBe(true);
   });
 
   it("denies a non-matching email", () => {
