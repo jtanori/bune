@@ -934,10 +934,10 @@ This pass closes the safe remaining migration:
 - all `max-w-7xl` containers were replaced with `max-w-page`; both resolve to the same 80rem value;
 - reduced-motion and density contracts were already covered by the token tests.
 
-**Not claimed complete:** responsive `px-4 sm:px-6 lg:px-8` gutters remain in the legacy storefront
-sections. The current `space-page-x` token is 1rem, so replacing them would change the visual layout;
-that belongs with the ISS-204 storefront-template migration. The broader static gate work remains
-ISS-207.
+**Owner-accepted exception (2026-12-09):** four responsive `px-4 sm:px-6 lg:px-8` storefront gutters
+remain. The current `space-page-x` token is 1rem, so replacing them would change the visual layout; a
+breakpoint-specific gutter token is future work. ISS-204 has landed; the broader static gate work
+remains ISS-207.
 
 ## 20. Config boundary and free-shipping policy addendum — 2026-12-09
 

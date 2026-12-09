@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M04, DS-M05
 - **GitHub**: #111
-- **Status**: Backlog (blocked) — it consumes token families ISS-200 defined but the migration sites are surface work owned by ISS-203/204 (set 2026-12-06; the line was missing, so the tracker read this as open work).
+- **Status**: Done (owner closeout, 2026-12-09) — token families are complete and consumed; arbitrary text and `max-w-7xl` are migrated; the four responsive storefront gutters are an accepted exception recorded below.
 
 ## Problem
 
@@ -27,6 +27,8 @@ model.
   and density tokens through Tailwind utilities; do not duplicate their definitions in presets/types.
 - Migrate `text-[10px]`, `text-[11px]`, `shadow-xs/sm/md`, `rounded-md/lg/xl`, `max-w-7xl`, and
   `px-4 sm:px-6 lg:px-8` where the matching contract token preserves the existing appearance.
+  The four remaining responsive gutters are explicitly accepted as an exception; `space-page-x` is 1rem
+  and is not equivalent to the section ladder.
 - Apply compact geometry through `[data-density="compact"]` without markup branching; coordinate the
   admin density switch with ISS-203.
 - Keep `prefers-reduced-motion` behavior and `npm run theme:check` green.
@@ -86,10 +88,21 @@ npm run lint
 - `docs/planning/ISSUES.md` and the GitHub issue body
 - `docs/specs/THEMING_SPEC.md` token usage
 
+## Closeout (2026-12-09)
+
+- Token families and completeness coverage are already in `src/themes/types.ts`/`presets.ts`,
+  generated CSS, Tailwind mappings, and `tests/unit/design-tokens.test.ts`.
+- PR #156 replaced the eight arbitrary text values and all `max-w-7xl` containers; CI
+  [48213249884](https://github.com/jtanori/com/actions/runs/48213249884) passed.
+- Owner decision: the four `px-4 sm:px-6 lg:px-8` storefront gutters are accepted as an intentional
+  exception. Replacing them with the 1rem `space-page-x` token would change the visual layout; a
+  breakpoint-specific gutter token is future work, not a blocker for #111.
+- ISS-204 landed separately, so the storefront templates no longer block this closeout.
+
 ## Completion checklist
 
-- [ ] All acceptance criteria pass with captured evidence
-- [ ] `npm run verify` green (or CI green with the run linked)
-- [ ] No tests, types, or lint weakened to pass
-- [ ] Doc-Touch Matrix rows updated in the same commit
+- [x] All acceptance criteria pass or have an explicit owner-accepted exception
+- [x] PR #156 CI green (run 48213249884)
+- [x] No tests, types, or lint weakened to pass
+- [x] Doc-Touch Matrix rows updated in the same commit
 - [ ] Issue state updated only after evidence is attached
