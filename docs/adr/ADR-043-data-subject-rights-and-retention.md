@@ -135,7 +135,9 @@ owner sign-off, and recorded dry-run evidence. Every run loads active holds for
 the enforced entity types (orders, bookings, deliverables, privacy and
 account-deletion requests, contact messages, sessions, and audit rows) and skips
 them; the skipped count is recorded in the run result. Jobs, rate-limit buckets,
-webhook events, and email tokens are not hold-checked. Audit rows are append-only
+webhook events, and email tokens are not hold-checked. The inbox hold control and
+a serialization guarantee between hold placement and an active run are not
+shipped; enforcement remains off until they are. Audit rows are append-only
 by trigger, so a runtime role that is
 not an elevated maintenance role reports the audit purge as skipped instead of
 silently claiming it happened. The daily job never purges audit rows; a separate

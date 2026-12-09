@@ -611,9 +611,12 @@ without an evidence bundle.
   holds for `order`, `booking`, `deliverable`, `privacy_request`,
   `account_deletion_request`, `contact_message`, `session`, and
   `admin_audit_log` entities. Jobs, rate-limit buckets, webhook events, and
-  email tokens are not hold-checked; a hold on those is not protection. The
-  inbox does not yet expose a hold control; do not insert or edit
-  `privacy_legal_holds` directly. Escalate a dispute to the privacy owner.
+  email tokens are not hold-checked; a hold on those is not protection.
+  Enforcement stays off until an audited hold control and a procedure that
+  serializes hold placement with an active run exist; do not place a hold while
+  an enforcement run is active. The inbox does not yet expose a hold control; do
+  not insert or edit `privacy_legal_holds` directly. Escalate a dispute to the
+  privacy owner.
 - Escalation: an overdue request is visible in the inbox. If the store cannot
   answer in time, record the reason in the note/response summary and escalate.
   A dedicated deadline-extension action is not shipped yet; do not edit due
