@@ -290,12 +290,21 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
   // rule now comes from the same pure function the runtime uses, so the gate
   // and the sender cannot disagree about what production does.
   const transport = resolveEmailTransport({ ...env, NODE_ENV: "production" });
+  // The staging escape hatch is reported as a WARN, not a `pass`: the decision
+  // is `blocked: false` (the deployment may run) but mail is captured, and a
+  // gate that called that a clean pass would be certifying delivery that does
+  // not happen. Only `block` failures exit non-zero, so this stays deployable.
+  const transportIsException = transport.reason === "mailpit-override";
   checks.push(
     check(
       "email-transport",
       "block",
-      transport.blocked ? "fail" : "pass",
-      transport.blocked ? transport.detail : `production email transport: ${transport.reason}`,
+      transport.blocked ? "fail" : transportIsException ? "warn" : "pass",
+      transport.blocked
+        ? transport.detail
+        : transportIsException
+          ? `${transport.detail} — this deployment delivers no customer email; unset EMAIL_ALLOW_MAILPIT_IN_PRODUCTION before a public launch`
+          : `production email transport: ${transport.reason}`,
     ),
   );
   // ISS-127: production email also needs a verified sender and a destination

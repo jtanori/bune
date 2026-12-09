@@ -163,7 +163,35 @@ retain their existing `Pages` UI and `CommerceScreen` hooks. `/contact` posts to
 notifying the store and renders one of four honest outcomes
 (`contact-success`, `contact-stored`, `contact-rate-limited`, `contact-error`)
 instead of an unconditional success banner (ISS-167). Its honeypot field is
-hidden from both sighted users and assistive technology. The six legal routes
+hidden from both sighted users and assistive technology.
+
+**Contact consent (ISS-127).** The form requires an explicit privacy-notice
+checkbox before the submit control (`data-testid="contact-consent"`, policy link
+outside the label). The server — not the browser's `required` attribute — refuses
+a submission without acceptance (`consent_required`, nothing stored, no
+rate-limit budget consumed), and stores the legal version the visitor was shown
+plus the acceptance timestamp. The acknowledgement email is a separate
+best-effort send with its own recorded state.
+
+### Newsletter unsubscribe (`/[locale]/unsubscribe`)
+
+- **File:** `src/app/[locale]/unsubscribe/page.tsx` · **i18n namespace:** `Unsubscribe`
+- **Query:** `token` (signed, stateless; 180-day maximum age) and, after the
+  action, `status`.
+- **GET never mutates.** The page verifies the token and renders a confirmation
+  with the address **masked**; a mail scanner or link-preview bot following the
+  URL cannot unsubscribe anyone. Only the POST (`confirmUnsubscribeAction`)
+  mutates, and it is idempotent — a reload shows the recorded result through
+  `?status=` rather than re-submitting.
+- **Outcomes, each with its own copy:** `unsubscribed`, `already_unsubscribed`,
+  `not_found` (reported as success — the address is not on the list),
+  `expired`, `invalid`, `unavailable`, `error`.
+- **Not indexable:** `robots: noindex, nofollow`, so a one-time opt-out URL never
+  appears in a search result.
+- **API parity:** `GET /api/v1/newsletter/unsubscribe` verifies without mutating;
+  `POST` is the idempotent unsubscribe. Both documented in the OpenAPI spec.
+
+The six legal routes
 use DB-backed `LegalDocumentPage` (ISS-125), with `Legal` UI labels and document
 body copy in the registry/database, not message catalogs:
 

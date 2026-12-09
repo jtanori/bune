@@ -3,9 +3,12 @@ import {
   CONTACT_RATE_LIMIT_MAX_ATTEMPTS,
   CONTACT_RATE_LIMIT_WINDOW_MS,
   contactFingerprint,
-  contactRateLimitKey,
 } from "../../src/modules/contact/rate-limit";
-import { decideRateLimit, windowStartFor } from "../../src/modules/rate-limit/buckets";
+import {
+  decideRateLimit,
+  rateLimitKey,
+  windowStartFor,
+} from "../../src/modules/rate-limit/buckets";
 import {
   CONTACT_STATUS_TRANSITIONS,
   canTransitionContactStatus,
@@ -95,12 +98,12 @@ describe("ISS-167/ISS-127: contact rate-limit policy", () => {
   });
 
   it("keys are per fingerprint, so one flood does not block everyone", () => {
-    const noisy = contactRateLimitKey("ip:203.0.113.99");
-    const quiet = contactRateLimitKey("ip:203.0.113.100");
+    // The bucket key is derived (and hashed) by the shared limiter, not here.
+    const noisy = rateLimitKey("contact", contactFingerprint({ ip: "203.0.113.99" }));
+    const quiet = rateLimitKey("contact", contactFingerprint({ ip: "203.0.113.100" }));
     expect(noisy).not.toBe(quiet);
-    // Different fingerprints land in different buckets; the limiter service
-    // hashes the key, and nothing here touches the database.
-    expect(contactRateLimitKey(" Ip:203.0.113.99 ")).toBe(noisy);
+    // Same client, different spacing: one bucket.
+    expect(rateLimitKey("contact", contactFingerprint({ ip: " 203.0.113.99 " }))).toBe(noisy);
   });
 
   it("prefers the transport address over the submitted email", () => {

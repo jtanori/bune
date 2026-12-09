@@ -80,19 +80,40 @@ describe("Unit: rate-limit decision (ISS-127 AC-12)", () => {
 });
 
 describe("Unit: limiter keys (ISS-127 AC-12, PII)", () => {
-  it("prefixes the scope so the same fingerprint in two forms is two budgets", () => {
-    expect(rateLimitKey("contact", "ip:203.0.113.9")).toBe("contact:ip:203.0.113.9");
-    expect(rateLimitKey("newsletter", "ip:203.0.113.9")).toBe("newsletter:ip:203.0.113.9");
+  it("keeps the scope and fingerprint kind so a bucket stays classifiable", () => {
+    expect(rateLimitKey("contact", "ip:203.0.113.9")).toMatch(/^contact:ip:[0-9a-f]{40}$/);
+    expect(rateLimitKey("newsletter", "email:buyer@example.test")).toMatch(
+      /^newsletter:email:[0-9a-f]{40}$/,
+    );
+    // Same fingerprint, two scopes: two budgets, distinguished by the key.
+    expect(rateLimitKey("contact", "ip:203.0.113.9")).not.toBe(
+      rateLimitKey("newsletter", "ip:203.0.113.9"),
+    );
+  });
+
+  it("stores no cleartext address, because buckets outlive the request", () => {
+    // The row is persisted for the window and is the sort of thing an operator
+    // greps later; a raw IP or address in it is personal data at rest.
+    const key = rateLimitKey("contact", "email:Buyer@Example.test");
+    expect(key).not.toContain("buyer@example.test");
+    expect(key).not.toContain("example");
   });
 
   it("normalizes case and whitespace so a client cannot buy budget by shouting", () => {
     expect(rateLimitKey("contact", "  IP:203.0.113.9 ")).toBe(
       rateLimitKey("contact", "ip:203.0.113.9"),
     );
+    expect(rateLimitKey("contact", "email:Buyer@Example.test")).toBe(
+      rateLimitKey("contact", "email:buyer@example.test"),
+    );
   });
 
   it("bounds and defaults the key so a missing fingerprint still limits", () => {
-    expect(rateLimitKey("contact", "")).toBe("contact:unknown");
-    expect(rateLimitKey("contact", "x".repeat(500))).toHaveLength("contact:".length + 200);
+    expect(rateLimitKey("contact", "")).toBe(rateLimitKey("contact", "unknown"));
+    // Truncation happens before hashing, so over-long input stays one key
+    // rather than growing the row's varchar.
+    expect(rateLimitKey("contact", "x".repeat(500))).toBe(
+      rateLimitKey("contact", "x".repeat(200)),
+    );
   });
 });

@@ -12,8 +12,10 @@
  * - The window and ceiling come from `RATE_LIMIT_WINDOWS.contact`, so the two
  *   public forms cannot drift apart.
  *
- * `contactRateLimitKey` is retained for existing callers and tests; it produces
- * the same normalized fingerprint the shared limiter hashes into its key.
+ * There is deliberately no `contactRateLimitKey` helper: the key is derived in
+ * one place (`modules/rate-limit/buckets.ts`, which hashes the fingerprint), and
+ * a second, cleartext-producing variant is how a bucket ends up holding a
+ * customer address.
  */
 
 import { RATE_LIMIT_WINDOWS } from "@/modules/rate-limit/buckets";
@@ -25,11 +27,6 @@ export interface ContactRateLimitResult {
   allowed: boolean;
   retryAfterMs: number;
   remaining: number;
-}
-
-/** Normalizes a fingerprint into a stable limiter key. */
-export function contactRateLimitKey(fingerprint: string): string {
-  return (fingerprint || "unknown").trim().toLowerCase();
 }
 
 /**

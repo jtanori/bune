@@ -27,9 +27,13 @@ function sign(payload: string, secret = SECRET): string {
     .digest("base64url")}`;
 }
 
+// `process.env` is typed with read-only members; the test rewrites them on
+// purpose, so it goes through one mutable alias instead of sprinkling casts.
+const mutableEnv = process.env as Record<string, string | undefined>;
+
 afterEach(() => {
-  delete process.env.UNSUBSCRIBE_SECRET;
-  delete process.env.NODE_ENV;
+  delete mutableEnv.UNSUBSCRIBE_SECRET;
+  delete mutableEnv.NODE_ENV;
 });
 
 describe("Unit: unsubscribe token format (ISS-127 AC-06)", () => {
@@ -182,7 +186,7 @@ describe("Unit: unsubscribe token verification (ISS-127 AC-06)", () => {
 
 describe("Unit: unsubscribe secret policy (ISS-127 AC-06 fail closed)", () => {
   it("uses the configured secret outside production", () => {
-    process.env.UNSUBSCRIBE_SECRET = "configured-secret";
+    mutableEnv.UNSUBSCRIBE_SECRET = "configured-secret";
     expect(unsubscribeSecret()).toBe("configured-secret");
   });
 
@@ -192,7 +196,7 @@ describe("Unit: unsubscribe secret policy (ISS-127 AC-06 fail closed)", () => {
   });
 
   it("fails closed in production when the secret is absent", () => {
-    process.env.NODE_ENV = "production";
+    mutableEnv.NODE_ENV = "production";
     expect(unsubscribeSecret({ requireInProduction: true })).toBeNull();
     // Without the requirement the same environment still yields the dev value
     // for callers that are not producing mail.
@@ -235,7 +239,7 @@ describe("Unit: unsubscribe URL and page target (ISS-127 AC-06)", () => {
       { email: "ada@example.test", consentVersion: "v", issuedAt: NOW_SECONDS },
       SECRET,
     )!;
-    process.env.UNSUBSCRIBE_SECRET = SECRET;
+    mutableEnv.UNSUBSCRIBE_SECRET = SECRET;
 
     const valid = resolveUnsubscribeTarget(token, { now: NOW });
     expect(valid.kind).toBe("valid");

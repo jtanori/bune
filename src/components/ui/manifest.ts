@@ -944,6 +944,26 @@ export const componentManifest: ComponentManifestEntry[] = [
     since: "ISS-201",
   },
   {
+    name: "NativeHiddenInput",
+    layer: "atom",
+    file: "src/components/ui/hidden-input.tsx",
+    purpose:
+      "The one native hidden input: a form participant that has no label, hint, error, or focus state.",
+    whenToUse:
+      "Posting an opaque value with a form — a locale, a message id, an unsubscribe token.",
+    whenNotToUse:
+      "Anything a person can see or change (use Input with a Field); a value the route can read from the URL or the session instead.",
+    status: "stable",
+    ownerSurface: ["global"],
+    tokens: [],
+    tokenMode: "composition-only",
+    a11y: [
+      "type=hidden is not focusable and is ignored by assistive technology",
+      "never used to hide a control a person must operate (the honeypot is a separate, documented pattern)",
+    ],
+    since: "ISS-127",
+  },
+  {
     name: "ConsentCheckbox",
     layer: "molecule",
     file: "src/components/ui/consent-checkbox.tsx",

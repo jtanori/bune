@@ -91,13 +91,33 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   (order, title, storage path, size) with a lazily fetched presigned download URL
   (`getDeliverableDownloadUrlAction` — the URL is never server-rendered because it
   expires) and a re-enqueue control for failed generation, gated on `jobs:manage`.
-- **Newsletter** (`/admin/newsletter`, DASH-P3-AC-03): subscriber list (email,
-  source, subscribed-at) with a total count and a CSV export. The export is a
-  locale-scoped route handler (`/[locale]/admin/newsletter/export`) that streams
-  `text/csv` in 64 KiB chunks from the pure serializer
-  `src/modules/marketing/newsletter-csv.ts` (RFC 4180: CRLF, quote/double-quote,
-  ISO timestamps). One-click unsubscribe remains out of scope for v1; removal is
-  manual SQL until then (see `PAGES_SPEC.md` §6.4).
+- **Newsletter** (`/admin/newsletter`, DASH-P3-AC-03; lifecycle by ISS-127
+  AC-07): subscriber list with **status** (`subscribed` / `unsubscribed`), the
+  **consent version** accepted, and both transition timestamps, plus email
+  search and status tabs with per-status counts (all / subscribed /
+  unsubscribed). The export is a locale-scoped route handler
+  (`/[locale]/admin/newsletter/export`) that streams `text/csv` in 64 KiB chunks
+  from the pure serializer `src/modules/marketing/newsletter-csv.ts` (RFC 4180:
+  CRLF, quote/double-quote, ISO timestamps) with **seven columns**:
+  `email,source,status,consent_version,subscribed_at,unsubscribed_at,created_at`.
+  The export applies the same `status`/`q` filters as the page, so "everyone who
+  unsubscribed" is a filtered download, not a manual hunt. A missing timestamp is
+  an empty field, never a fabricated date.
+  Unsubscribing is **self-service** now (`/[locale]/unsubscribe` with a signed
+  link in every newsletter email); admin removal is no longer required and no row
+  is ever deleted.
+- **Contact inbox** (`/admin/contact`, ISS-167; consent and acknowledgment by
+  ISS-127): the persisted enquiries, with status tabs (open / read / replied /
+  spam, spam excluded from the default view), per-status counts, and an empty-
+  state classifier that distinguishes "no mail" from "no mail *in this filter*".
+  Each row exposes the notification state (`pending` / `notified` / `failed` +
+  the recorded error), the visitor-acknowledgment state (`pending` / `sent` /
+  `failed` / `disabled`), and the consent version with its acceptance timestamp.
+  Actions: status transitions through the state machine (`open → read → replied`,
+  `spam` reachable and recoverable), **retry** of a failed store notification
+  (this is why the row is written before the mail), and **delete** behind an
+  explicit confirmation. Every mutation writes one `admin_audit_log` row; delete
+  is audited without the message content. Capability: `contact:manage`.
 
 ## Surfaces (planned — later phases)
 

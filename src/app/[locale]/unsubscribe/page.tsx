@@ -4,8 +4,11 @@ import { resolveUnsubscribeTarget } from "@/modules/marketing/unsubscribe-servic
 import { confirmUnsubscribeAction } from "@/app/actions/unsubscribe";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { NativeHiddenInput } from "@/components/ui/hidden-input";
 
 export const dynamic = "force-dynamic";
+
+const HiddenField = NativeHiddenInput;
 
 interface UnsubscribePageProps {
   params: Promise<{ locale: string }>;
@@ -58,11 +61,18 @@ export default async function UnsubscribePage({ params, searchParams }: Unsubscr
   const target = done ? null : resolveUnsubscribeTarget(token);
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-16 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-extrabold text-zinc-900">{t("title")}</h1>
-      <p className="mt-2 text-base text-zinc-600">{t("subtitle")}</p>
+    // Token utilities only: this route is audited by
+    // `scripts/audit/design-system.ts`, so raw palette classes and raw control
+    // elements would count as new violations. The hidden inputs go through
+    // `NativeHiddenInput`, which renders the one element `Input` deliberately
+    // does not accept (`type="hidden"` is not a control and has no label).
+    <div className="mx-auto max-w-prose space-y-6 px-4 py-16 sm:px-6 lg:px-8">
+      <header className="space-y-2">
+        <h1 className="font-heading text-3xl font-bold text-fg-default">{t("title")}</h1>
+        <p className="text-base text-fg-muted">{t("subtitle")}</p>
+      </header>
 
-      <div className="mt-8 space-y-6">
+      <div className="space-y-6">
         {done && (
           <Alert
             tone={done.tone}
@@ -74,19 +84,19 @@ export default async function UnsubscribePage({ params, searchParams }: Unsubscr
         )}
 
         {!done && target?.kind === "valid" && (
-          <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-4">
-            <p className="text-sm text-zinc-700" data-testid="unsubscribe-target">
+          <section className="space-y-4 rounded-card border border-border-subtle bg-surface-card p-card">
+            <p className="text-sm text-fg-default" data-testid="unsubscribe-target">
               {t("confirmBody", { email: target.maskedEmail })}
             </p>
-            <form action={confirmUnsubscribeAction} data-testid="unsubscribe-form">
-              <input type="hidden" name="locale" value={locale} />
-              <input type="hidden" name="token" value={token ?? ""} />
+            <form action={confirmUnsubscribeAction} data-testid="unsubscribe-form" className="space-y-4">
+              <HiddenField name="locale" value={locale} />
+              <HiddenField name="token" value={token ?? ""} />
               <Button type="submit" variant="primary" data-testid="unsubscribe-confirm">
                 {t("confirmButton")}
               </Button>
             </form>
-            <p className="text-xs text-zinc-500">{t("confirmHint")}</p>
-          </div>
+            <p className="text-xs text-fg-subtle">{t("confirmHint")}</p>
+          </section>
         )}
 
         {!done && target?.kind === "expired" && (

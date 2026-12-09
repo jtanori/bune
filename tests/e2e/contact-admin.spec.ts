@@ -43,6 +43,8 @@ test.describe("Contact inbox (ISS-167)", () => {
     await page.fill('input[name="email"]', `ada+${stamp}@example.com`);
     await page.fill('input[name="subject"]', subject);
     await page.fill('textarea[name="message"]', messageBody);
+    // ISS-127 AC-11: privacy acceptance is required server-side.
+    await page.getByTestId("contact-consent").check();
     await page.click('button[type="submit"]');
 
     // Either state is honest: fully notified, or stored with a failed
@@ -76,7 +78,10 @@ test.describe("Contact inbox (ISS-167)", () => {
     await page.fill('input[name="email"]', `bot+${stamp}@example.com`);
     await page.fill('input[name="subject"]', subject);
     await page.fill('textarea[name="message"]', "buy cheap widgets");
-    // Fill the honeypot the way a naive bot would.
+    // Fill the honeypot the way a naive bot would. Consent is ticked as well:
+    // the drop must come from the honeypot, so a consent refusal cannot be
+    // mistaken for the bot defence this test exists to prove.
+    await page.getByTestId("contact-consent").check();
     await honeypotFill(page);
     await page.click('button[type="submit"]');
 

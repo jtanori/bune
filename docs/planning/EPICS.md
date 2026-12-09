@@ -71,7 +71,17 @@
   locally; [PR #68](https://github.com/jtanori/com/pull/68) CI run 47465290149
   passes all gates/browser checks; review/merge pending. Evidence:
   [`reports/ISS-125-VERIFICATION.md`](../../reports/ISS-125-VERIFICATION.md).
-- ISS-126/127 remain implementation work; this is not a claim that EPIC-012 is Done.
+- **ISS-127 status:** Verification — Resend/Mailpit provider contract, newsletter
+  lifecycle (migration 0012 expand + backfill), signed stateless unsubscribe
+  links, contact consent + acknowledgment, and the DB-backed rate limiter are
+  implemented and covered by unit, integration, and E2E tests; the release gate
+  now requires `RESEND_API_KEY`, `EMAIL_FROM`, `CONTACT_EMAIL`, and
+  `UNSUBSCRIBE_SECRET` in production. A live Resend send is **BLOCKED** in the
+  sandbox (no production key); everything else is verified locally. Evidence:
+  [`reports/ISS-127-LOCAL-EVIDENCE.md`](../../reports/ISS-127-LOCAL-EVIDENCE.md).
+  Phase D (consent audit across every collection point) stays blocked on the
+  ISS-131 policy decisions.
+- ISS-126 remains implementation work; this is not a claim that EPIC-012 is Done.
 
 ## EPIC-013: Operational Maturity & Hardening (audit-derived)
 

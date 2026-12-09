@@ -13,7 +13,10 @@ export default defineConfig({
     baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || "http://localhost:3000",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    // The evidence bundle needs the video of a failure, so this stays on in CI.
+    // It is disabled only when the runner has no ffmpeg (a sandbox image), and
+    // the env var is read here rather than committed as a different value.
+    video: process.env.PLAYWRIGHT_DISABLE_VIDEO === "1" ? "off" : "retain-on-failure",
   },
   projects: [
     {

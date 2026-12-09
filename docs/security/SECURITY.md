@@ -166,6 +166,70 @@ row cannot prove whether it was revoked, expired, or never existed; an invalid
 signature cannot distinguish forgery from rotation. Audit failure does not grant
 authentication. See [identity-auth](../domains/identity-auth.md#sessions).
 
+## Communications: contact PII, rate limits, unsubscribe secret (ISS-127)
+
+The contact form and the newsletter list are the two places where a stranger can
+make the application store something they typed. The controls:
+
+**PII handling**
+
+- A contact enquiry is stored **before** the store is notified, so a mail outage
+  never loses it; the row is the record of truth and delivery state is tracked
+  separately (`notification_status`, `acknowledgment_status`).
+- Recipient addresses and message bodies are **never logged** at any level. The
+  two transports do not log, the contact and newsletter services do not log, and
+  the release audit scans the repository for address-shaped log arguments.
+- `/admin/contact*` and `/admin/newsletter*` (including the CSV export) require a
+  capability (`contact:manage`, `users:manage`); the export route returns a bare
+  `403` for anyone else. Deleting a message is audited **without** its content.
+- The unsubscribe page renders the address **masked** (`a••@example.test`).
+
+**Consent records**
+
+Both forms require explicit, server-validated acceptance of the privacy notice
+and store the accepted legal version plus the acceptance timestamp. The version
+is resolved server-side from the legal bundle the visitor was shown; a client
+cannot choose it, and a missing acceptance is a refusal rather than a default.
+See [legal compliance](../guides/LEGAL-COMPLIANCE.md).
+
+**Rate limiting**
+
+`rate_limit_buckets` is a single DB-backed fixed-window counter shared by both
+public forms (10 minutes, 5 attempts). Every instance agrees on the count, so a
+flood cannot multiply its budget by hitting several instances. Postgres evaluates
+the incrementing upsert under a row lock, so concurrent requests cannot both read
+the previous value. Keys are `scope:kind:digest`, where `digest` is a truncated
+SHA-256 of the coarse fingerprint — a message body never becomes a key, and the
+address or client IP is not stored in the clear even though the key is (unlike a
+log line, which is transient). Keys are not logged. A limiter outage fails
+**open** by design: a spam control must not take the contact form down; the
+honeypot and the persisted row remain the boundary. Enforced by
+`tests/unit/no-pii-logs.test.ts` and `tests/unit/rate-limit-buckets.test.ts`.
+
+**Unsubscribe secret**
+
+`UNSUBSCRIBE_SECRET` signs stateless unsubscribe links
+(`HMAC-SHA256(email|consent_version|issued_at)`). Required in production and
+blocked by the release gate when absent or shorter than 16 characters. Notes:
+
+- Verification uses `timingSafeEqual` with a length check first, so the endpoint
+  is not a byte-at-a-time oracle.
+- Tokens expire after 180 days; a token from the future beyond a 5-minute skew is
+  rejected so clock skew cannot make one permanent.
+- Without the secret, production issues **no** link and the welcome email is
+  skipped — a message with no way out is not sent.
+- Rotating the secret invalidates every link already sent; that is an accepted
+  consequence of statelessness, and it is recorded here so rotation is planned
+  rather than discovered.
+- The token is not a login: possession authorises one unsubscribe and reveals
+  nothing else.
+
+**Deliberate omissions**
+
+No `List-Unsubscribe` headers, no double opt-in, no inbound email parsing, no
+attachments. Each is a decision recorded in the issue and the email guide, not an
+oversight.
+
 ## Commerce dashboard RBAC (ISS-117)
 
 The admin portal re-checks capabilities **per page and per action**, independent of

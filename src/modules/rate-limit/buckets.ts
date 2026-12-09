@@ -23,6 +23,8 @@
  * coarse fingerprints, never message content, and they are never logged.
  */
 
+import { createHash } from "node:crypto";
+
 export const RATE_LIMIT_WINDOWS = {
   /** Public contact submissions. */
   contact: { windowMs: 10 * 60 * 1000, max: 5 },
@@ -85,8 +87,32 @@ export function decideRateLimit(
   };
 }
 
-/** Builds the coarse key. Never pass an email body or a session token here. */
+/**
+ * Builds the stored key. Never pass an email body or a session token here.
+ *
+ * ## Why the fingerprint is hashed
+ *
+ * The fingerprint is a client IP (`ip:203.0.113.9`) or, when a route cannot see
+ * headers, the submitted address (`email:buyer@example.test`). The key is then
+ * **persisted** in `rate_limit_buckets` for the length of the window, which
+ * makes the raw value personal data at rest — and it is precisely the kind an
+ * operator would later `SELECT` while debugging, putting customer addresses in
+ * a terminal scrollback.
+ *
+ * A key does not need to be reversible to count. A truncated SHA-256 keeps the
+ * two requirements a key actually has — the same fingerprint always maps to the
+ * same key, different fingerprints almost never collide — and drops the one it
+ * does not: being readable. `ip:`/`email:` is kept as a prefix so a bucket can
+ * still be classified without identifying anyone.
+ *
+ * Unsalted on purpose? No: a bare hash of an email is trivially reversible by
+ * trying the address you suspect. The salt is the scope, which is stable across
+ * instances but not a secret — this is defence in depth, not encryption. The
+ * real guarantee is that the plaintext never reaches the table.
+ */
 export function rateLimitKey(scope: RateLimitScope, fingerprint: string): string {
   const normalized = (fingerprint || "unknown").trim().toLowerCase().slice(0, 200);
-  return `${scope}:${normalized}`;
+  const digest = createHash("sha256").update(`${scope}:${normalized}`).digest("hex");
+  const kind = normalized.split(":")[0] === "email" ? "email" : "ip";
+  return `${scope}:${kind}:${digest.slice(0, 40)}`;
 }

@@ -225,7 +225,11 @@ describe("atom inventory (AC-06/AC-07, manifest completeness)", () => {
    * utility (`sr-only`). Everything else must name the token families it uses, so
    * an empty list stays a deliberate, reviewable exception rather than a default.
    */
-  const TOKEN_FREE_ATOMS = new Set(["VisuallyHidden"]);
+  // Token-free by nature, not by omission: a sr-only utility wrapper and the one
+  // native hidden input (ISS-127) carry no styling to tokenise.
+  const TOKEN_FREE_ATOMS = new Set(["VisuallyHidden", "NativeHiddenInput"]);
+  /** Atoms introduced after the ISS-201 inventory, which owns its own `since`. */
+  const LATER_ATOMS = new Set(["NativeHiddenInput"]);
 
   it("records complete, honest metadata for every atom", () => {
     // The atom contract covers the atoms built by ISS-201. Later issues may add
@@ -246,7 +250,11 @@ describe("atom inventory (AC-06/AC-07, manifest completeness)", () => {
         expect(atom.tokens.length, atom.name).toBeGreaterThan(0);
       }
       expect(atom.a11y.length, atom.name).toBeGreaterThan(0);
-      if (atom.layer === "atom") expect(atom.since, atom.name).toBe("ISS-201");
+      // The `since` pin scopes the ISS-201 inventory only; atoms added later by
+      // another issue (ISS-127's hidden input) carry their own issue id.
+      if (atom.layer === "atom" && !LATER_ATOMS.has(atom.name)) {
+        expect(atom.since, atom.name).toBe("ISS-201");
+      }
       expect(["stable", "beta", "deprecated"], atom.name).toContain(atom.status);
     }
   });
