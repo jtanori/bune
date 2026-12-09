@@ -22,12 +22,23 @@ that a killed postgres does not reproduce.
 # incident. Use a disposable host, or narrow the match to the drill cluster's
 # PIDs and its client backends.
 
+# `pgrep -f postgres` also matches the SHELL RUNNING THIS COMMAND, because the
+# word "postgres" is in its own command line. The shell then SIGSTOPs itself and
+# the terminal appears to hang — this happened twice while running this drill.
+# Resolve the PIDs first, in a process whose command line does not match:
+
 # Freeze every postgres process, not just the postmaster:
 #   the client backends are separate PIDs and keep answering pooled queries.
-kill -STOP $(pgrep -f postgres)
+PIDS=$(ps -eo pid,args | grep -E "native/bin/postgres|^ *[0-9]+ postgres:" \
+  | grep -v grep | awk '{print $1}')
+echo "freezing: $PIDS"
+for p in $PIDS; do kill -STOP $p; done
 
-# Recover:
-kill -CONT $(pgrep -f postgres)
+# Recover (same list):
+for p in $PIDS; do kill -CONT $p; done
+
+# A stopped process stays stopped until SIGCONT. If a run looks hung, check
+# `ps -o stat -p <pid>` for `T` before assuming the database is at fault.
 ```
 
 The first attempt froze only the postmaster and its workers. The running server

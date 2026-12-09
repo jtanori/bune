@@ -111,6 +111,25 @@ describe("Unit: status probe (ISS-164)", () => {
     expect(status.overall).toBe("degraded");
   });
 
+  it("marks Mailpit degraded even when the release gate permits it", async () => {
+    // The staging escape hatch (EMAIL_ALLOW_MAILPIT_IN_PRODUCTION) returns
+    // `blocked: false` on purpose, so keying only on `blocked` painted a staging
+    // deployment green on a production status page. Mailpit captures mail; it
+    // never delivers to a customer, so the page must say so either way.
+    const status = await probeStatus(
+      healthyProbes({
+        email: () => ({
+          blocked: false,
+          transport: "mailpit",
+          detail: "mail is captured, not delivered (staging escape hatch)",
+        }),
+      }),
+    );
+    const email = status.components.find((component) => component.name === "email");
+    expect(email?.state).toBe("degraded");
+    expect(email?.detail).toMatch(/captured, not delivered/i);
+  });
+
   it("does not treat an unconfigured optional integration as a problem", async () => {
     const status = await probeStatus(
       healthyProbes({ storage: () => false, email: () => ({ blocked: false, transport: null }) }),

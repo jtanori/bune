@@ -96,7 +96,7 @@ connection-pool exhaustion, or a paused project.
 ## Review of this review
 
 The PIR had a second reader before merge — an automated reviewer — and it found
-seven problems in the drill artifacts. All seven were real. That is worth writing
+eleven problems in the drill artifacts across two rounds. All eleven were real. That is worth writing
 down, because "the drill passed" is exactly the claim a blameless review must be
 most suspicious of:
 
@@ -109,11 +109,19 @@ most suspicious of:
 | `pgrep -f postgres` freezes every cluster on the host | `reports/drills/…` | A drill that can cause the incident it rehearses |
 | "Tells you which component is failing" overstated the email/storage checks | `OPERATIONS.md` | Overstated detection |
 | `FINAL_RELEASE_REPORT.md` was truncated by a `verify.sh` run and committed | `reports/` | Unreviewed generated churn |
+| The Spanish footer link rendered the English label — `footerLinkLabels` is a literal map and `zServiceStatus` was never added | `footer.tsx` | Translation that silently falls back, and an E2E that checked the href but not the text |
+| Mailpit with `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION` reported `operational` while capturing mail | `health.ts` | Green page on a staging config that delivers nothing |
+| The database probe keyed on `DATABASE_URL` and reported `not_configured` for a `POSTGRES_URL` deployment — which `runtimeDatabaseUrl()` supports | `service.ts` | The page denying the database the app was using |
+| `pgrep -f postgres` also matches the shell running the freeze command, so the shell SIGSTOPs itself and the terminal hangs | drill procedure | Two lost commands during this drill |
 
-The first two are the ones to remember. Both were *plausible* prose that would
-have misled a real responder, and neither was caught by a test — one was caught
-by re-reading the code the sentence described, the other by an outside reader who
-noticed the sentence contradicted the runbook's own detection section.
+The ones to remember are the prose that described a non-existent recovery path,
+and the two probes that reported healthy states for configurations that were not
+healthy. None was caught by a test: the maintenance claim was caught by re-reading
+the code it described, the "team is aware" line by a reader who noticed it
+contradicted the detection section, and the mailpit and `POSTGRES_URL` bugs by
+someone asking what the probe actually keys on rather than what it claims to
+check. A green status page is a claim about the world; each of these made it a
+claim about a variable.
 
 ## Audit cross-reference
 

@@ -152,6 +152,21 @@ function emailStatus(probe: HealthProbes["email"]): ComponentStatus {
   if (!decision.transport) {
     return { name: "email", state: "not_configured", detail: "No transport resolved." };
   }
+  // `blocked` is the release gate's verdict, not a delivery fact. The staging
+  // escape hatch (mailpit-in-production with EMAIL_ALLOW_MAILPIT_IN_PRODUCTION)
+  // returns `blocked: false` while still capturing mail rather than sending it,
+  // so keying on `blocked` alone would paint a staging deployment green on a
+  // production status page. Mailpit never delivers to a customer; it is degraded
+  // wherever it is selected.
+  if (decision.transport === "mailpit") {
+    return {
+      name: "email",
+      state: "degraded",
+      detail:
+        decision.detail ??
+        "Mail is captured by Mailpit, not delivered to customers.",
+    };
+  }
   return {
     name: "email",
     state: "operational",

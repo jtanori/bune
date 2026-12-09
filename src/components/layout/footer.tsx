@@ -30,6 +30,7 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
     "footerLinks.cookiePolicy": t("footerLinks.cookiePolicy"),
     "footerLinks.refunds": t("footerLinks.refunds"),
     "footerLinks.accessibility": t("footerLinks.accessibility"),
+    "footerLinks.zServiceStatus": t("footerLinks.zServiceStatus"),
   };
 
   return (

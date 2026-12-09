@@ -49,6 +49,9 @@ test.describe("Status page (ISS-164)", () => {
 
     const link = page.locator('footer a[href="/es-MX/status"]');
     await expect(link).toBeVisible();
+    // The href alone is not enough: `footerLinkLabels` is a literal key map, so a
+    // missing entry silently falls back to the English label on the Spanish page.
+    await expect(link).toHaveText("Estado del servicio");
 
     await page.goto("/es-MX/status");
     await expect(page.locator("h1")).toHaveText(/estado del servicio/i);

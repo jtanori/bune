@@ -378,11 +378,23 @@ including Full System Verification (static, unit, integration against real
 containers, build) and the E2E gates this sandbox could not run on the committed
 config. That is what closes the MinIO/LLM gap the local integration run left.
 
-**Review round:** after the first green CI run, an automated reviewer raised
-seven findings against the drill artifacts. All seven were verified against the
-code and fixed; the trailing sections re-run the affected tests
-(`incident-drill.test.ts` 10 → 12 tests, status-page E2E 3/3). The full unit
-suite after the fixes was 111 files / **1478** tests. The findings and their
+**Review rounds:** after the first green CI run, an automated reviewer raised
+eleven findings across two rounds. All were verified against the code and fixed.
+
+Round 1 (7): mostly drill artifacts — a maintenance recovery path that does not
+exist, "our team is aware", an admin 500 counted as reachable.
+
+Round 2 (4): all in the status page itself, and the most useful of the lot:
+Mailpit with the staging override reported `operational` while capturing mail;
+the database probe keyed on `DATABASE_URL` and reported `not_configured` for a
+`POSTGRES_URL` deployment the app was actively querying; the Spanish footer link
+rendered its English fallback because `zServiceStatus` was missing from the
+literal label map — and the E2E asserted the href but not the text, so it passed.
+
+The Spanish-label test was checked against the bug: removing the map entry makes
+it fail, so it is a test rather than a decoration.
+
+Post-fix totals: unit 111 files / **1479** tests; status-page E2E 3/3. The findings and their
 classification are recorded in the PIR under "Review of this review" — two were
 prose that described systems which do not exist, which is the class of error a
 drill cannot catch on its own.
@@ -441,4 +453,37 @@ Running 3 tests using 1 worker
   ✓  3 [chromium] › tests/e2e/status-page.spec.ts:46:3 › Status page (ISS-164) › has a Spanish page and links it from the Spanish footer (527ms)
 
   3 passed (2.5s)
+```
+
+## Appended 2026-12-09T09:40:07.553Z
+
+- **command**: `npx vitest run tests/unit/platform-status.test.ts`
+- **exit**: 0
+
+```text
+
+ RUN  v3.2.7 /home/user/com
+
+ ✓ tests/unit/platform-status.test.ts (11 tests) 30ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  09:40:03
+   Duration  518ms (transform 75ms, setup 26ms, collect 52ms, tests 30ms, environment 0ms, prepare 151ms)
+```
+
+## Appended 2026-12-09T09:40:07.553Z
+
+- **command**: `npx playwright test tests/e2e/status-page.spec.ts --config playwright.local.config.ts`
+- **exit**: 0
+
+```text
+
+Running 3 tests using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/status-page.spec.ts:13:3 › Status page (ISS-164) › is public, reachable without a session, and names every component (471ms)
+  ✓  2 [chromium] › tests/e2e/status-page.spec.ts:33:3 › Status page (ISS-164) › is linked from the footer so it can be found without a URL (622ms)
+  ✓  3 [chromium] › tests/e2e/status-page.spec.ts:46:3 › Status page (ISS-164) › has a Spanish page and links it from the Spanish footer (558ms)
+
+  3 passed (2.4s)
 ```

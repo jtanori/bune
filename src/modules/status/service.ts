@@ -27,11 +27,14 @@ import { probeStatus, type HealthProbes, type PlatformStatus } from "./health";
 
 const log = createLogger("status");
 
-function databaseProbe(): (() => Promise<void>) | undefined {
-  // Importing `@/infrastructure/db/client` throws when DATABASE_URL is absent,
-  // so the page must not reach this branch. Reporting `not_configured` is the
-  // honest answer for a deployment that genuinely has no database.
-  if (!process.env.DATABASE_URL) return undefined;
+function databaseProbe(): () => Promise<void> {
+  // There is no "unconfigured" case to detect here. `db` resolves its URL via
+  // `runtimeDatabaseUrl()` — `DATABASE_URL` → `POSTGRES_URL` → the local compose
+  // default — and never throws, so the application always targets *some*
+  // database. Keying this probe on `DATABASE_URL` alone reported
+  // `not_configured` ("no database") for deployments that use the `POSTGRES_URL`
+  // fallback or the local default, while the app was querying that very database.
+  // The honest probe is the query itself.
   return async () => {
     // `select 1` through the ORM keeps the probe on the same code path (and
     // pool, and error types) as every other query in the app.

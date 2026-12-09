@@ -703,10 +703,21 @@ a bug.
 
 Use an **isolated database host**. `pgrep -f postgres` matches every cluster on
 the machine; on a shared host that freezes unrelated databases, which is how a
-drill becomes an incident. See
-`reports/drills/incident-outage-2026-12-09.md` for the freeze method (all
-postgres PIDs, not just the postmaster — the client backends keep serving pooled
-connections, so freezing the postmaster alone produces a false `nominal` pass).
+drill becomes an incident. It also matches the shell running the freeze command,
+which then SIGSTOPs itself and appears to hang. Resolve the PIDs first:
+
+```bash
+PIDS=$(ps -eo pid,args | grep -E "native/bin/postgres|^ *[0-9]+ postgres:" \
+  | grep -v grep | awk '{print $1}')
+for p in $PIDS; do kill -STOP $p; done   # freeze
+for p in $PIDS; do kill -CONT $p; done   # recover
+```
+
+Freeze **all** postgres PIDs, not just the postmaster: the client backends keep
+serving pooled connections, so freezing the postmaster alone produces a false
+`nominal` pass. A stopped process stays stopped until `SIGCONT` — if a run looks
+hung, check `ps -o stat -p <pid>` for `T` before blaming the database. See
+`reports/drills/incident-outage-2026-12-09.md`.
 
 Then write the review. Fix whatever the drill finds in the runbook itself: the
 first run of this drill found `/status` gated behind maintenance mode.
