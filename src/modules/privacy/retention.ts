@@ -408,32 +408,60 @@ export async function runRetention(input: RunRetentionInput = {}): Promise<Reten
   const auditDue = auditRows.filter((row) => !isHeld("admin_audit_log", row.id));
   const heldAudit = auditRows.length - auditDue.length;
   const auditPurge = input.auditPurge ?? false;
-  result.tables.audit = { due: auditRows.length, applied: 0, skipped: heldAudit };
+  const auditResult: { due: number; applied: number; skipped: number; note?: string } = {
+    due: auditRows.length,
+    applied: 0,
+    skipped: heldAudit,
+  };
+  result.tables.audit = auditResult;
   if (mode === "enforce" && auditDue.length > 0) {
     if (!auditPurge) {
-      result.tables.audit.skipped += auditDue.length;
-      result.tables.audit.note =
+      auditResult.skipped += auditDue.length;
+      auditResult.note =
         "audit purge disabled; run with RETENTION_AUDIT_PURGE=1 using an elevated maintenance role";
     } else {
       try {
-        const deleted = await database
-          .delete(adminAuditLog)
-          .where(
-            inArray(
-              adminAuditLog.id,
-              auditDue.map((row) => row.id),
-            ),
-          )
-          .returning({ id: adminAuditLog.id });
-        result.tables.audit.applied = deleted.length;
+        const deleted = await database.transaction(async (tx) => {
+          // Serialize with hold placement so a hold committed after the
+          // pass-start snapshot cannot be deleted by a stale decision.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext('privacy.audit_purge'))`);
+          const activeHolds = await tx
+            .select({ entityId: privacyLegalHolds.entityId })
+            .from(privacyLegalHolds)
+            .where(
+              and(
+                eq(privacyLegalHolds.entityType, "admin_audit_log"),
+                inArray(
+                  privacyLegalHolds.entityId,
+                  auditDue.map((row) => row.id),
+                ),
+                sql`${privacyLegalHolds.releasedAt} is null`,
+              ),
+            );
+          const heldNow = new Set(activeHolds.map((hold) => hold.entityId));
+          const deletable = auditDue.filter((row) => !heldNow.has(row.id));
+          auditResult.skipped += auditDue.length - deletable.length;
+          if (deletable.length === 0) return 0;
+          const rows = await tx
+            .delete(adminAuditLog)
+            .where(
+              inArray(
+                adminAuditLog.id,
+                deletable.map((row) => row.id),
+              ),
+            )
+            .returning({ id: adminAuditLog.id });
+          return rows.length;
+        });
+        auditResult.applied = deleted;
       } catch {
-        result.tables.audit.skipped += auditDue.length;
-        result.tables.audit.note =
+        auditResult.skipped += auditDue.length;
+        auditResult.note =
           "audit history is append-only; purge requires an elevated maintenance role";
       }
     }
   } else if (mode === "enforce" && heldAudit > 0) {
-    result.tables.audit.note = "held audit rows preserved";
+    auditResult.note = "held audit rows preserved";
   }
 
   try {

@@ -194,8 +194,11 @@ export async function applyContactRectification(
             "Account emails change only through the verified email flow",
           );
         }
-        orderUpdate.guestEmail = normalizeEmail(input.guestEmail);
-        fields.push("guest_email");
+        const next = normalizeEmail(input.guestEmail);
+        if (next !== order.guestEmail) {
+          orderUpdate.guestEmail = next;
+          fields.push("guest_email");
+        }
       }
 
       if (input.address) {
@@ -274,13 +277,18 @@ export async function applyContactRectification(
 
       const bookingUpdate: Partial<typeof bookings.$inferInsert> = {};
       if (input.customerName !== undefined) {
-        bookingUpdate.customerName = normalizeName(input.customerName ?? "");
-        fields.push("customer_name");
+        const next = normalizeName(input.customerName ?? "");
+        if (next !== booking.customerName) {
+          bookingUpdate.customerName = next;
+          fields.push("customer_name");
+        }
       }
       if (input.customerEmail !== undefined) {
-        bookingUpdate.customerEmail =
-          input.customerEmail === null ? null : normalizeEmail(input.customerEmail);
-        fields.push("customer_email");
+        const next = input.customerEmail === null ? null : normalizeEmail(input.customerEmail);
+        if (next !== booking.customerEmail) {
+          bookingUpdate.customerEmail = next;
+          fields.push("customer_email");
+        }
       }
       if (fields.length === 0) invalidFields("Provide a corrected name or email");
 

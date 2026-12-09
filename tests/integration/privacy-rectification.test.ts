@@ -31,6 +31,7 @@ let orderRequestId: string;
 let bookingRequestId: string;
 let negativeRequestId: string;
 let accountRequestId: string;
+let noChangeRequestId: string;
 let accessRequestId: string;
 
 beforeAll(async () => {
@@ -164,6 +165,17 @@ beforeAll(async () => {
     })
   ).id;
 
+  noChangeRequestId = (
+    await createPrivacyRequest({
+      type: "rectification",
+      channel: "admin",
+      subjectEmail: wrongEmail,
+      details: "No-change fixture.",
+      userId: null,
+      actorUserId: adminId,
+    })
+  ).id;
+
   accessRequestId = (
     await createPrivacyRequest({
       type: "access",
@@ -184,6 +196,7 @@ afterAll(async () => {
         bookingRequestId,
         negativeRequestId,
         accountRequestId,
+        noChangeRequestId,
         accessRequestId,
       ]),
     );
@@ -363,5 +376,25 @@ describe("Integration: staff-mediated rectification", () => {
         guestEmail: correctedEmail,
       }),
     ).rejects.toMatchObject({ code: "account_email_verification_required" });
+  });
+
+  it("rejects an unchanged contact value without consuming the request", async () => {
+    await expect(
+      applyContactRectification({
+        requestId: noChangeRequestId,
+        actorUserId: adminId,
+        targetType: "order",
+        orderNumber: `RECT-${suffix}-WRONG`,
+        guestEmail: wrongEmail,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_fields" });
+
+    const [request] = await db
+      .select()
+      .from(privacyRequests)
+      .where(eq(privacyRequests.id, noChangeRequestId))
+      .limit(1);
+    expect(request?.rectifiedAt).toBeNull();
+    expect(request?.rectificationTargetId).toBeNull();
   });
 });
