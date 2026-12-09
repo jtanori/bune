@@ -436,6 +436,7 @@ Payment keys and the optional LLM module are intentionally not configured by def
 | `docs/specs/COMPONENT-CATALOG.md`                               | Generated inventory of existing components by layer (atom/molecule/organism/surface)              |
 | `docs/guides/INTEGRATION_GUIDE.md`                              | Step-by-step guide for rebranding or embedding Commerce Starter                                   |
 | `docs/guides/FORK-TO-PRODUCTION.md`                             | End-to-end fork runbook: repo, Vercel, domain, production secrets, first release, theme, upstream |
+| `docs/guides/FORK-SETUP-AGENT-HANDOFF.md`                       | Delegated agent brief for fork setup, repo/Vercel config, secrets, and the first rehearsal deploy |
 | `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`                     | Start here for any UI change: architecture, component catalog, recipes, no-duplicate protocol     |
 | `docs/guides/STARTER-UPGRADES.md`                               | Downstream upgrade workflow: upstream remote, tagged merges, migration caveat, rollback           |
 | `docs/guides/HEADLESS-API.md`                                   | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode                   |

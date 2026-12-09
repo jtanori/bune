@@ -7,6 +7,9 @@ a new theme, and keeping the copy upgradeable from this repository.
 It is intentionally a **fork runbook**, not a replacement for the reference
 material:
 
+- [`FORK-SETUP-AGENT-HANDOFF.md`](FORK-SETUP-AGENT-HANDOFF.md) — the delegated
+  agent brief for the fork, repository setup, Vercel link, secrets, and first
+  rehearsal deploy.
 - [`../operations/DEPLOYMENT.md`](../operations/DEPLOYMENT.md) — the production
   environment matrix, secret stores, preflight, and troubleshooting.
 - [`STARTER-UPGRADES.md`](STARTER-UPGRADES.md) — merging future `v*` releases.
