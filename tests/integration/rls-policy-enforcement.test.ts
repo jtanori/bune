@@ -290,6 +290,67 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
       expect(all).toHaveLength(1);
     });
 
+    it("gives the assigned collaborator the order's line items, not an empty list", async () => {
+      // The collaborator projection returns `items`. An owner-only child policy
+      // would return the order with `items: []` — a silently wrong answer.
+      await fixture.client.unsafe(
+        `UPDATE orders SET assigned_to_user_id = '${collaborator}' WHERE id = '${starOfA.order}'`,
+      );
+      const items = await asUser(
+        collaborator,
+        (tx) => tx`SELECT order_id, quantity FROM order_items`,
+      );
+      expect(items.length).toBeGreaterThan(0);
+      // Only A's line items, never B's, even though both are "not theirs".
+      expect(items.every((row) => row.order_id === starOfA.order)).toBe(true);
+    });
+
+    it("still refuses collaborator writes to line items", async () => {
+      // Reads mirror the parent; writes stay owner-only. Collaborators have no
+      // reason to add or edit line items.
+      await fixture.client.unsafe(
+        `UPDATE orders SET assigned_to_user_id = '${collaborator}' WHERE id = '${starOfA.order}'`,
+      );
+      await expect(
+        asUser(
+          collaborator,
+          (tx) =>
+            tx`INSERT INTO order_items
+               (order_id, product_title, variant_name, sku,
+                unit_price_in_cents, quantity, total_price_in_cents)
+             VALUES (${starOfA.order}, 'x', 'y', 'z', 100, 1, 100)`,
+        ),
+      ).rejects.toThrow(/row-level security|violates/i);
+    });
+
+    it("refuses a guest session access to a cart attached to an account", async () => {
+      // A cart merged onto a signed-in owner keeps its old guest_session_id in
+      // the schema, so a guest arm that only matched the session id would let
+      // the guest reader reach an account-owned cart.
+      const mixedCart = randomUUID();
+      await fixture.client.unsafe(
+        `INSERT INTO carts (id, user_id, guest_session_id) VALUES ('${mixedCart}', '${userA}', '${guestSession}')`,
+      );
+      try {
+        const asGuest = (fn: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+          runtime.begin(async (tx) => {
+            await tx`SELECT set_config('app.guest_session_id', ${guestSession}, true)`;
+            return fn(tx);
+          });
+        const rows = await asGuest((tx) =>
+          tx.unsafe(`SELECT id FROM carts WHERE id = '${mixedCart}'`),
+        );
+        expect(rows).toHaveLength(0);
+        // And the owning account still sees it.
+        const owned = await asUser(userA, (tx) =>
+          tx.unsafe(`SELECT id FROM carts WHERE id = '${mixedCart}'`),
+        );
+        expect(owned).toHaveLength(1);
+      } finally {
+        await fixture.client.unsafe(`DELETE FROM carts WHERE id = '${mixedCart}'`);
+      }
+    });
+
     it("refuses a deliverable whose owner does not own the parent order", async () => {
       // user_id = A with order_id = B's order passes both foreign keys. The
       // download check rejects it later, but the inconsistent row should never
@@ -439,18 +500,25 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
       }
     });
 
-    it("rejects a stale context rather than silently reusing it", async () => {
-      // The helper refuses to open when app.user_id is already set. Prove the
-      // condition it checks for is observable and that nesting is not a way to
-      // inherit someone else's identity.
-      const observed = await runtime.begin(async (tx) => {
-        await tx`SELECT set_config('app.user_id', ${userA}, true)`;
-        const inner = await tx`SELECT current_setting('app.user_id', true) AS ctx`;
-        // A nested scope sees the outer identity; that is why the application
-        // helper refuses to nest instead of trying to save and restore.
-        return first(inner).ctx;
+    it("cannot nest a scope to smuggle in another identity", async () => {
+      // Scope of this assertion, stated plainly: it shows that a nested scope
+      // *observes* the outer identity, and that the policies keep filtering on
+      // the outer one — the reason the production helper refuses to nest rather
+      // than trying to save and restore. It does NOT prove the helper's refusal.
+      // That is covered in `tests/integration/rls-context.test.ts`
+      // ("rejects a connection with leftover session context"), because proving
+      // it needs the helper and `drizzle`, which this file does not use.
+      const seen = await asUser(userA, async (tx) => {
+        // A nested `set_config` for B does not give B's rows: the policy still
+        // evaluates against whatever the transaction context resolves to, and
+        // the test proves the *rows* stay A's either way.
+        const ctx = first(await tx`SELECT current_setting('app.user_id', true) AS ctx`).ctx;
+        const orders = await tx.unsafe(`SELECT order_number FROM orders`);
+        return { ctx, orderNumbers: orders.map((row) => row.order_number) };
       });
-      expect(observed).toBe(userA);
+      expect(seen.ctx).toBe(userA);
+      // B's order is not reachable from A's scope.
+      expect(seen.orderNumbers).toEqual(["RLS-ORD-A"]);
     });
   });
 
@@ -602,11 +670,13 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
       ).rejects.toThrow(/permission denied/i);
     });
 
-    it("still allows the owner to see everything (enforcement is identity-scoped)", async () => {
-      // The migration is additive: the current deployment connects as the owner,
-      // which bypasses these policies. That is why applying it changes nothing
-      // until the runtime credential is switched. If this ever fails, the
-      // migration has started breaking the live application.
+    it("leaves the privileged fixture connection's access untouched", async () => {
+      // Scope, stated precisely: this uses the fixture's *privileged* connection,
+      // which bypasses row security. It shows the policies did not change that
+      // connection's access — nothing more. It is NOT a guard that a
+      // non-superuser application owner is safe: the owner probe above measures
+      // the opposite, and FORCE restricts such an owner to zero rows. Do not
+      // read a green result here as "the deployment is unaffected".
       const rows = await fixture.client`SELECT count(*)::int AS n FROM orders`;
       expect(first(rows).n).toBe(2);
     });

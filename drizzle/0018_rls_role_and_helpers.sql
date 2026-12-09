@@ -3,15 +3,25 @@
 -- ISS-156 / DBSEC-05, step 1 of 2: the runtime role and the session-context
 -- helper functions used by the row-level security policies.
 --
--- This migration has NO behavioral effect. It creates a NOLOGIN role, grants it
--- schema usage, and defines two STABLE functions. No table is touched, no
--- policy exists yet. Nothing can read or write differently after it runs.
+-- This migration has NO behavioral effect on any table. It creates a NOLOGIN
+-- role, grants it schema usage, and defines two STABLE functions. No table is
+-- touched and no policy exists yet, so no query can read or write differently.
 --
--- Step 2 (`0018_rls_policies`) is deliberately a **contract** migration, because
--- enabling and forcing RLS on these tables takes the running application down
--- unless it is already connecting as `app_rls_runtime` inside a scoped
--- transaction. The expand/contract split exists so the role can be provisioned
--- and the application prepared before the enforcing step is applied.
+-- One operational caveat: the role creation is guarded by IF NOT EXISTS, so a
+-- cluster where `app_rls_runtime` already exists keeps its existing attributes.
+-- If that role were created as a superuser or with BYPASSRLS by hand, this
+-- migration would not fix it and the policies would be inert. The enforcement
+-- release must verify the role's attributes on the target (the integration
+-- suite asserts them, but that is a different database).
+--
+-- Step 2 is `docs/migrations/0019_rls_policies.contract.sql`, deliberately a
+-- **contract** migration and deliberately NOT in this journal: enabling and
+-- forcing RLS on these tables takes the running application down unless it is
+-- already connecting as `app_rls_runtime` inside a scoped transaction. A
+-- journaled contract migration would also fail every normal release preflight
+-- and block ship-able releases, including the one that applies this file. The
+-- expand/contract split exists so the role can be provisioned and the
+-- application prepared before the enforcing step is published.
 
 -- ---------------------------------------------------------------------------
 -- Runtime role

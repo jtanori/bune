@@ -30,6 +30,14 @@ describe("contract migration guard", () => {
     // would block every release if journaled), so this guard cannot see it.
     expect(all).not.toContain("0019_rls_policies");
 
+    // Applied *past* the audit contract while later migrations are still
+    // pending: the guard must stop reporting it. Without this case, a guard that
+    // reported every contract migration until the entire journal was applied
+    // would still pass the two assertions above.
+    const audit = journal.entries.find((entry) => entry.tag === "0013_audit_immutability")!;
+    expect(audit.idx).toBeLessThan(last);
+    expect(pendingContractMigrations(root, audit.idx + 1)).not.toContain("0013_audit_immutability");
+
     // Applied through the end of the journal: nothing pending.
     expect(pendingContractMigrations(root, last + 1)).toEqual([]);
   });

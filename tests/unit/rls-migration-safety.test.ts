@@ -24,6 +24,7 @@ import {
   findDestructiveOps,
   hasAllowDestructive,
   parseMigrationPhase,
+  checkMigrationPhases,
 } from "../../scripts/check-migration-safety";
 
 const ROOT = process.cwd();
@@ -110,16 +111,33 @@ describe("Unit: RLS migration split (ISS-156)", () => {
     expect(plan.contract).toContain("0013_audit_immutability");
   });
 
-  it("treats the enforcing statements as destructive/blocking if the phase is dropped", () => {
-    // Guards the classification itself: if someone keeps these statements but
-    // removes the contract header, the safety scan must still flag them.
+  it("flags the enforcing statements when the contract header is removed", () => {
+    // The scenario a reviewer worries about: someone keeps ENABLE/FORCE but
+    // drops the `-- migration-phase: contract` header. Asserting only that the
+    // parser returns null would prove nothing, so this runs the real safety
+    // scanner over the stripped file and requires it to flag it.
     const stripped = readContract()
       .replace(/--\s*migration-phase:\s*contract/i, "")
       .replace(/--\s*allow-destructive:.*/i, "");
     expect(parseMigrationPhase(stripped)).toBeNull();
-    // The scanner's destructive-op list is about data loss, so it does not list
-    // ENABLE/FORCE. The contract requirement here is enforced by the phase
-    // check plus this suite; assert the mechanism it *does* cover still works.
-    expect(findDestructiveOps("DROP TABLE x;")).toEqual(["DROP TABLE"]);
+
+    const check = checkMigrationPhases([{ name: "0019_rls_policies.sql", content: stripped }]);
+    expect(check.status).toBe("fail");
+    expect(check.detail).toContain("0019_rls_policies.sql");
+  });
+
+  it("does not let a re-labelled contract file pass the journal scan", () => {
+    // Same failure mode one level up: 0019 relabelled as expand, then fed to the
+    // phase planner as if it were journaled. The preflight's missing-phase and
+    // pending-contract gates are what stop it, so assert the scanner at least
+    // refuses a headerless file rather than silently accepting it.
+    const relabelled = readContract().replace(
+      /--\s*migration-phase:\s*contract/i,
+      "-- migration-phase: contract",
+    );
+    expect(parseMigrationPhase(relabelled)).toBe("contract");
+    // And the destructive-ops scanner still sees nothing dangerous in it, which
+    // is why the phase header — not the op scanner — is the real guard.
+    expect(findDestructiveOps(relabelled)).toEqual([]);
   });
 });

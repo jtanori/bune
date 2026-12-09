@@ -107,15 +107,24 @@ hosted role is inspected.
   safe guest policy on, so the owner-visible arm requires a non-NULL `user_id`
   and guest order pages must use the system context.
 - **Guest carts are addressable without a user**, via a separate
-  `app.guest_session_id` context and the opaque session id. A signed-in user
-  cannot reach a guest cart by guessing its id, and one guest cannot read
-  another's cart; both are tested.
+  `app.guest_session_id` context and the opaque session id. The guest arm also
+  requires `user_id IS NULL`: without it, a holder of the guest session id could
+  reach a cart that has since been attached to an account, and the schema permits
+  such a mixed row even though current code does not create one. A signed-in user
+  cannot reach a guest cart by guessing its id, one guest cannot read another's
+  cart, and an account-owned cart stays closed to its old guest session; all
+  three are tested.
 - **Legacy deliverables with `user_id IS NULL`** stay reachable through their
   order's owner (ACCOUNT-AUDIT U-C05). Without that arm they would become
   permanently invisible to their rightful owner — a data-loss bug wearing a
   security fix's clothes.
 - **No `DELETE` grant on `orders`.** Cancellation is a status change; a grant
   would make accidental hard deletion possible.
+- **Collaborator reads mirror the parent order; collaborator writes do not.**
+  `order_items` uses the same owner-or-assigned arms as `orders` on the read
+  side, because the collaborator projection returns the order _with its line
+  items_ — an owner-only predicate yields `items: []`, a silently wrong answer.
+  The write predicate stays owner-only.
 - **RLS filters rows, not columns.** A collaborator who can read an assigned
   booking reads every column of it, including financial fields. Sensitive
   projections remain an application and grants concern. The policy does not and
@@ -123,7 +132,7 @@ hosted role is inspected.
 
 ### What the tests prove
 
-`tests/integration/rls-policy-enforcement.test.ts` (33 tests) runs as a real
+`tests/integration/rls-policy-enforcement.test.ts` (36 tests) runs as a real
 `NOSUPERUSER NOBYPASSRLS` login that owns none of the seven tables, against a
 disposable database migrated through `0018` and then the staged `0019` file. The
 login holds **no direct grants** — every privilege and policy arrives through
@@ -133,10 +142,11 @@ being masked by fixture grants. It asserts role
 and table properties first — owner, forced RLS, no BYPASSRLS — because a single
 privileged attribute would make every later assertion vacuous. Then: cross-tenant
 reads return zero rows for all seven tables; cross-tenant inserts and updates are
-refused; children cannot be moved to another owner; the assigned collaborator can
-still read the order they work on; a deliverable cannot claim an owner who does
-not own the parent order; guest possession works and does not leak; legacy
-NULL-user deliverables resolve through the order; missing, malformed and stale
+refused; children cannot be moved to another owner; the assigned collaborator
+reads the order **and its line items**, while remaining unable to write them; a
+deliverable cannot claim an owner who does not own the parent order; guest
+possession works and does not leak, and does not reach a cart attached to an
+account; legacy NULL-user deliverables resolve through the order; missing, malformed and stale
 context all fail closed; context does not survive a commit onto a reused pooled
 connection, does not survive a rollback, and concurrent scopes stay separate.
 The final "owner still sees everything" assertion uses the fixture's privileged
@@ -168,6 +178,16 @@ a local S3-compatible endpoint and a Mailpit-compatible HTTP stub instead, and
 pass. That substitution exercises the application's real client code paths
 through the same URLs, but it is **not** a substitute for running them against
 the compose services in CI, which is where their green result matters.
+
+### Coverage is seven tables, not all customer data
+
+Issue #77 names seven ownership-bearing tables, and that is what this migration
+covers. It is **not** every table holding customer data. Still unprotected after
+it: `order_addresses` (shipping PII, read by the collaborator projection),
+`payments`, `contact_messages`, `newsletter_subscribers`, `privacy_requests`,
+`account_deletion_requests`, `email_verification_tokens` and the
+`collaborator_*` tables. Cross-tenant reads against those remain governed only by
+application predicates. Extending coverage is follow-up work.
 
 ### Still not verified
 

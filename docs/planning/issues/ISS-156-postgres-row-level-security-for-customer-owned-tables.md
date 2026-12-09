@@ -66,13 +66,14 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
       including the one deploying 0017. It is published with the enforcement
       release, alongside the credential switch.
 - [x] Integration tests prove cross-tenant reads return zero rows for each table.
-      `tests/integration/rls-policy-enforcement.test.ts` — 33 tests as a real
+      `tests/integration/rls-policy-enforcement.test.ts` — 36 tests as a real
       `NOSUPERUSER NOBYPASSRLS` non-owner login: cross-tenant reads and writes on
       all seven tables, child-parent moves, guest possession, legacy NULL-user
       deliverables, missing/malformed/stale context, pooled reuse, rollback,
       concurrency. Verified against the bug: neutering one `USING` clause fails six,
-      removing the collaborator arm fails one, and dropping the parent-order
-      consistency check fails two.
+      removing the collaborator arm fails one, removing the collaborator's
+      line-item read fails one, dropping the parent-order consistency check fails
+      two, and dropping `user_id IS NULL` from the cart guest arm fails one.
 - [ ] Admin/owner paths still work end-to-end (E2E admin + account specs green).
       **Not applicable yet** — enforcement is not active, so no path was converted
       and none was broken. The owner-path regression is guarded inside the suite

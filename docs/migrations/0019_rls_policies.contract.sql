@@ -79,16 +79,25 @@ CREATE POLICY orders_owner ON orders
         AND assigned_to_user_id = public.app_current_user_id())
   );
 
--- order_items: access derives from the parent order. A row is visible when its
--- order is visible; a row may be written only into an order the caller owns.
+-- order_items: reads must mirror the parent order's two arms, writes stay
+-- owner-only.
+--
+-- Mirroring the read side is required: `collaborators.getAssignedOrdersForCollaborator`
+-- returns the order *with its line items*, and an owner-only child predicate
+-- would silently return `items: []` for an assigned collaborator — a wrong
+-- answer, not an error. Writes are not extended to collaborators: they have no
+-- reason to add or edit line items.
 DROP POLICY IF EXISTS order_items_via_order ON order_items;
 CREATE POLICY order_items_via_order ON order_items
   FOR ALL TO app_rls_runtime
   USING (EXISTS (
     SELECT 1 FROM orders o
     WHERE o.id = order_items.order_id
-      AND o.user_id IS NOT NULL
-      AND o.user_id = public.app_current_user_id()
+      AND (
+        (o.user_id IS NOT NULL AND o.user_id = public.app_current_user_id())
+        OR (o.assigned_to_user_id IS NOT NULL
+            AND o.assigned_to_user_id = public.app_current_user_id())
+      )
   ))
   WITH CHECK (EXISTS (
     SELECT 1 FROM orders o
@@ -161,14 +170,28 @@ CREATE POLICY carts_owner_or_guest ON carts
   FOR ALL TO app_rls_runtime
   USING (
     (user_id IS NOT NULL AND user_id = public.app_current_user_id())
-    OR (guest_session_id IS NOT NULL AND guest_session_id = public.app_current_guest_session())
+    -- `user_id IS NULL` is required: without it, whoever holds a guest session
+    -- id could read and write a cart that has since been attached to a
+    -- signed-in account, which is the opposite of keeping guest and account
+    -- access separate. The schema permits a mixed row even though the current
+    -- code does not create one.
+    OR (
+      user_id IS NULL
+      AND guest_session_id IS NOT NULL
+      AND guest_session_id = public.app_current_guest_session()
+    )
   )
   WITH CHECK (
     (user_id IS NOT NULL AND user_id = public.app_current_user_id())
-    OR (guest_session_id IS NOT NULL AND guest_session_id = public.app_current_guest_session())
+    OR (
+      user_id IS NULL
+      AND guest_session_id IS NOT NULL
+      AND guest_session_id = public.app_current_guest_session()
+    )
   );
 
--- cart_items: access derives from the parent cart, using the same two arms.
+-- cart_items: access derives from the parent cart, using the same two arms —
+-- including the `user_id IS NULL` requirement on the guest arm.
 DROP POLICY IF EXISTS cart_items_via_cart ON cart_items;
 CREATE POLICY cart_items_via_cart ON cart_items
   FOR ALL TO app_rls_runtime
@@ -177,7 +200,11 @@ CREATE POLICY cart_items_via_cart ON cart_items
     WHERE c.id = cart_items.cart_id
       AND (
         (c.user_id IS NOT NULL AND c.user_id = public.app_current_user_id())
-        OR (c.guest_session_id IS NOT NULL AND c.guest_session_id = public.app_current_guest_session())
+        OR (
+          c.user_id IS NULL
+          AND c.guest_session_id IS NOT NULL
+          AND c.guest_session_id = public.app_current_guest_session()
+        )
       )
   ))
   WITH CHECK (EXISTS (
@@ -185,7 +212,11 @@ CREATE POLICY cart_items_via_cart ON cart_items
     WHERE c.id = cart_items.cart_id
       AND (
         (c.user_id IS NOT NULL AND c.user_id = public.app_current_user_id())
-        OR (c.guest_session_id IS NOT NULL AND c.guest_session_id = public.app_current_guest_session())
+        OR (
+          c.user_id IS NULL
+          AND c.guest_session_id IS NOT NULL
+          AND c.guest_session_id = public.app_current_guest_session()
+        )
       )
   ));
 
@@ -199,6 +230,19 @@ CREATE POLICY sessions_self ON sessions
   FOR ALL TO app_rls_runtime
   USING (user_id IS NOT NULL AND user_id = public.app_current_user_id())
   WITH CHECK (user_id IS NOT NULL AND user_id = public.app_current_user_id());
+
+-- ---------------------------------------------------------------------------
+-- Scope limit, stated here so it cannot be mistaken for full coverage
+-- ---------------------------------------------------------------------------
+-- These seven tables are the ownership-bearing set that issue #77 names. They
+-- are NOT every table that holds customer data. Still unprotected after this
+-- migration: `order_addresses` (shipping PII, read by the collaborator
+-- projection), `payments` (amounts and provider references),
+-- `contact_messages`, `newsletter_subscribers`, `privacy_requests`,
+-- `account_deletion_requests`, `email_verification_tokens` and the
+-- `collaborator_*` tables. A cross-tenant read against any of those is still
+-- governed only by application predicates. Extending coverage is follow-up
+-- work, not something this file should be read as having done.
 
 -- ---------------------------------------------------------------------------
 -- Enable and force
