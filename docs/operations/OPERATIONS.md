@@ -422,17 +422,19 @@ create it, run the verify, then delete it. `restore.ts` treats a missing
 
 1. Configure Neon, Vercel, and the GitHub `production` environment with the
    [deployment setup guide](DEPLOYMENT.md) and `npm run env:push:all`.
-2. Have the authorized release operator confirm the actual applied journal. The
-   documented starting point is `0000–0006` (7/7), not a new production query.
-   Only a readable, hash/timestamp-matching journal prefix with 0007 expand pending
-   and all legal tables absent permits preflight deferral. Let the protected
-   workflow perform backup **before** expand/seed, then require its strict legal
-   gate before deployment. Do not run a manual out-of-band provisioning path.
-   Outages, missing/ambiguous journal, partial/already-migrated broken schema and
-   missing settings after migration remain BLOCK. Obtain owner review of both
-   locales before commercial go-live. Known demo remains nonblocking even in a
-   production runtime: whether unreviewed demo orders may be accepted there is
-   an **open product/legal decision**, not approval conveyed by this checklist.
+2. Have the authorized release operator confirm the actual schema state. A
+   genuinely empty database (no relations in `public`, no applied journal, zero
+   migrations in the plan) is a verified fresh bootstrap. An existing database
+   must have a readable, hash/timestamp-matching journal prefix with 0007 expand
+   pending and all legal tables absent. Both cases permit preflight deferral
+   only; let the protected workflow perform backup **before** expand/seed, then
+   require its strict legal gate before deployment. Do not run a manual
+   out-of-band provisioning path. Outages, a non-empty database without a
+   journal, partial/already-migrated broken schema and missing settings after
+   migration remain BLOCK. Obtain owner review of both locales before commercial
+   go-live. Known demo remains nonblocking even in a production runtime: whether
+   unreviewed demo orders may be accepted there is an **open product/legal
+   decision**, not approval conveyed by this checklist.
 3. Confirm the release gate: repository variable `RELEASE_GATE_ENABLED=true`, the
    `production` environment exists with its required secrets, and this manual
    checklist is complete. Preflight records `SEC-C-release-gate`; an unset
@@ -682,17 +684,23 @@ publication blocks (exit 1). Known demo warns (exit 0). Unavailable DB or absent
 settings blocks even when public pages render fallback drafts; no inference of
 safe demo mode is allowed.
 
-`release-audit.sh` appends Legal compliance and fails on a BLOCK in addition to
-all ISS-118 criteria. `RELEASE_AUDIT_SKIP_DB_CHECK` exempts only the migration
+`release-audit.sh` appends Legal compliance and fails on a BLOCK in addition to all
+ISS-118 criteria. `RELEASE_AUDIT_SKIP_DB_CHECK` exempts only the migration
 count, **never** legal readiness. Actual readiness replaces the preflight seed-
 existence placeholder. A second gate after migration/seed prevents deployment
 if the resulting legal state is blocked. Its markdown is included in the existing
 release evidence upload. Preflight alone can record `legal-bootstrap-readiness`
-as WARN/SKIP for a proved pre-0007, entirely absent legal schema (readable direct
-DB, exact journal prefix/hash/timestamp/count, 0007 expand pending). This does not
-clear the post-migration gate or the standalone CLI/audit; it only permits backup
-and migration in their existing order. An absent journal is not proof. Preflight
-dry-run explicitly skips reads and is not release clearance.
+as WARN/SKIP for one of two proven pre-0007 states:
+
+- a genuinely empty database: no legal tables, no `drizzle.__drizzle_migrations`
+  journal, zero applied migrations in the plan, and zero relations in `public`;
+- an exact committed journal prefix with matching hash/timestamp/count and
+  `0007_legal_documents` still pending.
+
+This does not clear the post-migration gate or the standalone CLI/audit; it only
+permits backup and migration in their existing order. An absent journal is not
+proof when any public relation exists. Preflight dry-run explicitly skips reads and
+is not release clearance.
 
 `--report` creates missing parent directories. All six public legal routes in
 both locales are unconditional smoke checks; no `LEGAL_ROUTES_ENABLED` variable

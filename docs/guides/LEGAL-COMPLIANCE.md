@@ -208,25 +208,33 @@ artifacts. Preflight dry-run explicitly skips the DB check and is not clearance.
 
 ### Migration-aware bootstrap (pre-backup only)
 
-The recorded production starting point is seven applied migrations (`0000–0006`);
-this is documentary context, **not a fresh production DB query**. The authorized
-release operator must confirm the actual journal before release.
+Preflight may defer the entirely absent legal schema in two proven cases:
 
-Preflight may defer **only** the entirely absent legal schema when a reachable
-direct DB has a readable applied journal whose timestamps and SQL hashes match
-an exact committed prefix, the count agrees with the plan, and expand migration
-`0007_legal_documents` is still pending. The report records
-`legal-bootstrap-readiness: warn/skip`, explicitly **not** demo or launch clearance.
-This permits the unchanged workflow order:
+1. **Fresh, empty database.** No legal tables, no
+   `drizzle.__drizzle_migrations` journal, a migration plan with zero applied
+   migrations, and zero relations in the `public` schema. This is a genuinely
+   new target, not an existing unmanaged schema.
+2. **Verified applied prefix.** A reachable direct DB has a readable applied
+   journal whose timestamps and SQL hashes match an exact committed prefix, the
+   count agrees with the plan, and expand migration `0007_legal_documents` is
+   still pending.
+
+In both cases the report records `legal-bootstrap-readiness: warn/skip`,
+explicitly **not** demo or launch clearance. This permits the unchanged workflow
+order:
 
 `preflight → backup → expand 0007/0008 → insert-only seed → applied-count → strict legal gate → deploy`.
 
+The recorded `0000–0006` production starting point is documentary context for the
+starter's existing environment, not a universal requirement for every copy.
+
 The ordinary CLI, standalone release audit and post-migration gate **never** have
 this exception. Missing settings after migration, a partial/already-migrated
-broken schema, an outage, missing/ambiguous journal, a hash/count mismatch, or
-live-unready data still BLOCK. Stop and investigate rather than manually
-provisioning outside the workflow or misclassifying an outage as demo. The narrow
-exception is not permission to initialize an unmanaged database.
+broken schema, an outage, a non-empty database without a journal, a hash/count
+mismatch, or live-unready data still BLOCK. An absent journal is not proof when
+any public relation exists. Stop and investigate rather than manually provisioning
+outside the workflow or misclassifying an outage as demo. The narrow exception is
+not permission to initialize an unmanaged database.
 
 All six legal routes in both locales are unconditional post-deploy smoke checks;
 `LEGAL_ROUTES_ENABLED` is no longer consulted. Its former production value could

@@ -101,6 +101,35 @@ describe("ISS-126 review: real 0006 bootstrap before backup/migration", () => {
     expect(isBlockingFailure(await checkLegalCompliance(env))).toBe(true); // ordinary gate never defers.
   });
 
+  it("defers a completely empty database as a verified fresh bootstrap, but not once any public table exists", async () => {
+    const empty = await createDisposableDatabase();
+    try {
+      const freshEnv = { ...env, DATABASE_URL_UNPOOLED: empty.url };
+      const freshPlan = readMigrationPlan(root, 0);
+
+      const fresh = await checkPreflightLegal(root, freshEnv, freshPlan);
+      expect(fresh).toMatchObject([
+        { check: "legal-bootstrap-readiness", severity: "warn", status: "skip" },
+      ]);
+      expect(fresh[0]?.detail).toContain("Empty database");
+
+      // A plan that claims any applied migration is not a fresh bootstrap.
+      expect(
+        isBlockingFailure(await checkPreflightLegal(root, freshEnv, { ...freshPlan, applied: 1 })),
+      ).toBe(true);
+
+      // One unrelated public table makes the absent journal ambiguous.
+      await empty.client`create table public_fixture (id integer)`;
+      try {
+        expect(isBlockingFailure(await checkPreflightLegal(root, freshEnv, freshPlan))).toBe(true);
+      } finally {
+        await empty.client`drop table public_fixture`;
+      }
+    } finally {
+      await empty.close();
+    }
+  });
+
   it("never defers an outage, partial legal schema, or mismatched applied journal", async () => {
     const plan = readMigrationPlan(root, 7);
     expect(
