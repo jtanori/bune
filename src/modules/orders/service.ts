@@ -2,7 +2,7 @@ import { DomainError } from "@/infrastructure/errors/domain-error";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db, DrizzleTx } from "../../infrastructure/db/client";
-import { orders, orderItems, orderAddresses } from "../../infrastructure/db/schema";
+import { orders, orderItems, orderAddresses, users } from "../../infrastructure/db/schema";
 import { cartService } from "../cart/service";
 import { inventoryService } from "../inventory/service";
 import { calculateOrderTotals } from "../pricing/calculator";
@@ -63,6 +63,22 @@ export class OrderService {
 
     // 3. Execute atomic transaction
     return db.transaction(async (tx) => {
+      // ISS-163: an account that is being anonymized must not create new
+      // commerce. The share lock coordinates with the deletion executor's user
+      // update, so a checkout that starts after deactivation fails instead of
+      // writing a fresh order for a deleted subject.
+      if (input.userId) {
+        const [buyer] = await tx
+          .select({ isActive: users.isActive })
+          .from(users)
+          .where(eq(users.id, input.userId))
+          .limit(1)
+          .for("share");
+        if (!buyer?.isActive) {
+          throw new DomainError("forbidden", "Account is inactive");
+        }
+      }
+
       // 3a. Reserve inventory with row locks
       await inventoryService.reserveStock(
         cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
