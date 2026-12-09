@@ -938,3 +938,14 @@ This pass closes the safe remaining migration:
 sections. The current `space-page-x` token is 1rem, so replacing them would change the visual layout;
 that belongs with the ISS-204 storefront-template migration. The broader static gate work remains
 ISS-207.
+
+## 20. Config boundary and free-shipping policy addendum — 2026-12-09
+
+`store.config.ts` is now a compatibility aggregate over focused modules:
+`brand.ts`, `policy.ts`, `features.ts`, `navigation.ts`, and `theme.ts`.
+
+The DS-L03 / F-C03 free-shipping gap is closed at the policy layer:
+`src/config/policy.ts` owns the $100 threshold and $5 standard rate; the promo
+copy interpolates that threshold, the cart drawer uses the same progress helper,
+and checkout computes shipping from the cart subtotal before creating an order.
+Tax remains a separate server-side checkout constant and is not a client input.

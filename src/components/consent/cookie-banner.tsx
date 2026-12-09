@@ -3,13 +3,13 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { useCookieConsent } from "@/providers/cookie-consent-provider";
-import { storeConfig } from "@/config/store.config";
+import { featureFlags } from "@/config/features";
 
 export function CookieBanner() {
   const t = useTranslations("Consent");
   const { isBannerVisible, acceptAll, acceptEssential, openPreferences } = useCookieConsent();
 
-  if (!storeConfig.features.enableCookieBanner || !isBannerVisible) {
+  if (!featureFlags.enableCookieBanner || !isBannerVisible) {
     return null;
   }
 

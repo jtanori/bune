@@ -4,7 +4,8 @@ import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
 import { resolveThemeSettings, THEME_COOKIE_NAMES } from "@/lib/theme-cookie";
 import { StoreSlot } from "@/themes/slot-registry";
 import { getLegalBundle, getLegalIdentity } from "@/config/legal";
-import { storeConfig } from "@/config/store.config";
+import { brandConfig } from "@/config/brand";
+import { navigationConfig } from "@/config/navigation";
 import type { NavbarSlotProps, FooterSlotProps } from "@/themes/slot-contracts";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
@@ -93,7 +94,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                   name="Header"
                   fallback={HeaderFallback}
                   slotProps={{
-                    brandName: storeConfig.brand.name,
+                    brandName: brandConfig.name,
                     cartCount: 0,
                     currentLocale: locale,
                   }}
@@ -106,9 +107,9 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                   name="Footer"
                   fallback={FooterFallback}
                   slotProps={{
-                    brandName: storeConfig.brand.name,
+                    brandName: brandConfig.name,
                     currentYear: new Date().getFullYear(),
-                    policyLinks: storeConfig.navigation.footerLegalLinks,
+                    policyLinks: navigationConfig.footerLegalLinks,
                     legalIdentity,
                   }}
                 />

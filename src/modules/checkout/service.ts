@@ -25,17 +25,18 @@ import {
   resolveCheckoutConsent,
 } from "@/modules/compliance/consent";
 import { readLegalBundle } from "@/modules/compliance/repository";
+import { shippingForSubtotal } from "@/config/policy";
 
 /** Fresh order attempts allowed for one submit after cancelled replays. */
 const MAX_CHECKOUT_ATTEMPTS = 3;
 
 /**
  * Server-side checkout pricing policy (single source of truth for both the
- * storefront action and the headless API). These are store-policy constants,
- * never client input: an API caller must not be able to zero out tax or
- * shipping by omitting or overriding them in the request body.
+ * storefront action and the headless API). These values are never client input:
+ * an API caller must not be able to zero out tax or shipping by omitting or
+ * overriding them in the request body. Shipping is computed from the cart
+ * subtotal by `shippingForSubtotal` so the promo, drawer, and checkout agree.
  */
-export const CHECKOUT_SHIPPING_IN_CENTS = 500;
 export const CHECKOUT_TAX_RATE_BPS = 1600;
 
 export const ApiCheckoutSchema = CheckoutConsentSchema.extend({
@@ -98,6 +99,7 @@ export async function createCheckoutSession(
     throw new Error("Cart is empty or not found.");
   }
 
+  const shippingInCents = shippingForSubtotal(cart.subtotalInCents);
   const provider = resolveProvider(input.paymentProvider);
   const providerConfigured = paymentService.isConfigured(provider);
   const baseKey = stableCheckoutIdempotencyKey(
@@ -116,8 +118,8 @@ export async function createCheckoutSession(
     guestEmail: input.guestEmail,
     shippingAddress,
     billingAddress,
-    // Server-side policy — never client input (see CHECKOUT_* constants).
-    shippingInCents: CHECKOUT_SHIPPING_IN_CENTS,
+    // Server-side policy — never client input.
+    shippingInCents,
     taxRateBps: CHECKOUT_TAX_RATE_BPS,
     // Clearing is deferred until a payment session exists (or the deterministic
     // unconfigured flow completes), keeping definitive failures retryable.

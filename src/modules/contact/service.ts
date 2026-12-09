@@ -3,7 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { adminAuditLog, contactMessages } from "@/infrastructure/db/schema";
 import { emailService } from "@/modules/email/service";
-import { storeConfig } from "@/config/store.config";
+import { brandConfig } from "@/config/brand";
 import { checkContactRateLimit, contactFingerprint, contactRateLimitKey } from "./rate-limit";
 
 /**
@@ -74,8 +74,8 @@ function escapeHtml(value: string): string {
 
 /** Store identity used as `From` for every notification. Never the visitor. */
 function storeSender(): string {
-  const email = process.env.CONTACT_EMAIL || storeConfig.brand.email;
-  return `"${storeConfig.brand.name ?? "Store"}" <${email}>`;
+  const email = process.env.CONTACT_EMAIL || brandConfig.email;
+  return `"${brandConfig.name ?? "Store"}" <${email}>`;
 }
 
 /**
@@ -91,7 +91,7 @@ export function contactNotificationPayload(input: ContactMessageInput): {
   text: string;
   html: string;
 } {
-  const recipient = process.env.CONTACT_EMAIL || storeConfig.brand.email;
+  const recipient = process.env.CONTACT_EMAIL || brandConfig.email;
   const subject = input.subject || "Storefront Inquiry";
   const orderSuffix = input.orderNumber ? ` (${input.orderNumber})` : "";
 

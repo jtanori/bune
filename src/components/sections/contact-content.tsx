@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { submitContactFormAction, type ContactFormResult } from "@/app/actions/contact";
-import { storeConfig } from "@/config/store.config";
+import { brandConfig } from "@/config/brand";
 
 /**
  * Storefront contact form (ISS-167).
@@ -90,7 +90,7 @@ export function ContactContent() {
               className="mb-4 rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800"
             >
               <p className="font-bold">{t("contactErrorTitle")}</p>
-              <p className="mt-1">{t("contactErrorBody", { email: storeConfig.brand.email })}</p>
+              <p className="mt-1">{t("contactErrorBody", { email: brandConfig.email })}</p>
             </div>
           )}
 
@@ -200,9 +200,9 @@ export function ContactContent() {
         <div className="lg:col-span-5">
           <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-6 space-y-4">
             <h2 className="text-base font-bold text-zinc-900">{t("contactInfoTitle")}</h2>
-            <p className="text-sm text-zinc-600">{storeConfig.brand.email}</p>
-            <p className="text-sm text-zinc-600">{storeConfig.brand.phone}</p>
-            <p className="text-sm text-zinc-600">{storeConfig.brand.address}</p>
+            <p className="text-sm text-zinc-600">{brandConfig.email}</p>
+            <p className="text-sm text-zinc-600">{brandConfig.phone}</p>
+            <p className="text-sm text-zinc-600">{brandConfig.address}</p>
             <p className="text-xs text-zinc-500 pt-2 border-t border-zinc-200">
               {t("contactHours")}
             </p>

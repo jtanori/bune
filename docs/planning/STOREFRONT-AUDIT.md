@@ -109,6 +109,12 @@ three disconnected implementations. Orders over $100 still pay $5.
 checkout, and order totals; or remove the promo/progress copy until the
 policy exists.
 
+**Resolved 2026-12-09 (ISS-208 / #114):** `src/config/policy.ts` is the single
+source (`freeThresholdInCents`, `standardInCents`, `shippingForSubtotal`). The
+promo copy interpolates the configured threshold, the cart drawer uses the same
+progress helper, and checkout computes shipping from the cart subtotal before
+order creation. Values remain matching: $100 threshold, $5 standard shipping.
+
 **F-C04 · First-variant bias everywhere (C, correctness).**
 Home (`page.tsx:49`), catalog (`catalog/page.tsx:72`), PDP slot/JSON-LD
 (`products/[slug]/page.tsx:147,217`), and booking picker all use
