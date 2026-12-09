@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { useCart } from "@/providers/cart-provider";
 import { formatMoney } from "@/modules/pricing/calculator";
-import { storeConfig } from "@/config/store.config";
+import { freeShippingProgress } from "@/config/policy";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { CartEmptyState } from "@/components/cart/cart-empty-state";
@@ -44,9 +44,7 @@ export function CartDrawer() {
     };
   }, [isCartDrawerOpen, drawerReturnFocusRef]);
 
-  const freeShippingThreshold = storeConfig.merch.freeShippingThresholdInCents;
-  const progressPercent = Math.min((subtotalInCents / freeShippingThreshold) * 100, 100);
-  const amountLeftInCents = Math.max(freeShippingThreshold - subtotalInCents, 0);
+  const { amountLeftInCents, percent: progressPercent } = freeShippingProgress(subtotalInCents);
 
   if (!isCartDrawerOpen) return null;
 

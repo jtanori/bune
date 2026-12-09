@@ -939,7 +939,18 @@ sections. The current `space-page-x` token is 1rem, so replacing them would chan
 that belongs with the ISS-204 storefront-template migration. The broader static gate work remains
 ISS-207.
 
-## 20. ISS-204 storefront default/slot closeout — 2026-12-09
+## 20. Config boundary and free-shipping policy addendum — 2026-12-09
+
+`store.config.ts` is now a compatibility aggregate over focused modules:
+`brand.ts`, `policy.ts`, `features.ts`, `navigation.ts`, and `theme.ts`.
+
+The DS-L03 / F-C03 free-shipping gap is closed at the policy layer:
+`src/config/policy.ts` owns the $100 threshold and $5 standard rate; the promo
+copy interpolates that threshold, the cart drawer uses the same progress helper,
+and checkout computes shipping from the cart subtotal before creating an order.
+Tax remains a separate server-side checkout constant and is not a client input.
+
+## 21. ISS-204 storefront default/slot closeout — 2026-12-09
 
 This addendum resolves the remaining ISS-204 contract gaps recorded in §15 and supersedes the stale
 ISS-204 items 4, 10, and 12 in §18. It does not rewrite the original DS-M02/DS-M03 baseline evidence.

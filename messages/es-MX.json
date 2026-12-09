@@ -11,7 +11,7 @@
     "switchLocale": "Cambiar idioma",
     "cart": "Carrito",
     "login": "Iniciar Sesión",
-    "promoBar": "Envío gratis en pedidos mayores a $100 · Entrega Digital IA Instantánea",
+    "promoBar": "Envío gratis en pedidos mayores a {threshold} · Entrega Digital IA Instantánea",
     "searchPlaceholder": "Buscar productos, SKUs o planos...",
     "searchButton": "Buscar",
     "footerShop": "Tienda",

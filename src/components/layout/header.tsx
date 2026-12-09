@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { useCart } from "@/providers/cart-provider";
-import { storeConfig } from "@/config/store.config";
+import { featureFlags } from "@/config/features";
+import { navigationConfig } from "@/config/navigation";
 import { can } from "@/modules/auth/permissions";
 import { AccountPopover, HeaderUser } from "@/components/account/account-popover";
 import { BrandLogo } from "./brand-logo";
@@ -80,7 +81,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
 
         {/* Right: [search + locale + cart + account] */}
         <div className="flex items-center gap-3">
-          {storeConfig.features.enableSearch && (
+          {featureFlags.enableSearch && (
             <button
               type="button"
               onClick={() => setIsSearchOpen(!isSearchOpen)}
@@ -102,7 +103,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
             {otherLocale === "en" ? "EN" : "ES-MX"}
           </Link>
 
-          {storeConfig.features.enableCartDrawer ? (
+          {featureFlags.enableCartDrawer ? (
             <button
               type="button"
               onClick={openCartDrawer}
@@ -129,7 +130,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
             </Link>
           )}
 
-          {storeConfig.features.enableAccountPopover ? (
+          {featureFlags.enableAccountPopover ? (
             <AccountPopover user={user} locale={locale} />
           ) : (
             <Link href={`/${locale}/login`} className="text-sm font-medium text-fg-muted hover:text-fg-default">
@@ -178,7 +179,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
       {isMobileMenuOpen && (
         <div className="border-t border-border-subtle bg-surface-card px-4 py-4 md:hidden">
           <nav className="flex flex-col space-y-3">
-            {storeConfig.navigation.headerLinks.map((link) => (
+            {navigationConfig.headerLinks.map((link) => (
               <Link
                 key={link.href}
                 href={`/${locale}${link.href === "/" ? "" : link.href}`}
