@@ -29,6 +29,12 @@ test.describe("Theming override (THEME_PACKS active)", () => {
   });
 
   test.describe("catalog paging survives a screen override", () => {
+    // Only a *screens* pack replaces CatalogScreen and can discard the route
+    // body; slot packs like atelier-sample leave the default screen (and its
+    // fallback) in place, so there is no override to survive.
+    const screensPack = Boolean(process.env.THEME_PACKS?.includes("editorial"));
+    test.skip(!screensPack, "requires a screens pack (THEME_PACKS=editorial-reference)");
+
     // 30 products seeded behind a unique prefix, browsed through `?q=` so the
     // assertions do not depend on the rest of the shared database.
     const sql = postgres(assertLocalTestDatabase("theme-override.spec.ts"), {
