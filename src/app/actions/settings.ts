@@ -40,7 +40,7 @@ export async function saveSettingsAction(
 
   try {
     const applied = await updateSettings({ actor, changes });
-    revalidateTag(SETTINGS_CACHE_TAG);
+    revalidateTag(SETTINGS_CACHE_TAG, { expire: 0 });
     revalidatePath("/[locale]/admin/settings", "page");
     revalidatePath("/[locale]/admin/settings/configuration", "page");
     revalidatePath("/[locale]/admin/llm-costs", "page");

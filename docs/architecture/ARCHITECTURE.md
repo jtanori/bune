@@ -1,6 +1,6 @@
 # Architecture Guide
 
-**Pattern:** Modular monolith · **Runtime:** Node.js >= 20 / Next.js 15 App Router · **Database:** PostgreSQL 16
+**Pattern:** Modular monolith · **Runtime:** Node.js >= 20.9.0 / Next.js 16 App Router · **Database:** PostgreSQL 16
 (Docker locally) · **ORM:** Drizzle ORM · **Docs rule:** ADR-030 (Doc-Touch Matrix).
 
 ## 1. Actual repository layout

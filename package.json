@@ -4,7 +4,7 @@
   "private": true,
   "description": "Reusable, production-ready single-store e-commerce foundation with an evidence-driven agent engineering workflow.",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.9.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -60,8 +60,8 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
-    "next": "^15.1.6",
-    "next-intl": "^3.26.3",
+    "next": "^16.5.1",
+    "next-intl": "^4.17.1",
     "postgres": "^3.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -76,7 +76,7 @@
     "autoprefixer": "^10.4.20",
     "drizzle-kit": "^0.31.11",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^15.1.6",
+    "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.1",
     "prettier": "^3.4.2",
     "server-only": "^0.0.1",

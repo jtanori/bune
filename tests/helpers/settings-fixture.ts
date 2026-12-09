@@ -57,7 +57,7 @@ export async function seedSettings(values: SettingsSeed): Promise<void> {
  */
 export function invalidateSettingsCache(): void {
   try {
-    revalidateTag(SETTINGS_CACHE_TAG);
+    revalidateTag(SETTINGS_CACHE_TAG, { expire: 0 });
   } catch {
     // Outside a Next request store — the mocked passthrough makes this a no-op,
     // and a genuinely absent cache means there is nothing to invalidate.

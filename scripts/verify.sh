@@ -17,7 +17,7 @@ cat << 'HEADER' > "$REPORT_FILE"
 # Milestone Release & Verification Report
 
 ~~~
-Platform: Next.js 15 App Router (React 19) + PostgreSQL 16 + Drizzle ORM
+Platform: Next.js 16 App Router (React 19) + PostgreSQL 16 + Drizzle ORM
 Status: see gate results below
 ~~~
 

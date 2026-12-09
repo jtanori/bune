@@ -44,7 +44,7 @@ async function mutate(
     // Never expose DB URLs, SQL, identity values or unpublished content.
     return { status: "error", code: "unavailable" };
   }
-  revalidateTag("legal");
+  revalidateTag("legal", { expire: 0 });
   revalidatePath("/[locale]/admin/settings/legal", "page");
   revalidatePath("/[locale]/admin/compliance", "page");
   return { status: "success", code: "saved" };

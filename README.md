@@ -1,6 +1,6 @@
 # Production-Ready Single-Store Commerce Starter
 
-A modular monolith e-commerce & consultation booking starter built on **Next.js 15 (App Router)**, **React 19**, **TypeScript**, **PostgreSQL 16**, **Drizzle ORM**, **Stripe & Conekta**, **next-intl**, **MinIO/S3 Storage**, **Jitsi Meet**, **3-Layer Theming/Screen Packs**, and **Durable Async Jobs**.
+A modular monolith e-commerce & consultation booking starter built on **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **PostgreSQL 16**, **Drizzle ORM**, **Stripe & Conekta**, **next-intl**, **MinIO/S3 Storage**, **Jitsi Meet**, **3-Layer Theming/Screen Packs**, and **Durable Async Jobs**.
 
 **Starter version:** `0.1.1` (tracked in [`STARTER_VERSION`](./STARTER_VERSION)). Downstream copies upgrade by merging `v*` tags from an `upstream` remote — see [`docs/guides/STARTER-UPGRADES.md`](docs/guides/STARTER-UPGRADES.md).
 
@@ -60,7 +60,7 @@ stack; it does not certify the fallback services.
 
 ### 1. Prerequisites
 
-- **Node.js**: v20.x or higher
+- **Node.js**: v20.9.0 or higher
 - **Docker & Docker Compose**: v2.20+
 
 ### 2. Start Local Infrastructure
@@ -327,7 +327,7 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 
 ```text
 ├── src/
-│   ├── app/                      # Next.js 15 App Router (Localized routing /[locale])
+│   ├── app/                      # Next.js 16 App Router (Localized routing /[locale])
 │   │   ├── [locale]/             # Storefront, Catalog, PDP, Institutional, Account & Admin pages
 │   │   ├── actions/              # Server Actions (commerce, auth, booking, deliverables, newsletter)
 │   │   ├── api/                  # Webhooks, cron worker, and /api/v1 headless JSON API
