@@ -21,10 +21,10 @@ Every public and customer-facing route is wrapped in the localized root shell:
 | `NextIntlClientProvider`              | `next-intl`                                           | Supplies bilingual translations (`en`, `es-MX`)                                                                                                                                                                |
 | Generated theme CSS + `ThemeProvider` | `src/app/layout.tsx`, `src/themes/theme-provider.tsx` | Root layout loads the checked-in preset CSS; the locale layout server-renders allowlisted `data-theme`, `data-mode`, and `data-density`. The client provider is switcher context only and does not inject CSS. |
 | `CookieConsentProvider`               | `src/components/consent/*`                            | Manages GDPR/Privacy consent state (`commerce_cookie_consent`)                                                                                                                                                 |
-| `CartProvider`                        | `src/components/cart/cart-provider.tsx`               | Manages client cart items, quantities, and slide-over drawer state                                                                                                                                             |
+| `CartProvider`                        | `src/providers/cart-provider.tsx`                     | Manages client cart items, quantities, and slide-over drawer state                                                                                                                                             |
 | `PromoBar` (Slot)                     | `Header` top bar                                      | Announces store-wide promotions (e.g. free shipping threshold)                                                                                                                                                 |
 | `Header` (Slot)                       | `src/components/layout/header.tsx`                    | `[BrandLogo] <-> [Nav Menu] <-> [Search, Locale, Cart, AccountPopover]`                                                                                                                                        |
-| `CartDrawer`                          | `src/components/cart/cart-drawer.tsx`                 | Slide-over cart with free-shipping progress bar & checkout trigger                                                                                                                                             |
+| `CartDrawer`                          | `src/components/cart/CartDrawer.tsx`                  | Slide-over cart with free-shipping progress bar & checkout trigger                                                                                                                                             |
 | `Footer` (Slot)                       | `src/components/layout/footer.tsx`                    | 4-column institutional links, newsletter, and copyright; copy and link labels resolve through the `Navigation` catalog (`footerTagline`, `footerCopyright`, `footerLinks.*`)                                   |
 | `CookieBanner`                        | `src/components/consent/cookie-banner.tsx`            | Non-intrusive bottom consent banner + granular modal                                                                                                                                                           |
 
@@ -203,7 +203,7 @@ best-effort send with its own recorded state.
 - **Four components in a fixed order** — storefront, database, email, storage —
   probed by `src/modules/status/health.ts` (pure) through
   `src/modules/status/service.ts` (real dependencies). See
-  [ADR-043](../adr/ADR-043-status-page-reports-facts.md).
+  [ADR-044](../adr/ADR-044-status-page-reports-facts.md).
 - **States:** `operational` / `degraded` / `outage` / `not_configured`. Overall is
   `outage` if any component is, else `degraded` if any is, else `ok`. A component
   that is not configured does **not** make the page look unwell.
@@ -286,7 +286,7 @@ owner editor/consent scope.
     - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
     - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.
     - `/admin/jobs`: Durable PostgreSQL job queue inspector.
-    - `/admin/arco`: Data-subject (ARCO) request inbox (`privacy:manage`). Records offline/email requests, lists access/rectification/cancellation/opposition requests with 20+15 business-day anchors, overdue highlighting, state transitions, and response summaries; every create/update writes an audit row, but the inbox does not display an audit history. Account holders create their own requests through `GET/POST /api/v1/account/privacy-requests`. Legal-hold controls land with the retention phase.
+    - `/admin/arco`: Data-subject (ARCO) request inbox (`privacy:manage`). Records offline/email requests, lists access/rectification/cancellation/opposition requests with 20+15 business-day anchors, overdue highlighting, state transitions, and response summaries; every create/update writes an audit row, but the inbox does not display an audit history. Rectification requests open `/admin/arco/[id]/rectify` for staff-mediated correction of open order/booking contact data. `/admin/arco/templates` shows the approved response wording. Account holders create their own requests through `GET/POST /api/v1/account/privacy-requests`. Retention loads legal holds and skips held entities; the inbox does not yet expose a hold control.
 
 **Shared portal composition (ISS-203):** `admin/layout.tsx` builds the role-aware
 navigation once and renders one `AdminShell`; the shell receives already-filtered

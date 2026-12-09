@@ -144,9 +144,7 @@ describe("ISS-117 update product action error classification", () => {
 
   it("maps a typed unique violation (unwrapped from a cause) to slug_taken", async () => {
     mocks.update.mockRejectedValue({ cause: { code: "23505" } });
-    await expect(updateProductAction(updateForm())).rejects.toThrow(
-      `${editBack}?error=slug_taken`,
-    );
+    await expect(updateProductAction(updateForm())).rejects.toThrow(`${editBack}?error=slug_taken`);
   });
 
   it("does not classify an unexpected error by its message text", async () => {

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  assembleAccountExport,
-  type AccountExportRows,
-} from "@/modules/privacy/export";
+import { assembleAccountExport, type AccountExportRows } from "@/modules/privacy/export";
 
 const at = (day: number) => new Date(`2026-01-${String(day).padStart(2, "0")}T12:00:00.000Z`);
 
@@ -42,7 +39,15 @@ function rows(): AccountExportRows {
         quantity: 1,
         unitPriceInCents: 9000,
         totalPriceInCents: 9000,
-        optionsSnapshot: [{ optionId: "o1", optionName: "Color", valueType: "string", valueLabel: "Black", priceDeltaInCents: 0 }],
+        optionsSnapshot: [
+          {
+            optionId: "o1",
+            optionName: "Color",
+            valueType: "string",
+            valueLabel: "Black",
+            priceDeltaInCents: 0,
+          },
+        ],
       },
     ],
     addresses: [

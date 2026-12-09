@@ -6,10 +6,7 @@ import {
   upsertPaymentRecord,
   type PaymentStore,
 } from "../../src/modules/payments/service";
-import {
-  PaymentProviderError,
-  type PaymentOrderInput,
-} from "../../src/modules/payments/types";
+import { PaymentProviderError, type PaymentOrderInput } from "../../src/modules/payments/types";
 import {
   CheckoutPaymentError,
   nextOrderAttemptKey,
@@ -38,9 +35,7 @@ const conektaOrder: PaymentOrderInput = {
   currency: "MXN",
   customerEmail: "comprador@example.com",
   customerName: "Comprador Ejemplo",
-  items: [
-    { title: "Consultoría de Arquitectura", unitPriceInCents: 14500, quantity: 1 },
-  ],
+  items: [{ title: "Consultoría de Arquitectura", unitPriceInCents: 14500, quantity: 1 }],
   successUrl: "https://store.test/es-MX/orders/ORD-CONEKTA-001?placed=1",
   cancelUrl: "https://store.test/es-MX/checkout",
 };
@@ -91,7 +86,7 @@ describe("Outbound payment session creation", () => {
         status: "open",
         amount_total: 5900,
         currency: "usd",
-      })
+      }),
     );
 
     const result = await stripe.createPaymentSession(stripeOrder, "idem_stripe_001");
@@ -112,13 +107,11 @@ describe("Outbound payment session creation", () => {
     expect(form.get("metadata[orderId]")).toBe(stripeOrder.id);
     expect(form.get("metadata[orderNumber]")).toBe(stripeOrder.orderNumber);
     expect(form.get("payment_intent_data[metadata][orderId]")).toBe(stripeOrder.id);
-    expect(form.get("payment_intent_data[metadata][orderNumber]")).toBe(
-      stripeOrder.orderNumber
-    );
+    expect(form.get("payment_intent_data[metadata][orderNumber]")).toBe(stripeOrder.orderNumber);
     expect(form.get("customer_email")).toBe("buyer@example.com");
     expect(form.get("line_items[0][price_data][currency]")).toBe("usd");
     expect(form.get("line_items[0][price_data][product_data][name]")).toBe(
-      "Minimalist Wool Hoodie"
+      "Minimalist Wool Hoodie",
     );
     expect(form.get("line_items[0][price_data][unit_amount]")).toBe("2950");
     expect(form.get("line_items[0][quantity]")).toBe("2");
@@ -138,11 +131,11 @@ describe("Outbound payment session creation", () => {
   it("surfaces Stripe 4xx responses as non-retryable structured errors", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_123");
     fetchMock.mockResolvedValue(
-      jsonResponse({ error: { message: "Your card was declined." } }, 402)
+      jsonResponse({ error: { message: "Your card was declined." } }, 402),
     );
 
     await expect(
-      stripe.createPaymentSession(stripeOrder, "idem_stripe_declined")
+      stripe.createPaymentSession(stripeOrder, "idem_stripe_declined"),
     ).rejects.toMatchObject({
       name: "PaymentProviderError",
       provider: "stripe",
@@ -156,14 +149,14 @@ describe("Outbound payment session creation", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_123");
     fetchMock.mockResolvedValue(jsonResponse({ error: { message: "upstream boom" } }, 503));
 
-    await expect(
-      stripe.createPaymentSession(stripeOrder, "idem_stripe_5xx")
-    ).rejects.toMatchObject({
-      provider: "stripe",
-      code: "http_503",
-      statusCode: 503,
-      retryable: true,
-    });
+    await expect(stripe.createPaymentSession(stripeOrder, "idem_stripe_5xx")).rejects.toMatchObject(
+      {
+        provider: "stripe",
+        code: "http_503",
+        statusCode: 503,
+        retryable: true,
+      },
+    );
   });
 
   it("surfaces Stripe timeouts and transport failures as retryable errors", async () => {
@@ -171,12 +164,12 @@ describe("Outbound payment session creation", () => {
     fetchMock.mockRejectedValueOnce(new DOMException("timed out", "TimeoutError"));
 
     await expect(
-      stripe.createPaymentSession(stripeOrder, "idem_stripe_timeout")
+      stripe.createPaymentSession(stripeOrder, "idem_stripe_timeout"),
     ).rejects.toMatchObject({ code: "timeout", retryable: true });
 
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
     await expect(
-      stripe.createPaymentSession(stripeOrder, "idem_stripe_network")
+      stripe.createPaymentSession(stripeOrder, "idem_stripe_network"),
     ).rejects.toMatchObject({ code: "network_error", retryable: true });
   });
 
@@ -184,7 +177,7 @@ describe("Outbound payment session creation", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_123");
 
     await expect(stripe.createPaymentSession(stripeOrder, "   ")).rejects.toBeInstanceOf(
-      PaymentProviderError
+      PaymentProviderError,
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -205,7 +198,7 @@ describe("Outbound payment session creation", () => {
         amount: 14500,
         currency: "MXN",
         checkout: { url: "https://pay.conekta.test/checkout/abc" },
-      })
+      }),
     );
 
     const result = await conekta.createPaymentSession(conektaOrder, "idem_conekta_001");
@@ -265,11 +258,11 @@ describe("Outbound payment session creation", () => {
   it("surfaces Conekta 422 responses as non-retryable structured errors", async () => {
     vi.stubEnv("CONEKTA_PRIVATE_KEY", "key_test_123");
     fetchMock.mockResolvedValue(
-      jsonResponse({ details: [{ message: "line_items is required" }] }, 422)
+      jsonResponse({ details: [{ message: "line_items is required" }] }, 422),
     );
 
     await expect(
-      conekta.createPaymentSession(conektaOrder, "idem_conekta_422")
+      conekta.createPaymentSession(conektaOrder, "idem_conekta_422"),
     ).rejects.toMatchObject({
       name: "PaymentProviderError",
       provider: "conekta",
@@ -288,13 +281,13 @@ describe("Outbound payment session creation", () => {
         status: "open",
         amount_total: 5900,
         currency: "usd",
-      })
+      }),
     );
 
     const result = await paymentService.createPaymentSession(
       "stripe",
       stripeOrder,
-      "idem_service_001"
+      "idem_service_001",
     );
 
     expect(result.status).toBe("created");
@@ -321,9 +314,7 @@ describe("Checkout payment guards", () => {
   });
 
   it("derives a fresh, bounded order key for a cancelled attempt", () => {
-    const base = stableCheckoutIdempotencyKey("cart-1", [
-      { id: "item-a", quantity: 1 },
-    ]);
+    const base = stableCheckoutIdempotencyKey("cart-1", [{ id: "item-a", quantity: 1 }]);
     const first = nextOrderAttemptKey(base, "order-1");
     const second = nextOrderAttemptKey(base, "order-2");
 
@@ -334,9 +325,7 @@ describe("Checkout payment guards", () => {
 
   it("scopes provider idempotency per order", () => {
     expect(providerIdempotencyKey("order-1")).toBe("checkout_order-1");
-    expect(providerIdempotencyKey("order-1")).not.toBe(
-      providerIdempotencyKey("order-2")
-    );
+    expect(providerIdempotencyKey("order-1")).not.toBe(providerIdempotencyKey("order-2"));
   });
 
   it("keeps ambiguous failures pending and cancels definitive failures", () => {
@@ -379,7 +368,9 @@ describe("Checkout payment guards", () => {
 });
 
 describe("Payment row update-or-insert", () => {
-  function createStore(existing: { id: string; status: string; payload: Record<string, unknown> } | null) {
+  function createStore(
+    existing: { id: string; status: string; payload: Record<string, unknown> } | null,
+  ) {
     const updates: Array<{ id: string; values: unknown }> = [];
     const inserts: unknown[] = [];
     const store: PaymentStore = {
@@ -421,7 +412,7 @@ describe("Payment row update-or-insert", () => {
         status: "succeeded",
         payload: { eventId: "evt_1", eventType: "checkout.session.completed" },
       },
-      store
+      store,
     );
 
     expect(inserts).toHaveLength(0);
@@ -445,7 +436,7 @@ describe("Payment row update-or-insert", () => {
 
     await upsertPaymentRecord(
       { ...base, status: "pending", payload: { redirectUrl: "https://checkout.test" } },
-      store
+      store,
     );
 
     expect(updates).toHaveLength(0);
@@ -462,7 +453,7 @@ describe("Payment row update-or-insert", () => {
 
     await upsertPaymentRecord(
       { ...base, status: "pending", payload: { redirectUrl: "https://checkout.test" } },
-      store
+      store,
     );
 
     expect(updates).toHaveLength(1);

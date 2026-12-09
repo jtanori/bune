@@ -168,7 +168,11 @@ describe("Unit: email provider matrix (ISS-127 AC-01/AC-02)", () => {
       { NODE_ENV: "production" },
       { NODE_ENV: "production", EMAIL_PROVIDER: "mailpit" },
       { NODE_ENV: "production", EMAIL_PROVIDER: "smtp" },
-      { NODE_ENV: "production", EMAIL_PROVIDER: "mailpit", MAILPIT_URL: "https://mail.example.test" },
+      {
+        NODE_ENV: "production",
+        EMAIL_PROVIDER: "mailpit",
+        MAILPIT_URL: "https://mail.example.test",
+      },
     ];
     for (const env of productionEnvs) {
       const decision = resolveEmailTransport(env);
@@ -212,7 +216,12 @@ describe("Unit: replyTo on both transports (ISS-127 AC-03)", () => {
 
     bodies.length = 0;
     await sendResendEmail(
-      { to: "buyer@example.test", from: "Store <orders@shop.test>", subject: "s", html: "<p>x</p>" },
+      {
+        to: "buyer@example.test",
+        from: "Store <orders@shop.test>",
+        subject: "s",
+        html: "<p>x</p>",
+      },
       "re_key",
     );
     expect("reply_to" in bodies[0]!).toBe(false);
@@ -263,22 +272,30 @@ describe("Unit: transport delivery failures (ISS-127 AC-02)", () => {
     const sendMailpit = vi.fn();
     const sendResend = vi.fn();
     await expect(
-      deliver("resend", { to: "a@b.test", subject: "s", html: "<p>x</p>" }, {
-        resendApiKey: undefined,
-        sendMailpit,
-        sendResend,
-      }),
+      deliver(
+        "resend",
+        { to: "a@b.test", subject: "s", html: "<p>x</p>" },
+        {
+          resendApiKey: undefined,
+          sendMailpit,
+          sendResend,
+        },
+      ),
     ).rejects.toThrow(/RESEND_API_KEY/);
     expect(sendMailpit).not.toHaveBeenCalled();
   });
 
   it("propagates a Resend rejection instead of reporting success", async () => {
     await expect(
-      deliver("resend", { to: "a@b.test", subject: "s", html: "<p>x</p>" }, {
-        resendApiKey: "re_key",
-        sendMailpit: vi.fn(),
-        sendResend: vi.fn().mockRejectedValue(new Error("Resend API error (422): invalid from")),
-      }),
+      deliver(
+        "resend",
+        { to: "a@b.test", subject: "s", html: "<p>x</p>" },
+        {
+          resendApiKey: "re_key",
+          sendMailpit: vi.fn(),
+          sendResend: vi.fn().mockRejectedValue(new Error("Resend API error (422): invalid from")),
+        },
+      ),
     ).rejects.toThrow(/422/);
   });
 });

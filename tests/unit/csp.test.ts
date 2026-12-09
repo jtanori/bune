@@ -51,17 +51,17 @@ describe("Unit: content security policy", () => {
     });
 
     expect(directive(policy.value, "img-src")).toEqual(
-      expect.arrayContaining(["'self'", "data:", "blob:", "https://images.unsplash.com", "https://media.example.com"]),
+      expect.arrayContaining([
+        "'self'",
+        "data:",
+        "blob:",
+        "https://images.unsplash.com",
+        "https://media.example.com",
+      ]),
     );
     expect(directive(policy.value, "img-src")).not.toContain("https:");
-    expect(directive(policy.value, "connect-src")).toEqual([
-      "'self'",
-      "https://media.example.com",
-    ]);
-    expect(directive(policy.value, "frame-src")).toEqual([
-      "'self'",
-      "https://jitsi.example.com",
-    ]);
+    expect(directive(policy.value, "connect-src")).toEqual(["'self'", "https://media.example.com"]);
+    expect(directive(policy.value, "frame-src")).toEqual(["'self'", "https://jitsi.example.com"]);
     expect(directive(policy.value, "img-src")).not.toContain("https://jitsi.example.com");
   });
 

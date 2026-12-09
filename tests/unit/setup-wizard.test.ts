@@ -20,7 +20,9 @@ import { LEGAL_DISCLAIMER } from "@/config/legal-disclaimer";
 // so the pure helpers can be exercised without a Postgres fixture.
 vi.mock("@/infrastructure/db/client", () => ({ db: {}, default: {} }));
 vi.mock("@/modules/authorization/owner-governance", () => ({ countActiveOwners: async () => 1 }));
-vi.mock("@/modules/compliance/repository", () => ({ readComplianceReport: async () => ({ checks: [] }) }));
+vi.mock("@/modules/compliance/repository", () => ({
+  readComplianceReport: async () => ({ checks: [] }),
+}));
 vi.mock("@/modules/compliance/editor", () => ({ saveLegalJurisdiction: async () => ({}) }));
 
 const { acceptedCurrentDisclaimer, SETUP_AUDIT } = await import("@/modules/setup/wizard");

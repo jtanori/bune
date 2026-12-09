@@ -217,7 +217,7 @@ found`). After `npm ci`, Gates 1–3 pass: typecheck, lint, **493 unit tests / 6
   before this record - nothing above is inherited state.
 - Known drift, not fixed (follow-up): schema.ts declares ~16 named indexes the
   hand-written DDL never creates (users shows only users_email_key, users_pkey), and
-  drizzle/0000_core_schema.sql is still a `SELECT 1;` placeholder.
+  drizzle/0000_core_schema.sql (now `drizzle/0000_nervous_sally_floyd.sql`) is still a `SELECT 1;` placeholder.
 
 ## Batch 03-04 gate results (recorded 2026-12-01 00:47 UTC)
 

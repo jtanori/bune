@@ -25,10 +25,10 @@ describe("contract migration guard", () => {
     const all = pendingContractMigrations(root, 0);
     expect(all).toContain("0013_audit_immutability");
     // Expand migrations are never listed, even though they are pending too.
-    expect(all).not.toContain("0017_rls_role_and_helpers");
+    expect(all).not.toContain("0018_rls_role_and_helpers");
     // ISS-156's enforcing migration is staged outside drizzle/ on purpose (it
     // would block every release if journaled), so this guard cannot see it.
-    expect(all).not.toContain("0018_rls_policies");
+    expect(all).not.toContain("0019_rls_policies");
 
     // Applied through the end of the journal: nothing pending.
     expect(pendingContractMigrations(root, last + 1)).toEqual([]);

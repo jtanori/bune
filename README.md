@@ -267,7 +267,8 @@ acceptance even if legal readiness later fails; only a new order (including a
 cancelled retry) resolves current readiness. Mandatory acceptance/input validation
 still runs first. Policy links are separate from checkbox labels.
 Demo IDs carry `demo:` and are not live consent.
-Contact/newsletter communications and their consent remain ISS-127.
+Newsletter and contact consent are implemented (ISS-127, PR #166); the remaining
+contact helpdesk work is [#175](https://github.com/jtanori/com/issues/175).
 
 ```bash
 npx tsx scripts/check-legal-compliance.ts --report reports/legal-compliance.md
@@ -449,7 +450,7 @@ Payment keys and the optional LLM module are intentionally not configured by def
 | `docs/planning/AUDIT-PROCEDURE.md`                              | How every audit runs (design-system audit = §1.7)                                                 |
 | `docs/planning/`                                                | Development plan, milestones, epics, issues, baseline                                             |
 | `docs/agent-workflow/`                                          | Agent operating procedure and verification standards                                              |
-| `docs/security/`, `docs/testing/`, `docs/operations/`           | Security, testing, and operations guides                                                          |
+| `docs/security/`, `docs/guides/`, `docs/operations/`            | Security, integration/testing, and operations guides                                              |
 | `reports/`                                                      | Machine-generated verification evidence reports                                                   |
 
 ---
@@ -474,6 +475,14 @@ Audit-log mutation guards are staged as contract migration `0013` and are not
 an authorization to deploy them. See [ADR-042](docs/adr/ADR-042-scoped-rls-and-audit-guards.md)
 for role, retention and rollback prerequisites. Customer RLS context plumbing is
 not connected to application queries and no application RLS policies are enabled.
+
+Data-subject rights (ISS-163): account export, the ARCO inbox, the account-deletion
+lifecycle, verified email changes, and staff-mediated correction of contact data on
+open orders/bookings. Migration `0017` stores the corrected target id and changed
+field keys on the privacy request, never the personal values. Legal holds are
+enforced by retention. `RETENTION_MODE` stays `dry_run`, and audit-row purging
+requires `RETENTION_AUDIT_PURGE=1` plus `--purge-audit` with the elevated direct
+credential.
 
 Production preflight requires separate runtime/migration database usernames and
 verified-TLS URL settings. The GitHub audit copy `PROD_DATABASE_URL` must match

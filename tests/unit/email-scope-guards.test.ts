@@ -60,9 +60,9 @@ describe("Unit: email scope guards (ISS-127 AC-13/AC-14)", () => {
   });
 
   it("has no console transport", () => {
-    expect(filesContaining(/\bconsoleTransport\b|\bconsole provider\b|\bsendConsoleEmail\b/i)).toEqual(
-      [],
-    );
+    expect(
+      filesContaining(/\bconsoleTransport\b|\bconsole provider\b|\bsendConsoleEmail\b/i),
+    ).toEqual([]);
     // `deliver()` only knows the three selections from the ADR.
     const transport = read(path.join(SRC, "modules/email/transport.ts"));
     expect(transport).toContain('"resend" | "smtp" | "mailpit"');
@@ -72,9 +72,7 @@ describe("Unit: email scope guards (ISS-127 AC-13/AC-14)", () => {
   it("sends no List-Unsubscribe header anywhere", () => {
     // Strip comments: the welcome template documents the absence in prose, and
     // a documentation sentence is not a header.
-    const hits = sourceFiles.filter((file) =>
-      /list-unsubscribe/i.test(stripComments(read(file))),
-    );
+    const hits = sourceFiles.filter((file) => /list-unsubscribe/i.test(stripComments(read(file))));
     expect(hits).toEqual([]);
   });
 
@@ -82,9 +80,9 @@ describe("Unit: email scope guards (ISS-127 AC-13/AC-14)", () => {
     // The decision is a union type plus two functions (ADR-036: one
     // implementation beats a contract with one adapter). A new
     // `EmailProvider` interface/class would defeat that.
-    expect(filesContaining(/\binterface\s+EmailProvider\b|\babstract class\s+\w*Provider\b/)).toEqual(
-      [],
-    );
+    expect(
+      filesContaining(/\binterface\s+EmailProvider\b|\babstract class\s+\w*Provider\b/),
+    ).toEqual([]);
     expect(filesContaining(/\bclass\s+ResendProvider\b|\bclass\s+MailpitProvider\b/)).toEqual([]);
   });
 
@@ -106,7 +104,9 @@ describe("Unit: email scope guards (ISS-127 AC-13/AC-14)", () => {
     // Both transports are plain `fetch` calls: no `resend` npm package, no
     // nodemailer, which is what keeps the transport decision small and
     // auditable.
-    const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")) as {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8"),
+    ) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };

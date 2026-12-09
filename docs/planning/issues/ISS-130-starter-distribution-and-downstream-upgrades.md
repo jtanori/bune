@@ -202,7 +202,7 @@ Docs and a read-only shell script. No database or dev server required.
 - `docs/guides/INTEGRATION_GUIDE.md`
 - `docs/adr/ADR-029-database-migration-workflow.md`
 - `docs/adr/ADR-030-continuous-documentation-sync.md`
-- `docs/planning/issues/ISS-123-neon-vercel-database-and-migration-safety.md`
+- [#50](https://github.com/jtanori/com/issues/50) — ISS-123 (closed; spec retired with the spec tree, ADR-037)
 
 ## Verification pass — 2026-12-06 (ISS-166 reconciliation)
 

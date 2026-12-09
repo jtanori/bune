@@ -96,7 +96,7 @@ describe("i18n Translation Catalog Parity", () => {
           const relative = path.relative(process.cwd(), fullPath);
           const { missing, dynamic } = scanSourceForUnresolvedKeys(
             fs.readFileSync(fullPath, "utf8"),
-            flat
+            flat,
           );
           problems.push(...missing.map((m) => `${relative}: ${m}`));
           problems.push(...dynamic.map((d) => `${relative}: dynamic key ${d}`));

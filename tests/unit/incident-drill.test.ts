@@ -17,9 +17,7 @@ import { PHASES, runPhase, type Probe } from "../../scripts/deploy/incident-dril
 const BASE = "https://shop.example.test";
 
 /** Builds a probe from a path → (status, body) table. */
-function probeFor(
-  table: Record<string, { status: number; body?: string }>,
-): Probe {
+function probeFor(table: Record<string, { status: number; body?: string }>): Probe {
   return async (pathname: string) => {
     const path = pathname.replace(BASE, "");
     const entry = table[path];

@@ -123,10 +123,10 @@ the caller must retry.
 
 Statuses are `open → read → replied`, with `spam` reachable from any state and
 recoverable (`spam → open`) because a false positive must be fixable. Every
-mutation writes one `admin_audit_log` row. Retrying a failed notification is a
-first-class action — that is what persist-first buys. Deletion requires an
-explicit confirmation and is audited **without** the content (the audit record
-proves the deletion happened; storing the body would defeat it).
+mutation writes one `admin_audit_log` row. The service also exposes retry of a
+failed notification and delete-with-confirmation (audited without the content),
+but the current inbox renders only the status transitions — the controls and the
+rest of the helpdesk are tracked in [#175](https://github.com/jtanori/com/issues/175).
 
 ## Rate limiting
 
@@ -159,6 +159,6 @@ RETURNING count
 - `…/export` — the same filters, streamed `text/csv`, seven columns:
   `email,source,status,consent_version,subscribed_at,unsubscribed_at,created_at`.
   A missing timestamp is an empty field, never a fabricated date.
-- `/admin/contact` — inbox, transitions, retry, delete (see above).
+- `/admin/contact` — inbox and status transitions; the audited retry/delete actions exist server-side but have no rendered control yet (see above and #175).
 
 Both admin surfaces are PII: access is capability-gated and nothing is logged.

@@ -30,11 +30,11 @@ const ROOT = process.cwd();
 const read = (tag: string) => fs.readFileSync(path.join(ROOT, "drizzle", `${tag}.sql`), "utf8");
 // The enforcing migration is staged outside drizzle/ until the enforcement
 // release can ship it together with the runtime credential switch.
-const CONTRACT_PATH = path.join(ROOT, "docs", "migrations", "0018_rls_policies.contract.sql");
+const CONTRACT_PATH = path.join(ROOT, "docs", "migrations", "0019_rls_policies.contract.sql");
 const readContract = () => fs.readFileSync(CONTRACT_PATH, "utf8");
 
-const EXPAND_TAG = "0017_rls_role_and_helpers";
-const CONTRACT_TAG = "0018_rls_policies";
+const EXPAND_TAG = "0018_rls_role_and_helpers";
+const CONTRACT_TAG = "0019_rls_policies";
 
 describe("Unit: RLS migration split (ISS-156)", () => {
   it("keeps the role and helper functions in the expand phase", () => {
@@ -84,7 +84,7 @@ describe("Unit: RLS migration split (ISS-156)", () => {
     }
   });
 
-  it("keeps 0018 out of the journal so a ship-able release is not blocked", () => {
+  it("keeps the contract migration out of the journal so releases are not blocked", () => {
     // This is the finding that mattered most in review: a journaled contract
     // migration fails every normal preflight (`pending-contract`) and is
     // rejected by the N-1 check, so it would block every release — including the

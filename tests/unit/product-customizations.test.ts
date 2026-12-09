@@ -50,7 +50,7 @@ describe("ISS-115 purchase-time customizations: selection validation", () => {
 
   it("rejects a missing required option", () => {
     expect(() =>
-      normalizeSelections(definitions, { [giftWrapId]: { valueId: giftNoneId } })
+      normalizeSelections(definitions, { [giftWrapId]: { valueId: giftNoneId } }),
     ).toThrow(InvalidOptionSelectionError);
 
     try {
@@ -65,7 +65,7 @@ describe("ISS-115 purchase-time customizations: selection validation", () => {
       normalizeSelections(definitions, {
         [engravingId]: { text: "OK" },
         [foreignValueId]: { valueId: giftNoneId },
-      })
+      }),
     ).toThrow(/does not belong to this product/);
   });
 
@@ -74,7 +74,7 @@ describe("ISS-115 purchase-time customizations: selection validation", () => {
       normalizeSelections(definitions, {
         [engravingId]: { text: "OK" },
         [giftWrapId]: { valueId: foreignValueId },
-      })
+      }),
     ).toThrow(/does not belong to option/);
   });
 
@@ -83,23 +83,23 @@ describe("ISS-115 purchase-time customizations: selection validation", () => {
       normalizeSelections(definitions, {
         [engravingId]: { text: "OK" },
         [giftWrapId]: { text: "not allowed" },
-      })
+      }),
     ).toThrow(/does not accept free text/);
 
     expect(() =>
       normalizeSelections(definitions, {
         [engravingId]: { valueId: giftNoneId },
-      })
+      }),
     ).toThrow(/does not accept value selections/);
   });
 
   it("rejects empty and oversized custom text", () => {
-    expect(() =>
-      normalizeSelections(definitions, { [engravingId]: { text: "   " } })
-    ).toThrow(/1-200 characters/);
+    expect(() => normalizeSelections(definitions, { [engravingId]: { text: "   " } })).toThrow(
+      /1-200 characters/,
+    );
 
     expect(() =>
-      normalizeSelections(definitions, { [engravingId]: { text: "x".repeat(201) } })
+      normalizeSelections(definitions, { [engravingId]: { text: "x".repeat(201) } }),
     ).toThrow(/1-200 characters/);
   });
 });

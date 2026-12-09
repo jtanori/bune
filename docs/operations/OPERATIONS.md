@@ -506,10 +506,12 @@ Companion references: [email providers](../guides/EMAIL-PROVIDERS.md) ·
 ### "A contact enquiry was stored but staff never saw it"
 
 The row is safe. `/admin/contact` shows `Notified: failed` with the recorded
-error; use **Retry** on that row after fixing the mail configuration. Retrying a
-message that was already notified is a no-op by design (no double notification).
-The visitor may already have received the acknowledgement — the two emails have
-independent delivery state.
+error. The retry action exists in `src/app/actions/contact.ts` but the inbox does
+not render a control for it yet ([#175](https://github.com/jtanori/com/issues/175));
+until then, coordinate a re-send through `retryContactNotification` rather than
+deleting the row. Retrying a message that was already notified is a no-op by
+design (no double notification). The visitor may already have received the
+acknowledgement — the two emails have independent delivery state.
 
 ### "Someone wants to unsubscribe but has no link"
 
@@ -550,26 +552,38 @@ the default**: it counts due rows and changes nothing. Enforcement requires
 npx tsx scripts/privacy-retention.ts --dry-run --json
 # after sign-off:
 RETENTION_MODE=enforce npx tsx scripts/privacy-retention.ts --enforce --json
+
+# Audit rows are a separate, elevated maintenance action. Both the env opt-in
+# and --purge-audit are required; the CLI uses DATABASE_URL_UNPOOLED and the
+# role must be a superuser/table owner or the audit table is reported skipped.
+DATABASE_URL_UNPOOLED=<direct-elevated-url> RETENTION_MODE=enforce \
+  RETENTION_AUDIT_PURGE=1 npx tsx scripts/privacy-retention.ts --enforce --purge-audit --json
 ```
 
-| Data | Action |
-|---|---|
-| `sessions` | delete 30 days after expiry |
-| `rate_limit_buckets` | delete after the window closes |
-| `jobs` | delete 90 days after a terminal state |
-| `processed_webhook_events` | delete 90 days after processing |
-| `email_verification_tokens` | delete 30 days after expiry |
-| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure |
-| `contact_messages` | delete after 2 years |
-| `orders`/`payments`/`order_addresses` | anonymize after 5 years; totals and line items remain |
-| `bookings` | anonymize PII after 2 years; schedule/status remain |
-| `deliverables` | delete the file after 2 years, detach metadata |
-| `admin_audit_log` | 2 years, but the append-only trigger means runtime enforcement is skipped unless run with an elevated maintenance role |
-| `newsletter_subscribers` | never time-purged; keep the suppression row |
+The daily job never purges `admin_audit_log`; an enforcement run without both
+opt-ins reports the audit table as skipped. The audit purge must use the
+`DATABASE_URL_UNPOOLED` direct/elevated maintenance credential; a
+least-privilege runtime role reports the rows as skipped. Active
+`admin_audit_log:<row id>` holds are preserved.
+
+| Data                                             | Action                                                                                                                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions`                                       | delete 30 days after expiry                                                                                                                                           |
+| `rate_limit_buckets`                             | delete after the window closes                                                                                                                                        |
+| `jobs`                                           | delete 90 days after a terminal state                                                                                                                                 |
+| `processed_webhook_events`                       | delete 90 days after processing                                                                                                                                       |
+| `email_verification_tokens`                      | delete 30 days after expiry                                                                                                                                           |
+| `privacy_requests` / `account_deletion_requests` | delete 5 years after closure                                                                                                                                          |
+| `contact_messages`                               | delete after 2 years                                                                                                                                                  |
+| `orders`/`payments`/`order_addresses`            | anonymize after 5 years; totals and line items remain                                                                                                                 |
+| `bookings`                                       | anonymize PII after 2 years; schedule/status remain                                                                                                                   |
+| `deliverables`                                   | delete the file after 2 years, detach metadata                                                                                                                        |
+| `admin_audit_log`                                | 2 years unless held; the daily job reports it as skipped. Purge only with both `RETENTION_AUDIT_PURGE=1` and `--purge-audit` using an elevated maintenance credential |
+| `newsletter_subscribers`                         | never time-purged; keep the suppression row                                                                                                                           |
 
 `privacy_legal_holds` is loaded for every run; a held entity is skipped and the
 count is visible in the job result. Never edit `RETENTION_MODE` in production
-without an evidence bundle.`
+without an evidence bundle.
 
 ### ARCO request handling (ISS-163)
 
@@ -585,11 +599,24 @@ without an evidence bundle.`
   verification method and reference.
 - Closing: resolving or rejecting requires a response summary. That summary is
   the record of the statutory answer.
-- Holds: hold storage and audited service helpers exist, but the inbox has no
-  hold control and no retention/anonymization path enforces a hold yet. Do not
-  insert or edit `privacy_legal_holds` directly. Escalate a dispute to the
-  privacy owner and keep retention enforcement off until the retention phase
-  ships the audited control.
+- Rectification: an active rectification request shows "Correct contact data".
+  Apply corrections only on open records: guest order email (account emails
+  change through the verified email flow), an order shipping/billing address,
+  or a booking customer name/email. Financial totals, line items, payments, and
+  booking schedule/status are never rewritten.
+- Response templates: `/admin/arco/templates` holds the approved wording for
+  each type and outcome. Copy it into the response summary and replace
+  `{{reference}}`; do not paste customer data into a template.
+- Holds: hold storage and audited service helpers exist. Retention enforces
+  holds for `order`, `booking`, `deliverable`, `privacy_request`,
+  `account_deletion_request`, `contact_message`, `session`, and
+  `admin_audit_log` entities. Jobs, rate-limit buckets, webhook events, and
+  email tokens are not hold-checked; a hold on those is not protection.
+  Enforcement stays off until an audited hold control and a procedure that
+  serializes hold placement with an active run exist; do not place a hold while
+  an enforcement run is active. The inbox does not yet expose a hold control; do
+  not insert or edit `privacy_legal_holds` directly. Escalate a dispute to the
+  privacy owner.
 - Escalation: an overdue request is visible in the inbox. If the store cannot
   answer in time, record the reason in the note/response summary and escalate.
   A dedicated deadline-extension action is not shipped yet; do not edit due
@@ -703,15 +730,16 @@ Keep it short enough to read during an incident.
 1. **Confirm** — `curl -sf https://<prod>/api/ready` (503 = DB unreachable);
    `/api/health` (200 = process alive). Open `https://<prod>/en/status` next to
    it: the page probes each dependency independently and stays up when the
-   database does not, so it tells you *which* component is failing without a
+   database does not, so it tells you _which_ component is failing without a
    dashboard. Check the Vercel deployment list for a release that started around
    the incident time.
 
    Read the component table with its limits in mind (see **Status page** below):
-   `email` operational means *a transport resolved*, and `storage` operational
-   means *S3 is configured* — neither proves a message was delivered or an object
+   `email` operational means _a transport resolved_, and `storage` operational
+   means _S3 is configured_ — neither proves a message was delivered or an object
    was written. When email is suspect, confirm against the provider's own status
    and delivery logs before concluding anything, because this page cannot.
+
 2. **Decide rollback vs. fix** using this tree:
    - Release within the last 60 min and the symptom started with it → **rollback now**
      (`gh workflow run rollback.yml -f target=<previous-tag>`), then investigate.
@@ -740,17 +768,17 @@ maintenance mode** — the moment it matters most is the moment maintenance is o
 
 It reports four components in a fixed order:
 
-| Component | What `operational` means |
-| --- | --- |
-| Storefront | The page was served by the running deployment. |
-| Database | A `select 1` answered through the shared pool within 2s. |
-| Email | A transport resolved and it is one that delivers in production. Mailpit in production is **degraded**, never green (G-S04). |
-| File storage | Configured. Presence is checked; nothing is written. |
+| Component    | What `operational` means                                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Storefront   | The page was served by the running deployment.                                                                              |
+| Database     | A `select 1` answered through the shared pool within 2s.                                                                    |
+| Email        | A transport resolved and it is one that delivers in production. Mailpit in production is **degraded**, never green (G-S04). |
+| File storage | Configured. Presence is checked; nothing is written.                                                                        |
 
 Limits worth knowing during an incident:
 
 - It probes through the **shared pool**, so a warm connection can answer while
-  new connections are refused. It is deliberately *more forgiving* than
+  new connections are refused. It is deliberately _more forgiving_ than
   `/api/ready`; trust readiness for "can we serve", the page for "which piece".
 - It does **not** announce an incident. Declaring one is a human decision (a
   two-minute blip during a deploy is not a SEV-1); the page reports facts.
@@ -760,10 +788,10 @@ Limits worth knowing during an incident:
 Single-owner project at this stage, so the rotation is one name — but it is still
 a rotation, and it is written down rather than assumed:
 
-| Role | Who | Reachable via | Covers |
-| --- | --- | --- | --- |
-| Primary | repository owner | paging path in ISS-158 Phase D (email → phone) | everything, 24/7 |
-| Secondary | none yet | — | add at the second operator |
+| Role      | Who              | Reachable via                                  | Covers                     |
+| --------- | ---------------- | ---------------------------------------------- | -------------------------- |
+| Primary   | repository owner | paging path in ISS-158 Phase D (email → phone) | everything, 24/7           |
+| Secondary | none yet         | —                                              | add at the second operator |
 
 **Alert routing, honestly stated.** There is currently **no pager**: the signal is
 the Vercel deployment notification and provider email. ISS-158 Phase D (external
@@ -782,13 +810,13 @@ The drill **asserts** a specific environment; it does not create one. Run the
 phases one at a time, changing the environment between them, or every phase will
 fail against the wrong world:
 
-| Phase | Induce this first | Command |
-| --- | --- | --- |
-| 1 | healthy database | `npx tsx scripts/deploy/incident-drill.ts --base-url <target> --phase nominal` |
-| 2 | `MAINTENANCE_MODE=false`; every postgres PID `SIGSTOP`ped | `… --phase outage` |
-| 3 | still frozen; `MAINTENANCE_MODE=true` and redeployed | `… --phase maintenance` |
-| 4 | postgres `SIGCONT`; `MAINTENANCE_MODE=false` and redeployed | `… --phase recovery` |
-| 5 | a release tag and its live deployment (see below) | `gh workflow run rollback.yml -f tag=<v*> -f target=previous -f reason="drill"` |
+| Phase | Induce this first                                           | Command                                                                         |
+| ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1     | healthy database                                            | `npx tsx scripts/deploy/incident-drill.ts --base-url <target> --phase nominal`  |
+| 2     | `MAINTENANCE_MODE=false`; every postgres PID `SIGSTOP`ped   | `… --phase outage`                                                              |
+| 3     | still frozen; `MAINTENANCE_MODE=true` and redeployed        | `… --phase maintenance`                                                         |
+| 4     | postgres `SIGCONT`; `MAINTENANCE_MODE=false` and redeployed | `… --phase recovery`                                                            |
+| 5     | a release tag and its live deployment (see below)           | `gh workflow run rollback.yml -f tag=<v*> -f target=previous -f reason="drill"` |
 
 Running it with no `--phase` executes all four assertions against one
 environment, so at least one always fails. That is the script being honest, not
@@ -810,7 +838,7 @@ echo "freezing: $PIDS"          # must include the master (`bin/postgres -D ...`
 for p in $PIDS; do kill -STOP $p; done
 ```
 
-Do **not** resume until the outage *and* maintenance checks have run. Pasting a
+Do **not** resume until the outage _and_ maintenance checks have run. Pasting a
 freeze and a resume as one block means the database comes back before either
 check executes, and both pass for the wrong reason.
 

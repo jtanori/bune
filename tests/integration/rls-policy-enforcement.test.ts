@@ -3,7 +3,7 @@
  *
  * These tests run against a **real, non-owner, non-superuser, non-BYPASSRLS**
  * role on a disposable PostgreSQL database, migrated through the committed
- * `0017_rls_role_and_helpers` + `0018_rls_policies` migrations. They are the
+ * `0018_rls_role_and_helpers` + `0019_rls_policies` migrations. They are the
  * evidence that the policies do what ADR-042 says, and they are deliberately
  * written against a role that cannot cheat: the test role owns nothing and
  * inherits nothing privileged, so a passing assertion means the policy filtered
@@ -45,7 +45,7 @@ import { migrationDatabaseUrl } from "../../src/infrastructure/db/urls";
 const RUNTIME_ROLE = `rls_enf_${randomUUID().replaceAll("-", "")}`;
 // The enforcing migration lives outside drizzle/ until the enforcement release
 // can deploy it together with the runtime credential switch. See the header.
-const STAGED_CONTRACT_SQL = path.join("docs", "migrations", "0018_rls_policies.contract.sql");
+const STAGED_CONTRACT_SQL = path.join("docs", "migrations", "0019_rls_policies.contract.sql");
 const rolePassword = randomUUID();
 
 const userA = randomUUID();
@@ -105,12 +105,12 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
   beforeAll(async () => {
     fixture = await createDisposableDatabase();
     // Migrate through the journaled expand migration, then apply the staged
-    // contract file by hand. 0018 is deliberately NOT in the journal yet: a
+    // contract file by hand. 0019 is deliberately NOT in the journal yet: a
     // journaled contract migration blocks every normal release preflight
     // (scripts/deploy/preflight.ts) and the N-1 check rejects it, so it ships
     // with the enforcement release instead. Running it here is what keeps this
     // suite valid before that release exists.
-    await fixture.migrateThrough("0017_rls_role_and_helpers");
+    await fixture.migrateThrough("0018_rls_role_and_helpers");
     await fixture.client.unsafe(fs.readFileSync(STAGED_CONTRACT_SQL, "utf8"));
 
     const seed = fixture.client;

@@ -81,7 +81,9 @@ describe("Unit: no PII logging in the email, consent, and limiter modules (ISS-1
     const offenders: string[] = [];
     for (const file of files) {
       const source = fs.readFileSync(path.join(ROOT, file), "utf8");
-      for (const match of source.matchAll(/(?:console|logger)[\s\S]{0,200}?\$\{[^}]*(email|to|body|html|text|subject)/gi)) {
+      for (const match of source.matchAll(
+        /(?:console|logger)[\s\S]{0,200}?\$\{[^}]*(email|to|body|html|text|subject)/gi,
+      )) {
         offenders.push(`${file}: ${match[0].slice(0, 80)}`);
       }
     }

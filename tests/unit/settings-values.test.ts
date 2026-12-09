@@ -119,7 +119,9 @@ describe("setting coercion (ISS-182)", () => {
 
   it("validates URLs", () => {
     const baseUrl = ADMIN_SETTINGS_BY_KEY.get("llm.baseUrl")!;
-    expect(coerceSetting(baseUrl, "https://openrouter.ai/api/v1")).toBe("https://openrouter.ai/api/v1");
+    expect(coerceSetting(baseUrl, "https://openrouter.ai/api/v1")).toBe(
+      "https://openrouter.ai/api/v1",
+    );
     expect(coerceSetting(baseUrl, "not a url")).toBeUndefined();
   });
 

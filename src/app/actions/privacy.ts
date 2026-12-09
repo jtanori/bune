@@ -13,6 +13,11 @@ import {
   type PrivacyRequestType,
 } from "@/modules/privacy/requests";
 import {
+  applyContactRectification,
+  RectificationError,
+  type AddressType,
+} from "@/modules/privacy/rectification";
+import {
   AccountDeletionError,
   cancelAccountDeletion,
   enqueueAccountDeletionJob,
@@ -91,6 +96,91 @@ export async function updatePrivacyRequestStatusAction(formData: FormData): Prom
 
   revalidatePath(`/${locale}${ADMIN_PATH}`);
   redirect(`/${locale}${ADMIN_PATH}?updated=1`);
+}
+
+function optionalText(formData: FormData, name: string): string | undefined {
+  const raw = formData.get(name);
+  if (raw === null) return undefined;
+  const value = String(raw).trim();
+  return value.length > 0 ? value : undefined;
+}
+
+/**
+ * Applies a staff-mediated contact correction to an open order or booking
+ * (ISS-163 / ADR-043 §4). The service enforces the rectification request,
+ * open-record policy, audit rows, and no-PII rule.
+ */
+export async function applyRectificationAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const actor = await getCurrentUser();
+  if (!actor || !can(actor.role, "privacy:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  const id = String(formData.get("id") || "");
+  const targetType = String(formData.get("targetType") || "");
+
+  try {
+    if (!id) throw new RectificationError("not_found", "Privacy request not found");
+    if (targetType === "order") {
+      const guestEmail = optionalText(formData, "guestEmail");
+      const addressType: AddressType =
+        String(formData.get("addressType") || "") === "billing" ? "billing" : "shipping";
+      const addressValues = {
+        fullName: optionalText(formData, "fullName"),
+        line1: optionalText(formData, "line1"),
+        line2: optionalText(formData, "line2"),
+        city: optionalText(formData, "city"),
+        state: optionalText(formData, "state"),
+        postalCode: optionalText(formData, "postalCode"),
+        country: optionalText(formData, "country"),
+      };
+      const clearLine2 = formData.get("clearLine2") === "on";
+      const hasAddress = Object.values(addressValues).some((value) => value !== undefined);
+      await applyContactRectification({
+        requestId: id,
+        actorUserId: actor.id,
+        targetType: "order",
+        orderNumber: String(formData.get("orderNumber") || ""),
+        ...(guestEmail ? { guestEmail } : {}),
+        ...(hasAddress
+          ? {
+              address: {
+                type: addressType,
+                address: {
+                  fullName: addressValues.fullName ?? "",
+                  line1: addressValues.line1 ?? "",
+                  line2: clearLine2 ? "" : addressValues.line2,
+                  city: addressValues.city ?? "",
+                  state: addressValues.state ?? "",
+                  postalCode: addressValues.postalCode ?? "",
+                  country: addressValues.country ?? "",
+                },
+              },
+            }
+          : {}),
+      });
+    } else if (targetType === "booking") {
+      const customerName = optionalText(formData, "customerName");
+      const customerEmail = optionalText(formData, "customerEmail");
+      await applyContactRectification({
+        requestId: id,
+        actorUserId: actor.id,
+        targetType: "booking",
+        bookingNumber: String(formData.get("bookingNumber") || ""),
+        ...(customerName !== undefined ? { customerName } : {}),
+        ...(customerEmail !== undefined ? { customerEmail } : {}),
+      });
+    } else {
+      throw new RectificationError("invalid_fields", "Choose an order or booking");
+    }
+  } catch (error) {
+    const code = error instanceof RectificationError ? error.code : "error";
+    redirect(`/${locale}${ADMIN_PATH}/${id}/rectify?error=${code}`);
+  }
+
+  revalidatePath(`/${locale}${ADMIN_PATH}`);
+  redirect(`/${locale}${ADMIN_PATH}?updated=rectified`);
 }
 
 /**

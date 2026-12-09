@@ -50,19 +50,19 @@ and the recovery rehearsal remain pre-production gates (#84 and #80).
 Issued as an **expand/contract pair**, because the enforcing half is not
 additive. Only the expand half is journaled today:
 
-- `drizzle/0017_rls_role_and_helpers.sql` (**expand**, journaled, idx 17)
+- `drizzle/0018_rls_role_and_helpers.sql` (**expand**, journaled, idx 18)
   creates `app_rls_runtime` (`NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB
 NOCREATEROLE`) and defines `app_current_user_id()` /
   `app_current_guest_session()`. It touches no table, so the application cannot
   behave differently after it.
-- `docs/migrations/0018_rls_policies.contract.sql` (**contract**,
+- `docs/migrations/0019_rls_policies.contract.sql` (**contract**,
   `allow-destructive`, deliberately **outside** `drizzle/`) adds the seven
   policies and grants and runs `ENABLE` + `FORCE ROW LEVEL SECURITY`.
 
-Why 0018 is not journaled: a journaled contract migration makes every normal
+Why the contract migration is not journaled: a journaled contract migration makes every normal
 release preflight fail (`pending-contract`) and the N-1 check rejects a tag that
 adds one, so keeping it in the journal would block all ship-able releases until
-the enforcement release is ready — including the release that would deploy 0017.
+the enforcement release is ready — including the release that would deploy the expand migration.
 It is published with the enforcement release, applied through the contract
 workflow in the same window as the runtime credential switch.
 
@@ -94,7 +94,7 @@ Both were reproduced on PostgreSQL 19 in this workspace, not reasoned about:
    `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to have **different usernames**, so
    the runtime credential may well be neither the owner nor `app_rls_runtime`.
 
-The deployment therefore has to satisfy one of two states before 0018 is applied:
+The deployment therefore has to satisfy one of two states before 0019 is applied:
 the runtime is a member of `app_rls_runtime`, or the policies are re-pointed at
 the actual runtime role. Neither is verified here, and neither can be until the
 hosted role is inspected.
@@ -125,7 +125,7 @@ hosted role is inspected.
 
 `tests/integration/rls-policy-enforcement.test.ts` (33 tests) runs as a real
 `NOSUPERUSER NOBYPASSRLS` login that owns none of the seven tables, against a
-disposable database migrated through `0017` and then the staged `0018` file. The
+disposable database migrated through `0018` and then the staged `0019` file. The
 login holds **no direct grants** — every privilege and policy arrives through
 membership in `app_rls_runtime`, which is how the deployment is expected to work
 and which means a missing `GRANT` in the migration fails the suite instead of

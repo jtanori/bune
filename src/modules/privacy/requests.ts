@@ -410,6 +410,19 @@ export async function placeLegalHold(input: PlaceLegalHoldInput): Promise<Privac
 
   const database = input.database ?? db;
   return database.transaction(async (tx) => {
+    // Serialize with the elevated audit purge so the purge cannot delete a
+    // row after this hold's eligibility check.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('privacy.audit_purge'))`);
+    if (entityType === "admin_audit_log") {
+      const [auditRow] = await tx
+        .select({ id: adminAuditLog.id })
+        .from(adminAuditLog)
+        .where(eq(adminAuditLog.id, entityId))
+        .limit(1);
+      if (!auditRow) {
+        throw new PrivacyRequestError("invalid_hold", "Audit row not found");
+      }
+    }
     const [created] = await tx
       .insert(privacyLegalHolds)
       .values({
@@ -441,6 +454,7 @@ export async function releaseLegalHold(input: {
 }): Promise<PrivacyLegalHoldRow> {
   const database = input.database ?? db;
   return database.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('privacy.audit_purge'))`);
     const [updated] = await tx
       .update(privacyLegalHolds)
       .set({ releasedAt: new Date() })

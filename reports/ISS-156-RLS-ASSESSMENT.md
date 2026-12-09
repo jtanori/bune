@@ -10,9 +10,9 @@ first case, but cannot establish the latter two claims.
 
 Current state, superseding the prototype-only framing below:
 
-- `drizzle/0017_rls_role_and_helpers.sql` (expand, journaled) creates the
+- `drizzle/0018_rls_role_and_helpers.sql` (expand, journaled) creates the
   `app_rls_runtime` role and the context helpers. No table is touched.
-- `docs/migrations/0018_rls_policies.contract.sql` (contract, **not** journaled)
+- `docs/migrations/0019_rls_policies.contract.sql` (contract, **not** journaled)
   holds the seven policies, grants and `ENABLE`/`FORCE`. It ships with the
   enforcement release, not before, because it is not additive (see the measured
   hazards in ADR-042) and a journaled contract migration blocks every normal

@@ -1,6 +1,6 @@
 # ADR-043: Data-subject rights, deletion, and retention
 
-- **Status**: Proposed (2026-12-09) — Phases 1–4 (ARCO request foundation/inbox, account-deletion lifecycle, verified email/rectification, and retention jobs) implemented; staff-mediated order corrections and closing E2E remain. Retention enforcement is gated by `RETENTION_MODE` and owner sign-off. Owner acceptance is required before retention enforcement.
+- **Status**: Accepted (2026-12-09) — ARCO foundation/inbox, account-deletion lifecycle, verified email, staff-mediated corrections, response templates, and retention jobs are implemented. Retention enforcement (`RETENTION_MODE=enforce`) and audit purging (`RETENTION_AUDIT_PURGE=1` with an elevated maintenance credential) remain owner-gated operational switches.
 - **Issues**: #84 / ISS-163
 - **Related**: ADR-023 (security and privacy), ADR-029 (migration workflow), ADR-030 (documentation synchronization), ADR-037 (GitHub is the system of record)
 
@@ -77,17 +77,17 @@ are not an approved procedure.
 
 Anonymization map (implemented in the deletion phase):
 
-| Table                    | Action                                                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `users`                  | email → `deleted+<uuid>@invalid`; null `password_hash`/`mfa_secret`; `mfa_enabled=false`; `is_active=false`            |
-| `sessions`               | delete all rows for the user                                                                                           |
-| `orders`                 | null `guest_email`; remove PII keys from `metadata`; keep totals and line snapshots                                    |
+| Table                    | Action                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                  | email → `deleted+<uuid>@invalid`; null `password_hash`/`mfa_secret`; `mfa_enabled=false`; `is_active=false`                                                                                                                           |
+| `sessions`               | delete all rows for the user                                                                                                                                                                                                          |
+| `orders`                 | null `guest_email`; remove PII keys from `metadata`; keep totals and line snapshots                                                                                                                                                   |
 | `order_addresses`        | replace name/address fields with non-identifying placeholders (columns are NOT NULL; the snapshot row and its relationship to the order remain, so the product contract's "snapshot exists" invariant holds while the PII is removed) |
-| `payments`               | keep provider/status/amount/currency; clear `payload`                                                                  |
-| `bookings`               | null `customer_name`, `customer_email`, `customer_notes`, `collaborator_notes`, meeting URLs; keep schedule and status |
-| `deliverables`           | delete the stored file, detach `user_id`, replace metadata with `{ anonymized: true }`                                 |
-| `newsletter_subscribers` | mark `unsubscribed` when the account email matches; retain the row as the suppression record                           |
-| `admin_audit_log`        | keep the event; never store request bodies or PII in new rows                                                          |
+| `payments`               | keep provider/status/amount/currency; clear `payload`                                                                                                                                                                                 |
+| `bookings`               | null `customer_name`, `customer_email`, `customer_notes`, `collaborator_notes`, meeting URLs; keep schedule and status                                                                                                                |
+| `deliverables`           | delete the stored file, detach `user_id`, replace metadata with `{ anonymized: true }`                                                                                                                                                |
+| `newsletter_subscribers` | mark `unsubscribed` when the account email matches; retain the row as the suppression record                                                                                                                                          |
+| `admin_audit_log`        | keep the event; never store request bodies or PII in new rows                                                                                                                                                                         |
 
 Financial totals, order numbers, line-item snapshots, and payment amounts
 survive. Direct identifiers do not.
@@ -102,33 +102,50 @@ survive. Direct identifiers do not.
   are immutable; the request records the correction instead of rewriting
   history.
 
+The staff lane is implemented in `applyContactRectification` and the
+`/admin/arco/[id]/rectify` form. It allows the guest email of an order with
+`user_id IS NULL`, one shipping/billing address, or a booking's name/email on
+open records only (`pending_payment|paid|processing|shipped`; bookings
+`pending|confirmed`). `privacy_requests` stores the target id and changed field
+keys; two audit rows carry ids and field names only.
+
 There is no name/phone profile in this schema, so the earlier note that ISS-144
 would cover those fields does not apply. That is an explicit acceptance-criteria
 amendment, not a hidden scope cut.
 
 ### 5. Retention is documented and gated
 
-| Data                                                   | Retention                         | Action                                   |
-| ------------------------------------------------------ | --------------------------------- | ---------------------------------------- |
-| `sessions`                                             | 30 days after expiry              | delete                                   |
-| `rate_limit_buckets`                                   | window expiry                     | delete                                   |
-| `jobs`                                                 | 90 days after terminal state      | delete                                   |
-| `admin_audit_log`                                      | 2 years                           | delete unless held                       |
-| `privacy_requests`                                     | 5 years after closure             | delete/anonymize                         |
-| `orders`, `payments`, `order_items`, `order_addresses` | 5 years fiscal                    | anonymize PII; keep financial aggregates |
-| `bookings`                                             | 2 years after end                 | anonymize PII                            |
-| `deliverables`                                         | file 2 years; metadata with order | delete file; keep metadata               |
-| `contact_messages`                                     | 2 years                           | delete/anonymize                         |
-| `newsletter_subscribers`                               | until unsubscribe                 | keep suppression row                     |
+| Data                                                   | Retention                         | Action                                                                  |
+| ------------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------- |
+| `sessions`                                             | 30 days after expiry              | delete                                                                  |
+| `rate_limit_buckets`                                   | window expiry                     | delete                                                                  |
+| `jobs`                                                 | 90 days after terminal state      | delete                                                                  |
+| `admin_audit_log`                                      | 2 years                           | delete unless held; only with `RETENTION_AUDIT_PURGE=1` + elevated role |
+| `privacy_requests`                                     | 5 years after closure             | delete/anonymize                                                        |
+| `orders`, `payments`, `order_items`, `order_addresses` | 5 years fiscal                    | anonymize PII; keep financial aggregates                                |
+| `bookings`                                             | 2 years after end                 | anonymize PII                                                           |
+| `deliverables`                                         | file 2 years; metadata with order | delete file; keep metadata                                              |
+| `contact_messages`                                     | 2 years                           | delete/anonymize                                                        |
+| `newsletter_subscribers`                               | until unsubscribe                 | keep suppression row                                                    |
 
 Retention runs through the existing durable job queue (`maintenance` queue) and
 the `scripts/privacy-retention.ts` CLI with `RETENTION_MODE=dry_run|enforce`.
 **Dry-run is the default.** Enforcement requires an explicit environment value,
-owner sign-off, and recorded dry-run evidence. Every run loads active
-`privacy_legal_holds` and skips a held entity; the skipped count is recorded in
-the run result. Audit rows are append-only by trigger, so a runtime role that is
+owner sign-off, and recorded dry-run evidence. Every run loads active holds for
+the enforced entity types (orders, bookings, deliverables, privacy and
+account-deletion requests, contact messages, sessions, and audit rows) and skips
+them; the skipped count is recorded in the run result. Jobs, rate-limit buckets,
+webhook events, and email tokens are not hold-checked. The inbox hold control and
+a serialization guarantee between hold placement and an active run are not
+shipped; enforcement remains off until they are. Audit rows are append-only
+by trigger, so a runtime role that is
 not an elevated maintenance role reports the audit purge as skipped instead of
-silently claiming it happened.
+silently claiming it happened. The daily job never purges audit rows; a separate
+operator run sets `RETENTION_AUDIT_PURGE=1` **and** passes `--purge-audit`, uses
+the direct `DATABASE_URL_UNPOOLED` credential, and must authenticate as a
+superuser (or table owner) for the trigger exception. Otherwise the audit table
+is reported as skipped. Audit holds use the `admin_audit_log:<row id>` key and
+are loaded like every other entity hold.
 
 ### 5a. In-flight work during deletion
 

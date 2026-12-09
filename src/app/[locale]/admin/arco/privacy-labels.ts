@@ -85,3 +85,28 @@ export function privacyErrorMessage(code: string | undefined, t: Translate): str
       return t("privacyErrorGeneric");
   }
 }
+
+/** Errors from the staff-mediated contact correction (ISS-163). */
+export function rectificationErrorMessage(code: string | undefined, t: Translate): string | null {
+  if (!code) return null;
+  switch (code) {
+    case "invalid_status":
+      return t("privacyErrorInvalidStatus");
+    case "invalid_target":
+      return t("privacyErrorInvalidTarget");
+    case "closed_record":
+      return t("privacyErrorClosedRecord");
+    case "invalid_fields":
+      return t("privacyErrorInvalidFields");
+    case "account_email_verification_required":
+      return t("privacyErrorAccountEmailVerificationRequired");
+    case "already_rectified":
+      return t("privacyErrorAlreadyRectified");
+    case "not_found":
+      return t("privacyErrorNotFound");
+    case "invalid_type":
+      return t("privacyErrorInvalidType");
+    default:
+      return t("privacyErrorGeneric");
+  }
+}

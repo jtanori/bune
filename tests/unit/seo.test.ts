@@ -68,12 +68,7 @@ describe("Unit: JSON-LD builders (SEO-AC-02)", () => {
       offers: [{ priceInCents: 5900, currency: "USD", availableStock: 2 }],
     });
     const offer = (doc.offers as Array<Record<string, unknown>>)[0]!;
-    expect(Object.keys(offer).sort()).toEqual([
-      "@type",
-      "availability",
-      "price",
-      "priceCurrency",
-    ]);
+    expect(Object.keys(offer).sort()).toEqual(["@type", "availability", "price", "priceCurrency"]);
     expect(offer.price).toBe(59); // base price, not any discounted figure
   });
 
@@ -306,9 +301,7 @@ describe("Unit: sitemap construction (SEO-AC-01)", () => {
 
   it("attaches hreflang alternates covering every routed locale", async () => {
     const entries = await generateSitemap();
-    const product = entries.find((entry) =>
-      entry.url.endsWith("/es-MX/products/alpha-hoodie"),
-    );
+    const product = entries.find((entry) => entry.url.endsWith("/es-MX/products/alpha-hoodie"));
     const languages = product?.alternates?.languages as Record<string, string>;
     expect(languages.en).toBe("https://shop.test/en/products/alpha-hoodie");
     expect(languages["es-MX"]).toBe("https://shop.test/es-MX/products/alpha-hoodie");

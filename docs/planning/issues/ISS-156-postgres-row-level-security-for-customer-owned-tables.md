@@ -1,10 +1,10 @@
 # ISS-156: Postgres row-level security for customer-owned tables
 
 - **Issue**: ISS-156
-- **Status**: Partial — policies, grants and a non-owner role are committed as an expand/contract pair and tested; the application is **not** wired to them, so RLS is not enforced yet. The enforcing migration (0018) is a contract migration and is blocked by the release preflight until the runtime is switched.
+- **Status**: Partial — policies, grants and a non-owner role are committed as an expand/contract pair and tested; the application is **not** wired to them, so RLS is not enforced yet. The enforcing migration (0019, staged outside `drizzle/`) is a contract migration and ships only with the enforcement release.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `security`, `database`
-- **Subsystem**: `src/infrastructure/db/{schema.ts,client.ts,rls-context.ts}`, `drizzle/0017_rls_role_and_helpers.sql` + `docs/migrations/0018_rls_policies.contract.sql`, `src/modules/**` query helpers, `tests/integration/rls-policy-enforcement.test.ts`
+- **Subsystem**: `src/infrastructure/db/{schema.ts,client.ts,rls-context.ts}`, `drizzle/0018_rls_role_and_helpers.sql` + `docs/migrations/0019_rls_policies.contract.sql`, `src/modules/**` query helpers, `tests/integration/rls-policy-enforcement.test.ts`
 - **GitHub**: #77 — https://github.com/jtanori/com/issues/77
 - **Depends on**: none
 - **Blocks**: ISS-142 (authorization hardening) benefits; ISS-160 (dependency upgrade) reduces urgency
@@ -52,15 +52,15 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
       calls it; every ownership path still uses the shared `db` connection. This is
       the blocker for enforcement, not a documentation gap.
 - [x] Policies and the role are committed, as an expand/contract split.
-      `drizzle/0017_rls_role_and_helpers.sql` (**expand**, journaled) creates the
+      `drizzle/0018_rls_role_and_helpers.sql` (**expand**, journaled) creates the
       role and helper functions and touches no table.
-      `docs/migrations/0018_rls_policies.contract.sql` (**contract**,
+      `docs/migrations/0019_rls_policies.contract.sql` (**contract**,
       `allow-destructive`) holds the seven policies, grants and ENABLE/FORCE.
       The enforcing half is **not additive** — measured on PostgreSQL 19,
       `FORCE` also restricts a non-superuser table owner (zero rows read, `42501`
       on insert), and a policy scoped `TO app_rls_runtime` denies all access to
       any other role.
-      0018 is deliberately **not** in the journal yet: a journaled contract
+      0019 is deliberately **not** in the journal yet: a journaled contract
       migration fails every normal release preflight (`pending-contract`) and is
       rejected by the N-1 check, which would block all ship-able releases —
       including the one deploying 0017. It is published with the enforcement
@@ -97,7 +97,7 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
    inventory, not assumed.
 4. Check PgBouncer transaction-pooling behavior for `SET LOCAL` on the provider.
 5. Re-run the admin and account E2E against enforcement, then apply
-   `0018_rls_policies` through the contract workflow together with the runtime
+   `0019_rls_policies` through the contract workflow together with the runtime
    credential switch. The migration and the credential change are one coordinated
    release with a backup and a rollback plan; applying either alone is an outage.
 
@@ -107,8 +107,6 @@ Integration (real Postgres) + E2E
 
 ## Tracker
 
-1. Create the GitHub issue, paste the number into the `GitHub` field above.
-2. `npx tsx scripts/sync-issue-plans.ts ISS-156 --dry-run` → review the diff.
-3. `npx tsx scripts/sync-issue-plans.ts ISS-156 --apply` → the spec becomes the issue body.
+ADR-037 retired `sync-issue-plans.ts`; the GitHub issue body is the system of record. This file is scratch and may be archived when the issue closes.
 
 <!-- synced-by: sync-issue-plans -->

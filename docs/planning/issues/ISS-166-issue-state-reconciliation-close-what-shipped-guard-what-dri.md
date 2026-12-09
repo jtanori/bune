@@ -1,5 +1,8 @@
 # ISS-166: Issue-state reconciliation (close what shipped, guard what drifted)
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
+
 - **Issue**: ISS-166
 - **Status**: Ready (script implemented and unit-tested; the first `--apply` run still needs owner sign-off and is the only open criterion)
 - **Epic**: `EPIC-013`
@@ -54,8 +57,6 @@ Unit + manual review of the first apply
 
 ## Tracker
 
-1. Create the GitHub issue, paste the number into the `GitHub` field.
-2. `npx tsx scripts/sync-issue-plans.ts ISS-166 --dry-run` → review.
-3. `--apply` → the spec becomes the issue body.
+ADR-037 retired `sync-issue-plans.ts`; the GitHub issue body is the system of record. This file is scratch and may be archived when the issue closes.
 
 <!-- synced-by: sync-issue-plans -->

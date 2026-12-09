@@ -26,8 +26,13 @@ const sourceText = stripComments(sourceFiles.map((path) => readFileSync(path, "u
 
 describe("Storefront slot coverage", () => {
   it.each(STOREFRONT_SLOT_NAMES)("renders or explicitly reserves %s", (slotName) => {
-    const rendered = new RegExp(`<StoreSlot\\b[^>]*\\bname=[\\"']${slotName}[\\"']`).test(sourceText);
+    const rendered = new RegExp(`<StoreSlot\\b[^>]*\\bname=[\\"']${slotName}[\\"']`).test(
+      sourceText,
+    );
     const reserved = new RegExp(`@slot-reserved\\s+${slotName}\\b`).test(sourceText);
-    expect(rendered || reserved, `${slotName} needs a StoreSlot usage or an @slot-reserved annotation`).toBe(true);
+    expect(
+      rendered || reserved,
+      `${slotName} needs a StoreSlot usage or an @slot-reserved annotation`,
+    ).toBe(true);
   });
 });

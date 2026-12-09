@@ -1,5 +1,7 @@
 # ISS-210 — Component catalog, contributor guide, and anti-duplication
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
 - **Epic:** EPIC-014
 - **Source:** DS-M01, DS-M05, DS-L01, DS-L02 (discoverability)
 - **GitHub**: #115

@@ -79,9 +79,7 @@ describe("Unit: marketing prompt builder (ISS-116)", () => {
       ...FULL_PRODUCT,
       variants: [{ name: "M", priceInCents: 12000, currency: "USD" }],
     };
-    const ad = buildMarketingPrompts(noSale, "en").find(
-      (d) => d.id === "short-ad-copy",
-    )!;
+    const ad = buildMarketingPrompts(noSale, "en").find((d) => d.id === "short-ad-copy")!;
     expect(ad.prompt).not.toContain("urgency");
     expect(ad.prompt).not.toContain("was");
   });

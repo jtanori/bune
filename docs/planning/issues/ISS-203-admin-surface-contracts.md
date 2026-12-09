@@ -1,5 +1,7 @@
 # ISS-203 — Admin surface contracts
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-H02, DS-M01 (page-local components)
 - **GitHub**: #109

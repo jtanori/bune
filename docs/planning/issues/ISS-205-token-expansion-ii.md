@@ -1,5 +1,7 @@
 # ISS-205 — Token adoption and density migration: type, space, elevation, motion, layout, component
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
 - **Epic:** EPIC-014
 - **Source:** DS-M04, DS-M05
 - **GitHub**: #111

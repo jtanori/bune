@@ -48,7 +48,9 @@ describe("settings audit gate (category 13)", () => {
       "src/config/index.ts": `export const from = process.env.EMAIL_FROM;\n`,
     });
 
-    const check = scanSettingsAudit(root).find((c) => c.check === "settings-no-ambient-admin-reads");
+    const check = scanSettingsAudit(root).find(
+      (c) => c.check === "settings-no-ambient-admin-reads",
+    );
     expect(check?.status).toBe("fail");
     expect(check?.detail).toContain("EMAIL_FROM");
     fs.rmSync(root, { recursive: true, force: true });
@@ -61,7 +63,9 @@ describe("settings audit gate (category 13)", () => {
       "src/config/index.ts": `export const resolve = (env: Record<string, string | undefined>) => env.EMAIL_FROM;\n`,
     });
 
-    const check = scanSettingsAudit(root).find((c) => c.check === "settings-no-ambient-admin-reads");
+    const check = scanSettingsAudit(root).find(
+      (c) => c.check === "settings-no-ambient-admin-reads",
+    );
     expect(check?.status).toBe("pass");
     fs.rmSync(root, { recursive: true, force: true });
   });
@@ -114,7 +118,7 @@ describe("settings audit gate (category 13)", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it("counts a keyed lookup such as envValue(env, \"NAME\") as a real read", () => {
+  it('counts a keyed lookup such as envValue(env, "NAME") as a real read', () => {
     const root = makeTree({
       ".env.example": `DIRECT_DATABASE_URL=\n`,
       "src/db/urls.ts": `const envValue = (e: any, k: string) => e[k];\nexport const url = envValue(process.env, "DIRECT_DATABASE_URL");\n`,

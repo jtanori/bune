@@ -8,7 +8,11 @@ import {
   ALL_SETTINGS,
   adminSettingEnvVars,
 } from "@/modules/settings/registry";
-import { SETTING_COPY_KEYS, buildSettingCopyMap, resolveSettingCopy } from "@/modules/settings/copy";
+import {
+  SETTING_COPY_KEYS,
+  buildSettingCopyMap,
+  resolveSettingCopy,
+} from "@/modules/settings/copy";
 
 /**
  * ISS-182 — the settings registry has to stay true to the code and to the env
@@ -78,7 +82,9 @@ describe("settings registry (ISS-182)", () => {
   });
 
   it("gives every setting a unique environment variable", () => {
-    const vars = ALL_SETTINGS.map((entry) => entry.envVar).filter((value): value is string => Boolean(value));
+    const vars = ALL_SETTINGS.map((entry) => entry.envVar).filter((value): value is string =>
+      Boolean(value),
+    );
     expect(new Set(vars).size).toBe(vars.length);
   });
 
@@ -151,8 +157,12 @@ describe("settings registry (ISS-182)", () => {
   it("resolves every copy key in both locales", () => {
     // The registry stores keys; the catalogs must actually define them. This is
     // the check that stops a new admin setting from rendering two blank lines.
-    const en = flatten(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/en.json"), "utf8")));
-    const es = flatten(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/es-MX.json"), "utf8")));
+    const en = flatten(
+      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/en.json"), "utf8")),
+    );
+    const es = flatten(
+      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/es-MX.json"), "utf8")),
+    );
 
     for (const definition of ADMIN_SETTINGS) {
       for (const key of [definition.labelKey, definition.helpKey]) {
@@ -183,7 +193,9 @@ describe("settings registry (ISS-182)", () => {
       return key;
     });
     expect(requested.length).toBe(ADMIN_SETTINGS.length * 2);
-    const en = flatten(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/en.json"), "utf8")));
+    const en = flatten(
+      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages/en.json"), "utf8")),
+    );
     for (const key of requested) expect(en.has(key), key).toBe(true);
   });
 
@@ -193,5 +205,4 @@ describe("settings registry (ISS-182)", () => {
     const secret = SECRETS[0]!;
     expect(() => resolveSettingCopy((key) => key, secret)).toThrow(/has no copy keys/);
   });
-
 });

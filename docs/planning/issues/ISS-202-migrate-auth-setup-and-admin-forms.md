@@ -1,5 +1,7 @@
 # ISS-202 — Migrate auth, owner setup, and admin forms to atoms
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
 - **Epic:** EPIC-014
 - **Source:** DS-H01 (invalid utilities), DS-M01
 - **GitHub**: #108
