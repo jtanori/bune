@@ -438,6 +438,20 @@ first successful release and on a schedule. Rotate provider webhook secrets in t
 provider dashboard and Vercel together; update the GitHub `PROD_*` copies in the same
 change so the audit matches runtime.
 
+## Observability
+
+- **Logs:** server modules emit one JSON line per event through
+  `src/infrastructure/logging/logger.ts` (`level`, `time`, `scope`, `msg`, optional
+  `requestId`/`userId`/`path`, `durationMs`, redacted fields). Set `LOG_LEVEL` to
+  `debug|info|warn|error`; production defaults to `info`.
+- **Correlation:** middleware accepts or generates `x-request-id`, returns it on the response, and
+  forwards it for `/api` requests; `handleApi` also enters the request context so API logs carry it.
+- **Readiness:** `/api/ready` reports `database` as blocking plus optional `storage`, `mail`, and
+  `llm` component states (`ok|fail|not_configured`). Optional integrations do not remove the app
+  from rotation.
+- **Pending:** Sentry `SENTRY_DSN` capture and external uptime paging are not implemented yet; they
+  require provider credentials and a deliberate alert-routing decision (ISS-158 Phase C/D).
+
 ## Troubleshooting
 
 - `CONNECT_TIMEOUT localhost:5433` at server boot is a known transient with the Docker port proxy; retry the

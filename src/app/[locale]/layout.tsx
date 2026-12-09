@@ -24,6 +24,9 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { CookieBanner } from "@/components/consent/cookie-banner";
 import { CookiePreferencesModal } from "@/components/consent/preferences-modal";
 import { getCurrentUser } from "@/modules/auth/service";
+import { createLogger } from "@/infrastructure/logging/logger";
+
+const logger = createLogger("theme");
 
 export const metadata: Metadata = {
   title: "Commerce Starter",
@@ -59,7 +62,9 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
     .filter(([, invalid]) => invalid)
     .map(([setting]) => setting);
   if (invalidThemeSettings.length > 0) {
-    console.warn(`[theme] Invalid ${invalidThemeSettings.join(", ")} cookie/config value; using safe defaults.`);
+    logger.warn("Invalid theme cookie/config value; using safe defaults", {
+      settings: invalidThemeSettings,
+    });
   }
 
   const messages = await getMessages();

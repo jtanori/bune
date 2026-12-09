@@ -30,6 +30,9 @@ import {
   isFallbackDeliverable,
   sanitizeProviderError,
 } from "./cost-controls";
+import { createLogger } from "@/infrastructure/logging/logger";
+
+const logger = createLogger("ai.deliverables");
 
 /**
  * Status recorded on the job when a generation is refused for cost reasons.
@@ -330,10 +333,11 @@ export class AiDeliverablesService {
     reason: string,
     detail: Record<string, unknown>
   ): Promise<void> {
-    console.warn(
-      "[ai-deliverables] generation skipped for budget",
-      JSON.stringify({ orderNumber: payload.orderNumber, reason, ...detail })
-    );
+    logger.warn("Generation skipped for budget", {
+      orderNumber: payload.orderNumber,
+      reason,
+      ...detail,
+    });
 
     try {
       await this.db.insert(deliverables).values({
@@ -355,13 +359,10 @@ export class AiDeliverablesService {
       });
     } catch (error) {
       // The job must still fail with the budget reason; do not mask it.
-      console.warn(
-        "[ai-deliverables] could not record skipped_budget row",
-        JSON.stringify({
-          orderNumber: payload.orderNumber,
-          reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
-        })
-      );
+      logger.warn("Could not record skipped-budget row", {
+        orderNumber: payload.orderNumber,
+        reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
+      });
     }
   }
 
@@ -382,13 +383,10 @@ export class AiDeliverablesService {
         after: row.after,
       });
     } catch (error) {
-      console.warn(
-        "[ai-deliverables] audit write failed",
-        JSON.stringify({
-          action: row.action,
-          reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
-        })
-      );
+      logger.warn("Audit write failed", {
+        action: row.action,
+        reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
+      });
     }
   }
 
@@ -425,17 +423,15 @@ export class AiDeliverablesService {
       // audit (scripts/check-security-smoke.ts) stays meaningful.
       const usageToday = dailyTokensUsed;
       const capToday = budget.dailyTokenBudget;
-      console.warn(
-        "[ai-deliverables] LLM daily cost alert",
-        JSON.stringify({ usageToday, capToday, alertPct: budget.costAlertPct })
-      );
+      logger.warn("LLM daily cost alert", {
+        usageToday,
+        capToday,
+        alertPct: budget.costAlertPct,
+      });
     } catch (error) {
-      console.warn(
-        "[ai-deliverables] cost alert write failed",
-        JSON.stringify({
-          reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
-        })
-      );
+      logger.warn("Cost-alert write failed", {
+        reason: error instanceof Error ? sanitizeProviderError(error.message) : "unknown",
+      });
     }
   }
 

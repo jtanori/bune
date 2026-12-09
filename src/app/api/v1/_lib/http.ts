@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError, type ZodTypeAny, type z } from "zod";
 import { CheckoutPaymentError } from "@/modules/payments/checkout";
 import { PaymentProviderError } from "@/modules/payments/types";
 import { LegalConsentError } from "@/modules/compliance/consent";
 import { InsufficientStockError } from "@/modules/inventory/types";
+import { runWithRequestContext } from "@/infrastructure/logging/logger";
 
 export interface ApiRouteContext<TParams extends Record<string, string> = Record<string, string>> {
   params: Promise<TParams>;
@@ -13,6 +15,17 @@ type ApiHandler<TParams extends Record<string, string>> = (
   request: NextRequest,
   context: ApiRouteContext<TParams>,
 ) => Promise<Response> | Response;
+
+/** Rebuild the response when its headers are immutable (e.g. Response.redirect). */
+function withRequestId(response: Response, requestId: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set("x-request-id", requestId);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 export class ApiError extends Error {
   readonly status: number;

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import postgres from "postgres";
+import { resolveEmailTransport } from "@/modules/email/transport";
+import { describeLlmConfigForDiagnostics, getLlmConfig } from "@/modules/ai-deliverables/llm-config";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +29,29 @@ export async function GET() {
     }
   }
 
+  // Optional integrations are reported but never block readiness. A configured
+  // service is `ok`; an absent one is `not_configured`; a contradictory
+  // production config is `fail` without taking the whole app out of rotation.
+  checks.storage =
+    process.env.S3_ENDPOINT || process.env.S3_BUCKET_NAME ? "ok" : "not_configured";
+  const mail = resolveEmailTransport();
+  checks.mail = mail.blocked ? "fail" : mail.transport ? "ok" : "not_configured";
+  try {
+    checks.llm =
+      describeLlmConfigForDiagnostics(getLlmConfig()).status === "configured"
+        ? "ok"
+        : "not_configured";
+  } catch {
+    checks.llm = "fail";
+  }
+
   return NextResponse.json(
-    { status: ready ? "ready" : "not_ready", checks, timestamp: new Date().toISOString() },
+    {
+      status: ready ? "ready" : "not_ready",
+      checks,
+      components: checks,
+      timestamp: new Date().toISOString(),
+    },
     { status: ready ? 200 : 503 },
   );
 }
