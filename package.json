@@ -29,6 +29,7 @@
     "verify": "bash scripts/verify.sh",
     "doctor": "bash scripts/doctor.sh",
     "db:seed:clean": "npx tsx scripts/seed.ts --clean",
+    "privacy:retention": "tsx scripts/privacy-retention.ts",
     "admin:create": "npx tsx scripts/create-admin.ts",
     "deploy:plan": "npx tsx scripts/migrations/plan.ts --json",
     "deploy:ci": "npx tsx scripts/deploy/ci-assert.ts",

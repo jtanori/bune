@@ -267,8 +267,20 @@ email, stamps `users.email_verified_at`, revokes every session, and writes
 `identity.email_changed`; a plain verification writes `identity.email_verified`.
 The export includes newsletter state only after this proof.
 
+## Retention (ISS-163)
+
+The policy table and purge job are documented in `OPERATIONS.md` and implemented in
+`modules/privacy/retention.ts`. The daily `retention.purge` job is **dry-run by
+default**; `RETENTION_MODE=enforce` requires owner sign-off and recorded dry-run
+evidence. Each run loads active legal holds and skips held entities, reports
+per-table due/applied/skipped counts, anonymizes old orders/bookings while keeping
+financial totals and line items, and deletes or detaches old sessions, jobs,
+webhooks, tokens, contact messages, deliverables, and closed request records.
+Audit rows are append-only by trigger; a non-elevated runtime role reports that
+purge as skipped.
+
 Still to implement for ISS-163: staff-mediated corrections of order/booking
-contact data, retention schedule/purge jobs, and closing E2E.
+contact data and closing E2E.
 
 ## Privacy-page links
 

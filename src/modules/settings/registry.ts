@@ -97,9 +97,7 @@ export interface AdminSettingDefinition extends SettingDefinitionBase {
 }
 
 export type SettingDefinition =
-  | SecretSettingDefinition
-  | ConfigVarSettingDefinition
-  | AdminSettingDefinition;
+  SecretSettingDefinition | ConfigVarSettingDefinition | AdminSettingDefinition;
 
 // ---------------------------------------------------------------------------
 // Admin settings — database-backed, env supplies the default
@@ -113,7 +111,9 @@ export type SettingDefinition =
 export const booleanFlag = z
   .union([z.boolean(), z.string()])
   .transform((value) =>
-    typeof value === "boolean" ? value : ["true", "1", "yes", "on"].includes(value.trim().toLowerCase()),
+    typeof value === "boolean"
+      ? value
+      : ["true", "1", "yes", "on"].includes(value.trim().toLowerCase()),
   );
 
 const nonNegativeInt = (max: number) =>
@@ -307,6 +307,31 @@ export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
       "Transport selection is shared with the release gate and must be known " +
       "before a database is reachable; an admin-editable copy would let the UI " +
       "and the gate disagree about what production does (G-S04).",
+  },
+  {
+    // ISS-163: an operator gate, not a business policy. Dry-run is the default;
+    // enforcement needs owner sign-off and evidence, so it cannot be an
+    // admin-editable field.
+    key: "privacy.retentionMode",
+    envVar: "RETENTION_MODE",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Read by the daily maintenance job and the retention CLI. Dry-run is the " +
+      "default; enforcement is an explicit deployment decision with sign-off.",
+  },
+  {
+    key: "privacy.retentionBatchSize",
+    envVar: "RETENTION_BATCH_SIZE",
+    home: "config-var",
+    tier: "operations",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Bounds one retention pass per table; a deployment concern that should " +
+      "not be changed from an admin form mid-run.",
   },
   {
     key: "orders.proofTtlSeconds",
@@ -669,7 +694,11 @@ export const SECRETS: readonly SecretSettingDefinition[] = [
   },
 ];
 
-export const ALL_SETTINGS: readonly SettingDefinition[] = [...ADMIN_SETTINGS, ...CONFIG_VARS, ...SECRETS];
+export const ALL_SETTINGS: readonly SettingDefinition[] = [
+  ...ADMIN_SETTINGS,
+  ...CONFIG_VARS,
+  ...SECRETS,
+];
 
 export const ADMIN_SETTINGS_BY_KEY = new Map(ADMIN_SETTINGS.map((entry) => [entry.key, entry]));
 
@@ -680,5 +709,7 @@ export function adminSettingsByTier(tier: SettingTier): readonly AdminSettingDef
 
 /** The env var names an admin setting can be defaulted from. */
 export function adminSettingEnvVars(): string[] {
-  return ADMIN_SETTINGS.map((entry) => entry.envVar).filter((value): value is string => Boolean(value));
+  return ADMIN_SETTINGS.map((entry) => entry.envVar).filter((value): value is string =>
+    Boolean(value),
+  );
 }
