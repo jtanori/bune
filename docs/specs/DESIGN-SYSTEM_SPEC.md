@@ -1194,10 +1194,12 @@ This map anticipates components the repository does not need yet but will likely
 
 ### 8.1 Static gates (`scripts/audit/design-system.ts`)
 
-**Status 2026-12-08: the broad gate does not exist yet.** `scripts/audit/design-system.ts` is not in
-the tree. The catalog-freshness slice **is** wired as Gate 2b in `scripts/verify.sh` and Gate 2c in
-`ci.yml`; `theme:check` remains local. The table below is the target contract owned by ISS-207; do not
-cite the unwired rows as existing gates.
+**Status 2026-12-09:** `scripts/audit/design-system.ts` is live as Gate 2c in `scripts/verify.sh`,
+together with `theme:check`; catalog freshness is Gate 2b/2c in CI. It audits palette classes, raw
+interactive elements, `dark:`, themeable inline styles, and the 250/400-line surface budget. Existing
+migration debt is explicit, dated, and count-bounded in `scripts/audit/design-system-allowlist.json`
+(expires 2027-03-31); new violations fail `--error`. Token completeness/contrast, manifest/catalog,
+and slot usage remain enforced by their unit tests and the catalog gate.
 
 Target: run in `scripts/verify.sh` (static phase, no Docker):
 
@@ -1236,8 +1238,10 @@ Exists today (names are runnable as written):
   admin+account+auth files that stream owns, plus the admin page size budget.
 - `tests/e2e/theme-token-contract.spec.ts` — cookie-driven attributes, computed token values, no
   injected `<style>` (needs a browser).
-- `npm run catalog:check` — Gate 2b in `scripts/verify.sh` and Gate 2c in CI.
-- `npm run theme:check` — local freshness check; not yet wired into `verify` (ISS-207).
+- `npm run catalog:check` — Gate 2b in `scripts/verify.sh` and a CI step.
+- `npm run audit:design-system -- --error` — Gate 2c static audit; existing debt is count-bounded in
+  `scripts/audit/design-system-allowlist.json`.
+- `npm run theme:check` — Gate 2c generated-CSS freshness.
 - `tests/unit/component-catalog.test.ts` — manifest/source coverage, metadata, token-mode honesty,
   planned/built disjointness, generated-catalog freshness, and guidance/template links.
 

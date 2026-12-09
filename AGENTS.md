@@ -65,6 +65,7 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
 
 - Search `docs/specs/COMPONENT-CATALOG.md` before creating any UI; reuse or extend an existing component and never add a second component for the same role (design-system spec §4.10).
 - Update `src/components/ui/manifest.ts` and regenerate `docs/specs/COMPONENT-CATALOG.md` in the same PR that adds/changes/deprecates a component.
+- Run `npm run audit:design-system -- --error` for design-system changes; do not add to the count-bounded allowlist without a dated reason.
 - Report status as one of: `Verified` / `Implemented (unverified)` / `Failed` / `Blocked` - explicitly and separately.
 - Keep documentation, tests, and implementation synchronized.
 - Run `npm run verify` (or `bash scripts/verify.sh`) before reporting any work complete.

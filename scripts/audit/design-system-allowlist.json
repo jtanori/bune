@@ -1,0 +1,468 @@
+[
+  {
+    "file": "src/components/catalog/product-card-slot.tsx",
+    "rule": "palette",
+    "max": 15,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/catalog/product-card.tsx",
+    "rule": "palette",
+    "max": 11,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/consent/cookie-banner.tsx",
+    "rule": "palette",
+    "max": 11,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/consent/cookie-preferences-button.tsx",
+    "rule": "palette",
+    "max": 2,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/consent/legal-consent.tsx",
+    "rule": "palette",
+    "max": 2,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/consent/preferences-modal.tsx",
+    "rule": "palette",
+    "max": 29,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/layout/brand-logo.tsx",
+    "rule": "palette",
+    "max": 3,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/brand-story.tsx",
+    "rule": "palette",
+    "max": 5,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/contact-content.tsx",
+    "rule": "palette",
+    "max": 34,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/faq-preview.tsx",
+    "rule": "palette",
+    "max": 9,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/featured-categories.tsx",
+    "rule": "palette",
+    "max": 9,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/hero-section.tsx",
+    "rule": "palette",
+    "max": 24,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/legal-document-view.tsx",
+    "rule": "palette",
+    "max": 3,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/legal-page-layout.tsx",
+    "rule": "palette",
+    "max": 11,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/newsletter-section.tsx",
+    "rule": "palette",
+    "max": 12,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/sections/trust-strip.tsx",
+    "rule": "palette",
+    "max": 6,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/about/page.tsx",
+    "rule": "palette",
+    "max": 10,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/cart/page.tsx",
+    "rule": "palette",
+    "max": 18,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/catalog/loading.tsx",
+    "rule": "palette",
+    "max": 7,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/catalog/page.tsx",
+    "rule": "palette",
+    "max": 11,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/checkout/page.tsx",
+    "rule": "palette",
+    "max": 32,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/faq/page.tsx",
+    "rule": "palette",
+    "max": 5,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/orders/[orderNumber]/download-button.tsx",
+    "rule": "palette",
+    "max": 3,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/orders/[orderNumber]/page.tsx",
+    "rule": "palette",
+    "max": 29,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/owner-setup/page.tsx",
+    "rule": "palette",
+    "max": 21,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/page.tsx",
+    "rule": "palette",
+    "max": 16,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/products/[slug]/loading.tsx",
+    "rule": "palette",
+    "max": 6,
+    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/cart/CartDrawer.tsx",
+    "rule": "inline-style",
+    "max": 1,
+    "reason": "Dynamic geometry or global error fallback; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/llm-costs/page.tsx",
+    "rule": "inline-style",
+    "max": 1,
+    "reason": "Dynamic geometry or global error fallback; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/global-error.tsx",
+    "rule": "inline-style",
+    "max": 6,
+    "reason": "Dynamic geometry or global error fallback; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/contact/page.tsx",
+    "rule": "raw-element",
+    "max": 3,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/dashboard-tables.tsx",
+    "rule": "raw-element",
+    "max": 2,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/deliverables/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/inventory/page.tsx",
+    "rule": "raw-element",
+    "max": 2,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/jobs/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/layout.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/my-calendar/page.tsx",
+    "rule": "raw-element",
+    "max": 5,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/my-orders/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/my-profile/page.tsx",
+    "rule": "raw-element",
+    "max": 2,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/my-sessions/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/orders/[orderNumber]/page.tsx",
+    "rule": "raw-element",
+    "max": 5,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/orders/page.tsx",
+    "rule": "raw-element",
+    "max": 2,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/products/[id]/edit/product-details-form.tsx",
+    "rule": "raw-element",
+    "max": 2,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/products/new/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/sessions/sessions-table.tsx",
+    "rule": "raw-element",
+    "max": 2,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/settings/legal/legal-sections.tsx",
+    "rule": "raw-element",
+    "max": 8,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/setup/page.tsx",
+    "rule": "raw-element",
+    "max": 4,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/admin/users/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/cart/page.tsx",
+    "rule": "raw-element",
+    "max": 5,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/catalog/page.tsx",
+    "rule": "raw-element",
+    "max": 5,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/checkout/page.tsx",
+    "rule": "raw-element",
+    "max": 8,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/login/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/orders/[orderNumber]/download-button.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/owner-setup/page.tsx",
+    "rule": "raw-element",
+    "max": 3,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/[locale]/register/page.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/app/global-error.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Legacy route control pending shared-atom migration; reviewed 2026-12-09.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/surfaces/account/account-sections.tsx",
+    "rule": "surface-size",
+    "max": 1,
+    "maxLines": 343,
+    "reason": "Over-250-line surface pending extraction; warning baseline.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/surfaces/admin/admin-shell.tsx",
+    "rule": "surface-size",
+    "max": 1,
+    "maxLines": 320,
+    "reason": "Over-250-line surface pending extraction; warning baseline.",
+    "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  }
+]
