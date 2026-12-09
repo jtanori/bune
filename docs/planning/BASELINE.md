@@ -24,7 +24,7 @@ not be silently absorbed by later work.
   production database was used. The full `npm run verify` wrapper was not used
   because its Playwright config cannot select the documented local Chromium
   fallback. The themed override E2E gate was not run locally; PR #154's hosted
-  Full System Verification later passed the themed gate (run 48173108111).
+  Full System Verification later passed the themed gate (run 48176754887).
 
 ## ISS-200 pre-change baseline (`4f1e543`)
 

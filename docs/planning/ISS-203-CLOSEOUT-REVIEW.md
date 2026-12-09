@@ -26,7 +26,7 @@ implementation evidence was for `arena/54afbce6-com`, not the original merged CI
 | Criterion                                            | Result | Evidence / qualification                                                                                                                                                                                                                                                 |
 | ---------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | AC-01 — one shell, prop-supplied role-aware nav      | PASS   | One shell in the admin layout; all 24 screen pages use `AdminTemplate` (product-create/setup wrappers have unit assertions; bookings is a redirect alias). Routes keep authorization; shell fixture and import-boundary tests pass.                                      |
-| AC-02 — list states, pagination, stable table        | PASS   | Actual pager loading, query-specific independent offsets, transient retry recovery and missing-detail HTTP 404 pass locally and in current PR #154 Full System Verification (run 48173108111). See pagination cap limitations in ADR-039 and the current evidence below. |
+| AC-02 — list states, pagination, stable table        | PASS   | Actual pager loading, query-specific independent offsets, transient retry recovery and missing-detail HTTP 404 pass locally and in current PR #154 Full System Verification (run 48176754887). See pagination cap limitations in ADR-039 and the current evidence below. |
 | AC-03 — collaborators never receive totals/subtotals | PASS   | Collaborator operational DTO mapping and route guards preserved. New paginated DTO tests assert assignment scope and absence of `totalInCents`/`subtotalInCents`; existing collaborator integration and ops browser tests pass. Slots alone would not establish opacity. |
 | AC-04 — global compact density                       | PASS   | Existing provider/root attribute/token path unchanged; surface and browser theme-token tests pass.                                                                                                                                                                       |
 | AC-05 — fixture/slot tests                           | PASS   | Surface suite: 65 admin/account contract tests, 18 static/integration-contract checks, 5 setup badge tests; 88 total.                                                                                                                                                    |
@@ -89,32 +89,36 @@ or empty-state contract.
 | dashboard / llm-costs previews                        | explicit bounded-preview exceptions                               | Dashboard visible stock preview 20 and recent orders 20, labelled with browse links; stock KPI still uses full input. LLM service retains ranked top 5. Existing dashboard/ops/theme browser tests pass. |
 | order constituents / product editor / finite settings | explicit detail/editor exceptions                                 | No history truncation added, no partial editor submission introduced; existing order-detail/form/setup/legal browser suites pass.                                                                        |
 
-## Verification, current implementation
+## Earlier local verification record (prior implementation snapshot)
 
-Runner: Arena sandbox, Node/locked npm dependencies; 2026-12-08 UTC. Commands
-executed separately rather than claiming an unexecuted `npm run verify` run.
+Runner: Arena sandbox, Node/locked npm dependencies; 2026-12-08 UTC. These results
+are retained for provenance from an earlier implementation snapshot; use the
+current-worktree evidence in the final re-verification section below for
+acceptance and CI status. Commands ran separately; this does not claim that
+`npm run verify` was executed.
 
-| Check                                                             | Result                                                   |
-| ----------------------------------------------------------------- | -------------------------------------------------------- |
-| `npm run typecheck`                                               | PASS                                                     |
-| `npm run lint`                                                    | PASS                                                     |
-| `npm run audit:settings`                                          | PASS (existing classification warnings)                  |
-| `npx vitest run tests/unit`                                       | PASS — 1,258 tests / 90 files                            |
-| `npx vitest run tests/unit/surfaces`                              | PASS — 88 tests / 3 files                                |
-| `npx vitest run tests/integration`                                | PASS — 231 tests / 47 files                              |
-| `npm run build`                                                   | PASS                                                     |
-| `npx playwright test --config=playwright.local.config.ts`         | PASS — 61 passed, 1 theme-override skip in no-pack build |
-| Themed build + `THEME_PACKS=atelier-sample` override browser test | PASS — 1 passed separately                               |
-| Changed-file Prettier check / `git diff --check`                  | PASS / PASS                                              |
-| `npm run catalog:check` / `npm run theme:check`                   | PASS / PASS                                              |
-| `npm run evidence:check`                                          | PASS (existing legacy provenance warning)                |
+| Check                                                                                          | Result                                                   |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `npm run typecheck`                                                                            | PASS                                                     |
+| `npm run lint`                                                                                 | PASS                                                     |
+| `npm run audit:settings`                                                                       | PASS (existing classification warnings)                  |
+| `npx vitest run tests/unit`                                                                    | PASS — 1,258 tests / 90 files                            |
+| `npx vitest run tests/unit/surfaces`                                                           | PASS — 88 tests / 3 files                                |
+| `npx vitest run tests/integration`                                                             | PASS — 231 tests / 47 files                              |
+| `npm run build`                                                                                | PASS                                                     |
+| `npx playwright test --config=playwright.local.config.ts`                                      | PASS — 61 passed, 1 theme-override skip in no-pack build |
+| Earlier standalone themed-pack browser smoke (not this worktree's `scripts/verify.sh` Gate 6b) | PASS — 1 test in that recorded run                       |
+| Changed-file Prettier check / `git diff --check`                                               | PASS / PASS                                              |
+| `npm run catalog:check` / `npm run theme:check`                                                | PASS / PASS                                              |
+| `npm run evidence:check`                                                                       | PASS (existing legacy provenance warning)                |
 
 Infrastructure: disposable embedded PostgreSQL 19 on port 5543, migrated and
 seeded locally; repository Mailpit HTTP stub on 8026 and s3rver S3-compatible
 stub on 9002; npm-distributed Chromium 158 with the gitignored standalone local
 Playwright config. These are real SQL/browser runs but not PostgreSQL 16,
-Mailpit/SMTP, or MinIO parity; normal CI remains required. Toolchains/data are
-ignored under `.cache/` or outside Git. No production/shared database touched.
+Mailpit/SMTP, or MinIO parity. Hosted PR CI with those services is recorded in
+the current-worktree re-verification below. Toolchains/data are ignored under
+`.cache/` or outside Git. No production/shared database was touched.
 
 Initial verification attempts exposed missing seed/storage/mail configuration,
 a cross-file Vitest module-cache interaction, overly specific new browser
@@ -142,10 +146,11 @@ still appears; no atom redesign was folded into this work.
 
 ## Closeout guard
 
-Do not close #109 from historical merged CI. Current-branch CI and review of the
-explicit preview/editor exceptions remain required. No GitHub issue state has
-been changed. Overall completion/doc-touch checklist remains open until that
-closeout review is performed.
+Historical merged CI alone is insufficient to close #109; PR #154 branch CI is
+recorded below. Owner acceptance and review of the explicit preview/editor
+exceptions remain required before issue closure. No GitHub issue state has been
+changed, and the overall completion/doc-touch checklist remains open pending
+that closeout review.
 
 ## Follow-up verification after main merge — 2026-12-08 UTC
 
@@ -186,8 +191,9 @@ The first full integration run exposed cached action imports in
 `dashboard-sprint0.test.ts`: four tests failed together but all eight passed alone.
 A hoisted module reset binds its own auth/navigation doubles in the shared pool;
 the full 242-test rerun passes without skipping tests or changing production code.
-New-head CI is required separately; historical CI on `9ebce9f` is not this result.
-No issue closed and no review discussion resolved by this evidence update.
+Historical CI on `9ebce9f` is not evidence for this integration result; current
+PR #154 CI is recorded in the final re-verification section below. No issue
+closed and no review discussion was resolved by this historical evidence update.
 
 ## Final trivial finding — Users redirect status
 
@@ -198,8 +204,10 @@ boundary and removed Users route loading; the authorized subtree receives only
 Production browser test uses a real isolated collaborator session and disables
 redirect following, asserting HTTP 307 and Location `/en/admin`. Pre-fix test
 failed with 200; corrected production build passes all four recovery/status tests.
-Focused unit/surface/real-DB integration: 152 passed. Full current-head CI remains
-required before the user-authorized squash merge. #109 is not auto-closed.
+Focused unit/surface/real-DB integration: 152 passed. Current PR #154 full-gate
+CI passed in run [48176754887](https://github.com/jtanori/com/actions/runs/48176754887);
+the user-authorized squash merge and #109 closure still require owner acceptance.
+#109 is not auto-closed.
 
 ### Same-root-cause follow-up across capability-gated lists
 
@@ -285,14 +293,15 @@ passed migration, schema, dependency and secret checks, but its full-system job
 was skipped on `main` by the release-gate condition.
 
 PR [#154](https://github.com/jtanori/com/pull/154) branch CI run
-[48173108111](https://github.com/jtanori/com/actions/runs/48173108111), on code
-commit `6bd710e`, completed successfully. Full System Verification passed type,
-lint, settings/catalog, unit, live integration, production build, standard and
-themed Playwright, and evidence-hygiene gates. Migration rehearsal/phase, schema
-drift, dependency audit, secret scan, issue linkage, and Vercel preview also
-passed. This run covers the density test and shared-template page changes; later
-documentation corrections are tracked separately. #109 remains open for owner
-closeout review, and no issue state was changed here.
+[48176754887](https://github.com/jtanori/com/actions/runs/48176754887), on head
+`73c10c3`, completed successfully. Full System Verification passed type, lint,
+settings/catalog, unit, live integration, production build, standard and themed
+Playwright (including Gate 6b with `THEME_PACKS=atelier-sample`), and
+evidence-hygiene gates. Migration rehearsal/phase, schema drift, dependency
+audit, secret scan, issue linkage, and Vercel preview also passed. The run covers
+the density test, shared-template page changes, and the pagination cap
+documentation on that head; subsequent closeout wording updates are docs-only.
+#109 remains open for owner acceptance; no issue state was changed.
 
 Existing non-fatal React warnings remain: `invalid={false}` on AdminFilterBar and
 the submit-only `formAction` warning in Button tests. The first default full-unit
