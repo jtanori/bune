@@ -131,9 +131,12 @@ amendment, not a hidden scope cut.
 Retention runs through the existing durable job queue (`maintenance` queue) and
 the `scripts/privacy-retention.ts` CLI with `RETENTION_MODE=dry_run|enforce`.
 **Dry-run is the default.** Enforcement requires an explicit environment value,
-owner sign-off, and recorded dry-run evidence. Every run loads active
-`privacy_legal_holds` and skips a held entity; the skipped count is recorded in
-the run result. Audit rows are append-only by trigger, so a runtime role that is
+owner sign-off, and recorded dry-run evidence. Every run loads active holds for
+the enforced entity types (orders, bookings, deliverables, privacy and
+account-deletion requests, contact messages, sessions, and audit rows) and skips
+them; the skipped count is recorded in the run result. Jobs, rate-limit buckets,
+webhook events, and email tokens are not hold-checked. Audit rows are append-only
+by trigger, so a runtime role that is
 not an elevated maintenance role reports the audit purge as skipped instead of
 silently claiming it happened. The daily job never purges audit rows; a separate
 operator run sets `RETENTION_AUDIT_PURGE=1` **and** passes `--purge-audit`, uses
