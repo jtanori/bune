@@ -237,7 +237,7 @@ owner editor/consent scope.
   2. `sessions`: Upcoming & past 1-on-1 consultations with **Join Video Room**, **Voice-Only Mode**, and self-serve **Cancel** (enforcing the 24-hour cutoff rule).
   3. `orders`: Order history list with status badges and totals.
   4. `deliverables`: Generated AI PDF digital deliverables ready for download.
-  5. `security`: Password update form and TOTP Two-Factor Authentication controls.
+  5. `security`: Password update form, TOTP Two-Factor Authentication controls, and **Download my data** (`GET /api/v1/account/export`, session-scoped JSON attachment).
 
 ### 4.2 Shared Admin & Collaborator Portal (`/[locale]/admin/*`)
 - **Directory:** `src/app/[locale]/admin/`

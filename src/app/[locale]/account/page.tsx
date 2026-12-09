@@ -203,6 +203,10 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           disableLabel={t("disableMfa")}
           mfaAction={toggleCustomerMfaAction}
           mfaActionValue={dbUser?.mfaEnabled ? "disable" : "enable"}
+          dataTitle={t("dataTitle")}
+          dataDescription={t("dataDescription")}
+          dataButton={t("dataButton")}
+          dataHref="/api/v1/account/export"
         />
       }
     />

@@ -209,6 +209,23 @@ Not covered: outbound reply handling, spam scoring, attachment uploads, and any
 retry worker for `notification_status = 'failed'` (the row is visible in the
 inbox, which is the compensating control).
 
+## Data-subject export (ISS-163)
+
+Access/portability is the first ARCO right implemented. `GET
+/api/v1/account/export` returns one JSON bundle for the authenticated user.
+
+| Concern | Contract |
+|---|---|
+| Scope | Every query is keyed by the session user id. There is no target-user parameter, so an authenticated caller cannot request another person's bundle. Unauthenticated → `401`. |
+| Bundle | Profile, orders with item/address snapshots and payment summaries, bookings, deliverable metadata, and order consent receipts (privacy/terms versions). |
+| Excluded | Password/MFA secrets, sessions, payment provider ids/payloads, internal storage keys, staff-only `collaborator_notes`, and budget-skipped deliverable rows. |
+| Ownership limits | Newsletter rows are keyed only by email and registration does not verify address ownership, so the export omits them rather than risk disclosing another person's subscription. Historical web orders saved with a null `user_id` (pre-ISS-180) are also excluded until a verified ownership workflow exists. |
+| Transport | `Cache-Control: no-store` and `Content-Disposition: attachment`, so an intermediary never caches it and the browser downloads a file. The account security tab links to it. |
+| Logging | The bundle is never logged. The route emits nothing beyond the standard request id/correlation headers. |
+
+Still to implement for ISS-163: rectification workflow, cancellation/anonymization
+with the 30-day grace, the admin ARCO inbox, and the retention schedule/purge jobs.
+
 ## Verification and safe fixtures
 
 ```bash

@@ -541,7 +541,10 @@
     "mfaSecretLabel": "Secreto",
     "noOrdersHint": "Los pedidos que realices aparecen aquí con su estado y un enlace al comprobante.",
     "noDeliverablesHint": "Los archivos digitales generados para tus pedidos — PDFs e informes — se podrán descargar aquí.",
-    "noSessionsHint": "Las consultas que reserves aparecen aquí con el enlace de acceso conforme se acerque la hora."
+    "noSessionsHint": "Las consultas que reserves aparecen aquí con el enlace de acceso conforme se acerque la hora.",
+    "dataTitle": "Tus datos",
+    "dataDescription": "Descarga una copia JSON de tu perfil, pedidos, reservas, entregables y preferencias del boletín.",
+    "dataButton": "Descargar mis datos"
   },
   "pdp": {
     "description": "Descripción y Detalles",

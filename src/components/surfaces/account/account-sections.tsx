@@ -265,6 +265,10 @@ export function AccountSecurityPanel({
   disableLabel,
   mfaAction,
   mfaActionValue,
+  dataTitle,
+  dataDescription,
+  dataButton,
+  dataHref,
 }: {
   passwordTitle: string;
   passwordLabel: string;
@@ -282,6 +286,10 @@ export function AccountSecurityPanel({
   disableLabel: string;
   mfaAction: (formData: FormData) => void | Promise<void>;
   mfaActionValue: "enable" | "disable";
+  dataTitle: string;
+  dataDescription: string;
+  dataButton: string;
+  dataHref: string;
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-testid="account-security">
@@ -323,6 +331,17 @@ export function AccountSecurityPanel({
             {mfaEnabled ? disableLabel : enableLabel}
           </Button>
         </form>
+      </AdminFormSection>
+
+      <AdminFormSection title={dataTitle}>
+        <p className="text-sm text-fg-muted">{dataDescription}</p>
+        <div>
+          <Button asChild variant="outline" size="sm">
+            <a href={dataHref} download data-testid="account-export">
+              {dataButton}
+            </a>
+          </Button>
+        </div>
       </AdminFormSection>
     </div>
   );
