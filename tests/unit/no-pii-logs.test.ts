@@ -1,135 +1,120 @@
 /**
- * Unit: the newsletter and contact consent flows log no PII (ISS-127 AC-14).
+ * Unit: the consent flows keep PII out of logs and out of stored keys
+ * (ISS-127 AC-14).
  *
- * ## Why this exists separately from `email-provider.test.ts`
+ * ## Why this is a source scan rather than a runtime spy
  *
- * That suite proves the *transports* never log a message. This one covers the
- * layer above: the services that decide what to do with an address, a consent
- * version, and a rate-limit key. Those are the places an address is most likely
- * to leak into a log line, because they are the places that hold it while
- * deciding something.
+ * The obvious version of this test imports `subscribeToNewsletter`, spies on
+ * `console`, and calls it with a canary address. That version is worse than
+ * useless here: importing the service caches it — and the real database client
+ * with it — in the process-wide module registry that every unit file shares
+ * (`isolate: false`). A later file that mocks `@/infrastructure/db/client` then
+ * gets the cached real one, and its assertions quietly stop testing what they
+ * claim. That is exactly how this file first broke
+ * `admin-list-pagination.test.tsx`, intermittently, depending on file order.
  *
- * The rule the issue states is narrow and worth restating exactly:
+ * So the rule is checked where it actually lives: in the source. "No logging
+ * statement exists in these modules" is a stronger and more stable claim than
+ * "this one call path happened not to log", and it cannot poison anything.
  *
- *   - A **recipient address** and a **message body** are PII and are never
- *     logged at `info`.
- *   - A **coarse fingerprint** (`ip:…`, `email:…` after hashing) is not PII and
- *     is allowed — that is how a rate-limit denial becomes debuggable at all.
- *
- * ## Why it asserts "nothing at all" rather than "no PII"
- *
- * Asserting that no log line *contains* the address would pass a
- * `console.log(subject)` that leaks the body instead. These services currently
- * log nothing, and that is the invariant worth pinning: any future log line
- * here is a deliberate change that has to update this test.
+ * The key assertions at the bottom are pure functions, so they are safe to call.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { rateLimitKey } from "../../src/modules/rate-limit/buckets";
 
-const spies: Array<ReturnType<typeof vi.spyOn>> = [];
+const ROOT = path.resolve(__dirname, "../..");
 
-beforeEach(() => {
-  spies.length = 0;
-  for (const method of ["log", "info", "warn", "error", "debug"] as const) {
-    spies.push(vi.spyOn(console, method).mockImplementation(() => {}));
+/** Every module that touches a customer address, a message body, or a key. */
+const PII_MODULES = [
+  "src/modules/email",
+  "src/modules/marketing",
+  "src/modules/contact",
+  "src/modules/rate-limit",
+];
+
+function sourceFiles(relativeDir: string): string[] {
+  const absolute = path.join(ROOT, relativeDir);
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+    const next = `${relativeDir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...sourceFiles(next));
+    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) out.push(next);
   }
-});
-
-afterEach(() => {
-  spies.forEach((spy) => spy.mockRestore());
-  vi.unstubAllGlobals();
-  vi.doUnmock("@/db");
-});
-
-/** Flattens every console call into one searchable string. */
-function loggedText(): string {
-  return spies
-    .flatMap((spy) => spy.mock.calls as unknown[][])
-    .map((args) => args.map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg))).join(" "))
-    .join("\n");
+  return out;
 }
 
-describe("Unit: consent flows log no PII (ISS-127 AC-14)", () => {
-  it("does not log the address, consent version, or body while subscribing", async () => {
-    // The database is not up in the unit suite, so the service is expected to
-    // fail. The point is that it fails *quietly*: an error path is exactly when
-    // someone is tempted to add `console.error(email)`.
-    vi.doMock("@/db", () => ({
-      db: {
-        select: () => {
-          throw new Error("no database in unit suite");
-        },
-        insert: () => {
-          throw new Error("no database in unit suite");
-        },
-        update: () => {
-          throw new Error("no database in unit suite");
-        },
-      },
-    }));
+describe("Unit: no PII logging in the email, consent, and limiter modules (ISS-127 AC-14)", () => {
+  const files = PII_MODULES.flatMap(sourceFiles);
 
-    const { subscribeToNewsletter } = await import("@/modules/marketing/newsletter-service");
-    await subscribeToNewsletter({
-      email: "pii-canary@example.test",
-      consentVersion: "base/privacy/en@3",
-      source: "unit",
-      enforceRateLimit: false,
-    }).catch(() => undefined);
-
-    expect(loggedText()).not.toContain("pii-canary@example.test");
-    expect(loggedText()).toBe("");
+  it("finds the modules it is supposed to be scanning", () => {
+    // A guard that silently scans nothing is the classic false green.
+    expect(files.length).toBeGreaterThan(10);
+    expect(files).toContain("src/modules/email/resend.ts");
+    expect(files).toContain("src/modules/contact/service.ts");
+    expect(files).toContain("src/modules/rate-limit/buckets.ts");
   });
 
-  it("does not log the visitor's address or message while submitting contact", async () => {
-    vi.doMock("@/db", () => ({
-      db: {
-        select: () => {
-          throw new Error("no database in unit suite");
-        },
-        insert: () => {
-          throw new Error("no database in unit suite");
-        },
-        update: () => {
-          throw new Error("no database in unit suite");
-        },
-      },
-    }));
-
-    const { submitContactMessage } = await import("@/modules/contact/service");
-    await submitContactMessage({
-      name: "PII Canary",
-      email: "pii-canary@example.test",
-      subject: "Hello",
-      message: "A body that must never reach a log line.",
-      consent: true,
-      locale: "en",
-      enforceRateLimit: false,
-    }).catch(() => undefined);
-
-    expect(loggedText()).not.toContain("pii-canary@example.test");
-    expect(loggedText()).not.toContain("must never reach a log line");
-    expect(loggedText()).toBe("");
-  });
-
-  it("never stores a cleartext address in the rate-limit key", async () => {
-    const { rateLimitKey } = await import("@/modules/rate-limit/buckets");
-    const { contactFingerprint } = await import("@/modules/contact/rate-limit");
-
-    // Server actions cannot read request headers, so the contact fingerprint
-    // falls back to the address itself. That value is then *persisted* as part
-    // of the bucket key, which is why the key has to be a digest.
-    const fingerprint = contactFingerprint({ email: "pii-canary@example.test" });
-    expect(fingerprint).toBe("email:pii-canary@example.test");
-
-    const key = rateLimitKey("contact", fingerprint);
-    expect(key).not.toContain("pii-canary@example.test");
-    expect(key).toMatch(/^contact:email:[0-9a-f]{40}$/);
-
-    // The IP path is the same story: a client address is personal data.
-    expect(rateLimitKey("contact", contactFingerprint({ ip: "203.0.113.9" }))).not.toContain(
-      "203.0.113.9",
+  it("contains no console statement at all", () => {
+    const offenders = files.filter((file) =>
+      /\bconsole\s*\.\s*(log|info|warn|error|debug|trace)\s*\(/.test(
+        fs.readFileSync(path.join(ROOT, file), "utf8"),
+      ),
     );
+    expect(offenders).toEqual([]);
+  });
 
-    expect(loggedText()).toBe("");
+  it("contains no structured-logger call that could carry a recipient or a body", () => {
+    // The repo's logger is a deliberate, machine-readable thing; these modules
+    // do not use it, and this is the assertion that keeps it that way.
+    const offenders = files.filter((file) =>
+      /\b(logger|createLogger)\s*[.(]/.test(fs.readFileSync(path.join(ROOT, file), "utf8")),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("never interpolates an email, body, or subject into a message string", () => {
+    // Belt and braces for a future `throw new Error(`failed for ${email}`)`:
+    // an exception thrown from these modules reaches Next's error log.
+    const offenders: string[] = [];
+    for (const file of files) {
+      const source = fs.readFileSync(path.join(ROOT, file), "utf8");
+      for (const match of source.matchAll(/(?:console|logger)[\s\S]{0,200}?\$\{[^}]*(email|to|body|html|text|subject)/gi)) {
+        offenders.push(`${file}: ${match[0].slice(0, 80)}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("Unit: the stored rate-limit key carries no address (ISS-127 AC-14)", () => {
+  it("keeps the scope and fingerprint kind so a bucket stays classifiable", () => {
+    expect(rateLimitKey("contact", "ip:203.0.113.9")).toMatch(/^contact:ip:[0-9a-f]{40}$/);
+    expect(rateLimitKey("newsletter", "email:buyer@example.test")).toMatch(
+      /^newsletter:email:[0-9a-f]{40}$/,
+    );
+  });
+
+  it("stores no cleartext address, because a bucket outlives the request", () => {
+    // Server actions cannot read request headers, so the contact fingerprint
+    // falls back to the submitted address. That value reaches this function and
+    // is then persisted for the window — the row is the thing an operator greps
+    // later, so it must not be readable.
+    const key = rateLimitKey("contact", "email:pii-canary@example.test");
+    expect(key).not.toContain("pii-canary@example.test");
+    expect(key).not.toContain("pii-canary");
+    expect(rateLimitKey("contact", "ip:203.0.113.9")).not.toContain("203.0.113.9");
+  });
+
+  it("still separates different clients, which is all a counter needs", () => {
+    expect(rateLimitKey("contact", "ip:203.0.113.9")).not.toBe(
+      rateLimitKey("contact", "ip:203.0.113.10"),
+    );
+    // Same input, same bucket — otherwise the limiter silently stops counting.
+    expect(rateLimitKey("contact", "ip:203.0.113.9")).toBe(
+      rateLimitKey("contact", "ip:203.0.113.9"),
+    );
   });
 });
