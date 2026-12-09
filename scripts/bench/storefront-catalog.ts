@@ -19,7 +19,8 @@
  *
  * Typical run:
  *   create db commerce_catalog_bench, then
- *   DATABASE_URL=postgres://.../commerce_catalog_bench npm run db:migrate
+ *   DATABASE_URL_UNPOOLED=postgres://.../commerce_catalog_bench npm run db:migrate
+ *   (bind every migration alias the migrator reads — see scripts/bench/README.md)
  *   BENCH_DATABASE_URL=postgres://.../commerce_catalog_bench \
  *     npx tsx scripts/bench/storefront-catalog.ts --seed --count --plans
  *
@@ -31,6 +32,7 @@
  * See scripts/bench/README.md.
  */
 import postgres from "postgres";
+import { searchPattern } from "../../src/lib/pagination";
 
 const PAGE_SIZE = 24;
 const DEFAULT_SCALE = 10_000;
@@ -169,38 +171,64 @@ const PAGE_SQL_SINGLE_STAGE = `
   order by p.created_at desc, p.id desc
   limit ${PAGE_SIZE} offset $1`;
 
-const PRICE_SQL = `
-  select p.id, p.slug, p.title, dv.price_in_cents
-  from products p
-  ${DISPLAY_VARIANT}
-  where p.is_archived = false
-  order by dv.price_in_cents asc nulls last, p.id asc
-  limit ${PAGE_SIZE} offset $1`;
+/**
+ * Every filter/sort the storefront supports, shaped exactly like
+ * `loadCatalogPage`: page ids (with the display variant joined *into* stage 1
+ * only when the predicate or the sort key needs it), then the projection
+ * joined back and ordered by the same key.
+ *
+ * The projection carries the same columns `browse.ts` selects — description,
+ * currency, compare-at price and stock included — because a narrower select
+ * reads a plan the route never runs.
+ *
+ * `$1` is the offset; `$2` is the filter value where one exists.
+ */
+function shippedPageSql(sort: "featured" | "price-asc", options: { inStock?: boolean } = {}) {
+  const priceSort = sort === "price-asc";
+  // `inStock` and `price-*` need the display variant inside stage 1.
+  const stageOneX = priceSort || options.inStock;
+  const stageOneLateral = stageOneX
+    ? `
+    left join categories c on c.id = p.category_id
+    ${DISPLAY_VARIANT}`
+    : `
+    left join categories c on c.id = p.category_id`;
+  const stageOneFilter = options.inStock ? "and coalesce(dv.available_stock, 0) > 0" : "";
+  const stageOneOrder = priceSort
+    ? "order by dv.price_in_cents asc nulls last, p.id asc"
+    : "order by p.created_at desc, p.id desc";
+  const projectOrder = priceSort
+    ? "order by dv.price_in_cents asc nulls last, p.id asc"
+    : "order by p.created_at desc, p.id desc";
 
-const INSTOCK_SQL = `
-  select p.id, p.slug, dv.price_in_cents, dv.available_stock
-  from products p
+  return `
+  with page_ids as (
+    select p.id
+    from products p${stageOneLateral}
+    where p.is_archived = false ${stageOneFilter}
+    ${stageOneOrder}
+    limit ${PAGE_SIZE} offset $1
+  )
+  select p.id, p.slug, p.title, p.description, p.product_type, c.slug as category_slug,
+         dv.price_in_cents, dv.compare_at_price_in_cents, dv.currency, dv.available_stock
+  from page_ids
+  join products p on p.id = page_ids.id
+  left join categories c on c.id = p.category_id
   ${DISPLAY_VARIANT}
-  where p.is_archived = false and coalesce(dv.available_stock, 0) > 0
-  order by p.created_at desc, p.id desc
-  limit ${PAGE_SIZE} offset $1`;
+  ${projectOrder}`;
+}
 
-const CATEGORY_SQL = `
-  select p.id, p.slug, dv.price_in_cents
-  from products p
-  join categories c on c.id = p.category_id
-  ${DISPLAY_VARIANT}
-  where p.is_archived = false and c.slug = $2
-  order by p.created_at desc, p.id desc
-  limit ${PAGE_SIZE} offset $1`;
-
-const SEARCH_SQL = `
-  select p.id, p.slug, p.title, dv.price_in_cents
-  from products p
-  ${DISPLAY_VARIANT}
-  where p.is_archived = false and (p.title ilike $2 or p.description ilike $2)
-  order by p.created_at desc, p.id desc
-  limit ${PAGE_SIZE} offset $1`;
+const PRICE_SQL = shippedPageSql("price-asc");
+// Category and search add a predicate to stage 1; both keep the shipped shape.
+const CATEGORY_SQL = shippedPageSql("featured").replace(
+  "where p.is_archived = false",
+  "where p.is_archived = false and c.slug = $2",
+);
+const SEARCH_SQL = shippedPageSql("featured").replace(
+  "where p.is_archived = false",
+  "where p.is_archived = false and (p.title ilike $2 or p.description ilike $2)",
+);
+const INSTOCK_SQL = shippedPageSql("featured", { inStock: true });
 
 async function assertSchema(sql: postgres.Sql): Promise<void> {
   for (const table of ["products", "product_variants", "inventory_levels", "categories"]) {
@@ -441,7 +469,7 @@ async function plans(sql: postgres.Sql, scale: number, asJson: boolean): Promise
     ["page-1 price-asc", 1, PRICE_SQL, [0]],
     ["page-1 inStock=1", 1, INSTOCK_SQL, [0]],
     ["page-1 category filter", 1, CATEGORY_SQL, [0, category]],
-    ["page-1 search", 1, SEARCH_SQL, [0, "%merino wool%"]],
+    ["page-1 search", 1, SEARCH_SQL, [0, searchPattern("merino wool")]],
   ];
   const output: Measurement[] = [];
   for (const [name, page, statement, params] of cases) {
@@ -494,16 +522,29 @@ async function statementCounts(url: string): Promise<Record<string, number>> {
     }
   };
 
+  // The deepest populated page comes from the live visible count, exactly as
+  // `--plans` computes it. Deriving it from DEFAULT_SCALE (10,000) would point
+  // at page 417 while the seed archives one row in twenty, i.e. past the last
+  // real page, where `loadCatalogPage` correctly skips the row query and the
+  // measured statement count (2) would describe an empty page, not a full one.
+  const probe = postgres(url, { max: 1, onnotice: () => {} });
+  let deepest = 1;
+  try {
+    const [visible] = (await probe.unsafe(
+      "select count(*)::int as count from products where is_archived = false",
+    )) as unknown as Array<{ count: number }>;
+    deepest = Math.max(1, Math.floor(((visible?.count ?? 1) - 1) / PAGE_SIZE) + 1);
+  } finally {
+    await probe.end({ timeout: 5 });
+  }
+
   const filters = { ...parseCatalogFilters({}), pageSize: PAGE_SIZE };
   await run("catalog page 1", (db) => loadCatalogPage(filters, db as never));
   await run("catalog page 1 inStock", (db) =>
     loadCatalogPage({ ...filters, inStock: true }, db as never),
   );
   await run("catalog deepest page", (db) =>
-    loadCatalogPage(
-      { ...filters, page: Math.max(1, Math.floor(DEFAULT_SCALE / PAGE_SIZE)) },
-      db as never,
-    ),
+    loadCatalogPage({ ...filters, page: deepest }, db as never),
   );
   await run("home featured strip", (db) => loadFeaturedProducts(8, db as never));
   return measured;

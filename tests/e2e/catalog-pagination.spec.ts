@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { waitForStreamedContent } from "./helpers/streaming";
+import { assertLocalTestDatabase } from "./helpers/db-target";
 
 /**
  * Storefront catalog pagination (ISS-190 / #176, SR-AC-05/06).
@@ -16,13 +17,10 @@ const PREFIX = "e2e-page-";
 const PRODUCT_COUNT = 30;
 const PAGE_SIZE = 24;
 
-const sql = postgres(
-  process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5433/commerce",
-  {
-    max: 2,
-    onnotice: () => {},
-  },
-);
+const sql = postgres(assertLocalTestDatabase("catalog-pagination.spec.ts"), {
+  max: 2,
+  onnotice: () => {},
+});
 
 test.beforeAll(async () => {
   await cleanup();

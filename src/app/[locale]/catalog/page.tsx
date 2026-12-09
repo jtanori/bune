@@ -162,10 +162,6 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
           ))}
         </div>
       )}
-
-      {!showOutOfRange && totalCount > 0 && (
-        <CatalogPagination locale={locale} filters={filters} range={range} />
-      )}
     </div>
   );
 
@@ -207,6 +203,18 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
         fallback={content}
         state={totalCount === 0 ? "empty" : "ready"}
       />
+      {/* Paging lives outside the replaceable screen on purpose. A full-screen
+          theme pack draws its own CatalogScreen from `props.products` and is
+          free to ignore `children`, so a footer nested in the fallback would
+          vanish under that pack and strand every shopper on page 1. These
+          controls are route policy (which 24 rows exist), not themeable markup. */}
+      {/* Out-of-range recovery needs no sibling: state 3 above is the route's
+          own EmptyState (always drawn, whatever the screen), and it already
+          carries the "back to the first page" action. Duplicating it here
+          produced two identical links for screen readers. */}
+      {!showOutOfRange && totalCount > 0 && (
+        <CatalogPagination locale={locale} filters={filters} range={range} />
+      )}
     </>
   );
 }

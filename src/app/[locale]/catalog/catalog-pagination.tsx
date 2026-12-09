@@ -29,7 +29,9 @@ export async function CatalogPagination({
   return (
     <nav
       aria-label={t("pagination")}
-      className="mt-10 flex flex-wrap items-center gap-3 border-t border-border pt-6"
+      // Self-contained page width: the footer is rendered as a sibling of the
+      // themeable screen, not inside its container.
+      className="mx-auto mt-10 flex max-w-page flex-wrap items-center gap-3 border-t border-border px-4 pt-6 sm:px-6 lg:px-8"
       data-testid="catalog-pagination"
     >
       {range.hasPrev && (

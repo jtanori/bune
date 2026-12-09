@@ -102,16 +102,30 @@ describe("catalog filter parsing (ISS-190 SR-AC-04/05)", () => {
     }
   });
 
-  it("caps q and attribute lengths", () => {
+  it("caps q length", () => {
     const longQ = "a".repeat(SEARCH_QUERY_MAX_LENGTH + 50);
     expect(parseCatalogFilters({ q: longQ }).q).toHaveLength(SEARCH_QUERY_MAX_LENGTH);
+  });
 
+  it("rejects over-length attribute facets instead of truncating them", () => {
+    // Truncation would send a prefix to an exact-match comparison against the
+    // stored jsonb, so a product saved (legitimately) with a 129-character
+    // value would no longer match its own facet. `UpdateProductSchema` bounds
+    // neither key nor value length, so over-length input is dropped whole.
     const longKey = "k".repeat(ATTRIBUTE_KEY_MAX_LENGTH + 10);
     const longValue = "v".repeat(ATTRIBUTE_VALUE_MAX_LENGTH + 10);
-    const facets = parseCatalogFilters({ [`attr_${longKey}`]: longValue }).attributes;
-    expect(facets).toHaveLength(1);
-    expect(facets[0]!.key).toHaveLength(ATTRIBUTE_KEY_MAX_LENGTH);
-    expect(facets[0]!.value).toHaveLength(ATTRIBUTE_VALUE_MAX_LENGTH);
+
+    expect(parseCatalogFilters({ [`attr_${longKey}`]: "v" }).attributes).toEqual([]);
+    expect(parseCatalogFilters({ attr_material: longValue }).attributes).toEqual([]);
+    expect(parseCatalogFilters({ attr_material: longValue }).attributes).not.toContainEqual(
+      expect.objectContaining({ value: longValue.slice(0, ATTRIBUTE_VALUE_MAX_LENGTH) }),
+    );
+  });
+
+  it("keeps an at-limit attribute facet filterable", () => {
+    const key = "k".repeat(ATTRIBUTE_KEY_MAX_LENGTH);
+    const value = "v".repeat(ATTRIBUTE_VALUE_MAX_LENGTH);
+    expect(parseCatalogFilters({ [`attr_${key}`]: value }).attributes).toEqual([{ key, value }]);
   });
 
   it("collects attr_* facets and drops empty ones", () => {

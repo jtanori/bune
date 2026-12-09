@@ -25,9 +25,18 @@ export const STOREFRONT_PAGE_SIZE = 24;
 
 /** `q` longer than this is a mistake or an attack, not a search. */
 export const SEARCH_QUERY_MAX_LENGTH = 100;
-/** Attribute keys are merchant-defined spec names, not free text. */
+/**
+ * Attribute keys are merchant-defined spec names, not free text.
+ *
+ * This is a *rejection* limit, not a truncation limit: `UpdateProductSchema`
+ * stores attribute keys and values with no length bound, so a saved value can
+ * legitimately be longer than this. Truncating it here would send a prefix to
+ * the exact-match comparison in `browse.ts` and make a product unfindable by
+ * its own facet. Over-length input is dropped instead, which leaves every
+ * stored row filterable and never matches a wrong one.
+ */
 export const ATTRIBUTE_KEY_MAX_LENGTH = 64;
-/** Attribute values mirror `products.attributes` string values. */
+/** Attribute values mirror `products.attributes` string values (see above). */
 export const ATTRIBUTE_VALUE_MAX_LENGTH = 128;
 
 export interface AttributeFilter {
@@ -101,9 +110,13 @@ export function parseCatalogFilters(searchParams: CatalogSearchParams | undefine
   const attributes: AttributeFilter[] = [];
   for (const [rawKey, rawValue] of Object.entries(params)) {
     if (!rawKey.startsWith("attr_") || rawKey.length <= "attr_".length) continue;
-    const key = clampLength(rawKey.slice("attr_".length).trim(), ATTRIBUTE_KEY_MAX_LENGTH);
-    const value = clampLength(lastScalar(rawValue), ATTRIBUTE_VALUE_MAX_LENGTH);
-    if (key === "" || value === "") continue;
+    const key = rawKey.slice("attr_".length).trim();
+    const value = lastScalar(rawValue);
+    // Reject, never truncate: a clamped key or value would be compared as an
+    // exact match against the stored jsonb and silently match nothing. See
+    // ATTRIBUTE_KEY_MAX_LENGTH.
+    if (key === "" || key.length > ATTRIBUTE_KEY_MAX_LENGTH) continue;
+    if (value === "" || value.length > ATTRIBUTE_VALUE_MAX_LENGTH) continue;
     attributes.push({ key, value });
   }
 

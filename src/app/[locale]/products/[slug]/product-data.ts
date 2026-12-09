@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { products, productVariants } from "@/infrastructure/db/schema";
 
@@ -15,8 +15,12 @@ import { products, productVariants } from "@/infrastructure/db/schema";
  * purchase) belongs to ISS-192, not here.
  */
 export async function loadProductPageData(slug: string) {
+  // Archived products are invisible here (`notFound()`), so the visibility
+  // predicate belongs in the statement: a request for a previously public slug
+  // is rejected before PostgreSQL loads variants, inventory, images, and
+  // customization options for a product no visitor may see.
   const product = await db.query.products.findFirst({
-    where: eq(products.slug, slug),
+    where: and(eq(products.slug, slug), eq(products.isArchived, false)),
     with: {
       variants: {
         orderBy: [asc(productVariants.createdAt), asc(productVariants.id)],
@@ -29,7 +33,7 @@ export async function loadProductPageData(slug: string) {
       },
     },
   });
-  if (!product || product.isArchived) return null;
+  if (!product) return null;
 
   const enrichedVariants = product.variants.map((variant) => ({
     id: variant.id,

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { waitForStreamedContent } from "./helpers/streaming";
+import { assertLocalTestDatabase } from "./helpers/db-target";
 
 /**
  * No-redeploy visibility (ISS-190 / #176, SR-AC-09).
@@ -34,10 +35,10 @@ test.describe("Admin-created products are visible without a redeploy", () => {
     const suffix = randomUUID().slice(0, 8);
     const slug = `${PREFIX}${suffix}`;
     const title = `No Redeploy ${suffix}`;
-    const sql = postgres(
-      process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5433/commerce",
-      { max: 2, onnotice: () => {} },
-    );
+    const sql = postgres(assertLocalTestDatabase("product-visibility-no-redeploy.spec.ts"), {
+      max: 2,
+      onnotice: () => {},
+    });
 
     try {
       await login(page, "admin@example.com", "AdminPassword123!");

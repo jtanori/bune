@@ -6,7 +6,7 @@ import { CommerceScreen } from "@/themes/screen-registry";
 import { toProductDetailScreenProps } from "@/themes/screen-props";
 import { db } from "@/infrastructure/db/client";
 import { productImages, products } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ProductDetailClient } from "@/components/pdp/product-detail-client";
 import { BookingSlotPicker } from "@/components/pdp/booking-slot-picker";
 import { PdpMediaGalleryFallback } from "@/components/pdp/pdp-media-gallery";
@@ -44,13 +44,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
       id: products.id,
       title: products.title,
       description: products.description,
-      isArchived: products.isArchived,
     })
     .from(products)
-    .where(eq(products.slug, slug))
+    .where(and(eq(products.slug, slug), eq(products.isArchived, false)))
     .limit(1);
 
-  if (!product || product.isArchived) return {};
+  // Archived products are not public: stop before the image lookup below.
+  if (!product) return {};
 
   const imageRows = await db
     .select({ id: productImages.id, url: productImages.url })
@@ -99,13 +99,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   // The booking picker needs variant copy that the slot contract does not
   // carry, so the fallback closes over the resolved variant.
-  const BookingSlotFallback = ({
-    variantId,
-  }: {
-    variantId: string;
-    durationMinutes: number;
-  }) => {
-    const variant = enrichedVariants.find((candidate) => candidate.id === variantId) ?? firstVariant;
+  const BookingSlotFallback = ({ variantId }: { variantId: string; durationMinutes: number }) => {
+    const variant =
+      enrichedVariants.find((candidate) => candidate.id === variantId) ?? firstVariant;
     if (!variant) return null;
     return (
       <BookingSlotPicker
@@ -137,9 +133,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     product: {
       title: product.title,
       description: product.description,
-      images: images.map((image) =>
-        absoluteUrl(productImageUrl(product.id, image.id, image.url)),
-      ),
+      images: images.map((image) => absoluteUrl(productImageUrl(product.id, image.id, image.url))),
       offers: enrichedVariants.map((variant) => ({
         priceInCents: variant.priceInCents,
         currency: variant.currency,

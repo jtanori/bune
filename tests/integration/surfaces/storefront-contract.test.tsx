@@ -205,6 +205,37 @@ describe("storefront surface contracts (ISS-204)", () => {
     expect(cart).not.toContain("Default cart");
   });
 
+  it("keeps route-owned paging outside a screen override that ignores children", () => {
+    // The bundled editorial-reference CatalogScreen renders `props.products`
+    // and never `children`. That is allowed by the contract, so any navigation
+    // the route nests inside its fallback disappears under that pack — which
+    // is exactly how ISS-190 briefly stranded shoppers on page 1 with a
+    // 24-row window. `children` must therefore be disposable.
+    registerCommerceScreen("CatalogScreen", ({ products }) => (
+      <main data-screen="catalog">
+        {products.map((product) => (
+          <p key={product.id}>{product.title}</p>
+        ))}
+      </main>
+    ));
+
+    const html = render(
+      <CommerceScreen
+        name="CatalogScreen"
+        props={{
+          ...SCREEN_PROPS.CatalogScreen,
+          products: [{ id: "p1", slug: "a", title: "A", priceInCents: 100, currency: "USD" }],
+          totalCount: 30,
+        }}
+        fallback={<p data-testid="catalog-grid">Grid</p>}
+      />,
+    );
+
+    // The pack's own markup wins, and it drops the fallback entirely.
+    expect(html).toContain('data-screen="catalog"');
+    expect(html).not.toContain('data-testid="catalog-grid"');
+  });
+
   it("lets an institutional override retain the route body", () => {
     registerCommerceScreen("AboutScreen", ({ children }) => <article>{children}</article>);
     const html = render(
@@ -240,6 +271,23 @@ describe("storefront invariant source guards (ISS-204 AC-05/06)", () => {
       }))
       .filter((entry) => entry.lines > 250);
     expect(overBudget).toEqual([]);
+  });
+
+  it("keeps catalog paging outside the replaceable catalog screen", () => {
+    // A theme pack may ignore `children`, so the footer and the out-of-range
+    // recovery must be rendered as siblings of <CommerceScreen>, never nested
+    // in the fallback it replaces.
+    const page = source("src/app/[locale]/catalog/page.tsx");
+    const screenStart = page.indexOf("<CommerceScreen");
+    const screenEnd = page.indexOf("/>", screenStart);
+    const pagination = page.indexOf("<CatalogPagination");
+
+    expect(screenStart).toBeGreaterThan(-1);
+    expect(pagination).toBeGreaterThan(screenEnd);
+    // And the fallback must not be where they live.
+    const fallbackIndex = page.indexOf("fallback={content}");
+    expect(fallbackIndex).toBeGreaterThan(screenStart);
+    expect(fallbackIndex).toBeLessThan(screenEnd);
   });
 
   it("keeps statutory identity outside the replaceable footer", () => {
