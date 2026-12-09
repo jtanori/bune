@@ -47,6 +47,11 @@ GLOBAL-AUDIT **G-I01, G-I02**: `OPERATIONS.md` (323 lines) covers local dev, DB,
 - [ ] Quarterly game day on the calendar with an owner.
       **OWNER ACTION** — a calendar entry cannot be created from the repository. The
       procedure and the runnable drill are in place; the recurrence is not.
+      Phases 1–4 (nominal, outage, maintenance, recovery) ran against a real
+      production build with a frozen database. **Phase 5, rollback, is unverified**:
+      `rollback.yml` needs a release tag and a live target deployment, and the only
+      tag (`v0.1.1`) has no shipped deployment to roll back to. It becomes runnable
+      the first time a release ships and a second tag follows it.
 
 ## Verification level
 

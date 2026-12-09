@@ -788,6 +788,7 @@ fail against the wrong world:
 | 2 | `MAINTENANCE_MODE=false`; every postgres PID `SIGSTOP`ped | `… --phase outage` |
 | 3 | still frozen; `MAINTENANCE_MODE=true` and redeployed | `… --phase maintenance` |
 | 4 | postgres `SIGCONT`; `MAINTENANCE_MODE=false` and redeployed | `… --phase recovery` |
+| 5 | a release tag and its live deployment (see below) | `gh workflow run rollback.yml -f tag=<v*> -f target=previous -f reason="drill"` |
 
 Running it with no `--phase` executes all four assertions against one
 environment, so at least one always fails. That is the script being honest, not
@@ -801,8 +802,10 @@ which then SIGSTOPs itself and appears to hang. Resolve the PIDs first:
 **Freeze** (phase 2, and keep it frozen through phase 3):
 
 ```bash
-PIDS=$(ps -eo pid,args | grep -E "bin/postgres|^ *[0-9]+ postgres:" \
-  | grep -v grep | awk '{print $1}')
+# Match on process *name*, not command line, so a database or role whose name
+# contains "grep" is not silently dropped — dropping one backend leaves a pooled
+# connection answering and the drill never creates the outage.
+PIDS=$(ps -eo pid,comm | awk '$2 ~ /^postgres$/ {print $1}')
 echo "freezing: $PIDS"          # must include the master (`bin/postgres -D ...`)
 for p in $PIDS; do kill -STOP $p; done
 ```
@@ -827,9 +830,32 @@ hung, check `ps -o stat -p <pid>` for `T` before blaming the database. See
 run of this drill only ever used anonymous requests, and missed that the page
 never answered for a visitor with a session cookie — the locale layout resolves
 the session from the database for every page. The visitors most likely to check
-a status page during an incident are the ones who are logged in. Keep a session
-cookie from a seeded account and repeat the phase-2 check with it; the page must
-answer in about the probe timeout either way (ADR-044).
+a status page during an incident are the ones who are logged in. Keep a
+session cookie from a seeded account and repeat the phase-2 check with it:
+
+```bash
+# Sign in through the UI, then copy the `commerce_session_user` cookie value.
+curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" \
+  -H "Cookie: commerce_session_user=$SESSION" https://<target>/en/status
+```
+
+The page must answer in about the probe timeout either way (ADR-044). The drill
+CLI has no cookie option by design — it asserts anonymous reachability — so this
+is a manual step, and a `curl` that answers in 2s is the pass condition.
+
+**Phase 5, rollback, needs a live release.** ISS-164 asks the game day to
+simulate outage → maintenance → rollback → review, and rollback is the phase most
+likely to be fiction. `rollback.yml` takes a release tag and a target deployment
+(`previous` or a Vercel deployment ID) and refuses contract migrations by design.
+A sandbox cannot supply either.
+
+**Current blocker (2026-12-09, recorded rather than skipped).** The only tag is
+`v0.1.1`, and no production deployment has been released against it, so there is
+no `previous` target to roll back to. The drill therefore covers phases 1–4 and
+**phase 5 is unverified**. It becomes runnable the first time a release ships and
+a second tag follows it; until then, treat "rollback works" as an untested claim.
+This is the same class of gap as the paging path: the procedure exists, the
+dependency does not.
 
 Then write the review. Fix whatever the drill finds in the runbook itself: the
 first run of this drill found `/status` gated behind maintenance mode, and a

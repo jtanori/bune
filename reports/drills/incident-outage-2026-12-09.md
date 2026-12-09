@@ -140,6 +140,11 @@ Database unfrozen, maintenance off, storefront and readiness green again.
    on the page) and does not require the database it is reporting on.
 3. The status page survives maintenance mode, which it previously did not.
 4. A frozen database costs the page ~2s, not an unbounded hang.
-5. **Not** proven here: a real Resend delivery, a real Vercel rollback, and the
+5. **Rollback (phase 5) was not exercised.** ISS-164 asks the game day to cover
+   outage → maintenance → rollback → review. `rollback.yml` needs a release tag
+   and a live target deployment; the only tag is `v0.1.1` and no production
+   deployment has shipped against it, so there is no `previous` to roll back to.
+   Recorded as an unverified phase rather than described as done.
+6. **Not** proven here: a real Resend delivery, a real Vercel rollback, and the
    paging path (no alert channel exists yet — ISS-158 Phase D). The review
    records those as open.
