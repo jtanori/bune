@@ -9,6 +9,12 @@ guide covers the setup that happens **before** a release.
 > release, and a push to `main` never deploys. Use this guide to configure the
 > target, then publish a `v*` GitHub Release or dispatch a tag/SHA from `main`.
 
+> **Creating a separate site?** Start with
+> [`../guides/FORK-TO-PRODUCTION.md`](../guides/FORK-TO-PRODUCTION.md). It covers
+> the fork, the new Vercel project and domain, the fresh-database bootstrap, the
+> theme, and the upstream integration path; this guide remains the reference for
+> the production environment matrix.
+
 ## 1. The two secret stores
 
 Production values are intentionally split:
