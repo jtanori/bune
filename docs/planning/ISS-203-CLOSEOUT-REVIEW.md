@@ -2,12 +2,14 @@
 
 ## Current disposition
 
-**Corrections implemented; local verification passes; new-head CI and closeout review pending.**
-Merged `origin/main` at `6c67d45` (session revocation) via `6f8f09a`, preserving
-both revocation controls and paginated users. The six scoped findings in the
+**Implemented, merged, and CI-verified; closeout complete.**
+PR [#141](https://github.com/jtanori/com/pull/141) merged at `0281c42` after the
+current-head CI run [47977601286](https://github.com/jtanori/com/actions/runs/47977601286)
+passed Gates 1–7, the settings audit, themed Gate 6b, migration/schema/security/
+dependency/linkage checks, and CodeRabbit review. The six scoped findings in the
 [verified review plan](./ISS-203-PR-141-REVIEW-PLAN.md) are implemented below.
-Keep #109 open until new-head CI and closeout review. Deep-offset cost remains
-unmeasured and separately owned by [#144](https://github.com/jtanori/com/issues/144).
+#109 is complete. Deep-offset cost was measured separately and is owned by
+[#144](https://github.com/jtanori/com/issues/144) / ADR-039.
 
 The initial review of merged PRs #134/#138 found AC-02 incomplete despite passing
 component tests. The implementation evidence below is retained as historical
@@ -15,15 +17,15 @@ verification, not proof that the new review findings are resolved.
 [Complete inventory and explicit exceptions](./ISS-203-LIST-INVENTORY.md).
 
 Base reviewed: `6af03b59fba18fcc7f3a17c08c1f0f21f21ffbd0`; implementation evidence
-is for the working-tree follow-up on `arena/54afbce6-com`, not a claim that the
-old merged CI exercised the new code.
+is for the working-tree follow-up on `arena/54afbce6-com`. Current-head CI
+`47977601286` then exercised the merged implementation at `0281c42`.
 
 ## Acceptance matrix
 
 | Criterion                                            | Result                  | Evidence / qualification                                                                                                                                                                                                                                                 |
 | ---------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | AC-01 — one shell, prop-supplied role-aware nav      | PASS                    | Existing layout/shell unchanged. Routes keep authorization; static surface import-boundary and shell fixture tests pass.                                                                                                                                                 |
-| AC-02 — list states, pagination, stable table        | LOCAL PASS — CI pending | Actual pager loading, query-specific independent offsets, transient retry recovery and missing-detail HTTP 404 now pass. See follow-up verification below; historical green CI is not new-head evidence.                                                                 |
+| AC-02 — list states, pagination, stable table        | PASS                    | Current-head CI [47977601286](https://github.com/jtanori/com/actions/runs/47977601286) passed; actual pager loading, query-specific independent offsets, transient retry recovery and missing-detail HTTP 404 are covered. See follow-up verification below.                                      |
 | AC-03 — collaborators never receive totals/subtotals | PASS                    | Collaborator operational DTO mapping and route guards preserved. New paginated DTO tests assert assignment scope and absence of `totalInCents`/`subtotalInCents`; existing collaborator integration and ops browser tests pass. Slots alone would not establish opacity. |
 | AC-04 — global compact density                       | PASS                    | Existing provider/root attribute/token path unchanged; surface and browser theme-token tests pass.                                                                                                                                                                       |
 | AC-05 — fixture/slot tests                           | PASS                    | Surface suite: 65 admin/account contract tests, 18 static/integration-contract checks, 5 setup badge tests; 88 total.                                                                                                                                                    |
