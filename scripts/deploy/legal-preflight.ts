@@ -13,11 +13,14 @@ import {
 
 const LEGAL_BOOTSTRAP = "0007_legal_documents";
 
-/** Pre-backup ONLY: defer absent legal tables when the actual applied journal
- * is a verified prefix that still needs the legal expand migration. Outages,
- * permission errors, partial schema, missing settings after migration and live
- * readiness failures are never interpreted as a bootstrap or as demo.
- * The ordinary checker/post-migration gate has no such exception. */
+/** Pre-backup ONLY: defer absent legal tables when the target is provably either
+ * (a) a completely empty database with no public relations and no applied journal,
+ * or (b) a verified applied-prefix whose hashes/timestamps match the committed
+ * journal and still needs the legal expand migration. Outages, permission
+ * errors, partial schema, a non-empty database without a journal, missing
+ * settings after migration and live readiness failures are never interpreted as
+ * a bootstrap or as demo. The ordinary checker/post-migration gate has no such
+ * exception. */
 export async function checkPreflightLegal(
   root: string,
   env: Record<string, string | undefined>,
@@ -47,16 +50,29 @@ export async function checkPreflightLegal(
               documents: string | null;
               versions: string | null;
               journal: string | null;
+              public_tables: number;
             }[]
-          >`select to_regclass('legal_settings')::text as settings,
-          to_regclass('legal_documents')::text as documents,
-          to_regclass('legal_document_versions')::text as versions,
-          to_regclass('drizzle.__drizzle_migrations')::text as journal`;
+          >`select to_regclass('public.legal_settings')::text as settings,
+          to_regclass('public.legal_documents')::text as documents,
+          to_regclass('public.legal_document_versions')::text as versions,
+          to_regclass('drizzle.__drizzle_migrations')::text as journal,
+          (select count(*)::int
+            from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public'
+              and c.relkind in ('r', 'p', 'v', 'm', 'f')) as public_tables`;
           if (!tables || tables.settings || tables.documents || tables.versions) {
             throw new Error("Pending legal migration has unexpected existing schema");
           }
-          if (!tables.journal)
+          if (!tables.journal) {
+            // A genuinely new database has no public relations, no journal, and
+            // a plan that starts at zero. Anything else is an ambiguous schema
+            // and must not be mistaken for a bootstrap.
+            if (plan.applied === 0 && tables.public_tables === 0) {
+              return "fresh" as const;
+            }
             throw new Error("Applied journal is absent; bootstrap is not proven");
+          }
           const applied = await sql<
             { hash: string; created_at: string }[]
           >`select hash, created_at from drizzle.__drizzle_migrations order by created_at, id`;
@@ -83,10 +99,20 @@ export async function checkPreflightLegal(
               .digest("hex");
             if (hash !== migration.hash) throw new Error("Unverified migration hash");
           }
-          return true;
+          return "prefix" as const;
         },
       );
-      if (bootstrap) {
+      if (bootstrap === "fresh") {
+        return [
+          {
+            check: "legal-bootstrap-readiness",
+            severity: "warn",
+            status: "skip",
+            detail: `Empty database: no public relations and no applied journal; verified fresh bootstrap with ${LEGAL_BOOTSTRAP} pending. Defer until AFTER backup, expand migrations and seed; mandatory post-migration legal gate must pass before deploy.`,
+          },
+        ];
+      }
+      if (bootstrap === "prefix") {
         return [
           {
             check: "legal-bootstrap-readiness",

@@ -362,46 +362,27 @@ The release path is the GitHub **Production Release** workflow. A push to
 
 ### 6.0 Brand-new database bootstrap (read this first)
 
-The release workflow runs preflight **before** migrations. On a completely empty
-database there is no `drizzle.__drizzle_migrations` journal, and the legal
-preflight refuses to treat an absent journal as a proven bootstrap:
+The release workflow runs preflight **before** migrations. Legal preflight now
+accepts a genuinely empty database as a verified fresh bootstrap **only** when
+all of these are true:
 
-> `Cannot prove legal bootstrap state from reachable database and matching applied journal; no deferral allowed`
+- no `legal_settings`, `legal_documents`, or `legal_document_versions` tables;
+- no `drizzle.__drizzle_migrations` journal;
+- the migration plan has zero applied migrations;
+- the `public` schema has zero relations (tables, views, or foreign tables).
 
-That is the correct safety behavior for an existing database, but it means a
-brand-new fork cannot pass its first release without an explicit bootstrap step.
-Until this is fixed upstream, choose one of these two paths and record the
-decision:
+In that case it records `legal-bootstrap-readiness: warn/skip` and permits the
+normal order: preflight → backup → expand migrations → legal seed →
+post-migration legal gate → deploy. The post-migration gate is still decisive; the
+deferral is not launch clearance.
 
-**Path A — fix the bootstrap upstream first (recommended).** Change
-`scripts/deploy/legal-preflight.ts` to accept a completely empty database as a
-verified bootstrap (no `__drizzle_migrations`, no legal tables) while still
-refusing an ambiguous or partial schema. Add tests for empty, partial, and
-already-migrated states. Tag the fix, then follow §6.1 normally.
+Anything else is still blocked. In particular, a database with **any** public
+relation but no journal is not a fresh bootstrap; stop and investigate instead
+of dropping tables to force the exception. The same applies to an outage, a
+partial legal schema, a mismatched journal hash/count, or live-unready data.
 
-**Path B — one-time, recorded bootstrap.** Run the expand chain and legal seed
-once from a trusted operator machine against the **direct** URL, then let the
-release workflow verify and deploy:
-
-```bash
-# Direct URL only; never the pooled runtime URL, never from a Vercel build.
-export DATABASE_URL_UNPOOLED='postgres://...'
-unset DATABASE_URL
-
-npm run db:migrate
-npm run db:seed:legal
-
-npx tsx --conditions=react-server scripts/setup-state.ts
-npx tsx scripts/check-migration-safety.ts
-```
-
-This is a documented exception to "the release workflow is the only migration
-path", not a routine workflow. Take a backup first, record the exact commands
-and journal state in the release evidence, and do not run `db:seed`. After the
-bootstrap, the normal workflow owns subsequent releases.
-
-Do not bypass or weaken preflight to get past this. If neither path is
-acceptable, stop and fix the bootstrap before the first production release.
+Do not bypass or weaken preflight. If the check blocks and the database is not
+completely empty, diagnose the actual schema state before the first release.
 
 ### 6.1 Before opening the gate
 
@@ -417,7 +398,7 @@ npx tsx scripts/deploy/preflight.ts --tag v0.1.0 --sha "$(git rev-parse HEAD)" -
 - The legal database path has been reviewed:
   [`LEGAL-COMPLIANCE.md`](LEGAL-COMPLIANCE.md) and the first-release checklist in
   [`OPERATIONS.md`](../operations/OPERATIONS.md#first-production-release-checklist).
-  For a brand-new database, complete the bootstrap decision in §6.0 first. Do not
+  For a brand-new database, confirm it is genuinely empty and see §6.0. Do not
   run `db:seed` against production.
 
 Then open the gate:
