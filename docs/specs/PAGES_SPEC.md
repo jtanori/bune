@@ -261,6 +261,7 @@ owner editor/consent scope.
     - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
     - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.
     - `/admin/jobs`: Durable PostgreSQL job queue inspector.
+    - `/admin/arco`: Data-subject (ARCO) request inbox (`privacy:manage`). Records offline/email requests, lists access/rectification/cancellation/opposition requests with 20+15 business-day anchors, overdue highlighting, state transitions, and response summaries; every create/update writes an audit row, but the inbox does not display an audit history. Account holders create their own requests through `GET/POST /api/v1/account/privacy-requests`. Legal-hold controls land with the retention phase.
 
 **Shared portal composition (ISS-203):** `admin/layout.tsx` builds the role-aware
 navigation once and renders one `AdminShell`; the shell receives already-filtered

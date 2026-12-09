@@ -924,3 +924,74 @@ export const rateLimitBuckets = pgTable(
     index("idx_rate_limit_buckets_expires").on(table.expiresAt),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// 13. Data-subject rights (ISS-163 / ADR-043)
+// ---------------------------------------------------------------------------
+// ARCO requests are the durable record of a data-subject request, not a copy of
+// the email that carried it. `subject_email` is the address the requester used
+// for the request; `user_id` is set only when the request came from an
+// authenticated account. The inbox is staff-operated (`privacy:manage`) and
+// every transition writes an `admin_audit_log` row.
+export const privacyRequests = pgTable(
+  "privacy_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    type: varchar("type", { length: 20 }).notNull(),
+    status: varchar("status", { length: 30 }).notNull().default("received"),
+    channel: varchar("channel", { length: 20 }).notNull().default("account"),
+    subjectEmail: varchar("subject_email", { length: 255 }).notNull(),
+    details: text("details"),
+    // LFPDPPP: 20 business days to respond, then 15 business days to execute.
+    // Both are computed at creation and may be extended by an audited action.
+    responseDueAt: timestamp("response_due_at", { withTimezone: true }).notNull(),
+    executionDueAt: timestamp("execution_due_at", { withTimezone: true }),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    responseSummary: text("response_summary"),
+    handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "privacy_requests_type_check",
+      sql`${table.type} in ('access', 'rectification', 'cancellation', 'opposition')`,
+    ),
+    check(
+      "privacy_requests_status_check",
+      sql`${table.status} in ('received', 'in_review', 'awaiting_subject', 'resolved', 'rejected', 'cancelled')`,
+    ),
+    check(
+      "privacy_requests_channel_check",
+      sql`${table.channel} in ('account', 'email', 'admin')`,
+    ),
+    // Inbox work list: active statuses by due date, plus the browse suffix.
+    index("idx_privacy_requests_status_due").on(table.status, table.responseDueAt),
+    index("idx_privacy_requests_user_created").on(table.userId, table.createdAt),
+    index("idx_privacy_requests_created_id").on(table.createdAt, table.id),
+  ],
+);
+
+// A hold blocks retention/anonymization for one entity while a dispute, legal
+// claim, or open request is being handled. Rows are released, never deleted.
+export const privacyLegalHolds = pgTable(
+  "privacy_legal_holds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entityType: varchar("entity_type", { length: 50 }).notNull(),
+    entityId: varchar("entity_id", { length: 255 }).notNull(),
+    reason: text("reason").notNull(),
+    placedByUserId: uuid("placed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_privacy_legal_holds_entity").on(table.entityType, table.entityId),
+    index("idx_privacy_legal_holds_active").on(table.releasedAt),
+  ],
+);

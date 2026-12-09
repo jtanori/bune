@@ -14,6 +14,7 @@ export type Capability =
   | "users:manage"
   | "jobs:manage"
   | "contact:manage"
+  | "privacy:manage"
   | "legal:manage"
   | "settings:manage"
   | "owners:manage";
@@ -36,6 +37,9 @@ const ADMIN_CAPABILITIES: readonly Capability[] = [
   "settings:manage",
   // Contact inbox is staff work, not owner-only governance (ISS-167).
   "contact:manage",
+  // ARCO inbox is operational staff work; every transition is audited, and the
+  // decision to withhold records for a legal hold remains visible in the row.
+  "privacy:manage",
 ];
 
 const ROLE_CAPABILITIES: Record<UserRole, ReadonlySet<Capability>> = {

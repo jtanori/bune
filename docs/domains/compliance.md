@@ -223,8 +223,28 @@ Access/portability is the first ARCO right implemented. `GET
 | Transport | `Cache-Control: no-store` and `Content-Disposition: attachment`, so an intermediary never caches it and the browser downloads a file. The account security tab links to it. |
 | Logging | The bundle is never logged. The route emits nothing beyond the standard request id/correlation headers. |
 
-Still to implement for ISS-163: rectification workflow, cancellation/anonymization
-with the 30-day grace, the admin ARCO inbox, and the retention schedule/purge jobs.
+## ARCO inbox (ISS-163)
+
+The request row is the record. `privacy_requests` stores access, rectification,
+cancellation, and opposition requests from three channels: an authenticated
+account, email/offline (recorded by staff), or an operator. The state machine is
+`received → in_review → awaiting_subject → resolved`, with `rejected` and
+`cancelled` reachable from the active states. Terminal states cannot be reopened;
+a new matter gets a new request.
+
+| Concern | Contract |
+|---|---|
+| Deadlines | Response due 20 business days after creation; execution due 15 business days after that. Weekends are skipped; holidays are handled by an audited operator extension rather than a guessed calendar. |
+| Closing | Resolving or rejecting requires a response summary. That summary is the record of what was answered. |
+| Identity | Account requests are keyed by the session user id. Offline requests store the subject email with `user_id = NULL` until staff verify identity. No private-data endpoint accepts a target-user id. |
+| Authorization | `/admin/arco` requires `privacy:manage` (admin + owner). The page guard and every server action re-check it. |
+| Audit | Every create/transition writes `admin_audit_log` with ids, type, status, and assignment only — never the request body or subject email. |
+| Legal holds | `privacy_legal_holds` + service store and audit holds; enforcement is deferred because retention/anonymization paths ship in a later phase. The inbox controls land with that phase. |
+| Account intake | `GET/POST /api/v1/account/privacy-requests` is session-scoped and rate-limited per account (5 per hour). The account UI form and response templates land with the rectification phase. |
+
+Still to implement for ISS-163: rectification workflow (verified email change +
+staff-mediated corrections), cancellation/anonymization with the 30-day grace,
+retention schedule/purge jobs, and the privacy-page links.
 
 ## Verification and safe fixtures
 

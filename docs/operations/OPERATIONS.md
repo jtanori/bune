@@ -549,6 +549,30 @@ operator decision (there is no scheduled job for it in v1). Deleting a contact
 message is an audited admin action; unsubscribed newsletter rows must be kept for
 the suppressions they represent.
 
+### ARCO request handling (ISS-163)
+
+- Intake: account holders create their own request at
+  `POST /api/v1/account/privacy-requests` (also listed by `GET`). Staff record
+  email/offline requests in `/admin/arco`; do not create an account request on
+  someone else's behalf without identity proof.
+- Deadlines: the inbox computes 20 business days to respond + 15 business days
+  to execute. Weekends are skipped and holidays are handled by an audited
+  operator extension; do not silently edit a due date in the database.
+- Identity proof: verify the requester before acting. Never paste identity
+  documents into the request details field or audit log; record only the
+  verification method and reference.
+- Closing: resolving or rejecting requires a response summary. That summary is
+  the record of the statutory answer.
+- Holds: hold storage and audited service helpers exist, but the inbox has no
+  hold control and no retention/anonymization path enforces a hold yet. Do not
+  insert or edit `privacy_legal_holds` directly. Escalate a dispute to the
+  privacy owner and keep retention enforcement off until the retention phase
+  ships the audited control.
+- Escalation: an overdue request is visible in the inbox. If the store cannot
+  answer in time, record the reason in the note/response summary and escalate.
+  A dedicated deadline-extension action is not shipped yet; do not edit due
+  dates directly in the database.
+
 ## Admin commerce operations (ISS-117)
 
 - **Low-stock threshold**: `storeConfig.inventory.lowStockThreshold`

@@ -393,6 +393,79 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           },
         },
       },
+      "/api/v1/account/privacy-requests": {
+        get: {
+          tags: ["Account"],
+          summary: "List the signed-in subject's privacy requests",
+          description:
+            "ARCO requests are scoped to the authenticated session user. There is no target-user parameter.",
+          security: bearerSecurity,
+          responses: {
+            200: {
+              description: "Privacy requests",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/PrivacyRequest" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            ...authResponses,
+          },
+        },
+        post: {
+          tags: ["Account"],
+          summary: "Create a privacy request for the signed-in subject",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["type"],
+                  properties: {
+                    type: {
+                      type: "string",
+                      enum: ["access", "rectification", "cancellation", "opposition"],
+                    },
+                    details: { type: "string", maxLength: 5000 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: "Request created",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["data"],
+                    properties: {
+                      data: { $ref: "#/components/schemas/PrivacyRequest" },
+                    },
+                  },
+                },
+              },
+            },
+            429: {
+              description: "Too many requests",
+              content: jsonSchema("Error"),
+            },
+            ...authResponses,
+          },
+        },
+      },
       "/api/v1/account/bookings": {
         get: {
           tags: ["Account"],
@@ -996,6 +1069,37 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                 order: { $ref: "#/components/schemas/OrderSummary" },
               },
             },
+          },
+        },
+        PrivacyRequest: {
+          type: "object",
+          required: ["id", "type", "status", "channel", "responseDueAt", "createdAt", "updatedAt"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            type: {
+              type: "string",
+              enum: ["access", "rectification", "cancellation", "opposition"],
+            },
+            status: {
+              type: "string",
+              enum: [
+                "received",
+                "in_review",
+                "awaiting_subject",
+                "resolved",
+                "rejected",
+                "cancelled",
+              ],
+            },
+            channel: { type: "string", enum: ["account", "email", "admin"] },
+            details: { type: ["string", "null"] },
+            responseDueAt: { type: "string", format: "date-time" },
+            executionDueAt: { type: ["string", "null"], format: "date-time" },
+            respondedAt: { type: ["string", "null"], format: "date-time" },
+            responseSummary: { type: ["string", "null"] },
+            closedAt: { type: ["string", "null"], format: "date-time" },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
           },
         },
         OrderSummary: {
