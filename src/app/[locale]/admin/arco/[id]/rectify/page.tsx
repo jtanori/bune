@@ -11,6 +11,7 @@ import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { NativeHiddenInput } from "@/components/ui/hidden-input";
 import { Input } from "@/components/ui/input";
@@ -117,10 +118,12 @@ export default async function AdminRectifyPage({ params, searchParams }: Rectify
                 <Field label={t("privacyAddressLine2")}>
                   <Input name="line2" maxLength={255} />
                 </Field>
-                <label className="flex items-center gap-2 text-sm text-fg-default">
-                  <input type="checkbox" name="clearLine2" />
-                  {t("privacyClearLine2")}
-                </label>
+                <div className="flex items-center gap-2">
+                  <Checkbox id="clearLine2" name="clearLine2" />
+                  <label htmlFor="clearLine2" className="text-sm text-fg-default">
+                    {t("privacyClearLine2")}
+                  </label>
+                </div>
                 <Field label={t("privacyAddressCity")}>
                   <Input name="city" maxLength={100} />
                 </Field>
