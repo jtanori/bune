@@ -73,10 +73,13 @@ test("records a rectification request and corrects an open order", async ({ page
   await page.waitForURL(/\/en\/admin/, { timeout: 15000 });
 
   await page.goto("/en/admin/arco", { waitUntil: "domcontentloaded" });
-  await page.locator('select[name="type"]').selectOption("rectification");
-  await page.fill('input[name="subjectEmail"]', subjectEmail);
-  await page.fill('textarea[name="details"]', "Please correct the contact details on my order.");
-  await page.locator('form:has(select[name="type"]) button[type="submit"]').click();
+  const createForm = page.locator('form:has(input[name="subjectEmail"])');
+  await createForm.locator('select[name="type"]').selectOption("rectification");
+  await createForm.locator('input[name="subjectEmail"]').fill(subjectEmail);
+  await createForm
+    .locator('textarea[name="details"]')
+    .fill("Please correct the contact details on my order.");
+  await createForm.locator('button[type="submit"]').click();
   await page.waitForURL(/updated=created/, { timeout: 10000 });
 
   const row = page
