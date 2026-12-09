@@ -10,7 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "bash scripts/lint.sh",
     "audit:settings": "tsx scripts/check-settings-audit.ts",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
