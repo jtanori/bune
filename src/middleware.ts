@@ -25,6 +25,21 @@ const MAINTENANCE_HEADERS = {
   "X-Robots-Tag": "noindex",
 };
 
+function requestIdFor(request: NextRequest): string {
+  return request.headers.get("x-request-id")?.trim() || crypto.randomUUID();
+}
+
+function withRequestId(response: NextResponse, requestId: string): NextResponse {
+  response.headers.set("x-request-id", requestId);
+  return response;
+}
+
+function forwardedRequestHeaders(request: NextRequest, requestId: string): Headers {
+  const headers = new Headers(request.headers);
+  headers.set("x-request-id", requestId);
+  return headers;
+}
+
 function maintenancePageResponse(): NextResponse {
   return new NextResponse(MAINTENANCE_HTML, {
     status: 503,
@@ -51,52 +66,62 @@ function corsDeniedResponse(): NextResponse {
   );
 }
 
-function handleApiCors(request: NextRequest): NextResponse {
+function handleApiCors(request: NextRequest, requestId: string): NextResponse {
   const origin = request.headers.get("origin");
   const allowlistConfigured = isCorsAllowlistConfigured();
   const originDenied = Boolean(origin) && allowlistConfigured && !isCorsOriginAllowed(origin);
 
   if (request.method === "OPTIONS") {
-    if (originDenied) return corsDeniedResponse();
+    if (originDenied) return withRequestId(corsDeniedResponse(), requestId);
     const headers =
       origin && isCorsOriginAllowed(origin) ? corsPreflightHeaders(origin) : { Vary: "Origin" };
-    return new NextResponse(null, { status: 204, headers });
+    return withRequestId(new NextResponse(null, { status: 204, headers }), requestId);
   }
 
-  if (originDenied) return corsDeniedResponse();
+  if (originDenied) return withRequestId(corsDeniedResponse(), requestId);
 
-  const response = NextResponse.next();
+  const response = NextResponse.next({
+    request: { headers: forwardedRequestHeaders(request, requestId) },
+  });
   for (const [key, value] of Object.entries(corsResponseHeaders(origin))) {
     response.headers.set(key, value);
   }
-  return response;
+  return withRequestId(response, requestId);
 }
 
 export default function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const requestId = requestIdFor(request);
 
   // Maintenance window: storefront + storefront APIs return 503; admin,
   // login, health, readiness, spec, internals, and static assets stay up.
   if (isMaintenanceMode()) {
-    if (isMaintenancePausedPath(pathname)) return maintenanceApiResponse("jobs_paused");
+    if (isMaintenancePausedPath(pathname)) {
+      return withRequestId(maintenanceApiResponse("jobs_paused"), requestId);
+    }
     if (!isMaintenanceBypassedPath(pathname)) {
       return pathname.startsWith("/api/")
-        ? maintenanceApiResponse("maintenance_mode")
-        : maintenancePageResponse();
+        ? withRequestId(maintenanceApiResponse("maintenance_mode"), requestId)
+        : withRequestId(maintenancePageResponse(), requestId);
     }
   }
 
   // API + spec surface: CORS, never the locale middleware.
   if (pathname.startsWith("/api") || pathname === "/spec" || pathname.startsWith("/spec/")) {
-    return isApiOrSpecPath(pathname) ? handleApiCors(request) : NextResponse.next();
+    return isApiOrSpecPath(pathname)
+      ? handleApiCors(request, requestId)
+      : withRequestId(
+          NextResponse.next({ request: { headers: forwardedRequestHeaders(request, requestId) } }),
+          requestId,
+        );
   }
 
   // Optional API-only deployment: storefront pages 404, admin/login/API/spec stay.
   if (isHeadlessStorefrontOnly() && isStorefrontPath(pathname)) {
-    return new NextResponse("Not Found", { status: 404 });
+    return withRequestId(new NextResponse("Not Found", { status: 404 }), requestId);
   }
 
-  return intlMiddleware(request);
+  return withRequestId(intlMiddleware(request), requestId);
 }
 
 export const config = {

@@ -5,6 +5,9 @@ import { can } from "@/modules/auth/permissions";
 import { sessionLookupKey } from "@/modules/identity/service";
 import type { CurrentUser } from "./service";
 import { createRejectionLimiter, type RejectionReason } from "./rejection-limiter";
+import { createLogger } from "@/infrastructure/logging/logger";
+
+const logger = createLogger("auth.session-security");
 
 const limitRejection = createRejectionLimiter();
 
@@ -104,7 +107,9 @@ export async function recordSessionRejection(reason: RejectionReason, database: 
     } catch (error) {
       // Authentication remains fail-closed, but a logging outage must not turn a
       // rejected credential into a 500. Never include the credential in logs.
-      console.error("Unable to record session rejection", error instanceof Error ? error.name : "error");
+      logger.error("Unable to record session rejection", {
+        error: error instanceof Error ? error.name : "error",
+      });
       return false;
     }
   };

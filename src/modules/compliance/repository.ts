@@ -5,6 +5,9 @@ import { brandConfig } from "@/config/brand";
 import { buildLegalBundle } from "./bundle";
 import { evaluateComplianceReport } from "./report";
 import { LEGAL_LOCALES, legalLocale, type LegalBundle } from "./types";
+import { createLogger } from "@/infrastructure/logging/logger";
+
+const logger = createLogger("legal");
 
 // One generic diagnostic per continuous outage in each server process.
 let outageReported = false;
@@ -86,7 +89,7 @@ export async function readLegalBundle(
     // No error details/URLs/document content are logged or exposed to clients.
     if (!outageReported) {
       outageReported = true;
-      console.warn("[legal] Database content unavailable; rendering draft defaults");
+      logger.warn("Database content unavailable; rendering draft defaults");
     }
     return buildLegalBundle({
       locale: resolvedLocale,

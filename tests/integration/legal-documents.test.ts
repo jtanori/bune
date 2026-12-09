@@ -318,12 +318,17 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
       max: 1,
     });
     await readLegalBundle("en"); // Reset outage diagnostic after a successful real read.
-    const warn = vi.spyOn(console, "warn");
+    const warn = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const legalOutageWarnings = () =>
+      warn.mock.calls.filter(([chunk]) => {
+        const line = String(chunk);
+        return line.includes('"scope":"legal"') && line.includes("Database content unavailable");
+      }).length;
     try {
       const bundle = await readLegalBundle("es-MX", drizzle(unavailable, { schema }));
       await readLegalBundle("en", drizzle(unavailable, { schema }));
       await readLegalBundle("es-MX", drizzle(unavailable, { schema }));
-      expect(warn).toHaveBeenCalledTimes(1);
+      expect(legalOutageWarnings()).toBe(1);
       const state = statutoryIdentityState(bundle);
       expect(state).toMatchObject({ visible: true, unavailable: true });
       const html = renderToStaticMarkup(
@@ -339,7 +344,7 @@ describe("Integration: legal documents (LEG-AC-01/07/08/09)", () => {
       expect(html).not.toContain("Commerce Starter");
       await readLegalBundle("en");
       await readLegalBundle("en", drizzle(unavailable, { schema }));
-      expect(warn).toHaveBeenCalledTimes(2);
+      expect(legalOutageWarnings()).toBe(2);
       expect(bundle.databaseAvailable).toBe(false);
       expect(bundle.documents.refunds.title).toContain("Reembolsos");
       expect(needsDraftBanner(bundle, bundle.documents.refunds)).toBe(true);

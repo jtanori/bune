@@ -8,6 +8,9 @@ import {
   LlmConfig,
 } from "../llm-config";
 import { sanitizeProviderError } from "../cost-controls";
+import { createLogger } from "@/infrastructure/logging/logger";
+
+const logger = createLogger("ai.openai");
 
 export interface OpenAiAdapterConfig {
   apiKey?: string;
@@ -177,15 +180,12 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
     reason: string
   ): Promise<AiGenerationResponse> {
     const safeReason = sanitizeProviderError(reason);
-    console.warn(
-      "[ai-deliverables] LLM fallback to deterministic adapter",
-      JSON.stringify({
-        provider: this.config.provider,
-        model: this.config.model,
-        baseUrl: this.config.baseUrl,
-        reason: safeReason,
-      })
-    );
+    logger.warn("LLM fallback to deterministic adapter", {
+      provider: this.config.provider,
+      model: this.config.model,
+      baseUrl: this.config.baseUrl,
+      reason: safeReason,
+    });
 
     const result = await this.fallbackAdapter.generateStructured(request);
     return { ...result, fallbackReason: safeReason };

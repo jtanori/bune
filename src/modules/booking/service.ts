@@ -20,6 +20,9 @@ import {
 import { generateJitsiMeetingDetails } from "./jitsi";
 import { validateBookingStatusTransition } from "./state-machine";
 import { sendBookingEmail } from "./email";
+import { createLogger } from "@/infrastructure/logging/logger";
+
+const logger = createLogger("booking");
 
 export function generateBookingNumber(): string {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -240,9 +243,10 @@ async function dispatchBookingLifecycleEmail(
 ): Promise<void> {
   const recipient = await resolveBookingRecipient(booking);
   if (!recipient) {
-    console.warn(
-      `[BookingService] No customer email resolvable for booking ${booking.bookingNumber}; skipping ${type} notification.`
-    );
+    logger.warn("No customer email resolvable for booking; skipping notification", {
+      bookingNumber: booking.bookingNumber,
+      type,
+    });
     return;
   }
 
@@ -258,10 +262,11 @@ async function dispatchBookingLifecycleEmail(
       voiceOnlyUrl: booking.voiceOnlyUrl ?? undefined,
     });
   } catch (error) {
-    console.warn(
-      `[BookingService] Failed to send ${type} email for ${booking.bookingNumber}:`,
-      error
-    );
+    logger.warn("Failed to send booking email", {
+      bookingNumber: booking.bookingNumber,
+      type,
+      error,
+    });
   }
 }
 

@@ -1,7 +1,7 @@
 # ISS-158: Observability: structured logging, error tracking, uptime alerts
 
 - **Issue**: ISS-158
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Partially implemented (2026-12-09) — Phase A structured logger/redaction and Phase B request-id propagation are implemented; `/api/ready` reports component detail. Phase C Sentry capture and Phase D external uptime/paging remain provider-dependent; the issue stays open for those.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`, `observability`
 - **Subsystem**: new `src/infrastructure/logging/`, `middleware.ts`, `src/app/global-error.tsx`, `src/app/api/{health,ready}/route.ts`, `src/modules/{jobs,payments}`, `.env.example`, `docs/adr/ADR-022-observability.md`

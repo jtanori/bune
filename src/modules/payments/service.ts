@@ -17,6 +17,9 @@ import {
   PaymentSessionCreated,
   PaymentSessionResult,
 } from "./types";
+import { createLogger } from "@/infrastructure/logging/logger";
+
+const logger = createLogger("payments");
 
 export interface PaymentRecordValues {
   orderId: string;
@@ -256,7 +259,10 @@ export class PaymentService {
     // 3. Dispatch transactional confirmation email (asynchronous / non-blocking)
     if (event.status === "succeeded") {
       emailService.sendOrderConfirmation(event.orderId).catch((err) => {
-        console.warn(`[PaymentService] Failed to send order confirmation email for ${event.orderId}:`, err);
+        logger.warn("Failed to send order confirmation email", {
+          orderId: event.orderId,
+          error: err,
+        });
       });
     }
 
