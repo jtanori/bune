@@ -968,3 +968,6 @@ failure are recorded in [`reports/ISS-204-VERIFICATION.md`](../../reports/ISS-20
 
 The aggregate `. /tmp/ci-env.sh && LD_LIBRARY_PATH=/tmp/libs/lib npm run verify` command also completed
 with exit 0; all eight gates passed. The generated report is `reports/FINAL_RELEASE_REPORT.md`.
+Hosted CI run [48218117457](https://github.com/jtanori/com/actions/runs/48218117457) for PR
+[#157](https://github.com/jtanori/com/pull/157) passed the full system verification and all other
+required checks.

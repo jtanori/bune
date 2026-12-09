@@ -4,7 +4,7 @@
 - Revision: ISS-204 commit `a228491`, merged with `origin/main` at `c9dab8d` in merge commit `cf658a4`
 - Runner: Arena sandbox
 - Date: 2026-12-09
-- Status: VERIFIED locally; CI run to be linked when the branch PR completes
+- Status: VERIFIED locally and in hosted CI ([run 48218117457](https://github.com/jtanori/com/actions/runs/48218117457)); PR [#157](https://github.com/jtanori/com/pull/157)
 
 ## Acceptance matrix
 

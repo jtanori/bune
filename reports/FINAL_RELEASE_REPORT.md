@@ -39,3 +39,5 @@ stack. This local run used real embedded PostgreSQL 19, s3rver, the repository's
 npm-distributed Chromium 158, and npm-packaged FFmpeg. Exact command and limitations:
 `reports/ISS-204-VERIFICATION.md`. The final aggregate run passed after merging `origin/main` at
 `c9dab8d`.
+
+Hosted CI for PR #157 passed in run `48218117457`, including the full system verification gate.

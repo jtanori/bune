@@ -3,7 +3,7 @@
 - **Epic:** EPIC-014
 - **Source:** DS-M02, DS-M03, DS-H02
 - **GitHub**: #110
-- **Status**: Verification — implementation and local gates are complete; hosted CI evidence is pending. Depends on ISS-200/201/203 template patterns, which are merged.
+- **Status**: Verification — implementation, local gates, and hosted CI pass; owner closeout review is pending. Depends on ISS-200/201/203 template patterns, which are merged.
 
 ## Problem
 
@@ -88,9 +88,9 @@ npm run lint
 
 ## Implementation closeout — 2026-12-09
 
-Status: Verification. The source, tests, generated catalog, and documentation are complete on branch
-`arena/73cd11d3-com`; the issue remains open until the pull request records hosted CI evidence and the
-owner accepts the local-versus-CI limitations below.
+Status: Verification. The source, tests, generated catalog, and documentation are complete in PR
+[#157](https://github.com/jtanori/com/pull/157) on branch `arena/73cd11d3-com`. Hosted CI passes; the
+issue remains open for owner closeout review.
 
 ### Delivered implementation
 
@@ -127,9 +127,11 @@ The exact commands, acceptance matrix, screen matrix, slot report, and limitatio
   passed. Production build generated 22 static pages.
 
 The sandbox substitutes embedded PostgreSQL 19, s3rver, an HTTP Mailpit stub, and npm-distributed
-Chromium for CI's PostgreSQL 16, MinIO, real Mailpit, and Playwright-managed browser. `npm run verify`
-was not invoked as a single shell command because of those service/browser assumptions; all of its
-constituent gates were run individually and are recorded above. Hosted CI evidence remains pending.
+Chromium for CI's PostgreSQL 16, MinIO, real Mailpit, and Playwright-managed browser. The aggregate
+`npm run verify` command was ultimately run successfully with the documented sandbox substitutes.
+Hosted CI run [48218117457](https://github.com/jtanori/com/actions/runs/48218117457) passed the full
+system verification, dependency audit, migration checks, schema drift, secret scan, issue linkage,
+Vercel preview, GitGuardian, and CodeRabbit checks.
 
 ### Aggregate gate
 
