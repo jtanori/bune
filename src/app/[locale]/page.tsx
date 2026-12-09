@@ -115,7 +115,7 @@ export default async function HomePage({ params }: HomePageProps) {
   }));
 
   const FeaturedGridFallback = ({ products }: SlotPropsMap["FeaturedGrid"]) => (
-    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+    <section className="mx-auto max-w-page px-4 py-16 sm:px-6 lg:px-8">
       <div className="flex items-end justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-zinc-900">{tHome("featuredTitle")}</h2>

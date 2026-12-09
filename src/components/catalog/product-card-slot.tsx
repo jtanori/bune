@@ -33,7 +33,7 @@ export function ProductCardSlotFallback(props: ProductCardSlotProps) {
             {onSale && (
               <span
                 data-testid="sale-badge"
-                className="mb-1 inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700"
+                className="mb-1 inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-3xs font-bold uppercase tracking-wide text-rose-700"
               >
                 {t("sale")}
               </span>

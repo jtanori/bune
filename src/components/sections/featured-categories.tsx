@@ -26,7 +26,7 @@ export function FeaturedCategories() {
 
   return (
     <section className="py-16 bg-white">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-page px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between sm:flex-row sm:items-end">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-zinc-900">{t("categoriesTitle")}</h2>
@@ -42,7 +42,7 @@ export function FeaturedCategories() {
               className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 p-8 transition hover:border-zinc-900 hover:shadow-md"
             >
               <div>
-                <span className="inline-block rounded-md bg-zinc-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                <span className="inline-block rounded-md bg-zinc-900 px-2.5 py-1 text-3xs font-bold uppercase tracking-wider text-white">
                   {card.tag}
                 </span>
                 <h3 className="mt-4 text-xl font-bold text-zinc-900">{card.title}</h3>
