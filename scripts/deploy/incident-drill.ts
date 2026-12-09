@@ -94,9 +94,14 @@ export async function runPhase(phase: Phase, baseUrl: string, probe: Probe): Pro
     const ready = await probe(`${base}/api/ready`);
     const status = await probe(`${base}/en/status`);
     const admin = await probe(`${base}/en/admin`, { redirect: "manual" });
+    // Admin must answer with something a human can act on: the login redirect
+    // (307) for a signed-out operator, or a 2xx. A 5xx means the admin surface
+    // died — the operator has nowhere to look and the drill should say so rather
+    // than pass because the number was not 503.
+    const adminReachable = admin.status === 307 || (admin.status >= 200 && admin.status < 300);
     return {
       phase,
-      ok: storefront.status === 503 && status.status === 200 && !(admin.status === 503),
+      ok: storefront.status === 503 && status.status === 200 && adminReachable,
       detail: `storefront=${storefront.status} ready=${ready.status} status-page=${status.status} admin=${admin.status}`,
     };
   }

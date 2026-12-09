@@ -17,6 +17,11 @@ that a killed postgres does not reproduce.
 ## How the outage was induced
 
 ```bash
+# DRILL HOST ONLY. `pgrep -f postgres` matches every cluster on the machine;
+# on a shared host this freezes unrelated databases and the drill becomes an
+# incident. Use a disposable host, or narrow the match to the drill cluster's
+# PIDs and its client backends.
+
 # Freeze every postgres process, not just the postmaster:
 #   the client backends are separate PIDs and keep answering pooled queries.
 kill -STOP $(pgrep -f postgres)

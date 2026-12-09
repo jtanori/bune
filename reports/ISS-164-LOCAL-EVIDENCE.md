@@ -378,6 +378,15 @@ including Full System Verification (static, unit, integration against real
 containers, build) and the E2E gates this sandbox could not run on the committed
 config. That is what closes the MinIO/LLM gap the local integration run left.
 
+**Review round:** after the first green CI run, an automated reviewer raised
+seven findings against the drill artifacts. All seven were verified against the
+code and fixed; the trailing sections re-run the affected tests
+(`incident-drill.test.ts` 10 → 12 tests, status-page E2E 3/3). The full unit
+suite after the fixes was 111 files / **1478** tests. The findings and their
+classification are recorded in the PIR under "Review of this review" — two were
+prose that described systems which do not exist, which is the class of error a
+drill cannot catch on its own.
+
 **Not in this bundle, and not claimed:** a live Resend send, a real Vercel
 rollback, and any paging path — there is no pager (ISS-158 Phase D). The drill
 records the same limit.
@@ -399,4 +408,37 @@ Migration rehearsal	pass	32s	https://github.com/jtanori/com/actions/runs/4826572
 Schema drift	pass	21s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518530
 Secret scan (gitleaks)	pass	6s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518161
 Vercel	pass	0	https://vercel.com/jaime-tanoris-projects/commerce-starter/6ZFeLuvMxnV8kfLC2czNowrCE5mB
+```
+
+## Appended 2026-12-09T09:16:44.756Z
+
+- **command**: `npx vitest run tests/unit/incident-drill.test.ts`
+- **exit**: 0
+
+```text
+
+ RUN  v3.2.7 /home/user/com
+
+ ✓ tests/unit/incident-drill.test.ts (12 tests) 11ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  09:16:40
+   Duration  505ms (transform 80ms, setup 27ms, collect 55ms, tests 11ms, environment 0ms, prepare 175ms)
+```
+
+## Appended 2026-12-09T09:16:44.756Z
+
+- **command**: `npx playwright test tests/e2e/status-page.spec.ts --config playwright.local.config.ts`
+- **exit**: 0
+
+```text
+
+Running 3 tests using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/status-page.spec.ts:13:3 › Status page (ISS-164) › is public, reachable without a session, and names every component (490ms)
+  ✓  2 [chromium] › tests/e2e/status-page.spec.ts:33:3 › Status page (ISS-164) › is linked from the footer so it can be found without a URL (798ms)
+  ✓  3 [chromium] › tests/e2e/status-page.spec.ts:46:3 › Status page (ISS-164) › has a Spanish page and links it from the Spanish footer (527ms)
+
+  3 passed (2.5s)
 ```

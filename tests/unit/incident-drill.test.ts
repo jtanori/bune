@@ -107,8 +107,8 @@ describe("Unit: incident drill (ISS-164)", () => {
   });
 
   it("fails maintenance when admin is locked out too", async () => {
-    // Admin must stay reachable or the operator cannot un-set maintenance mode
-    // without a redeploy.
+    // Admin must stay reachable or the operator cannot see what is happening
+    // while the storefront is down.
     const result = await runPhase(
       "maintenance",
       BASE,
@@ -117,6 +117,37 @@ describe("Unit: incident drill (ISS-164)", () => {
         "/api/ready": { status: 200 },
         "/en/status": { status: 200 },
         "/en/admin": { status: 503 },
+      }),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it("fails maintenance when admin returns 500", async () => {
+    // The bug this covers: `!(admin === 503)` treated a 500 admin surface as a
+    // pass. A dead admin is a worse drill outcome than a gated one, because the
+    // operator is told the escape hatch exists while it does not.
+    const result = await runPhase(
+      "maintenance",
+      BASE,
+      probeFor({
+        "/en": { status: 503 },
+        "/api/ready": { status: 200 },
+        "/en/status": { status: 200 },
+        "/en/admin": { status: 500 },
+      }),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it("fails maintenance when admin returns 404", async () => {
+    const result = await runPhase(
+      "maintenance",
+      BASE,
+      probeFor({
+        "/en": { status: 503 },
+        "/api/ready": { status: 200 },
+        "/en/status": { status: 200 },
+        "/en/admin": { status: 404 },
       }),
     );
     expect(result.ok).toBe(false);

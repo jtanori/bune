@@ -63,8 +63,11 @@ connection-pool exhaustion, or a paused project.
   within its 3s budget, exactly as the runbook's step 1 says.
 - The status page answered **without the database it was reporting on**, which is
   the only property that makes such a page meaningful.
-- Maintenance mode kept admin reachable, so the switch can be turned off from the
-  UI rather than by editing environment variables.
+- Maintenance mode kept the admin surface answering, so the operator could still
+  read the state of the system while the storefront returned an honest 503.
+  (Turning it *off* is an environment change — `MAINTENANCE_MODE=false` plus a
+  redeploy. There is no admin toggle; the drill report's earlier wording said
+  otherwise and was wrong.)
 
 ## What went badly
 
@@ -89,6 +92,28 @@ connection-pool exhaustion, or a paused project.
 | External pinger on `/api/ready` + 5-minute paging path | #79 (ISS-158 Phase D) | owner | before first real traffic |
 | Re-run this drill against a preview deployment with real env (needs `RESTORE_SCRATCH_URL`-class access) | #80 (ISS-159) | owner | next quarterly game day |
 | Add a `game-day` calendar recurrence with a named owner | #85 (ISS-164) | owner | at handover |
+
+## Review of this review
+
+The PIR had a second reader before merge — an automated reviewer — and it found
+seven problems in the drill artifacts. All seven were real. That is worth writing
+down, because "the drill passed" is exactly the claim a blameless review must be
+most suspicious of:
+
+| What was wrong | Where | Class |
+| --- | --- | --- |
+| "Maintenance mode can be turned off from the UI" — there is no admin toggle; it is `MAINTENANCE_MODE` + redeploy | this file | **The review described a recovery path that does not exist** |
+| The page told customers "our team is aware" when detection may be their report | messages/en, es-MX | **A claim that could suppress the report that starts the response** |
+| The drill passes when admin returns 500 or 404 — `!(admin === 503)` is not "reachable" | `incident-drill.ts` | False pass |
+| The documented drill command runs all four phases against one environment, so it always "fails" | `OPERATIONS.md` | Instruction that cannot be followed |
+| `pgrep -f postgres` freezes every cluster on the host | `reports/drills/…` | A drill that can cause the incident it rehearses |
+| "Tells you which component is failing" overstated the email/storage checks | `OPERATIONS.md` | Overstated detection |
+| `FINAL_RELEASE_REPORT.md` was truncated by a `verify.sh` run and committed | `reports/` | Unreviewed generated churn |
+
+The first two are the ones to remember. Both were *plausible* prose that would
+have misled a real responder, and neither was caught by a test — one was caught
+by re-reading the code the sentence described, the other by an outside reader who
+noticed the sentence contradicted the runbook's own detection section.
 
 ## Audit cross-reference
 

@@ -614,6 +614,12 @@ Keep it short enough to read during an incident.
    database does not, so it tells you *which* component is failing without a
    dashboard. Check the Vercel deployment list for a release that started around
    the incident time.
+
+   Read the component table with its limits in mind (see **Status page** below):
+   `email` operational means *a transport resolved*, and `storage` operational
+   means *S3 is configured* — neither proves a message was delivered or an object
+   was written. When email is suspect, confirm against the provider's own status
+   and delivery logs before concluding anything, because this page cannot.
 2. **Decide rollback vs. fix** using this tree:
    - Release within the last 60 min and the symptom started with it → **rollback now**
      (`gh workflow run rollback.yml -f target=<previous-tag>`), then investigate.
@@ -680,10 +686,28 @@ the rotation dates here. A rotation nobody can read is not a rotation.
 
 ### Game day (quarterly)
 
-Run `scripts/deploy/incident-drill.ts --base-url <target>` against a preview
-deployment, with the outage induced as described in
-`reports/drills/incident-outage-2026-12-09.md` (freeze **all** postgres PIDs, not
-just the postmaster — the client backends keep serving pooled connections).
+The drill **asserts** a specific environment; it does not create one. Run the
+phases one at a time, changing the environment between them, or every phase will
+fail against the wrong world:
+
+| Phase | Induce this first | Command |
+| --- | --- | --- |
+| 1 | healthy database | `npx tsx scripts/deploy/incident-drill.ts --base-url <target> --phase nominal` |
+| 2 | `MAINTENANCE_MODE=false`; every postgres PID `SIGSTOP`ped | `… --phase outage` |
+| 3 | still frozen; `MAINTENANCE_MODE=true` and redeployed | `… --phase maintenance` |
+| 4 | postgres `SIGCONT`; `MAINTENANCE_MODE=false` and redeployed | `… --phase recovery` |
+
+Running it with no `--phase` executes all four assertions against one
+environment, so at least one always fails. That is the script being honest, not
+a bug.
+
+Use an **isolated database host**. `pgrep -f postgres` matches every cluster on
+the machine; on a shared host that freezes unrelated databases, which is how a
+drill becomes an incident. See
+`reports/drills/incident-outage-2026-12-09.md` for the freeze method (all
+postgres PIDs, not just the postmaster — the client backends keep serving pooled
+connections, so freezing the postmaster alone produces a false `nominal` pass).
+
 Then write the review. Fix whatever the drill finds in the runbook itself: the
 first run of this drill found `/status` gated behind maintenance mode.
 

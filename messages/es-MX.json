@@ -907,7 +907,7 @@
     "overallOk": "Todos los sistemas operan con normalidad",
     "overallDegraded": "Algunas funciones están degradadas",
     "overallOutage": "Estamos experimentando una interrupción",
-    "outageHelp": "Nuestro equipo ya está al tanto. Si intentas hacer un pedido, vuelve a intentarlo en un momento. Para un asunto urgente, escríbenos a {email}.",
+    "outageHelp": "Mostramos esto porque nuestras propias comprobaciones de estado están fallando. Si intentas hacer un pedido, vuelve a intentarlo en un momento. Para un asunto urgente, escríbenos a {email}.",
     "footerLink": "Estado del servicio"
   }
 }

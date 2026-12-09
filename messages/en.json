@@ -907,7 +907,7 @@
     "overallOk": "All systems operational",
     "overallDegraded": "Some functionality is degraded",
     "overallOutage": "We are currently experiencing an outage",
-    "outageHelp": "Our team is aware. If you are trying to place an order, please try again shortly. For an urgent matter, email us at {email}.",
+    "outageHelp": "We are showing this because our own health checks are failing. If you are trying to place an order, please try again shortly. For an urgent matter, email us at {email}.",
     "footerLink": "Service status"
   }
 }
