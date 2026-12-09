@@ -1,6 +1,6 @@
 # ADR-040: Next.js and next-intl security upgrade
 
-- **Status:** Proposed — implementation pending full CI and E2E verification
+- **Status:** Accepted — production advisories resolved; full CI (static, unit, integration, build, Playwright E2E) passed on PR #163 (`d14484a`)
 - **Date:** 2026-12-09
 - **Issue:** [ISS-160 / #81](https://github.com/jtanori/com/issues/81)
 
@@ -26,8 +26,10 @@ is separate work, not a reason to suppress them in this upgrade.
 The production audit must report zero high and critical findings with no
 ISS-160 allowlist entries. The full verification, including real service
 integration and browser tests, must pass before this upgrade is considered
-verified. Middleware remains supported but is deprecated in Next 16; moving it
-to `proxy` needs separate review because its runtime and routing are security
-sensitive. The old ESLint tooling and development-only advisories remain a
-maintenance concern and are not covered by the production audit claim. See
+verified. That verification passed on PR #163 (`d14484a`). Middleware remains
+supported but is deprecated in Next 16; moving it to `proxy` needs separate
+review because its runtime and routing are security sensitive. The old ESLint
+tooling and development-only advisories remain a maintenance concern and are
+not covered by the production audit claim; the deferred advisories are recorded
+in `docs/planning/BASELINE.md` with review dates. See
 `reports/ISS-160-NEXT16-VERIFICATION.md` for observed results and limitations.

@@ -1,7 +1,7 @@
 # ISS-160: Resolve high-severity dependency advisories (drizzle-orm, postcss, zod, next-intl)
 
 - **Issue**: ISS-160
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Implemented (verified 2026-12-09) — Next 16.5.1 and next-intl 4.17.1 landed in PR #163 (`d14484a`); production audit is zero high/critical with an empty advisory allowlist. Zod 4 and drizzle-orm 0.45.4 were already current.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P0 — `security`
 - **Subsystem**: `package.json`, `package-lock.json`, `src/infrastructure/db/**` (drizzle API surface), `src/modules/**` (zod), `next.config.ts`, `.github/workflows/ci.yml`
@@ -42,11 +42,11 @@ GLOBAL-AUDIT **G-SEC01**: `npm audit --omit=dev` on 2026-12-05 reports 3 high an
 
 ## Acceptance criteria
 
-- [ ] `npm audit --omit=dev` reports zero high/critical.
-- [ ] `npm run verify` green (all 6 gates) on the final combined lockfile.
-- [ ] `npx drizzle-kit generate` reports no schema drift after the drizzle upgrade.
-- [ ] CI `dependency-audit` job blocks on high.
-- [ ] Any deferred advisory has a BASELINE.md entry with assessment + review date.
+- [x] `npm audit --omit=dev` reports zero high/critical. — Verified on PR #163: `npm audit --omit=dev` reports 0 vulnerabilities.
+- [x] `npm run verify` green (all 6 gates) on the final combined lockfile. — CI Full System Verification passed on PR #163 (`d14484a`), including Playwright E2E and the themed E2E gate.
+- [x] `npx drizzle-kit generate` reports no schema drift after the drizzle upgrade. — CI Schema drift job passed; drizzle-orm was already 0.45.4.
+- [x] CI `dependency-audit` job blocks on high. — `scripts/check-dependency-audit.ts` fails high/critical with no `continue-on-error`; `.github/audit-allowlist.json` is now empty.
+- [x] Any deferred advisory has a BASELINE.md entry with assessment + review date. — Dev-only Vitest/tinypool criticals recorded under "Deferred dependency advisories (2026-12-09)".
 
 ## Verification level
 

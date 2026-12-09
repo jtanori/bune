@@ -299,3 +299,21 @@ found`). After `npm ci`, Gates 1–3 pass: typecheck, lint, **493 unit tests / 6
   The API raw plans and data remain under `/tmp`, not Git. The synthetic cardinalities are not a
   production profile; no latency/work budget has been agreed, and PostgreSQL 19 results are not
   target PostgreSQL 16 evidence.
+
+## Deferred dependency advisories (2026-12-09)
+
+ISS-160 resolved the **production** high/critical advisories: Next 16.5.1 ships the fixed PostCSS,
+next-intl 4.17.1 fixes the open redirect, and zod/drizzle-orm were already at their fixed versions.
+`.github/audit-allowlist.json` is empty and `npm audit --omit=dev` reports no vulnerabilities.
+The findings below are **development-only** and therefore outside the production gate; they are
+recorded here instead of being silently ignored.
+
+| Advisory | Package | Severity | Assessment | Owner | Review by |
+| --- | --- | --- | --- | --- | --- |
+| GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr | tinypool (via vitest) | critical | Prototype-pollution gadgets in worker options; the test runner executes only first-party test code in CI, not production traffic. Not reachable at runtime. | Vitest 5 upgrade (Dependabot PR #94) | 2026-12-31 |
+| GHSA-82fw-gwwq-j7x9 | vitest | critical | Path traversal / arbitrary file read via a mocked redirect; affects the test runner only. | Vitest 5 upgrade (Dependabot PR #94) | 2026-12-31 |
+
+The full (including-dev) audit also retains moderate findings in ESLint 8 and the drizzle-kit/esbuild
+toolchain. ESLint 9 with `eslint-config-next` 16 is deliberately deferred because it introduces
+existing React rule violations that need their own fix (ADR-040); it is not a production concern.
+Review or upgrade these before the stated date, or record a new dated allowance with its issue.

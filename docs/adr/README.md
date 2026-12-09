@@ -43,7 +43,7 @@ All foundational technical choices are recorded here. Status values: `Proposed`,
 | [ADR-037](./ADR-037-tracker-is-an-authoring-tool.md)                      | The tracker is an authoring tool; GitHub is the system of record      | Accepted                                                                  |
 | [ADR-038](./ADR-038-auth-containment-linearization.md)                   | Auth containment linearization for session revocation                 | Proposed                                                                  |
 | [ADR-039](./ADR-039-admin-pagination-work-bound.md)                      | Bounded-offset admin pagination with measured browse indexes          | Accepted                                                                  |
-| [ADR-040](./ADR-040-next16-security-upgrade.md) | Next.js and next-intl security upgrade | Proposed — pending full CI verification |
+| [ADR-040](./ADR-040-next16-security-upgrade.md) | Next.js and next-intl security upgrade | Accepted — verified by full CI on #163; production advisories resolved |
 
 ## Design-system documents
 

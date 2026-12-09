@@ -1,8 +1,11 @@
 # ISS-160 — Next.js and next-intl security upgrade
 
-**Status: Implemented (unverified)** — [issue #81](https://github.com/jtanori/com/issues/81)
-remains open pending full CI, integration and browser evidence. This report is
-local evidence, not a claim of production readiness.
+**Status: Implemented (verified 2026-12-09)** — [issue #81](https://github.com/jtanori/com/issues/81)
+was verified by full CI on PR #163 (`d14484a`): Full System Verification (static,
+unit, integration, build, Playwright E2E and themed E2E), dependency audit,
+schema drift, and migration rehearsal all passed. The local-results table below
+is retained as historical context; its environment limitations were superseded
+by CI's real PostgreSQL/Mailpit/MinIO services.
 
 ## Change and security scope
 
