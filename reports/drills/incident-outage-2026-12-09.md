@@ -77,7 +77,7 @@ and was reduced to 2s.
 | --- | --- | --- |
 | `/en` | 503 | Maintenance page, `Retry-After: 3600` |
 | `/en/status` | **200** | Still reachable — the whole point |
-| `/en/admin` | 307 | Redirects to login: admin stays reachable so the switch can be turned off without a redeploy |
+| `/en/admin` | 307 | Redirects to login: the admin surface stays reachable while the storefront is down. Turning maintenance *off* is `MAINTENANCE_MODE=false` + redeploy — there is no admin toggle |
 | `/api/ready` | 503 | Still honest about the database |
 
 **Finding fixed during this drill:** `/status` was *not* on the maintenance
