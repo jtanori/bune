@@ -476,6 +476,14 @@ an authorization to deploy them. See [ADR-042](docs/adr/ADR-042-scoped-rls-and-a
 for role, retention and rollback prerequisites. Customer RLS context plumbing is
 not connected to application queries and no application RLS policies are enabled.
 
+Data-subject rights (ISS-163): account export, the ARCO inbox, the account-deletion
+lifecycle, verified email changes, and staff-mediated correction of contact data on
+open orders/bookings. Migration `0017` stores the corrected target id and changed
+field keys on the privacy request, never the personal values. Legal holds are
+enforced by retention. `RETENTION_MODE` stays `dry_run`, and audit-row purging
+requires `RETENTION_AUDIT_PURGE=1` plus `--purge-audit` with the elevated direct
+credential.
+
 Production preflight requires separate runtime/migration database usernames and
 verified-TLS URL settings. The GitHub audit copy `PROD_DATABASE_URL` must match
 the runtime principal, not the direct migration credential; see the deployment

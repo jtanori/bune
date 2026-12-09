@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { updatePrivacyRequestStatusAction } from "@/app/actions/privacy";
 import {
   isActivePrivacyRequestStatus,
@@ -52,6 +53,17 @@ export function PrivacyRequestRow({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {request.type === "rectification" &&
+            isActivePrivacyRequestStatus(status) &&
+            !request.rectifiedAt && (
+              <Link
+                href={`/${locale}/admin/arco/${request.id}/rectify`}
+                className="text-xs underline"
+                data-testid={`privacy-rectify-${request.id}`}
+              >
+                {t("privacyRectifyLink")}
+              </Link>
+            )}
           <AdminStatusBadge status={request.status} label={privacyStatusLabel(status, t)} />
           {overdue && (
             <AdminStatusBadge
@@ -88,6 +100,22 @@ export function PrivacyRequestRow({
         >
           <p className="text-xs font-semibold text-fg-default">{t("privacyResponseSummary")}</p>
           <p className="mt-1 whitespace-pre-wrap text-fg-default">{request.responseSummary}</p>
+        </div>
+      )}
+
+      {request.rectifiedAt && (
+        <div
+          className="rounded-control border-control border-border-subtle p-3 text-sm"
+          data-testid={`privacy-rectification-${request.id}`}
+        >
+          <p className="text-xs font-semibold text-fg-default">
+            {t("privacyRectificationRecorded")}
+          </p>
+          <p className="mt-1 text-fg-muted">
+            {request.rectificationTargetType} · {request.rectificationTargetId} ·{" "}
+            {(request.rectificationFields ?? []).join(", ")} ·{" "}
+            {request.rectifiedAt.toISOString().slice(0, 16).replace("T", " ")} UTC
+          </p>
         </div>
       )}
 

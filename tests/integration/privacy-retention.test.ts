@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import {
   accountDeletionRequests,
+  adminAuditLog,
   bookings,
   contactMessages,
   deliverables,
@@ -41,6 +42,7 @@ let deliverableId: string;
 let requestId: string;
 let deletionRequestId: string;
 let webhookId: string;
+let oldAuditId: string;
 const jobId = randomUUID();
 const sessionId = randomUUID();
 const tokenId = randomUUID();
@@ -282,10 +284,22 @@ beforeAll(async () => {
     ])
     .returning({ id: privacyLegalHolds.id });
   holdIds.push(heldOrder!.id, heldContact!.id);
+
+  const [oldAudit] = await db
+    .insert(adminAuditLog)
+    .values({
+      action: "retention.test.old",
+      entityType: "test",
+      entityId: suffix,
+      createdAt: OLD,
+    })
+    .returning({ id: adminAuditLog.id });
+  oldAuditId = oldAudit!.id;
 });
 
 afterAll(async () => {
   await db.delete(privacyLegalHolds).where(inArray(privacyLegalHolds.id, holdIds));
+  await db.delete(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId));
   await db.delete(deliverables).where(eq(deliverables.id, deliverableId));
   await db.delete(contactMessages).where(inArray(contactMessages.id, [contactId, heldContactId]));
   await db.delete(bookings).where(eq(bookings.id, bookingId));
@@ -310,7 +324,7 @@ describe("Integration: retention dry-run and enforcement", () => {
       database: db,
       storage,
       batchSize: 5_000,
-      skipAuditPurge: true,
+      auditPurge: false,
     });
     expect(result.tables.sessions?.due).toBeGreaterThanOrEqual(1);
     expect(result.tables.orders?.due).toBeGreaterThanOrEqual(2);
@@ -334,7 +348,7 @@ describe("Integration: retention dry-run and enforcement", () => {
       database: db,
       storage,
       batchSize: 5_000,
-      skipAuditPurge: true,
+      auditPurge: false,
     });
     expect(result.tables.sessions?.applied).toBeGreaterThanOrEqual(1);
     expect(result.tables.orders?.applied).toBeGreaterThanOrEqual(1);
@@ -391,9 +405,66 @@ describe("Integration: retention dry-run and enforcement", () => {
       database: db,
       storage,
       batchSize: 5_000,
-      skipAuditPurge: true,
+      auditPurge: false,
     });
     expect(result.tables.orders?.applied).toBeGreaterThanOrEqual(0);
     expect(deletedFiles).toEqual([]);
+  });
+
+  it("requires the audit opt-in and preserves held audit rows", async () => {
+    const skipped = await runRetention({
+      mode: "enforce",
+      now: NOW,
+      database: db,
+      storage,
+      batchSize: 5_000,
+      auditPurge: false,
+    });
+    expect(skipped.tables.audit?.skipped).toBeGreaterThanOrEqual(1);
+    expect(skipped.tables.audit?.note).toContain("audit purge disabled");
+    expect(
+      await db.select().from(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId)),
+    ).toHaveLength(1);
+
+    const [hold] = await db
+      .insert(privacyLegalHolds)
+      .values({
+        entityType: "admin_audit_log",
+        entityId: oldAuditId,
+        reason: "retention test hold",
+      })
+      .returning({ id: privacyLegalHolds.id });
+
+    const held = await runRetention({
+      mode: "enforce",
+      now: NOW,
+      database: db,
+      storage,
+      batchSize: 5_000,
+      auditPurge: true,
+    });
+    expect(held.tables.audit?.skipped).toBeGreaterThanOrEqual(1);
+    expect(
+      await db.select().from(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId)),
+    ).toHaveLength(1);
+
+    await db
+      .update(privacyLegalHolds)
+      .set({ releasedAt: new Date() })
+      .where(eq(privacyLegalHolds.id, hold!.id));
+
+    const purged = await runRetention({
+      mode: "enforce",
+      now: NOW,
+      database: db,
+      storage,
+      batchSize: 5_000,
+      auditPurge: true,
+    });
+    expect(purged.tables.audit?.applied).toBeGreaterThanOrEqual(1);
+    expect(
+      await db.select().from(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId)),
+    ).toHaveLength(0);
+    await db.delete(privacyLegalHolds).where(eq(privacyLegalHolds.id, hold!.id));
   });
 });

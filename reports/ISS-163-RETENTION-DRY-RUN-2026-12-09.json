@@ -1,0 +1,68 @@
+{
+  "mode": "dry_run",
+  "ranAt": "2026-12-09T17:53:02.858Z",
+  "batchSize": 500,
+  "tables": {
+    "sessions": {
+      "due": 1,
+      "applied": 0,
+      "skipped": 0
+    },
+    "rateLimitBuckets": {
+      "due": 0,
+      "applied": 0,
+      "skipped": 0
+    },
+    "jobs": {
+      "due": 1,
+      "applied": 0,
+      "skipped": 0
+    },
+    "webhookEvents": {
+      "due": 0,
+      "applied": 0,
+      "skipped": 0
+    },
+    "emailTokens": {
+      "due": 0,
+      "applied": 0,
+      "skipped": 0
+    },
+    "privacyRequests": {
+      "due": 0,
+      "applied": 0,
+      "skipped": 0
+    },
+    "accountDeletionRequests": {
+      "due": 0,
+      "applied": 0,
+      "skipped": 0
+    },
+    "contactMessages": {
+      "due": 1,
+      "applied": 0,
+      "skipped": 0
+    },
+    "orders": {
+      "due": 1,
+      "applied": 0,
+      "skipped": 0
+    },
+    "bookings": {
+      "due": 0,
+      "applied": 0,
+      "skipped": 0
+    },
+    "deliverables": {
+      "due": 0,
+      "applied": 0,
+      "skipped": 0
+    },
+    "audit": {
+      "due": 1,
+      "applied": 0,
+      "skipped": 0
+    }
+  },
+  "auditWritten": true
+}

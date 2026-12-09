@@ -17,13 +17,13 @@ Operator guide: [LEGAL-COMPLIANCE.md](../guides/LEGAL-COMPLIANCE.md).
 Canonical source: `src/infrastructure/db/schema.ts`; generated migrations 0007
 and additive `0008_legal_owner_consent.sql`.
 
-| Table | Invariants |
-|---|---|
-| `legal_settings` | PK + `CHECK (id = 1)` singleton; DB-backed `demo`/`live`, JSON pack array, public identity and attribution. Positive integer `revision` is the compare-and-swap token for both identity and jurisdiction writes. |
-| `legal_documents` | Unique key/pack/locale, positive version, draft/published/archived state, bounded structured text, requirements and review/update attribution. Every owner transition increments version. |
+| Table                     | Invariants                                                                                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `legal_settings`          | PK + `CHECK (id = 1)` singleton; DB-backed `demo`/`live`, JSON pack array, public identity and attribution. Positive integer `revision` is the compare-and-swap token for both identity and jurisdiction writes.                                                   |
+| `legal_documents`         | Unique key/pack/locale, positive version, draft/published/archived state, bounded structured text, requirements and review/update attribution. Every owner transition increments version.                                                                          |
 | `legal_document_versions` | Unique document/version; immutable publication content + review attribution and archive withdrawal boundaries. DB triggers reject UPDATE, DELETE and TRUNCATE; parent FK is RESTRICT. Snapshot actor UUIDs are immutable identifiers without user-delete cascades. |
-| `admin_audit_log` | Transactional identity before/after, pack/mode changes, initialization, draft/publish/archive/restore. Document audit includes content hash and lifecycle metadata, never policy titles/bodies or customer data. |
-| `orders` | Nullable `privacy_version`, `terms_version`, `consent_accepted_at`; NULL preserves legacy/internal semantics. Public checkout writes server-derived acceptance atomically with order/reservations/addresses; replay never changes it. |
+| `admin_audit_log`         | Transactional identity before/after, pack/mode changes, initialization, draft/publish/archive/restore. Document audit includes content hash and lifecycle metadata, never policy titles/bodies or customer data.                                                   |
+| `orders`                  | Nullable `privacy_version`, `terms_version`, `consent_accepted_at`; NULL preserves legacy/internal semantics. Public checkout writes server-derived acceptance atomically with order/reservations/addresses; replay never changes it.                              |
 
 The service locks settings, then the document when relevant, in one transaction.
 Expected revision/version is checked after locking, so concurrent editors cannot
@@ -184,15 +184,15 @@ Closes STOREFRONT-AUDIT **F-S01** (the form reported success for mail that never
 left the box) and **F-S02** (the visitor's address became the `From` header, so
 the form was a relay for arbitrary sender identities).
 
-| Concern | Contract |
-|---|---|
-| Persistence | `contact_messages` (migration `0010`, expand phase). The row is written **before** the notification; a mail outage costs a notification, never the enquiry. |
-| Notification | From = `CONTACT_EMAIL` (or `storeConfig.brand.email`); **Reply-To = the visitor**. Both transports carry it (`Mailpit` `ReplyTo`, Resend `reply_to`). |
-| Delivery state | `notification_status` ∈ `pending / notified / failed / skipped`, with `notification_error` and `notified_at` on the row. Never silent. |
-| Anti-abuse | `website` honeypot (invisible to people and assistive tech) writes nothing; fixed-window limit of 5 submissions per 10 minutes per fingerprint (`modules/contact/rate-limit.ts`). |
-| Inbox | `/admin/contact`, capability `contact:manage` (admin + owner). Default view is `open` and **excludes spam**. |
-| State machine | `open → read → replied`, `* → spam`, `spam → open`. Enforced in `updateContactMessageStatus`, one `admin_audit_log` row per real transition (`contact.message.status`). |
-| PII | The visitor's address is stored only on the row it belongs to. It is never logged, and the rate-limiter key never touches the database. |
+| Concern        | Contract                                                                                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Persistence    | `contact_messages` (migration `0010`, expand phase). The row is written **before** the notification; a mail outage costs a notification, never the enquiry.                       |
+| Notification   | From = `CONTACT_EMAIL` (or `storeConfig.brand.email`); **Reply-To = the visitor**. Both transports carry it (`Mailpit` `ReplyTo`, Resend `reply_to`).                             |
+| Delivery state | `notification_status` ∈ `pending / notified / failed / skipped`, with `notification_error` and `notified_at` on the row. Never silent.                                            |
+| Anti-abuse     | `website` honeypot (invisible to people and assistive tech) writes nothing; fixed-window limit of 5 submissions per 10 minutes per fingerprint (`modules/contact/rate-limit.ts`). |
+| Inbox          | `/admin/contact`, capability `contact:manage` (admin + owner). Default view is `open` and **excludes spam**.                                                                      |
+| State machine  | `open → read → replied`, `* → spam`, `spam → open`. Enforced in `updateContactMessageStatus`, one `admin_audit_log` row per real transition (`contact.message.status`).           |
+| PII            | The visitor's address is stored only on the row it belongs to. It is never logged, and the rate-limiter key never touches the database.                                           |
 
 Honesty rules that the implementation encodes:
 
@@ -214,14 +214,14 @@ inbox, which is the compensating control).
 Access/portability is the first ARCO right implemented. `GET
 /api/v1/account/export` returns one JSON bundle for the authenticated user.
 
-| Concern | Contract |
-|---|---|
-| Scope | Every query is keyed by the session user id. There is no target-user parameter, so an authenticated caller cannot request another person's bundle. Unauthenticated → `401`. |
-| Bundle | Profile, orders with item/address snapshots and payment summaries, bookings, deliverable metadata, order consent receipts, and newsletter state once the address is verified. |
-| Excluded | Password/MFA secrets, sessions, payment provider ids/payloads, internal storage keys, staff-only `collaborator_notes`, and budget-skipped deliverable rows. |
-| Ownership limits | Newsletter rows are keyed only by email; they are included only when `users.email_verified_at` is set by a confirmed token. Historical web orders saved with a null `user_id` (pre-ISS-180) are still handled through an ARCO request until a verified claim workflow exists. |
-| Transport | `Cache-Control: no-store` and `Content-Disposition: attachment`, so an intermediary never caches it and the browser downloads a file. The account security tab links to it. |
-| Logging | The bundle is never logged. The route emits nothing beyond the standard request id/correlation headers. |
+| Concern          | Contract                                                                                                                                                                                                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope            | Every query is keyed by the session user id. There is no target-user parameter, so an authenticated caller cannot request another person's bundle. Unauthenticated → `401`.                                                                                                                    |
+| Bundle           | Profile, orders with item/address snapshots and payment summaries, bookings, deliverable metadata, order consent receipts, and newsletter state once the address is verified.                                                                                                                  |
+| Excluded         | Password/MFA secrets, sessions, payment provider ids/payloads, internal storage keys, staff-only `collaborator_notes`, and budget-skipped deliverable rows.                                                                                                                                    |
+| Ownership limits | Newsletter rows are keyed only by email; they are included only when `users.email_verified_at` is set by a confirmed token. Historical web orders saved with a null `user_id` (pre-ISS-180) are not account data; they are fulfilled through an ARCO request with identity proof (ADR-043 §6). |
+| Transport        | `Cache-Control: no-store` and `Content-Disposition: attachment`, so an intermediary never caches it and the browser downloads a file. The account security tab links to it.                                                                                                                    |
+| Logging          | The bundle is never logged. The route emits nothing beyond the standard request id/correlation headers.                                                                                                                                                                                        |
 
 ## ARCO inbox (ISS-163)
 
@@ -232,15 +232,15 @@ account, email/offline (recorded by staff), or an operator. The state machine is
 `cancelled` reachable from the active states. Terminal states cannot be reopened;
 a new matter gets a new request.
 
-| Concern | Contract |
-|---|---|
-| Deadlines | Response due 20 business days after creation; execution due 15 business days after that. Weekends are skipped; holidays are handled by an audited operator extension rather than a guessed calendar. |
-| Closing | Resolving or rejecting requires a response summary. That summary is the record of what was answered. |
-| Identity | Account requests are keyed by the session user id. Offline requests store the subject email with `user_id = NULL` until staff verify identity. No private-data endpoint accepts a target-user id. |
-| Authorization | `/admin/arco` requires `privacy:manage` (admin + owner). The page guard and every server action re-check it. |
-| Audit | Every create/transition writes `admin_audit_log` with ids, type, status, and assignment only — never the request body or subject email. |
-| Legal holds | `privacy_legal_holds` + service store and audit holds; enforcement is deferred because retention/anonymization paths ship in a later phase. The inbox controls land with that phase. |
-| Account intake | `GET/POST /api/v1/account/privacy-requests` is session-scoped and rate-limited per account (5 per hour). The account UI form and response templates land with the rectification phase. |
+| Concern        | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deadlines      | Response due 20 business days after creation; execution due 15 business days after that. Weekends are skipped; holidays are handled by an audited operator extension rather than a guessed calendar.                                                                                                                                                                                                                                                       |
+| Closing        | Resolving or rejecting requires a response summary. That summary is the record of what was answered.                                                                                                                                                                                                                                                                                                                                                       |
+| Identity       | Account requests are keyed by the session user id. Offline requests store the subject email with `user_id = NULL` until staff verify identity. No private-data endpoint accepts a target-user id.                                                                                                                                                                                                                                                          |
+| Authorization  | `/admin/arco` requires `privacy:manage` (admin + owner). The page guard and every server action re-check it.                                                                                                                                                                                                                                                                                                                                               |
+| Audit          | Every create/transition writes `admin_audit_log` with ids, type, status, and assignment only — never the request body or subject email.                                                                                                                                                                                                                                                                                                                    |
+| Legal holds    | `privacy_legal_holds` + service store and audit holds. Retention enforces holds for orders, bookings, deliverables, privacy requests, account-deletion requests, contact messages, sessions, and audit rows; jobs, rate-limit buckets, webhook events, and email tokens are not hold-checked. Enforcement stays off until an audited hold control and run serialization exist. The inbox does not yet expose a hold control; do not insert holds directly. |
+| Account intake | `GET/POST /api/v1/account/privacy-requests` is session-scoped and rate-limited per account (5 per hour). Response templates are at `/admin/arco/templates`.                                                                                                                                                                                                                                                                                                |
 
 ## Account deletion (ISS-163)
 
@@ -248,14 +248,14 @@ a new matter gets a new request.
 plus the literal `DELETE`. It creates one `account_deletion_requests` row
 scheduled 30 calendar days out; `DELETE` cancels it during the grace period.
 
-| Concern | Contract |
-|---|---|
-| Blockers | The request is refused while an order is `pending_payment`, `paid`, `processing`, or `shipped`, or while a booking is `pending`/`confirmed` in the future. The same rule is re-checked at execution and moves the request to `blocked`. |
-| Roles | Self-service is restricted to `customer`. Staff accounts require an owner-approved request. |
-| Execution | A delayed `privacy` job runs at the deadline, with a daily `executeDueAccountDeletions()` sweep as the safety net. A stuck `executing` row is reclaimed after one hour. |
-| Anonymization | Keeps the pseudonymous `users` row (`deleted+<uuid>@invalid`), order totals, line-item snapshots, and payment amounts. Nulls password/MFA, deletes sessions, clears order metadata/guest email, replaces address/booking PII, clears payment payloads, detaches deliverables after deleting their files, and marks a matching newsletter row unsubscribed. |
-| Financial records | Totals and line items survive so the fiscal record remains accountable. Direct identifiers do not. |
-| Audit | Request, cancel, block, and completion events are written to `admin_audit_log` with ids and counts only. |
+| Concern           | Contract                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blockers          | The request is refused while an order is `pending_payment`, `paid`, `processing`, or `shipped`, or while a booking is `pending`/`confirmed` in the future. The same rule is re-checked at execution and moves the request to `blocked`.                                                                                                                    |
+| Roles             | Self-service is restricted to `customer`. Staff accounts require an owner-approved request.                                                                                                                                                                                                                                                                |
+| Execution         | A delayed `privacy` job runs at the deadline, with a daily `executeDueAccountDeletions()` sweep as the safety net. A stuck `executing` row is reclaimed after one hour.                                                                                                                                                                                    |
+| Anonymization     | Keeps the pseudonymous `users` row (`deleted+<uuid>@invalid`), order totals, line-item snapshots, and payment amounts. Nulls password/MFA, deletes sessions, clears order metadata/guest email, replaces address/booking PII, clears payment payloads, detaches deliverables after deleting their files, and marks a matching newsletter row unsubscribed. |
+| Financial records | Totals and line items survive so the fiscal record remains accountable. Direct identifiers do not.                                                                                                                                                                                                                                                         |
+| Audit             | Request, cancel, block, and completion events are written to `admin_audit_log` with ids and counts only.                                                                                                                                                                                                                                                   |
 
 ## Email verification and rectification (ISS-163)
 
@@ -267,6 +267,16 @@ email, stamps `users.email_verified_at`, revokes every session, and writes
 `identity.email_changed`; a plain verification writes `identity.email_verified`.
 The export includes newsletter state only after this proof.
 
+### Staff-mediated corrections
+
+An active rectification request opens a correction form at
+`/admin/arco/[id]/rectify`. It updates only contact data on open records: the
+guest email of an order with `user_id IS NULL`, one order address, or a
+booking's customer name/email. Account emails change only through the verified
+email flow. Financial totals, line items, payments, and booking
+schedule/status are never rewritten. `privacy_requests` stores the target id
+and changed field keys (not the values), and two audit rows record the action.
+
 ## Retention (ISS-163)
 
 The policy table and purge job are documented in `OPERATIONS.md` and implemented in
@@ -276,11 +286,10 @@ evidence. Each run loads active legal holds and skips held entities, reports
 per-table due/applied/skipped counts, anonymizes old orders/bookings while keeping
 financial totals and line items, and deletes or detaches old sessions, jobs,
 webhooks, tokens, contact messages, deliverables, and closed request records.
-Audit rows are append-only by trigger; a non-elevated runtime role reports that
-purge as skipped.
-
-Still to implement for ISS-163: staff-mediated corrections of order/booking
-contact data and closing E2E.
+Audit rows are append-only by trigger. The daily job reports the audit table as
+skipped; purging audit requires both `RETENTION_AUDIT_PURGE=1` and
+`--purge-audit`, uses `DATABASE_URL_UNPOOLED`, and must run as a superuser (or
+table owner). Holds use the `admin_audit_log:<row id>` key.
 
 ## Privacy-page links
 
