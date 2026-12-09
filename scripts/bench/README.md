@@ -78,3 +78,48 @@ Nested relations and full row projection must be measured separately when the po
 - Keep large generated datasets and raw plans outside Git unless a compact evidence file is
   explicitly required.
 - These results do not establish production latency or CI parity.
+
+---
+
+# Storefront catalog benchmark
+
+Reproducible browse-query measurement for **ISS-190 / #176**. Not part of CI, never run against a
+shared, development or production database.
+
+`scripts/bench/storefront-catalog.ts` refuses to run unless `NODE_ENV` is not `production`,
+`BENCH_DATABASE_URL` points at loopback, and the database name contains `catalog_bench`. `--seed`
+deletes and re-creates only prefixed `bench-` catalog rows in that database.
+
+```bash
+# One-time: a dedicated database with the real schema.
+createdb commerce_catalog_bench
+DATABASE_URL=postgres://commerce:commerce@localhost:5433/commerce_catalog_bench npm run db:migrate
+
+export BENCH_DATABASE_URL=postgres://commerce:commerce@localhost:5433/commerce_catalog_bench
+
+# Seed 10,000 products (20,000 variants), then measure.
+npx tsx scripts/bench/storefront-catalog.ts --seed --scale=10000
+npx tsx scripts/bench/storefront-catalog.ts --count --plans
+npx tsx scripts/bench/storefront-catalog.ts --count --plans --json > reports/iss-190/benchmark-10k.json
+```
+
+| Option | Meaning |
+|---|---|
+| `--seed` | Replace the prefixed `bench-` catalog rows and generate products/variants/inventory. |
+| `--count` | Run the **shipped** module (`loadCatalogPage`, `loadFeaturedProducts`) through a `debug` client and print statement counts. |
+| `--plans` | `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` for page 1, the deepest real page, `price-asc`, `inStock=1`, a category filter, and a search. Includes the pre-fix single-stage deep page for comparison. |
+| `--indexes` / `--drop-indexes` | Create/drop the three candidate indexes so a change can be measured, not assumed. |
+| `--scale=N` | Product count (default 10,000; max 100,000). |
+| `--cleanup` | Delete the prefixed bench rows. |
+| `--json` | Emit one compact JSON evidence object. |
+
+Reported statement counts exclude the driver's one-time `pg_catalog.pg_type` introspection, which is
+constant per connection and not a query this code issues.
+
+**What it found (2026-12-09, PostgreSQL 19.0, 10,000 products):** page 1 0.6 ms, deepest real page
+(396) 3.4 ms, `price-asc` 33.9 ms, `inStock=1` 0.3 ms, category 0.4 ms, search 0.3 ms — all inside
+the 250 ms budget. The single-stage lateral shape the plan proposed measured 63.2 ms on the same deep
+page, which is why the shipped query picks page ids first and projects the display variant second.
+**No index was added**: the candidate indexes only moved numbers inside that margin, and the
+existing `idx_products_created_id` + `idx_product_variants_product` already serve the shipped plans.
+These are local numbers, not production latency.
