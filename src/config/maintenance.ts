@@ -37,6 +37,8 @@ export function isMaintenanceBypassedPath(pathname: string): boolean {
 
   if (path === "/api/health" || path.startsWith("/api/health/")) return true;
   if (path === "/api/ready" || path.startsWith("/api/ready/")) return true;
+  // CSP reports must still be accepted while the maintenance page is shown.
+  if (path === "/api/csp-report" || path.startsWith("/api/csp-report/")) return true;
   if (path === "/spec" || path.startsWith("/spec/")) return true;
 
   const root = withoutLocale(path)[0];

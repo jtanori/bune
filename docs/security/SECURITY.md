@@ -49,6 +49,31 @@ Evidence lives in the referenced modules and their tests; this document records 
 - Zod schemas for checkout, product creation, cart input, and AI job payloads.
 - Integer minor units for all money; no floating-point currency math.
 
+## Content Security Policy (ISS-161)
+
+- `src/middleware.ts` builds the CSP per request and returns it as
+  `Content-Security-Policy`; the static policy was removed from `next.config.ts`.
+- `script-src` is `'self'` plus a per-request nonce. `unsafe-inline` and
+  `unsafe-eval` are absent in production; `unsafe-eval` and HMR WebSockets are
+  added only when `NODE_ENV=development`.
+- Inline JSON-LD scripts read `x-nonce` from `headers()` and carry the same
+  nonce. Next.js stamps its own bootstrap/chunk scripts from the request CSP.
+- Nonces require dynamic rendering. The localized 404 (`not-found.tsx`) reads
+  request headers so a prerendered shell cannot ship nonce-less scripts.
+- `img-src` is `'self' data: blob: https://images.unsplash.com` plus the
+  configured `S3_ENDPOINT` origin; `connect-src` is `'self'` plus that origin;
+  `frame-src` is `'self'` plus the configured `JITSI_BASE_URL` (default
+  `https://meet.jit.si`). No wildcard `https:` source is allowed.
+- `object-src 'none'`, `worker-src 'self' blob:`, `base-uri 'self'`,
+  `frame-ancestors 'self'`, `form-action 'self'`, and
+  `upgrade-insecure-requests` (production only).
+- Violations post to `/api/csp-report`. The sink stream-caps the body at
+  16 KiB, dedupes bursts, and logs only the directive, the **origin** of the
+  document/blocked URL, and the source line — never paths, queries, script
+  samples, or report bodies. Set `CSP_REPORT_URI` to forward to an external
+  sink and `CSP_REPORT_ONLY=true` for a staging report-only rollout before
+  enforcing.
+
 ## Payments
 
 - Stripe and Conekta webhooks verified with HMAC-SHA256 over the raw body.

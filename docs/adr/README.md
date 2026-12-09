@@ -44,6 +44,7 @@ All foundational technical choices are recorded here. Status values: `Proposed`,
 | [ADR-038](./ADR-038-auth-containment-linearization.md)                   | Auth containment linearization for session revocation                 | Proposed                                                                  |
 | [ADR-039](./ADR-039-admin-pagination-work-bound.md)                      | Bounded-offset admin pagination with measured browse indexes          | Accepted                                                                  |
 | [ADR-040](./ADR-040-next16-security-upgrade.md) | Next.js and next-intl security upgrade | Accepted — verified by full CI on #163; production advisories resolved |
+| [ADR-041](./ADR-041-nonce-based-csp.md) | Nonce-based Content Security Policy | Proposed — implemented and CI-verified 2026-12-09; owner acceptance pending |
 
 ## Design-system documents
 

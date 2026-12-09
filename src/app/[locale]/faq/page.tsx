@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { buildPageMetadata } from "@/modules/seo/metadata";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toInstitutionalScreenProps } from "@/themes/screen-props";
@@ -22,6 +23,7 @@ export async function generateMetadata({
 
 export default async function FaqPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const tPages = await getTranslations({ locale, namespace: "Pages" });
   const tHome = await getTranslations({ locale, namespace: "Home" });
 
@@ -63,6 +65,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
     <>
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
       />
       <CommerceScreen

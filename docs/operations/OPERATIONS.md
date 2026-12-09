@@ -449,6 +449,10 @@ change so the audit matches runtime.
 - **Readiness:** `/api/ready` reports `database` as blocking plus optional `storage`, `mail`, and
   `llm` component states (`ok|fail|not_configured`). Optional integrations do not remove the app
   from rotation.
+- **CSP reports:** browsers post policy violations to `/api/csp-report`; the handler logs
+  `scope="csp"` warnings with only the directive, URL origins, and source line (no paths,
+  queries, or script samples). Use `CSP_REPORT_ONLY=true` for a report-only rollout and
+  `CSP_REPORT_URI` to forward reports to an external collector.
 - **Pending:** Sentry `SENTRY_DSN` capture and external uptime paging are not implemented yet; they
   require provider credentials and a deliberate alert-routing decision (ISS-158 Phase C/D).
 
