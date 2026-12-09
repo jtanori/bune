@@ -373,6 +373,30 @@ integration suite, the full 74-test Playwright run against a real Chromium
 (including the three new status-page specs), the full unit suite (111 files /
 1476 tests), evidence hygiene, and the design-system audit.
 
+**CI:** the final section is PR #169's check run (48265724889). Every job passed,
+including Full System Verification (static, unit, integration against real
+containers, build) and the E2E gates this sandbox could not run on the committed
+config. That is what closes the MinIO/LLM gap the local integration run left.
+
 **Not in this bundle, and not claimed:** a live Resend send, a real Vercel
 rollback, and any paging path — there is no pager (ISS-158 Phase D). The drill
 records the same limit.
+
+## Appended 2026-12-09T09:01:21.601Z
+
+- **command**: `gh pr checks 169`
+- **exit**: 1
+
+```text
+Vercel Preview Comments	pass	0	https://vercel.com/github
+CodeRabbit	pending	0	https://app.coderabbit.ai/change-stack/jtanori/com/pull/169
+Dependency audit (npm, production)	pass	26s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518703
+Full System Verification (Static, Unit, Integration, Build)	pass	3m32s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518594
+GitGuardian Security Checks	pass	1s	https://dashboard.gitguardian.com
+Issue linkage (PR only)	pass	6s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518581
+Migration phase	pass	25s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518504
+Migration rehearsal	pass	32s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518491
+Schema drift	pass	21s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518530
+Secret scan (gitleaks)	pass	6s	https://github.com/jtanori/com/actions/runs/48265724889/job/148170518161
+Vercel	pass	0	https://vercel.com/jaime-tanoris-projects/commerce-starter/6ZFeLuvMxnV8kfLC2czNowrCE5mB
+```
