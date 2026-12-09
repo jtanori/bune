@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toProductDetailScreenProps } from "@/themes/screen-props";
 import { db } from "@/infrastructure/db/client";
-import { products, productImages } from "@/infrastructure/db/schema";
+import { productImages, products } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import { ProductDetailClient } from "@/components/pdp/product-detail-client";
 import { BookingSlotPicker } from "@/components/pdp/booking-slot-picker";
@@ -24,6 +24,12 @@ interface ProductPageProps {
     slug: string;
   }>;
 }
+
+// Request-time by construction (ISS-190 SR-AC-01, measured): the localized
+// shell reads cookies (theme/session) and this route reads the CSP nonce from
+// headers. `revalidate` is inert here; #83 owns CDN headers and tag
+// invalidation once the shell can be split from the nonce.
+export const dynamic = "force-dynamic";
 
 /**
  * SEO metadata for the product detail page (ISS-114, SEO-AC-03): locale-aware
