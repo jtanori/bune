@@ -982,3 +982,18 @@ with exit 0; all eight gates passed. The generated report is `reports/FINAL_RELE
 Hosted CI run [48218117457](https://github.com/jtanori/com/actions/runs/48218117457) for PR
 [#157](https://github.com/jtanori/com/pull/157) passed the full system verification and all other
 required checks.
+
+## 21. ISS-207 static governance gate addendum — 2026-12-09
+
+`scripts/audit/design-system.ts` now audits component/route sources for palette classes, raw
+interactive elements in routes, `dark:`, themeable inline styles, and the 250/400-line surface budget.
+`scripts/verify.sh` runs it as Gate 2c with `--error`, followed by `theme:check`; catalog freshness
+remains Gate 2b. Token completeness/contrast, manifest/catalog, and slot usage stay with their
+existing unit tests/gates.
+
+The current migration debt is recorded in
+`scripts/audit/design-system-allowlist.json` (58 entries: 27 palette files, 26 route files with raw
+controls, 3 inline-style files, 2 over-250-line surfaces), count-bounded and dated through
+2027-03-31. New violations fail the gate; growth past an allowed count also fails. `--warn` emits the
+same report without failing, and a deliberately broken fixture is covered by
+`tests/unit/design-system-gate.test.ts`.

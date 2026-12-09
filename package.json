@@ -51,7 +51,8 @@
     "evidence:check": "tsx scripts/check-evidence-hygiene.ts",
     "theme:css": "tsx scripts/generate-theme-css.ts",
     "theme:check": "tsx scripts/generate-theme-css.ts --check",
-    "bench:admin-pagination": "tsx scripts/bench/admin-pagination.ts"
+    "bench:admin-pagination": "tsx scripts/bench/admin-pagination.ts",
+    "audit:design-system": "tsx scripts/audit/design-system.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

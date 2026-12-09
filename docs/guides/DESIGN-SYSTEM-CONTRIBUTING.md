@@ -209,8 +209,10 @@ The current component-specific gates enforce:
 - `npm run catalog:check` checks the generated artifact directly; it is Gate 2b in
   `scripts/verify.sh` and an explicit Gate 2c step in `.github/workflows/ci.yml`.
 
-These do not claim that all legacy palette usage, raw app controls, slot rules, or surface-size
-budgets are gated; that broader governance work remains with ISS-207. CI **cannot** detect semantic
+`npm run audit:design-system -- --error` is Gate 2c: it audits palette classes, raw app controls,
+`dark:`, themeable inline styles, and surface-size budgets. Existing migration debt is explicit and
+count-bounded in `scripts/audit/design-system-allowlist.json`; new violations fail. Token/contrast,
+catalog, and slot gates remain in their existing tests/gates. CI **cannot** detect semantic
 duplication — a `PrimaryButton` that re-implements `Button`. That is a review control: a UI PR must
 name the closest catalog entry and state reuse/extend/create. A PR that cannot name one is rejected.
 

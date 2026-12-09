@@ -56,3 +56,6 @@ Thumbs.db
 
 # Disposable sandbox toolchains and verification data
 .cache/
+
+# Generated design-system audit report
+reports/design-system-audit.md

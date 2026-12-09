@@ -144,7 +144,7 @@ wc -l "src/app/[locale]/admin/layout.tsx"
 | 4 | Component layer | raw `button`/`input`/`select`/`textarea`/`table`/`dialog`; duplicated class strings; page-local components; files >250 lines | shared atoms; no duplicated control markup |
 | 5 | Surfaces and slots | declared screen contracts vs implementations vs page-local fallbacks; declared slot names vs `<StoreSlot>` usages | every contract has a real default; every slot has a usage or `reserved` |
 | 6 | Token families | shadows, radii, type sizes, arbitrary values, inline styles, containers; dead config | semantic tokens for every repeated value; no dead config |
-| 7 | Governance | token/contrast/palette tests; lint rules; manifest; `verify` wiring | gates exist and fail on drift |
+| 7 | Governance | token/contrast/palette tests; `scripts/audit/design-system.ts` (Gate 2c); manifest; `verify` wiring | gates exist and fail on drift |
 
 **Severity:** identical to §1.5. In this audit specifically, "H" means the headline theming promise
 is broken or shipped UI is broken/ inaccessible; "M" means a per-page correctness/operability gap;
