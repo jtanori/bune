@@ -143,7 +143,8 @@ and table properties first — owner, forced RLS, no BYPASSRLS — because a sin
 privileged attribute would make every later assertion vacuous. Then: cross-tenant
 reads return zero rows for all seven tables; cross-tenant inserts and updates are
 refused; children cannot be moved to another owner; the assigned collaborator
-reads the order **and its line items**, while remaining unable to write them; a
+reads the order **and its line items**, while remaining unable to update or
+delete them; a
 deliverable cannot claim an owner who does not own the parent order; guest
 possession works and does not leak, and does not reach a cart attached to an
 account; legacy NULL-user deliverables resolve through the order; missing, malformed and stale

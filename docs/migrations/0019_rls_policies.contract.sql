@@ -87,9 +87,14 @@ CREATE POLICY orders_owner ON orders
 -- would silently return `items: []` for an assigned collaborator — a wrong
 -- answer, not an error. Writes are not extended to collaborators: they have no
 -- reason to add or edit line items.
+-- Two policies, not one `FOR ALL`. This is a correctness requirement, not
+-- style: `WITH CHECK` is not evaluated for DELETE, so a `FOR ALL` policy whose
+-- USING carries a collaborator arm also lets that collaborator DELETE the
+-- customer's line items (the table grants DELETE). Splitting the read arm into
+-- its own SELECT policy keeps every mutation owner-only.
 DROP POLICY IF EXISTS order_items_via_order ON order_items;
-CREATE POLICY order_items_via_order ON order_items
-  FOR ALL TO app_rls_runtime
+CREATE POLICY order_items_owner_and_collaborator_read ON order_items
+  FOR SELECT TO app_rls_runtime
   USING (EXISTS (
     SELECT 1 FROM orders o
     WHERE o.id = order_items.order_id
@@ -98,6 +103,16 @@ CREATE POLICY order_items_via_order ON order_items
         OR (o.assigned_to_user_id IS NOT NULL
             AND o.assigned_to_user_id = public.app_current_user_id())
       )
+  ));
+
+DROP POLICY IF EXISTS order_items_owner_mutations ON order_items;
+CREATE POLICY order_items_owner_mutations ON order_items
+  FOR ALL TO app_rls_runtime
+  USING (EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.id = order_items.order_id
+      AND o.user_id IS NOT NULL
+      AND o.user_id = public.app_current_user_id()
   ))
   WITH CHECK (EXISTS (
     SELECT 1 FROM orders o
@@ -165,16 +180,21 @@ CREATE POLICY deliverables_owner ON deliverables
 -- requires the guest session id from the transaction context, and the user arm
 -- requires an authenticated id; a cart with user_id NULL cannot be read by a
 -- signed-in user who merely guesses its id.
+-- `FOR ALL` is correct here, unlike order_items: a guest legitimately adds,
+-- updates and deletes rows in *its own* cart (remove item, abandon cart, merge),
+-- so guest mutation is intended behavior rather than an escalation. The
+-- escalation to prevent is reaching an *account-owned* cart, which the
+-- `user_id IS NULL` clause below does.
 DROP POLICY IF EXISTS carts_owner_or_guest ON carts;
 CREATE POLICY carts_owner_or_guest ON carts
   FOR ALL TO app_rls_runtime
   USING (
     (user_id IS NOT NULL AND user_id = public.app_current_user_id())
     -- `user_id IS NULL` is required: without it, whoever holds a guest session
-    -- id could read and write a cart that has since been attached to a
-    -- signed-in account, which is the opposite of keeping guest and account
-    -- access separate. The schema permits a mixed row even though the current
-    -- code does not create one.
+    -- id could read a cart that has since been attached to a signed-in account,
+    -- which is the opposite of keeping guest and account access separate. The
+    -- schema permits a mixed row even though the current code does not create
+    -- one.
     OR (
       user_id IS NULL
       AND guest_session_id IS NOT NULL
@@ -191,7 +211,9 @@ CREATE POLICY carts_owner_or_guest ON carts
   );
 
 -- cart_items: access derives from the parent cart, using the same two arms —
--- including the `user_id IS NULL` requirement on the guest arm.
+-- including the `user_id IS NULL` requirement on the guest arm. Mutations follow
+-- the parent cart: a guest may change items in its own guest cart, and may not
+-- touch items in an account-owned cart.
 DROP POLICY IF EXISTS cart_items_via_cart ON cart_items;
 CREATE POLICY cart_items_via_cart ON cart_items
   FOR ALL TO app_rls_runtime

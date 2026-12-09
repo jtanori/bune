@@ -60,6 +60,8 @@ const otherGuestSession = `guest-${randomUUID()}`;
 const guestCartId = randomUUID();
 
 let fixture: Awaited<ReturnType<typeof createDisposableDatabase>>;
+// Shared by the guest cart-item tests, which run outside the fixture setup.
+let variantId: string;
 
 /** Carries a value out of a transaction that is deliberately rolled back. */
 class RollbackSignal extends Error {
@@ -144,6 +146,7 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
       VALUES (${product.id}, ${`SKU-${randomUUID().slice(0, 8)}`}, 'v', 100)
       RETURNING id`,
     );
+    variantId = variant.id;
     await seed`INSERT INTO cart_items (cart_id, variant_id, quantity) VALUES
       (${starOfA.cart}, ${variant.id}, 2), (${starOfB.cart}, ${variant.id}, 3)`;
     await seed`INSERT INTO bookings (id, user_id, collaborator_id, booking_number, scheduled_start_at, scheduled_end_at, created_at, updated_at)
@@ -303,6 +306,26 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
       expect(items.length).toBeGreaterThan(0);
       // Only A's line items, never B's, even though both are "not theirs".
       expect(items.every((row) => row.order_id === starOfA.order)).toBe(true);
+    });
+
+    it("refuses collaborator DELETEs on line items", async () => {
+      // WITH CHECK is not evaluated for DELETE, so a FOR ALL policy carrying a
+      // collaborator arm in USING would have let the collaborator delete the
+      // customer's line items. Reads and mutations are separate policies for
+      // exactly this reason, and this is the assertion that holds them apart.
+      await fixture.client.unsafe(
+        `UPDATE orders SET assigned_to_user_id = '${collaborator}' WHERE id = '${starOfA.order}'`,
+      );
+      const deleted = await asUser(
+        collaborator,
+        (tx) => tx`DELETE FROM order_items WHERE order_id = ${starOfA.order} RETURNING id`,
+      );
+      expect(deleted).toHaveLength(0);
+
+      const remaining = await fixture.client.unsafe(
+        `SELECT count(*)::int AS n FROM order_items WHERE order_id = '${starOfA.order}'`,
+      );
+      expect(first(remaining).n).toBeGreaterThan(0);
     });
 
     it("still refuses collaborator writes to line items", async () => {
@@ -600,6 +623,47 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
     it("a guest can read its own cart and items", async () => {
       const carts = await asGuest(guestSession, (tx) => tx`SELECT id FROM carts`);
       expect(carts.map((c) => c.id)).toEqual([guestCartId]);
+    });
+
+    it("lets a guest mutate its own cart but never an account-owned cart", async () => {
+      // Guest mutation of its own cart is intended behavior (add/remove item,
+      // abandon cart, merge), and it is not an escalation because the cart is
+      // the guest's. The escalation that matters is reaching an account-owned
+      // cart, which the `user_id IS NULL` clause blocks — asserted below and in
+      // the mixed-cart test.
+      await asGuest(guestSession, async (tx) => {
+        const inserted = await tx`INSERT INTO cart_items (cart_id, variant_id, quantity)
+          VALUES (${guestCartId}, ${variantId}, 1) RETURNING id`;
+        expect(inserted).toHaveLength(1);
+        const updated = await tx`UPDATE cart_items SET quantity = 2
+          WHERE cart_id = ${guestCartId} RETURNING quantity`;
+        expect(updated).toHaveLength(1);
+      });
+
+      // An account-owned cart that still carries the guest session id must be
+      // untouchable by that guest for reads *and* writes.
+      const mixedCart = randomUUID();
+      await fixture.client.unsafe(
+        `INSERT INTO carts (id, user_id, guest_session_id) VALUES ('${mixedCart}', '${userA}', '${guestSession}')`,
+      );
+      try {
+        const seen = await asGuest(guestSession, (tx) =>
+          tx.unsafe(`SELECT id FROM carts WHERE id = '${mixedCart}'`),
+        );
+        expect(seen).toHaveLength(0);
+        const updated = await asGuest(guestSession, (tx) =>
+          tx.unsafe(
+            `UPDATE carts SET guest_session_id = NULL WHERE id = '${mixedCart}' RETURNING id`,
+          ),
+        );
+        expect(updated).toHaveLength(0);
+        const deleted = await asGuest(guestSession, (tx) =>
+          tx.unsafe(`DELETE FROM carts WHERE id = '${mixedCart}' RETURNING id`),
+        );
+        expect(deleted).toHaveLength(0);
+      } finally {
+        await fixture.client.unsafe(`DELETE FROM carts WHERE id = '${mixedCart}'`);
+      }
     });
 
     it("a guest cannot read another guest's cart", async () => {

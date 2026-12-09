@@ -17,7 +17,7 @@ Current state, superseding the prototype-only framing below:
   enforcement release, not before, because it is not additive (see the measured
   hazards in ADR-042) and a journaled contract migration blocks every normal
   release preflight.
-- `tests/integration/rls-policy-enforcement.test.ts` (36 tests) exercises the
+- `tests/integration/rls-policy-enforcement.test.ts` (38 tests) exercises the
   **application tables**, not a synthetic one, as a non-owner role.
 - No runtime behavior has changed: every ownership service still uses the shared
   connection and no app `db` call runs in a scoped context. Application wiring
