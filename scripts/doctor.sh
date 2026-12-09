@@ -27,8 +27,11 @@ echo "  This doctor checks Docker/Compose services; it does not certify sandbox 
 echo "== doctor: toolchain =="
 if command -v node >/dev/null; then
   V="$(node -p "process.versions.node")"
-  M="$(node -p "process.versions.node.split('.')[0]")"
-  [ "$M" -ge 20 ] && pass "node $V" || fail "node $V (need >= 20)"
+  if node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 20 || (major === 20 && minor >= 9) ? 0 : 1)'; then
+    pass "node $V"
+  else
+    fail "node $V (need >= 20.9.0)"
+  fi
 else
   fail "node not installed"
 fi

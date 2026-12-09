@@ -7,12 +7,12 @@
 
 ## 1. Choosing Your Integration Pattern
 
-Commerce Starter is architected as a **modular monolith** with strict boundaries between `src/modules/*` (headless domain logic), `src/themes/*` (design tokens & slot registry), and `src/app/*` (Next.js 15 App Router views). You can integrate it into new or existing systems using one of three patterns:
+Commerce Starter is architected as a **modular monolith** with strict boundaries between `src/modules/*` (headless domain logic), `src/themes/*` (design tokens & slot registry), and `src/app/*` (Next.js 16 App Router views). You can integrate it into new or existing systems using one of three patterns:
 
 | Pattern | Best For | Effort | What You Reuse |
 | :--- | :--- | :--- | :--- |
 | **A. White-Label Fork / Template** | New standalone stores, SaaS storefronts, consultancy portals | **15 mins** | 100% of the repo; customize `store.config.ts` and theme preset |
-| **B. Monorepo / Route-Group Mount** | Adding commerce & booking to an existing Next.js 15 app | **1–2 hours** | Copy `src/modules`, `src/infrastructure`, `src/themes`, and mount routes |
+| **B. Monorepo / Route-Group Mount** | Adding commerce & booking to an existing Next.js 16 app | **1–2 hours** | Copy `src/modules`, `src/infrastructure`, `src/themes`, and mount routes |
 | **C. Headless Domain Modules** | Custom UI (e.g., Mobile app, custom React/Canvas frontend) | **2–4 hours** | Import `src/modules/booking`, `auth`, `pricing`, `collaborators` directly |
 
 ---
@@ -79,9 +79,9 @@ npm run admin:create -- specialist@yourcompany.com CollabPass123! collaborator
 
 ---
 
-## 3. Pattern B: Mounting into an Existing Next.js 15 Monorepo
+## 3. Pattern B: Mounting into an Existing Next.js 16 Monorepo
 
-If you already have an existing Next.js 15 application and want to embed the Commerce & Consultation Booking engine:
+If you already have an existing Next.js 16 application and want to embed the Commerce & Consultation Booking engine:
 
 ### Step 1: Copy Domain & Infrastructure Layers
 Copy the following directories into your host Next.js project:
@@ -168,5 +168,5 @@ bash scripts/verify.sh
 2. **Gate 2 (`npm run lint`)**: Enforces ESLint rules across all components and server actions.
 3. **Gate 3 (`npm run test:unit`)**: Verifies pricing math, slot generation, state machine cutoffs, theming tokens, and 100% `en`/`es-MX` translation key parity.
 4. **Gate 4 (`npm run test:integration`)**: Verifies live PostgreSQL transactions, concurrency row locking, collaborator operational privacy, S3 storage, and Mailpit SMTP delivery.
-5. **Gate 5 (`npm run build`)**: Compiles the production Next.js 15 bundle.
+5. **Gate 5 (`npm run build`)**: Compiles the production Next.js 16 bundle.
 6. **Gate 6 (`npx playwright test`)**: Runs end-to-end browser journeys across Storefront, Cart, Checkout, Admin Inventory, and 1-on-1 Consultation Bookings.

@@ -10,9 +10,9 @@ warn() { printf '\033[1;33m[setup]\033[0m %s\n' "$*"; }
 err()  { printf '\033[1;31m[setup]\033[0m %s\n' "$*" >&2; }
 
 # 1. Tool checks
-command -v node >/dev/null || { err "node not found (need >= 20)"; exit 1; }
-[ "$(node -p "process.versions.node.split('.')[0]")" -ge 20 ] \
-  || { err "node >= 20 required, found $(node -v)"; exit 1; }
+command -v node >/dev/null || { err "node not found (need >= 20.9.0)"; exit 1; }
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 20 || (major === 20 && minor >= 9) ? 0 : 1)' \
+  || { err "node >= 20.9.0 required, found $(node -v)"; exit 1; }
 command -v npm >/dev/null || { err "npm not found"; exit 1; }
 command -v docker >/dev/null || { err "docker not found; for restricted environments see docs/guides/SANDBOX-TOOLCHAINS.md"; exit 1; }
 docker compose version >/dev/null 2>&1 || { err "docker compose plugin missing; see docs/guides/SANDBOX-TOOLCHAINS.md for fallback options"; exit 1; }

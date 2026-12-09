@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    // next-intl v4 is ESM and imports Next subpaths that need Vite resolution.
+    server: { deps: { inline: ["next-intl"] } },
     testTimeout: 20000,
     hookTimeout: 20000,
     fileParallelism: false,

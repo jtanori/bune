@@ -14,6 +14,13 @@ afterEach(() => {
 });
 
 describe("Unit: headless CORS + storefront toggle middleware", () => {
+  it("redirects unprefixed storefront requests to the negotiated locale", () => {
+    vi.stubEnv("HEADLESS_STOREFRONT_ONLY", "false");
+    const response = middleware(request("/catalog", { headers: { "accept-language": "es-MX" } }));
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/es-MX/catalog");
+  });
+
   it("reflects an allowlisted origin with Vary and credentials", () => {
     vi.stubEnv("CORS_ALLOWED_ORIGINS", `${ALLOWED},https://www.example.com`);
 
