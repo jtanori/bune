@@ -17,7 +17,7 @@ import { collaboratorService } from "@/modules/collaborators/service";
 import { adjustInventoryAction } from "@/app/actions/commerce";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
-import { storeConfig } from "@/config/store.config";
+import { storePolicy } from "@/config/policy";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminStatCard, AdminStatGrid } from "@/components/surfaces/admin/admin-stat-card";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
@@ -95,7 +95,7 @@ async function DashboardContent({ params }: { params: Promise<{ locale: string }
     countTodaySessions(),
   ]);
 
-  const lowStockThreshold = storeConfig.inventory.lowStockThreshold;
+  const lowStockThreshold = storePolicy.inventory.lowStockThreshold;
 
   const inventoryRows = allVariants.map((v) => {
     const prod = allProducts.find((p) => p.id === v.productId);
@@ -123,7 +123,7 @@ async function DashboardContent({ params }: { params: Promise<{ locale: string }
         <AdminStatCard label={tAdmin("products")} value={allProducts.length} />
         <AdminStatCard label={tAdmin("allBookings")} value={allBookings.length} />
         <AdminStatCard label={tAdmin("pendingJobs")} value={pendingJobsCount} />
-        {/* ISS-117 DASH-P1-AC-05: low-stock + failed-jobs KPIs (threshold from storeConfig) */}
+        {/* ISS-117 DASH-P1-AC-05: low-stock + failed-jobs KPIs (threshold from storePolicy) */}
         <AdminStatCard
           label={tAdmin("lowStock")}
           value={lowStockCount}

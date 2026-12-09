@@ -8,7 +8,7 @@ import Link from "next/link";
 import { db } from "@/infrastructure/db/client";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
-import { storeConfig } from "@/config/store.config";
+import { storePolicy } from "@/config/policy";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
@@ -40,7 +40,7 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
 
   const t = await getTranslations({ locale, namespace: "Admin" });
   const tCommon = await getTranslations({ locale, namespace: "common" });
-  const threshold = storeConfig.inventory.lowStockThreshold;
+  const threshold = storePolicy.inventory.lowStockThreshold;
 
   const needle = q.trim();
   const result = await db.query.products.findMany({

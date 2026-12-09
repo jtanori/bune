@@ -1,7 +1,7 @@
 import { and, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { db, type Database, type DrizzleTx } from "@/infrastructure/db/client";
 import { legalSettings, legalDocuments, legalDocumentVersions } from "@/infrastructure/db/schema";
-import { storeConfig } from "@/config/store.config";
+import { brandConfig } from "@/config/brand";
 import { buildLegalBundle } from "./bundle";
 import { evaluateComplianceReport } from "./report";
 import { LEGAL_LOCALES, legalLocale, type LegalBundle } from "./types";
@@ -10,12 +10,12 @@ import { LEGAL_LOCALES, legalLocale, type LegalBundle } from "./types";
 let outageReported = false;
 
 const demoIdentity = {
-  legalName: storeConfig.brand.name,
-  tradeName: storeConfig.brand.name,
-  addressLine1: storeConfig.brand.address,
-  phone: storeConfig.brand.phone,
-  contactEmail: storeConfig.brand.email,
-  privacyEmail: storeConfig.brand.email,
+  legalName: brandConfig.name,
+  tradeName: brandConfig.name,
+  addressLine1: brandConfig.address,
+  phone: brandConfig.phone,
+  contactEmail: brandConfig.email,
+  privacyEmail: brandConfig.email,
 };
 
 /** Uncached server/CLI read; integration tests use the real transactional DB path. */

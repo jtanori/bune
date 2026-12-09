@@ -11,7 +11,7 @@
     "switchLocale": "Switch language",
     "cart": "Cart",
     "login": "Sign In",
-    "promoBar": "Free shipping on orders over $100 · Instant AI Digital Delivery",
+    "promoBar": "Free shipping on orders over {threshold} · Instant AI Digital Delivery",
     "searchPlaceholder": "Search products, SKUs, or blueprints...",
     "searchButton": "Search",
     "footerShop": "Shop",

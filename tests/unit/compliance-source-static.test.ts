@@ -37,7 +37,7 @@ describe("legal server boundary and route wiring (LEG-AC-03/10/11)", () => {
   });
 
   it("links new public routes and provides both locale labels", () => {
-    const config = read("src/config/store.config.ts");
+    const config = read("src/config/navigation.ts");
     for (const route of ["refunds", "accessibility"]) {
       expect(config).toContain(`href: "/${route}"`);
       for (const locale of ["en", "es-MX"]) {

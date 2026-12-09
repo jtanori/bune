@@ -333,7 +333,7 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 │   │   ├── api/                  # Webhooks, cron worker, and /api/v1 headless JSON API
 │   │   └── spec/                 # OpenAPI 3.1 contract + Markdown agent builder pack
 │   ├── components/               # Storefront, layout, cart drawer, PDP, booking & compliance UI
-│   ├── config/                   # store.config.ts (brand/features/nav) + headless.ts (API toggles)
+│   ├── config/                   # brand/policy/features/navigation/theme modules + headless.ts
 │   ├── infrastructure/           # DB Client, Drizzle ORM Schema (source of truth), Migrations
 │   ├── modules/                  # Isolated Domain Modules
 │   │   ├── identity/             # Scrypt hashing, sessions, TOTP MFA

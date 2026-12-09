@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import type { LegalIdentity } from "@/modules/compliance/types";
-import { storeConfig } from "@/config/store.config";
+import { brandConfig } from "@/config/brand";
+import { navigationConfig } from "@/config/navigation";
+import { storePolicy } from "@/config/policy";
 import { useCookieConsent } from "@/providers/cookie-consent-provider";
 
 export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
@@ -38,10 +40,10 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-control bg-brand-primary text-sm font-bold text-fg-on-brand">
-                {storeConfig.brand.name.charAt(0)}
+                {brandConfig.name.charAt(0)}
               </span>
               <span className="text-lg font-bold tracking-tight text-fg-default">
-                {storeConfig.brand.name}
+                {brandConfig.name}
               </span>
             </div>
             <p className="text-sm text-fg-muted">{t("footerTagline")}</p>
@@ -57,7 +59,7 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
           <div>
             <h3 className="text-sm font-semibold text-fg-default">{t("footerShop")}</h3>
             <ul className="mt-4 space-y-3">
-              {storeConfig.navigation.footerShopLinks.map((link) => (
+              {navigationConfig.footerShopLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
                     {footerLinkLabels[link.labelKey] ?? link.label}
@@ -71,7 +73,7 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
           <div>
             <h3 className="text-sm font-semibold text-fg-default">{t("footerCompany")}</h3>
             <ul className="mt-4 space-y-3">
-              {storeConfig.navigation.footerCompanyLinks.map((link) => (
+              {navigationConfig.footerCompanyLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
                     {footerLinkLabels[link.labelKey] ?? link.label}
@@ -85,7 +87,7 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
           <div>
             <h3 className="text-sm font-semibold text-fg-default">{t("footerLegal")}</h3>
             <ul className="mt-4 space-y-3">
-              {storeConfig.navigation.footerLegalLinks.map((link) => (
+              {navigationConfig.footerLegalLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
                     {footerLinkLabels[link.labelKey] ?? link.label}
@@ -109,11 +111,11 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
           <p className="text-xs text-fg-muted">
             {t("footerCopyright", {
               year: new Date().getFullYear(),
-              brand: storeConfig.brand.name,
+              brand: brandConfig.name,
             })}
           </p>
           <div className="mt-4 flex space-x-4 sm:mt-0">
-            {storeConfig.merch.supportedPaymentBadges.map((badge) => (
+            {storePolicy.payments.supportedBadges.map((badge) => (
               <span key={badge} className="text-xs font-medium text-fg-subtle">
                 {badge}
               </span>

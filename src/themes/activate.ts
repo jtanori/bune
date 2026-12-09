@@ -1,4 +1,4 @@
-import { activeThemeConfig } from "@/config/store.config";
+import { activeThemeConfig } from "@/config/theme";
 import { atelierSampleThemePack } from "./packs/atelier-sample";
 import { editorialReferenceScreensPack } from "./screens-packs/editorial-reference";
 import { registerThemePack } from "./pack-loader";

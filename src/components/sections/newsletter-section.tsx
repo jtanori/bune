@@ -2,7 +2,7 @@
 
 import React, { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { storeConfig } from "@/config/store.config";
+import { featureFlags } from "@/config/features";
 import {
   subscribeNewsletterAction,
   type NewsletterSubscribeResult,
@@ -13,7 +13,7 @@ import {
  *
  * Submits to `subscribeNewsletterAction` (server action → `newsletter_subscribers`
  * with case-insensitive dedupe + honeypot). Respects the
- * `storeConfig.features.enableNewsletter` flag (SEO-AC-05) and renders
+ * `featureFlags.enableNewsletter` flag (SEO-AC-05) and renders
  * subscribed / duplicate / invalid / error states from i18n copy (en + es-MX).
  */
 export function NewsletterSection() {
@@ -21,7 +21,7 @@ export function NewsletterSection() {
   const [result, setResult] = useState<NewsletterSubscribeResult | null>(null);
   const [pending, startTransition] = useTransition();
 
-  if (!storeConfig.features.enableNewsletter) return null;
+  if (!featureFlags.enableNewsletter) return null;
 
   const isSuccess = result?.status === "subscribed";
   const isDuplicate = result?.status === "duplicate";

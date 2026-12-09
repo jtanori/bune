@@ -32,9 +32,12 @@ Commerce Starter is architected as a **modular monolith** with strict boundaries
    - `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`: Mailpit (local) or Resend/Postmark/SES (production).
    - `JITSI_BASE_URL`: Defaults to `https://meet.jit.si` (or your self-hosted Jitsi domain).
 
-### Step 2: Customize Brand & Theme in `src/config/store.config.ts`
-Edit `src/config/store.config.ts` to set your brand identity, currency, free shipping threshold, and
-active theme preset:
+### Step 2: Customize Brand, Policy, Features, Navigation & Theme
+Edit the focused config modules: `src/config/brand.ts`, `src/config/policy.ts` (free-shipping and
+returns policy), `src/config/features.ts`, `src/config/navigation.ts`, and `src/config/theme.ts`.
+`src/config/store.config.ts` remains a compatibility aggregate for downstream templates.
+
+Set the active theme preset in `src/config/theme.ts`:
 ~~~ts
 export const activeThemeConfig = {
   activeTheme: "warm-editorial", // "minimal-mono" | "warm-editorial" | "cyber-modern"

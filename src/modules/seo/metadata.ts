@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { routing } from "@/i18n/routing";
-import { storeConfig } from "@/config/store.config";
+import { brandConfig } from "@/config/brand";
 import { absoluteUrl, siteUrl } from "./site-url";
 
 /**
@@ -77,7 +77,7 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
     openGraph: {
       type: input.type ?? "website",
       url: canonical,
-      siteName: storeConfig.brand.name,
+      siteName: brandConfig.name,
       title: input.title,
       ...(description ? { description } : {}),
       locale: toOgLocale(locale),
