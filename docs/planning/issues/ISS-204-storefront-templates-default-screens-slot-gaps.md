@@ -117,7 +117,7 @@ server-authored media/booking slots and fallback content. The five named templat
 The exact commands, acceptance matrix, screen matrix, slot report, and limitations are in
 [`reports/ISS-204-VERIFICATION.md`](../../../reports/ISS-204-VERIFICATION.md).
 
-- Unit: 96 files / 1,351 tests passed (includes the 75-test focused surface/PDP/props suite).
+- Unit: 97 files / 1,354 tests passed (includes the 75-test focused surface/PDP/props suite).
 - Surface integration: 34 tests passed.
 - Integration: 51 files / 286 tests passed.
 - Browser: 66 Playwright tests passed with one theme test skipped by design, then that theme test
@@ -136,7 +136,7 @@ Vercel preview, GitGuardian, and CodeRabbit checks.
 ### Aggregate gate
 
 `. /tmp/ci-env.sh && LD_LIBRARY_PATH=/tmp/libs/lib npm run verify` completed with exit 0 on
-2026-12-09: all 8 gates passed, including 1,351 unit tests, 286 integration tests, the production
+2026-12-09: all 8 gates passed, including 1,354 unit tests, 286 integration tests, the production
 build, 66 browser tests plus the intentionally skipped themed case, and the themed override test.
 The generated result is in `reports/FINAL_RELEASE_REPORT.md`; sandbox-specific execution notes are
 appended there and detailed in `reports/ISS-204-VERIFICATION.md`.

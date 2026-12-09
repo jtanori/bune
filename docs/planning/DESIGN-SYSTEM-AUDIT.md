@@ -971,7 +971,7 @@ ISS-204 items 4, 10, and 12 in §18. It does not rewrite the original DS-M02/DS-
 - All 14 declared slots have runtime `<StoreSlot>` usages. The usage gate now strips comments so
   documentation cannot satisfy a runtime requirement.
 
-Local evidence: 96 unit files / 1,351 tests, 51 integration files / 286 tests, production build, 66
+Local evidence: 97 unit files / 1,354 tests, 51 integration files / 286 tests, production build, 66
 Playwright tests plus the themed override test, typecheck, lint, catalog freshness, and theme CSS
 freshness all pass. The sandbox uses PostgreSQL 19, s3rver, an HTTP Mailpit stub, and npm-distributed
 Chromium rather than CI's exact service/browser versions; those limits and the transient first E2E

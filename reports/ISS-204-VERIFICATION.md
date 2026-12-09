@@ -1,7 +1,7 @@
 # ISS-204 — Storefront templates, default screens, and slot gaps
 
 - Issue: #110 / ISS-204
-- Revision: ISS-204 commit `a228491`, merged with `origin/main` at `c9dab8d` in merge commit `cf658a4`
+- Revision: ISS-204 commit `a228491`, merged through `origin/main` at `ae2fab0` in merge commit `df3a183`
 - Runner: Arena sandbox
 - Date: 2026-12-09
 - Status: VERIFIED locally and in hosted CI ([run 48218117457](https://github.com/jtanori/com/actions/runs/48218117457)); PR [#157](https://github.com/jtanori/com/pull/157)
@@ -73,8 +73,8 @@ $ npm run theme:check
 Theme CSS is current (75439 bytes; 8106 bytes gzip).
 
 $ npm run test
-Test Files  96 passed (96)
-Tests       1351 passed (1351)
+Test Files  97 passed (97)
+Tests       1354 passed (1354)
 ```
 
 The unit suite retains its two pre-existing React warnings (`invalid` non-boolean attribute and a submit-only `formAction`); neither fails the gate.
