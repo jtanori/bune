@@ -469,6 +469,70 @@ PostgreSQL data lives in the `commerce-pgdata` Docker volume; MinIO in `commerce
 `docker compose exec -T db pg_dump -U commerce commerce > backup.sql`. Never automate destructive resets
 without an explicit development-environment guard.
 
+## Email, newsletter, and contact runbooks (ISS-127)
+
+Companion references: [email providers](../guides/EMAIL-PROVIDERS.md) ·
+[communications domain](../domains/communications.md)
+
+### "No email is arriving in production"
+
+1. `EMAIL_PROVIDER` must be `resend`, not `mailpit`/`smtp`. A release audit with
+   `email-transport: warn` means the Mailpit escape hatch
+   (`EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true`) is still set: mail is captured,
+   not delivered.
+2. `RESEND_API_KEY` present, and `EMAIL_FROM` (admin setting `email.fromAddress`,
+   seeded from `EMAIL_FROM`) is a **verified** sender on the Resend domain.
+   An unverified sender is rejected or silently filtered.
+3. Check Resend's own delivery log for the message id; the application records a
+   failure on the row (`contact_messages.notification_status = 'failed'` and the
+   error) rather than only in logs, which is where to look for contact mail.
+
+### "A contact enquiry was stored but staff never saw it"
+
+The row is safe. `/admin/contact` shows `Notified: failed` with the recorded
+error; use **Retry** on that row after fixing the mail configuration. Retrying a
+message that was already notified is a no-op by design (no double notification).
+The visitor may already have received the acknowledgement — the two emails have
+independent delivery state.
+
+### "Someone wants to unsubscribe but has no link"
+
+Re-send a welcome email by having them sign up again (a re-subscribe also clears
+a previous unsubscribe), or generate the link from the admin session shell:
+
+```bash
+npx tsx -e 'import {buildUnsubscribeUrl} from "./src/modules/marketing/unsubscribe-token";
+console.log(buildUnsubscribeUrl({baseUrl: process.env.APP_URL!, locale: "en",
+  email: "customer@example.test", consentVersion: "support-request"}))'
+```
+
+Never delete the row: `unsubscribed` is the record that the address must not be
+mailed. Deleting it means the next signup behaves like a first one.
+
+### Unsubscribe links suddenly stopped working
+
+`UNSUBSCRIBE_SECRET` rotated, or a link is older than 180 days. Both surface as
+`expired`/`invalid` on the page with copy that tells the subscriber to reply to
+any newsletter email. Rotating the secret invalidates **every** link already
+sent; plan the rotation and expect support traffic.
+
+### Contact form is returning 429 for a real visitor
+
+The limiter allows 5 submissions per 10 minutes per fingerprint (client address,
+or the address they typed). It is shared across instances. Counts expire on the
+window boundary and need no intervention. If a whole office is behind one NAT
+address, the limit is per address by design — the alternative is trusting a
+header the client controls.
+
+### Retention
+
+`rate_limit_buckets` rows are prunable after their window
+(`pruneRateLimitBuckets()`); nothing reads a closed window. Contact messages and
+newsletter subscribers are never deleted automatically: retention policy is an
+operator decision (there is no scheduled job for it in v1). Deleting a contact
+message is an audited admin action; unsubscribed newsletter rows must be kept for
+the suppressions they represent.
+
 ## Admin commerce operations (ISS-117)
 
 - **Low-stock threshold**: `storeConfig.inventory.lowStockThreshold`

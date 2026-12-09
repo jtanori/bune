@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   CONTACT_RATE_LIMIT_MAX_ATTEMPTS,
   CONTACT_RATE_LIMIT_WINDOW_MS,
-  checkContactRateLimit,
   contactFingerprint,
-  contactRateLimitKey,
-  resetContactRateLimit,
 } from "../../src/modules/contact/rate-limit";
+import {
+  decideRateLimit,
+  rateLimitKey,
+  windowStartFor,
+} from "../../src/modules/rate-limit/buckets";
 import {
   CONTACT_STATUS_TRANSITIONS,
   canTransitionContactStatus,
@@ -28,50 +30,80 @@ const input: ContactMessageInput = {
   message: "Where is my order?\nThanks.",
 };
 
-describe("ISS-167: contact rate limit (fixed window)", () => {
-  beforeEach(() => resetContactRateLimit());
+describe("ISS-167/ISS-127: contact rate-limit policy", () => {
+  // ISS-127 AC-12 moved the counter out of a per-instance Map into
+  // `rate_limit_buckets`, shared with the newsletter. The policy (window,
+  // ceiling, per-fingerprint keys, no window extension on rejection) is pure
+  // and still proven here; the DB increment itself is covered by the
+  // integration suite (`contact-rate-limit.test.ts`).
+  const window = {
+    windowMs: CONTACT_RATE_LIMIT_WINDOW_MS,
+    max: CONTACT_RATE_LIMIT_MAX_ATTEMPTS,
+  };
+
+  it("uses one shared window for both public forms", async () => {
+    const { RATE_LIMIT_WINDOWS } = await import("../../src/modules/rate-limit/buckets");
+    expect(RATE_LIMIT_WINDOWS.contact).toEqual(window);
+    // The newsletter and the contact form deliberately share the ceiling, so an
+    // operator reading the docs sees one number, not two that can drift.
+    expect(RATE_LIMIT_WINDOWS.newsletter).toEqual(window);
+  });
 
   it("allows exactly the configured number of attempts per window", () => {
-    const key = contactRateLimitKey("ip:203.0.113.7");
-    const start = 1_000_000;
+    // Aligned to the window so the reset point is exactly one window away.
+    const start = CONTACT_RATE_LIMIT_WINDOW_MS * 2;
+    const windowStart = windowStartFor(start, window.windowMs);
+    expect(windowStart.getTime()).toBe(start);
 
-    for (let attempt = 1; attempt <= CONTACT_RATE_LIMIT_MAX_ATTEMPTS; attempt += 1) {
-      const result = checkContactRateLimit(key, start);
-      expect(result.allowed, `attempt ${attempt}`).toBe(true);
-      expect(result.remaining).toBe(CONTACT_RATE_LIMIT_MAX_ATTEMPTS - attempt);
+    for (let count = 1; count <= CONTACT_RATE_LIMIT_MAX_ATTEMPTS; count += 1) {
+      const decision = decideRateLimit(count, window, windowStart, start);
+      expect(decision.allowed, `attempt ${count}`).toBe(true);
+      expect(decision.remaining).toBe(CONTACT_RATE_LIMIT_MAX_ATTEMPTS - count);
     }
 
-    const blocked = checkContactRateLimit(key, start);
+    const blocked = decideRateLimit(
+      CONTACT_RATE_LIMIT_MAX_ATTEMPTS + 1,
+      window,
+      windowStart,
+      start,
+    );
     expect(blocked.allowed).toBe(false);
     expect(blocked.remaining).toBe(0);
     expect(blocked.retryAfterMs).toBe(CONTACT_RATE_LIMIT_WINDOW_MS);
   });
 
-  it("does not extend the window on rejected attempts", () => {
-    const key = "ip:198.51.100.4";
-    const start = 5_000;
-    for (let index = 0; index < CONTACT_RATE_LIMIT_MAX_ATTEMPTS; index += 1) {
-      checkContactRateLimit(key, start);
-    }
+  it("reports the remaining time from the fixed window start, not the last attempt", () => {
+    // A window-aligned start, so the expected retry hint is exact rather than
+    // `windowMs - (start % windowMs)`.
+    const start = CONTACT_RATE_LIMIT_WINDOW_MS;
+    const windowStart = windowStartFor(start, window.windowMs);
+    expect(windowStart.getTime()).toBe(start);
 
-    // Hammering mid-window must not move the reset point.
-    const blockedAgain = checkContactRateLimit(key, start + 60_000);
-    expect(blockedAgain.allowed).toBe(false);
-    expect(blockedAgain.retryAfterMs).toBe(CONTACT_RATE_LIMIT_WINDOW_MS - 60_000);
+    // Hammering mid-window must not move the reset point: the retry hint is
+    // measured from the window start that opened on the first request.
+    const blocked = decideRateLimit(
+      CONTACT_RATE_LIMIT_MAX_ATTEMPTS + 1,
+      window,
+      windowStart,
+      start + 60_000,
+    );
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterMs).toBe(CONTACT_RATE_LIMIT_WINDOW_MS - 60_000);
 
-    // Once the window expires the key is allowed again from scratch.
-    const afterWindow = checkContactRateLimit(key, start + CONTACT_RATE_LIMIT_WINDOW_MS);
+    // Once the window expires the next bucket starts empty.
+    const nextStart = windowStartFor(start + CONTACT_RATE_LIMIT_WINDOW_MS, window.windowMs);
+    const afterWindow = decideRateLimit(1, window, nextStart, start + CONTACT_RATE_LIMIT_WINDOW_MS);
     expect(afterWindow.allowed).toBe(true);
     expect(afterWindow.remaining).toBe(CONTACT_RATE_LIMIT_MAX_ATTEMPTS - 1);
   });
 
   it("keys are per fingerprint, so one flood does not block everyone", () => {
-    const noisy = "ip:203.0.113.99";
-    for (let index = 0; index < CONTACT_RATE_LIMIT_MAX_ATTEMPTS; index += 1) {
-      checkContactRateLimit(noisy, 1_000);
-    }
-    expect(checkContactRateLimit(noisy, 1_000).allowed).toBe(false);
-    expect(checkContactRateLimit("ip:203.0.113.100", 1_000).allowed).toBe(true);
+    // The bucket key is derived (and hashed) by the shared limiter, not here.
+    const noisy = rateLimitKey("contact", contactFingerprint({ ip: "203.0.113.99" }));
+    const quiet = rateLimitKey("contact", contactFingerprint({ ip: "203.0.113.100" }));
+    expect(noisy).not.toBe(quiet);
+    // Same client, different spacing: one bucket.
+    expect(rateLimitKey("contact", contactFingerprint({ ip: " 203.0.113.99 " }))).toBe(noisy);
   });
 
   it("prefers the transport address over the submitted email", () => {

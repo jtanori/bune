@@ -42,7 +42,6 @@ export const SETTING_COPY_KEYS: Readonly<Record<string, string>> = {
   "llm.responseFormat": "Settings.llmResponseFormatLabel",
   "llm.authScheme": "Settings.llmAuthSchemeLabel",
   "email.fromAddress": "Settings.emailFromAddressLabel",
-  "email.provider": "Settings.emailProviderLabel",
   "legal.smokeRoutesEnabled": "Settings.legalSmokeRoutesEnabledLabel",
 };
 
@@ -129,10 +128,6 @@ export function buildSettingCopyMap(translation: SettingsTranslate): Record<stri
     "email.fromAddress": {
       label: translation("Settings.emailFromAddressLabel"),
       help: translation("Settings.emailFromAddressHelp"),
-    },
-    "email.provider": {
-      label: translation("Settings.emailProviderLabel"),
-      help: translation("Settings.emailProviderHelp"),
     },
     "legal.smokeRoutesEnabled": {
       label: translation("Settings.legalSmokeRoutesEnabledLabel"),

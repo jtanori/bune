@@ -1,16 +1,22 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { eq, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
-import { adminAuditLog, contactMessages, users } from "@/infrastructure/db/schema";
+import {
+  adminAuditLog,
+  contactMessages,
+  rateLimitBuckets,
+  users,
+} from "@/infrastructure/db/schema";
 import {
   ContactError,
   countContactMessages,
+  deleteContactMessage,
   getContactMessage,
   listContactMessages,
   submitContactMessage,
   updateContactMessageStatus,
 } from "@/modules/contact/service";
-import { resetContactRateLimit } from "@/modules/contact/rate-limit";
+import { CONTACT_CONSENT_VERSION } from "@/modules/contact/consent-version";
 
 /**
  * ISS-167 integration slice, against the real PostgreSQL stack (embedded
@@ -58,7 +64,26 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
     return admin.id;
   }
 
-  beforeEach(() => resetContactRateLimit());
+  /**
+   * The limiter is now DB-backed and shared with the newsletter, so a suite
+   * that hashed the same fingerprint as another test would inherit its count.
+   * Each test gets a unique address (already true) and each suite clears only
+   * its own keys; the submission helper defaults to a fingerprint that is
+   * unique to the call, and the flood test passes an explicit shared one.
+   */
+  let submission = 0;
+  const submissionOptions = () => ({
+    ip: `198.51.100.${(submission += 1) % 250}`,
+    consent: "on",
+    consentVersion: CONTACT_CONSENT_VERSION,
+  });
+
+  beforeEach(async () => {
+    submission = 0;
+    // Clear the buckets this suite created (keys are hashed, so the scope
+    // prefix is what is guaranteed to be ours).
+    await db.delete(rateLimitBuckets).where(like(rateLimitBuckets.key, "contact:%"));
+  });
 
   afterAll(async () => {
     await db.delete(contactMessages).where(like(contactMessages.email, `%@${domain}`));
@@ -67,7 +92,7 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
 
   it("persists the message first and records a failed notification without losing it", async () => {
     const message = `${base.message} (mail outage ${stamp} marker)`;
-    const result = await submitContactMessage({ ...base, message });
+    const result = await submitContactMessage({ ...base, message }, submissionOptions());
 
     // Mailpit is not running in this sandbox; the notification therefore fails
     // and the result must say so rather than claiming success.
@@ -88,7 +113,10 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
 
   it("rejects an invalid submission before writing anything", async () => {
     const before = (await rowsForThisSuite()).length;
-    const result = await submitContactMessage({ ...base, email: "not-an-email" });
+    const result = await submitContactMessage(
+      { ...base, email: "not-an-email" },
+      submissionOptions(),
+    );
 
     expect(result.status).toBe("invalid");
     expect(result.fieldErrors?.email).toBeTruthy();
@@ -99,7 +127,7 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
     const before = (await rowsForThisSuite()).length;
     const result = await submitContactMessage(
       { ...base, email: `bot@${domain}` },
-      { honeypot: "http://spam.example" },
+      { ...submissionOptions(), honeypot: "http://spam.example" },
     );
 
     expect(result.status).toBe("dropped");
@@ -113,7 +141,7 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
     for (let index = 0; index < 8; index += 1) {
       const result = await submitContactMessage(
         { ...base, email: flooder, message: `flood ${index}` },
-        { ip: "203.0.113.42" },
+        { ip: "203.0.113.42", consent: "on", consentVersion: CONTACT_CONSENT_VERSION },
       );
       statuses.push(result.status);
     }
@@ -130,11 +158,10 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
 
   it("keeps spam out of the default list and counts it separately", async () => {
     const spammer = `spam-${stamp}@${domain}`;
-    const created = await submitContactMessage({
-      ...base,
-      email: spammer,
-      message: "buy cheap widgets",
-    });
+    const created = await submitContactMessage(
+      { ...base, email: spammer, message: "buy cheap widgets" },
+      submissionOptions(),
+    );
     expect(created.id).toBeTruthy();
 
     const staff = await staffUserId();
@@ -153,11 +180,10 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
   });
 
   it("enforces the state machine, writes an audit row, and refuses illegal jumps", async () => {
-    const created = await submitContactMessage({
-      ...base,
-      email: `sm-${stamp}@${domain}`,
-      message: "state machine",
-    });
+    const created = await submitContactMessage(
+      { ...base, email: `sm-${stamp}@${domain}`, message: "state machine" },
+      submissionOptions(),
+    );
     const staff = await staffUserId();
 
     const first = await updateContactMessageStatus({
@@ -198,6 +224,7 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
         orderNumber: "",
         message: "Does the form tell the truth now?",
         website: "",
+        consent: "on",
       }),
     );
 
@@ -208,5 +235,9 @@ describe("Integration: contact inbox persistence (ISS-167)", () => {
       .from(contactMessages)
       .where(eq(contactMessages.email, `grace-${stamp}@${domain}`));
     expect(stored).toHaveLength(1);
+    // ISS-127 AC-11: the acceptance is recorded with the version the visitor
+    // was shown, and the timestamp is the server's, not the form's.
+    expect(stored[0]!.consentVersion).toBeTruthy();
+    expect(stored[0]!.privacyAcceptedAt).toBeInstanceOf(Date);
   });
 });

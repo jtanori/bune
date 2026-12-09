@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { submitContactFormAction, type ContactFormResult } from "@/app/actions/contact";
 import { brandConfig } from "@/config/brand";
+import { ConsentCheckbox, ConsentPrivacySentence } from "@/components/ui/consent-checkbox";
 
 /**
  * Storefront contact form (ISS-167).
@@ -20,6 +21,7 @@ import { brandConfig } from "@/config/brand";
  */
 export function ContactContent() {
   const t = useTranslations("Pages");
+  const locale = useLocale();
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<ContactFormResult | null>(null);
 
@@ -28,7 +30,9 @@ export function ContactContent() {
     const form = e.currentTarget;
     const formData = new FormData(form);
     startTransition(async () => {
-      const res = await submitContactFormAction(formData);
+      // The locale travels with the submission so the server records the
+      // privacy version for the language the visitor actually read.
+      const res = await submitContactFormAction(formData, locale);
       setResult(res);
       if (res.status === "sent" || res.status === "stored") {
         form.reset();
@@ -40,6 +44,8 @@ export function ContactContent() {
   const storedOnly = result?.status === "stored";
   const limited = result?.status === "limited";
   const unavailable = result?.status === "unavailable";
+  // A consent refusal keeps the form (and everything typed) on screen; only the
+  // accepted states replace it.
   const showForm = !sent && !storedOnly && !limited;
 
   const banner = sent
@@ -185,6 +191,19 @@ export function ContactContent() {
                   className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
                 />
               </div>
+              <ConsentCheckbox
+                id="contact-consent"
+                error={result?.status === "consent_required" ? t("contactConsentRequired") : null}
+                testId="contact-consent"
+                disabled={isPending}
+              >
+                <ConsentPrivacySentence
+                  locale={locale}
+                  before={t("contactConsentBefore")}
+                  linkLabel={t("contactConsentLink")}
+                  after={t("contactConsentAfter")}
+                />
+              </ConsentCheckbox>
               <button
                 type="submit"
                 disabled={isPending}

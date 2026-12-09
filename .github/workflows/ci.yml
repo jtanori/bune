@@ -25,6 +25,13 @@ env:
   # and the storefront E2E assertion sees `contact-stored` instead of
   # `contact-success`.
   EMAIL_PROVIDER: mailpit
+  # ISS-127: the contact form refuses a submission without a destination and
+  # the newsletter welcome needs a signed opt-out link. Both are CI fixtures,
+  # never deployed. Gate 6 builds with NODE_ENV=production, which is also where
+  # `UNSUBSCRIBE_SECRET` stops being optional (fail closed, AC-06).
+  CONTACT_EMAIL: support@commerce.test
+  UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-not-a-production-value
+  EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true"
   # Provider secret keys are intentionally unset in CI: checkout must exercise
   # the deterministic no-provider flow, never a real outbound call with a fake key.
   STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret

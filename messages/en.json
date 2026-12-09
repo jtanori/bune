@@ -88,7 +88,11 @@
     "newsletterError": "Something went wrong. Please try again.",
     "featuredEmptyTitle": "The catalog is being prepared",
     "featuredEmptyHint": "No products are published yet. Explore the catalog again shortly, or browse by category below.",
-    "featuredEmptyCta": "Open the catalog"
+    "featuredEmptyCta": "Open the catalog",
+    "newsletterConsentBefore": "I agree to receive newsletter emails and accept the",
+    "newsletterConsentLink": "privacy notice",
+    "newsletterConsentAfter": ".",
+    "newsletterConsentRequired": "Please accept the privacy notice to subscribe."
   },
   "Catalog": {
     "title": "Product Catalog",
@@ -485,7 +489,14 @@
     "imageRejectUploadFailed": "The upload result could not be confirmed. Check the gallery before retrying — the image may already be there.",
     "inboxPageEmpty": "This page is empty",
     "inboxPageEmptyHint": "There are no messages on this page. Go back to the first page to see them.",
-    "clearRejections": "Dismiss"
+    "clearRejections": "Dismiss",
+    "newsletterStatusSubscribed": "Subscribed",
+    "newsletterStatusUnsubscribed": "Unsubscribed",
+    "newsletterFilterAll": "All",
+    "searchSubscribersPlaceholder": "Search by email",
+    "newsletterConsentVersion": "Consent version",
+    "newsletterUnsubscribedAt": "Unsubscribed at",
+    "newsletterConsentUnknown": "Not recorded"
   },
   "Auth": {
     "signInTitle": "Sign in to your account",
@@ -639,7 +650,11 @@
     "contactRateLimitedBody": "You have sent several messages in a short time. Please wait a few minutes and try again.",
     "contactInvalidBody": "Please check the highlighted fields and try again.",
     "contactPrivacyNote": "We use your details only to answer this enquiry. See the privacy notice.",
-    "contactHoneypotLabel": "Leave this field empty"
+    "contactHoneypotLabel": "Leave this field empty",
+    "contactConsentBefore": "I have read and accept the",
+    "contactConsentLink": "privacy notice",
+    "contactConsentAfter": "and agree that my details are used to answer this enquiry.",
+    "contactConsentRequired": "Please accept the privacy notice before sending."
   },
   "Collaborator": {
     "sessions": "Assigned Sessions",
@@ -854,12 +869,24 @@
     "llmAuthSchemeHelp": "How the API key is presented: `bearer` (Authorization header), `api-key` (api-key header) or `none` for a local model.",
     "emailFromAddressLabel": "Sender address",
     "emailFromAddressHelp": "From address on transactional email. A verified sender on the configured provider avoids spam filtering.",
-    "emailProviderLabel": "Email provider",
-    "emailProviderHelp": "Which transport sends transactional mail. Credentials still come from secrets; this only chooses the adapter.",
     "legalSmokeRoutesEnabledLabel": "Smoke-test legal routes after deploy",
     "legalSmokeRoutesEnabledHelp": "When on, the post-deploy smoke check requests /privacy and /terms so a broken legal page fails the release instead of shipping."
   },
   "Product": {
     "noImage": "No product image yet"
+  },
+  "Unsubscribe": {
+    "title": "Unsubscribe",
+    "subtitle": "You can leave the newsletter list here. Nothing else about your account changes.",
+    "confirmBody": "Leave the newsletter list for {email}?",
+    "confirmButton": "Unsubscribe",
+    "confirmHint": "Nothing happens until you press the button, and pressing it twice is safe.",
+    "doneUnsubscribed": "You have been unsubscribed. You will not receive further newsletter emails.",
+    "doneAlready": "This address was already unsubscribed — no further email will be sent.",
+    "doneNotOnList": "This address is not on the newsletter list, so there is nothing to unsubscribe.",
+    "errorExpired": "This unsubscribe link has expired. Reply to any newsletter email and we will remove you by hand.",
+    "errorInvalid": "This unsubscribe link is not valid. Check that you copied the whole link from the email.",
+    "errorUnavailable": "Unsubscribe is not available on this deployment right now. Please try again later or contact us.",
+    "errorRetry": "The unsubscribe could not be completed. Please try again in a moment."
   }
 }

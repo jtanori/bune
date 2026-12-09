@@ -47,6 +47,11 @@ export interface TransportEnv {
   SMTP_HOST?: string;
   SMTP_PORT?: string;
   MAILPIT_URL?: string;
+  /**
+   * ISS-127: the explicit staging escape hatch. Only the literal `true` (any
+   * case) counts; anything else leaves Mailpit blocked in production.
+   */
+  EMAIL_ALLOW_MAILPIT_IN_PRODUCTION?: string;
 }
 
 export interface TransportDecision {
@@ -63,6 +68,11 @@ const SELECTIONS: readonly EmailTransport[] = ["resend", "smtp", "mailpit"];
 
 function present(value: string | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
+}
+
+/** Only an explicit `true` opens the escape hatch. A typo keeps the block. */
+export function mailpitOverrideEnabled(env: TransportEnv): boolean {
+  return env.EMAIL_ALLOW_MAILPIT_IN_PRODUCTION?.trim().toLowerCase() === "true";
 }
 
 function normalizeSelection(value: string | undefined): EmailTransport | null {
@@ -107,20 +117,34 @@ export function resolveEmailTransport(env: TransportEnv = process.env): Transpor
   }
 
   if (selection === "mailpit") {
-    return production
-      ? {
-          transport: null,
-          blocked: true,
-          reason: "mailpit-in-production",
-          detail:
-            "EMAIL_PROVIDER=mailpit in production captures mail locally and delivers nothing to customers (G-S04)",
-        }
-      : {
-          transport: "mailpit",
-          blocked: false,
-          reason: "mailpit-local",
-          detail: "EMAIL_PROVIDER=mailpit outside production",
-        };
+    if (!production) {
+      return {
+        transport: "mailpit",
+        blocked: false,
+        reason: "mailpit-local",
+        detail: "EMAIL_PROVIDER=mailpit outside production",
+      };
+    }
+    // ISS-127: the escape hatch is for staging-only deployments that genuinely
+    // want captured mail; it does not make Mailpit a delivering transport, so
+    // the decision says so in `detail` and the release gate reports it as an
+    // exception rather than a clean pass.
+    if (mailpitOverrideEnabled(env)) {
+      return {
+        transport: "mailpit",
+        blocked: false,
+        reason: "mailpit-override",
+        detail:
+          "EMAIL_PROVIDER=mailpit with EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true: mail is captured, not delivered (staging escape hatch)",
+      };
+    }
+    return {
+      transport: null,
+      blocked: true,
+      reason: "mailpit-in-production",
+      detail:
+        "EMAIL_PROVIDER=mailpit in production captures mail locally and delivers nothing to customers (G-S04). Set EMAIL_PROVIDER=resend with RESEND_API_KEY, or set EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true for a staging-only deployment.",
+    };
   }
 
   if (selection === "resend") {

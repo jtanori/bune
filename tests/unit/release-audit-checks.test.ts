@@ -29,6 +29,11 @@ const validEnv: Record<string, string | undefined> = {
   // delivers. `SMTP_HOST` used to be required here and read by nothing.
   EMAIL_PROVIDER: "resend",
   RESEND_API_KEY: "re_production_key",
+  // ISS-127: production email needs a verified sender, a destination for
+  // contact enquiries, and a secret to sign unsubscribe links.
+  EMAIL_FROM: "Store <no-reply@shop.example.com>",
+  CONTACT_EMAIL: "support@shop.example.com",
+  UNSUBSCRIBE_SECRET: "unsubscribe-secret-production-value",
   LLM_API_KEY: "llm-key",
   LLM_MODEL: "gpt-4o",
   LLM_BASE_URL: "https://api.openai.com/v1",
@@ -38,6 +43,46 @@ const validEnv: Record<string, string | undefined> = {
 function blocking(checks: ReturnType<typeof checkEnvContract>, id: string) {
   return checks.find((entry) => entry.check === id && entry.severity === "block");
 }
+
+describe("Unit: ISS-127 production email contract", () => {
+  it("blocks a missing CONTACT_EMAIL and a missing/short UNSUBSCRIBE_SECRET", () => {
+    expect(blocking(checkEnvContract({ ...validEnv, CONTACT_EMAIL: "" }), "contact-email")?.status).toBe(
+      "fail",
+    );
+    expect(
+      blocking(checkEnvContract({ ...validEnv, UNSUBSCRIBE_SECRET: "" }), "unsubscribe-secret")?.status,
+    ).toBe("fail");
+    // A short secret is still a block: it is a signing key, and a guessable one
+    // would let anyone forge an unsubscribe link for any address.
+    expect(
+      blocking(checkEnvContract({ ...validEnv, UNSUBSCRIBE_SECRET: "short" }), "unsubscribe-secret")
+        ?.status,
+    ).toBe("fail");
+  });
+
+  it("reports the mailpit escape hatch as a warning, not a clean pass", () => {
+    const checks = checkEnvContract({
+      ...validEnv,
+      EMAIL_PROVIDER: "mailpit",
+      EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true",
+    });
+    const transport = checks.find((entry) => entry.check === "email-transport")!;
+    expect(transport.status).toBe("warn");
+    // Deployable (a staging box needs to boot) but never silent: the detail
+    // says no customer email is delivered.
+    expect(transport.detail).toContain("delivers no customer email");
+    expect(isBlockingFailure(checks)).toBe(false);
+  });
+
+  it("still blocks mailpit in production without the override", () => {
+    const transport = checkEnvContract({
+      ...validEnv,
+      EMAIL_PROVIDER: "mailpit",
+      EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "",
+    }).find((entry) => entry.check === "email-transport")!;
+    expect(transport.status).toBe("fail");
+  });
+});
 
 describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () => {
   it("passes a complete production env and reports no blocking failures", () => {

@@ -435,22 +435,30 @@ describe("Integration: newsletter CSV export route (ISS-117 DASH-P3-AC-03)", () 
       .values({ email: `admin-view@${domain}`, source: "footer" });
 
     getCurrentUserMock.mockResolvedValue(ADMIN);
-    const response = await newsletterExportGet();
+    const response = await newsletterExportGet(
+      new Request("http://localhost:3000/en/admin/newsletter/export"),
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("text/csv");
     expect(response.headers.get("Content-Disposition")).toContain("attachment");
 
+    // ISS-127 AC-07: the export carries the consent audit columns, not just
+    // the address and the creation date.
     const body = await response.text();
-    expect(body.startsWith("email,source,subscribed_at\r\n")).toBe(true);
+    expect(
+      body.startsWith("email,source,status,consent_version,subscribed_at,unsubscribed_at,created_at\r\n"),
+    ).toBe(true);
     expect(body).toContain(`admin-view@${domain}`);
   });
 
   it("returns 403 for collaborators and anonymous callers", async () => {
+    const request = () =>
+      new Request("http://localhost:3000/en/admin/newsletter/export");
     getCurrentUserMock.mockResolvedValue(COLLAB);
-    expect((await newsletterExportGet()).status).toBe(403);
+    expect((await newsletterExportGet(request())).status).toBe(403);
 
     getCurrentUserMock.mockResolvedValue(null);
-    expect((await newsletterExportGet()).status).toBe(403);
+    expect((await newsletterExportGet(request())).status).toBe(403);
   });
 });
 

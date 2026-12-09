@@ -41,6 +41,11 @@ beforeAll(async () => {
     // ISS-211: production email needs a transport that delivers.
     EMAIL_PROVIDER: "resend",
     RESEND_API_KEY: "re_fixture_key",
+    // ISS-127: a verified sender, a contact destination, and a signing secret
+    // for unsubscribe links. The env contract blocks production without them.
+    EMAIL_FROM: "Store <orders@store.test>",
+    CONTACT_EMAIL: "support@store.test",
+    UNSUBSCRIBE_SECRET: "fixture-unsubscribe-secret-value",
     SMTP_HOST: "smtp.test",
   };
   directory = fs.mkdtempSync(path.join(os.tmpdir(), "iss126-bootstrap-report-"));

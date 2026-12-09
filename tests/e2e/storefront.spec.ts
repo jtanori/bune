@@ -65,6 +65,10 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
     await page.fill('input[name="email"]', "ada@example.com");
     await page.fill('input[name="subject"]', "Architecture Question");
     await page.fill('textarea[name="message"]', "Testing the Mailpit contact form integration.");
+    // ISS-127: the privacy acceptance is required server-side, so the browser's
+    // required attribute is not what this proves — tick it, and the submission
+    // below is still subject to the server check.
+    await page.getByTestId("contact-consent").check();
     await page.click('button[type="submit"]');
 
     // ISS-167 made the contact banner honest: `contact-success` means the

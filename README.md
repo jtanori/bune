@@ -408,7 +408,13 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 
 Local ports are deliberately offset from defaults (`5433`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
 
-Emails sent locally are captured by Mailpit — nothing leaves your machine. Payment keys and the optional LLM module are intentionally not configured by default; the application reports them as `not_configured` rather than pretending they work.
+Emails sent locally are captured by Mailpit — nothing leaves your machine. In production the transport is Resend and the release gate refuses to deploy without a delivering provider, a verified sender, `CONTACT_EMAIL`, and `UNSUBSCRIBE_SECRET` (ISS-127, ADR-036;
+
+see [docs/guides/EMAIL-PROVIDERS.md](docs/guides/EMAIL-PROVIDERS.md)).
+
+The **newsletter** stores consent with every signup and unsubscribes through a signed, stateless link (`/[locale]/unsubscribe`) that only mutates on POST, so a mail scanner following the link cannot opt anyone out. The **contact form** persists the enquiry before notifying the store, records the visitor's privacy acceptance, sends a best-effort acknowledgement, and is rate limited per IP/address through a database-backed counter shared with the newsletter. See [docs/domains/communications.md](docs/domains/communications.md).
+
+Payment keys and the optional LLM module are intentionally not configured by default; the application reports them as `not_configured` rather than pretending they work.
 
 ---
 

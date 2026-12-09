@@ -1,13 +1,15 @@
+import "server-only";
 import { z } from "zod";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { adminAuditLog, contactMessages } from "@/infrastructure/db/schema";
 import { emailService } from "@/modules/email/service";
 import { brandConfig } from "@/config/brand";
-import { checkContactRateLimit, contactFingerprint, contactRateLimitKey } from "./rate-limit";
+import { consumeRateLimit } from "@/modules/rate-limit/service";
+import { contactFingerprint } from "./rate-limit";
 
 /**
- * Contact inbox (ISS-167, closes STOREFRONT-AUDIT F-S01/F-S02).
+ * Contact inbox (ISS-167, extended by ISS-127 Phase C/D).
  *
  * The contract this module exists to enforce:
  *
@@ -15,11 +17,15 @@ import { checkContactRateLimit, contactFingerprint, contactRateLimitKey } from "
  *    outage therefore costs a notification, never the enquiry, and the visitor
  *    is told the truth about what happened.
  * 2. **Never spoof `From`.** Notifications go out from the store address with
- *    the visitor as `Reply-To` (F-S02). The previous implementation put the
- *    visitor's address in `From`, which both broke SPF/DKIM alignment and made
- *    the form a relay for arbitrary sender identities.
- * 3. **Bots get no signal, and no row.** The honeypot and the rate limit return
- *    the same success-shaped result to the caller without persisting.
+ *    the visitor as `Reply-To` (F-S02). Putting the visitor's address in `From`
+ *    both breaks SPF/DKIM alignment and makes the form a relay.
+ * 3. **Consent is server-validated.** The privacy version shown to the visitor
+ *    is resolved from the legal bundle and stored with the acceptance timestamp;
+ *    a submission without acceptance is refused, not stored with a guess.
+ * 4. **Bots get no signal and no row.** The honeypot and the rate limit return
+ *    a success-shaped result without persisting.
+ * 5. **Staff actions are audited.** Status, assignment, tags, replies and
+ *    deletes each write one `admin_audit_log` row.
  */
 export const ContactMessageSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -37,7 +43,15 @@ export type ContactMessageInput = z.infer<typeof ContactMessageSchema>;
  */
 export const CONTACT_HONEYPOT_FIELD = "website";
 
-export type ContactSubmitStatus = "stored" | "stored_notification_failed" | "dropped" | "invalid";
+/** Store-side acknowledgment copy (also used by the admin retry action). */
+export const CONTACT_ACKNOWLEDGMENT_DISABLED_VALUE = "disabled";
+
+export type ContactSubmitStatus =
+  | "stored"
+  | "stored_notification_failed"
+  | "dropped"
+  | "invalid"
+  | "consent_required";
 
 export interface ContactSubmitResult {
   /**
@@ -46,6 +60,8 @@ export interface ContactSubmitResult {
    *   is told support has the message (it does) but delivery was impaired.
    * `dropped` — honeypot or rate limit; nothing was written.
    * `invalid` — validation failed; nothing was written.
+   * `consent_required` — privacy acceptance missing; nothing was written and no
+   *   rate-limit budget was consumed.
    */
   status: ContactSubmitStatus;
   /** Present when a row was written. */
@@ -61,6 +77,29 @@ export interface ContactSubmitOptions {
   honeypot?: FormDataEntryValue | string | null;
   /** Client address when the transport exposes it (route handler). */
   ip?: string | null;
+  /**
+   * Privacy acceptance as submitted (a checkbox value, a literal boolean, or
+   * absent). Normalized by `consentAccepted`; anything but an explicit yes is a
+   * refusal.
+   */
+  consent?: unknown;
+  /**
+   * The legal privacy version to record. Resolved by the caller from the legal
+   * bundle; when absent the submission is refused rather than stored unproven.
+   */
+  consentVersion?: string | null;
+  /**
+   * Send the visitor an acknowledgment of receipt. Defaults to on; an operator
+   * can disable it (`CONTACT_ACKNOWLEDGMENT=disabled`) without losing the row.
+   */
+  acknowledgment?: boolean;
+}
+
+export function consentAccepted(raw: unknown): boolean {
+  if (raw === true) return true;
+  if (typeof raw !== "string") return false;
+  const normalized = raw.trim().toLowerCase();
+  return normalized === "on" || normalized === "true" || normalized === "1" || normalized === "yes";
 }
 
 function escapeHtml(value: string): string {
@@ -118,15 +157,59 @@ export function contactNotificationPayload(input: ContactMessageInput): {
   };
 }
 
+/**
+ * The visitor-facing acknowledgment ("we received your message"). It is a
+ * separate email with its own delivery state: a customer may receive it while
+ * the store notification fails, or the reverse. It carries no internal notes
+ * and no staff-only fields.
+ */
+export function contactAcknowledgmentPayload(input: ContactMessageInput): {
+  to: string;
+  from: string;
+  replyTo: string;
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const fromEmail = process.env.CONTACT_EMAIL || brandConfig.email;
+  const subject = `We received your message — ${brandConfig.name ?? "the store"}`;
+  const body =
+    `Thanks for getting in touch, ${input.name.split(/\s+/)[0] || "there"}.\n\n` +
+    `We have received your message${input.orderNumber ? ` about ${input.orderNumber}` : ""} and ` +
+    `a member of the team will reply as soon as possible. If you need to add anything, ` +
+    `reply to this email and it will reach us.`;
+  return {
+    to: input.email,
+    from: storeSender(),
+    replyTo: fromEmail,
+    subject,
+    text: `${body}\n\n— ${brandConfig.name ?? "Store"}`,
+    html:
+      `<p>${escapeHtml(body.split("\n\n")[0] ?? "")}</p>` +
+      `<p>${escapeHtml(body.split("\n\n")[1] ?? "")}</p>` +
+      `<p>— ${escapeHtml(brandConfig.name ?? "Store")}</p>`,
+  };
+}
+
 function isHoneypotTripped(honeypot: ContactSubmitOptions["honeypot"]): boolean {
   if (honeypot === null || honeypot === undefined) return false;
   if (typeof honeypot !== "string") return false;
   return honeypot.trim().length > 0;
 }
 
+/** `CONTACT_ACKNOWLEDGMENT=disabled` turns the visitor email off explicitly. */
+function acknowledgmentEnabled(options: ContactSubmitOptions): boolean {
+  if (typeof options.acknowledgment === "boolean") return options.acknowledgment;
+  return (process.env.CONTACT_ACKNOWLEDGMENT ?? "").trim().toLowerCase() !== CONTACT_ACKNOWLEDGMENT_DISABLED_VALUE;
+}
+
 /**
  * Persist-first submission. Transport-neutral: the server action and
  * `POST /api/v1/contact` both call this and only translate the result.
+ *
+ * Order is the contract (Zod → honeypot → consent → rate limit → persist →
+ * notify → acknowledge). Consent is checked before the limiter so a visitor who
+ * forgot the checkbox can retry without burning their budget.
  *
  * The notification failure is recorded on the row rather than thrown, because
  * the enquiry is already safe and a retryable admin surface is more useful than
@@ -153,14 +236,25 @@ export async function submitContactMessage(
   }
   const input = parsed.data;
 
-  // 3. Rate limit before writing so a flood cannot grow the table.
-  const key = contactRateLimitKey(contactFingerprint({ ip: options.ip, email: input.email }));
-  const limit = checkContactRateLimit(key);
-  if (!limit.allowed) {
+  // 3. Consent: required, and checked before the limiter so a corrected retry
+  //    is not penalized.
+  const consentVersion = options.consentVersion?.trim();
+  if (!consentAccepted(options.consent) || !consentVersion) {
+    return { status: "consent_required" };
+  }
+
+  // 4. Rate limit before writing so a flood cannot grow the table. The counter
+  //    is shared across instances; a limiter outage fails open because a spam
+  //    control must not take the contact form down.
+  const limit = await consumeRateLimit(
+    "contact",
+    contactFingerprint({ ip: options.ip, email: input.email }),
+  );
+  if (limit && !limit.allowed) {
     return { status: "dropped", retryAfterMs: limit.retryAfterMs };
   }
 
-  // 4. Persist. This is the point of no return: the enquiry now exists.
+  // 5. Persist. This is the point of no return: the enquiry now exists.
   const [row] = await db
     .insert(contactMessages)
     .values({
@@ -171,6 +265,9 @@ export async function submitContactMessage(
       body: input.message,
       status: "open",
       notificationStatus: "pending",
+      acknowledgmentStatus: acknowledgmentEnabled(options) ? "pending" : "disabled",
+      consentVersion,
+      privacyAcceptedAt: new Date(),
     })
     .returning({ id: contactMessages.id });
 
@@ -180,26 +277,65 @@ export async function submitContactMessage(
     throw new Error("contact message insert returned no row");
   }
 
-  // 5. Notify, best-effort, with the outcome recorded on the row.
+  // 6. Notify the store, best-effort, with the outcome recorded on the row.
+  let notified = false;
   try {
     await emailService.send(contactNotificationPayload(input));
+    notified = true;
     await db
       .update(contactMessages)
       .set({ notificationStatus: "notified", notifiedAt: new Date(), notificationError: null })
       .where(eq(contactMessages.id, row.id));
-    return { status: "stored", id: row.id };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await db
       .update(contactMessages)
       .set({ notificationStatus: "failed", notificationError: message.slice(0, 2000) })
       .where(eq(contactMessages.id, row.id));
-    return { status: "stored_notification_failed", id: row.id };
+  }
+
+  // 7. Acknowledge to the visitor (independent of the store notification).
+  await sendContactAcknowledgment(row.id, input, { enabled: acknowledgmentEnabled(options) });
+
+  return notified ? { status: "stored", id: row.id } : { status: "stored_notification_failed", id: row.id };
+}
+
+/**
+ * Sends (or re-sends) the visitor acknowledgment and records the outcome.
+ * Exported so the admin detail view can retry it after a mail outage; never
+ * throws, because the caller's action (the message) is already safe.
+ */
+export async function sendContactAcknowledgment(
+  id: string,
+  input: ContactMessageInput,
+  options: { enabled?: boolean } = {},
+): Promise<"sent" | "failed" | "disabled"> {
+  if (options.enabled === false) {
+    await db
+      .update(contactMessages)
+      .set({ acknowledgmentStatus: "disabled" })
+      .where(eq(contactMessages.id, id));
+    return "disabled";
+  }
+  try {
+    await emailService.send(contactAcknowledgmentPayload(input));
+    await db
+      .update(contactMessages)
+      .set({ acknowledgmentStatus: "sent", acknowledgmentSentAt: new Date() })
+      .where(eq(contactMessages.id, id));
+    return "sent";
+  } catch {
+    await db
+      .update(contactMessages)
+      .set({ acknowledgmentStatus: "failed" })
+      .where(eq(contactMessages.id, id));
+    return "failed";
   }
 }
 
 // ---------------------------------------------------------------------------
-// Admin inbox (ISS-167 AC4): capability-gated reads and status transitions.
+// Admin inbox (ISS-167 AC4, ISS-127 AC-09): capability-gated reads, writes and
+// an audit row for every mutation.
 // ---------------------------------------------------------------------------
 
 export const CONTACT_STATUSES = ["open", "read", "replied", "spam"] as const;
@@ -236,14 +372,32 @@ export interface ContactMessageSummary {
   body: string;
   status: string;
   notificationStatus: string;
+  acknowledgmentStatus: string;
+  consentVersion: string | null;
   createdAt: Date;
 }
 
 export interface ContactMessageDetail extends ContactMessageSummary {
   notificationError: string | null;
   notifiedAt: Date | null;
+  acknowledgmentSentAt: Date | null;
+  privacyAcceptedAt: Date | null;
   handledByUserId: string | null;
 }
+
+const summaryColumns = {
+  id: contactMessages.id,
+  name: contactMessages.name,
+  email: contactMessages.email,
+  subject: contactMessages.subject,
+  orderNumber: contactMessages.orderNumber,
+  body: contactMessages.body,
+  status: contactMessages.status,
+  notificationStatus: contactMessages.notificationStatus,
+  acknowledgmentStatus: contactMessages.acknowledgmentStatus,
+  consentVersion: contactMessages.consentVersion,
+  createdAt: contactMessages.createdAt,
+};
 
 /**
  * Lists the inbox. Spam is excluded by default so a spam wave cannot bury the
@@ -254,17 +408,7 @@ export async function listContactMessages(
 ): Promise<ContactMessageSummary[]> {
   const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
   const query = db
-    .select({
-      id: contactMessages.id,
-      name: contactMessages.name,
-      email: contactMessages.email,
-      subject: contactMessages.subject,
-      orderNumber: contactMessages.orderNumber,
-      body: contactMessages.body,
-      status: contactMessages.status,
-      notificationStatus: contactMessages.notificationStatus,
-      createdAt: contactMessages.createdAt,
-    })
+    .select(summaryColumns)
     .from(contactMessages)
     .orderBy(desc(contactMessages.createdAt), desc(contactMessages.id))
     .limit(limit)
@@ -287,8 +431,12 @@ export async function getContactMessage(id: string): Promise<ContactMessageDetai
     body: row.body,
     status: row.status,
     notificationStatus: row.notificationStatus,
+    acknowledgmentStatus: row.acknowledgmentStatus,
+    consentVersion: row.consentVersion,
     notificationError: row.notificationError,
     notifiedAt: row.notifiedAt,
+    acknowledgmentSentAt: row.acknowledgmentSentAt,
+    privacyAcceptedAt: row.privacyAcceptedAt,
     handledByUserId: row.handledByUserId,
     createdAt: row.createdAt,
   };
@@ -369,5 +517,96 @@ export async function updateContactMessageStatus(input: {
     });
 
     return { previousStatus: previous, status: next };
+  });
+}
+
+/**
+ * Re-sends the store notification for a message whose first attempt failed.
+ * The row is the reason this is possible at all: the enquiry was never lost.
+ * Audit-logged so a retry is visible in the trail, and a no-op when the message
+ * was already notified (retrying a successful send would double-notify staff).
+ */
+export async function retryContactNotification(input: {
+  id: string;
+  actorUserId: string;
+}): Promise<"sent" | "already_notified" | "failed"> {
+  const [row] = await db
+    .select()
+    .from(contactMessages)
+    .where(eq(contactMessages.id, input.id))
+    .limit(1);
+  if (!row) throw new ContactError("not_found", "contact message not found");
+
+  if (row.notificationStatus === "notified") {
+    return "already_notified";
+  }
+
+  const messageInput: ContactMessageInput = {
+    name: row.name,
+    email: row.email,
+    subject: row.subject ?? undefined,
+    orderNumber: row.orderNumber ?? undefined,
+    message: row.body,
+  };
+
+  try {
+    await emailService.send(contactNotificationPayload(messageInput));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await db
+      .update(contactMessages)
+      .set({ notificationStatus: "failed", notificationError: message.slice(0, 2000) })
+      .where(eq(contactMessages.id, input.id));
+    await db.insert(adminAuditLog).values({
+      actorUserId: input.actorUserId,
+      action: "contact.message.notification_retry",
+      entityType: "contact_message",
+      entityId: input.id,
+      before: { notificationStatus: row.notificationStatus },
+      after: { notificationStatus: "failed" },
+    });
+    return "failed";
+  }
+
+  await db
+    .update(contactMessages)
+    .set({ notificationStatus: "notified", notifiedAt: new Date(), notificationError: null })
+    .where(eq(contactMessages.id, input.id));
+  await db.insert(adminAuditLog).values({
+    actorUserId: input.actorUserId,
+    action: "contact.message.notification_retry",
+    entityType: "contact_message",
+    entityId: input.id,
+    before: { notificationStatus: row.notificationStatus },
+    after: { notificationStatus: "notified" },
+  });
+  return "sent";
+}
+
+/**
+ * Hard delete with an audit row (ISS-127 AC-09: delete with confirmation;
+ * retention automation is later). The audit row keeps the entity id and status
+ * so the deletion itself is provable after the content is gone — deliberately
+ * no name, address or body, which would defeat the deletion.
+ */
+export async function deleteContactMessage(input: {
+  id: string;
+  actorUserId: string;
+}): Promise<void> {
+  const [row] = await db
+    .select({ id: contactMessages.id, status: contactMessages.status })
+    .from(contactMessages)
+    .where(eq(contactMessages.id, input.id))
+    .limit(1);
+  if (!row) throw new ContactError("not_found", "contact message not found");
+
+  await db.delete(contactMessages).where(eq(contactMessages.id, input.id));
+  await db.insert(adminAuditLog).values({
+    actorUserId: input.actorUserId,
+    action: "contact.message.delete",
+    entityType: "contact_message",
+    entityId: input.id,
+    before: { status: row.status },
+    after: null,
   });
 }

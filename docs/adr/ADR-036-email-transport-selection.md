@@ -89,6 +89,54 @@ localhost value is a `warn`, not a `block`: with `EMAIL_PROVIDER=resend` the
 variable is inert, and inventing a blocker for an inert value is how G-S04
 started.
 
+## Amendment: ISS-127 (2026-12-09) — Resend production email
+
+ISS-127 (epic EPIC-012) finished what this ADR started and added the pieces the
+first pass deliberately deferred. The decision above is unchanged; these are the
+additions:
+
+**1. The staging escape hatch is explicit and loud.**
+
+`EMAIL_ALLOW_MAILPIT_IN_PRODUCTION` (`true` only — any other value keeps the
+block) lets a *staging* deployment run the production build with captured mail.
+The release gate reports that configuration as a **WARN**, not a pass: mail is
+captured, nothing is delivered, so calling it clean would be the same lie G-S04
+was about. It is promotable in the manifest precisely so an operator can see it
+and remove it before a public launch.
+
+**2. `replyTo` is a first-class message field.**
+
+`SendEmailOptions.replyTo` maps to Resend's `reply_to` and to Mailpit's
+structured `ReplyTo`. The contact form uses it (the visitor in `Reply-To`, the
+store in `From`, never the reverse); `EMAIL_REPLY_TO` supplies a deployment
+default for transactional mail when no per-message value exists. An explicit
+per-message value always wins. `EMAIL_REPLY_TO` is a classified CONFIG_VAR
+(`email.replyToAddress`) rather than an admin setting, because it is read while
+composing a message and cannot be validated from a form.
+
+**3. Two more production requirements.**
+
+- `CONTACT_EMAIL` (block): the contact inbox has no destination without it.
+- `UNSUBSCRIBE_SECRET` (block, ≥16 chars): signs the stateless unsubscribe link.
+  Without it production cannot issue a link that verifies, so the welcome email
+  is skipped rather than sent with no way out (ISS-127 AC-06).
+
+`EMAIL_FROM` stays an admin setting (`email.fromAddress`, ADR-034); the release
+gate's requirement is satisfied by the seeded default and the setting remains
+operator-editable.
+
+**4. Release-audit parity.**
+
+`scripts/deploy/env-manifest.ts`, `.env.production.example`,
+`scripts/deploy/preflight.ts` (`PROD_*` map), and the CI/release workflow
+fixtures carry all four variables together, so a deploy cannot satisfy the gate
+with values the promotion script never pushes.
+
+**Verification added:** `tests/unit/email-provider.test.ts` (the full matrix as
+data, both `replyTo` payloads, transport silence), the ISS-127 production
+contract block in `tests/unit/release-audit-checks.test.ts`, and
+`tests/unit/push-env.test.ts` parity.
+
 ## Consequences
 
 **Good**

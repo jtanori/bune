@@ -49,6 +49,12 @@ jobs:
       SMTP_HOST: localhost
       SMTP_PORT: "1026"
       MAILPIT_URL: http://localhost:8026
+      # ISS-127: CI fixtures for the contact/newsletter contract; the deploy
+      # gate above is what certifies the real production values. No
+      # EMAIL_PROVIDER override here: the job's runtime email is unchanged by
+      # this issue, and naming Mailpit would silently change it.
+      CONTACT_EMAIL: support@commerce.test
+      UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-not-a-production-value
       STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret
       CONEKTA_WEBHOOK_SECRET: whsec_conekta_ci_secret
       NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -162,6 +168,14 @@ jobs:
           PROD_S3_BUCKET_NAME: ${{ secrets.PROD_S3_BUCKET_NAME }}
           PROD_SMTP_HOST: ${{ secrets.PROD_SMTP_HOST }}
           PROD_SMTP_PORT: ${{ secrets.PROD_SMTP_PORT }}
+          # ISS-127: production email contract (Resend + verified sender +
+          # contact destination + unsubscribe signing).
+          PROD_EMAIL_PROVIDER: ${{ secrets.PROD_EMAIL_PROVIDER }}
+          PROD_RESEND_API_KEY: ${{ secrets.PROD_RESEND_API_KEY }}
+          PROD_EMAIL_FROM: ${{ secrets.PROD_EMAIL_FROM }}
+          PROD_EMAIL_REPLY_TO: ${{ secrets.PROD_EMAIL_REPLY_TO }}
+          PROD_CONTACT_EMAIL: ${{ secrets.PROD_CONTACT_EMAIL }}
+          PROD_UNSUBSCRIBE_SECRET: ${{ secrets.PROD_UNSUBSCRIBE_SECRET }}
           PROD_LLM_API_KEY: ${{ secrets.PROD_LLM_API_KEY }}
           PROD_LLM_MODEL: ${{ secrets.PROD_LLM_MODEL }}
           PROD_LLM_BASE_URL: ${{ secrets.PROD_LLM_BASE_URL }}

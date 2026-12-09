@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { featureFlags } from "@/config/features";
 import {
   subscribeNewsletterAction,
   type NewsletterSubscribeResult,
 } from "@/app/actions/newsletter";
+import { ConsentCheckbox, ConsentPrivacySentence } from "@/components/ui/consent-checkbox";
 
 /**
  * Footer newsletter signup (ISS-114, Phase 2).
@@ -18,14 +19,21 @@ import {
  */
 export function NewsletterSection() {
   const t = useTranslations("Home");
+  const locale = useLocale();
   const [result, setResult] = useState<NewsletterSubscribeResult | null>(null);
   const [pending, startTransition] = useTransition();
 
   if (!featureFlags.enableNewsletter) return null;
 
-  const isSuccess = result?.status === "subscribed";
+  // `resubscribed` is an explicit opt-back-in over a previous unsubscribe, so it
+  // gets the welcome copy rather than the "already on the list" one.
+  const isSuccess = result?.status === "subscribed" || result?.status === "resubscribed";
   const isDuplicate = result?.status === "duplicate";
-  const isError = result?.status === "invalid" || result?.status === "error";
+  const consentRequired = result?.status === "consent_required";
+  const isError =
+    result?.status === "invalid" ||
+    result?.status === "error" ||
+    result?.status === "rate_limited";
 
   return (
     <section
@@ -49,12 +57,13 @@ export function NewsletterSection() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              const formData = new FormData(event.currentTarget);
+              const form = event.currentTarget;
+              const formData = new FormData(form);
               startTransition(async () => {
-                setResult(await subscribeNewsletterAction(formData));
+                setResult(await subscribeNewsletterAction(formData, locale));
               });
             }}
-            className="mx-auto mt-6 flex max-w-md gap-2"
+            className="mx-auto mt-6 max-w-md space-y-3"
           >
             {/* Honeypot: visually hidden, off-screen, skipped by assistive tech.
                 Bots that fill it get a silent drop server-side (SEO-AC-04). */}
@@ -70,25 +79,44 @@ export function NewsletterSection() {
               />
             </div>
             <input type="hidden" name="source" value="footer" />
-            <input
-              type="email"
-              name="email"
-              data-testid="newsletter-email-input"
-              required
+            <div className="flex gap-2">
+              <input
+                type="email"
+                name="email"
+                data-testid="newsletter-email-input"
+                required
+                disabled={pending}
+                placeholder={t("newsletterPlaceholder")}
+                aria-label={t("newsletterPlaceholder")}
+                aria-invalid={isError}
+                className="flex-1 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                data-testid="newsletter-submit"
+                disabled={pending}
+                className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+              >
+                {pending ? t("newsletterPending") : t("newsletterButton")}
+              </button>
+            </div>
+            {/* Explicit consent (ISS-127 AC-05): the server rejects a signup
+                without it, and the privacy version accepted is stored on the
+                row. The link is a sibling of the label text, never inside it. */}
+            <ConsentCheckbox
+              id="newsletter-consent"
+              testId="newsletter-consent"
               disabled={pending}
-              placeholder={t("newsletterPlaceholder")}
-              aria-label={t("newsletterPlaceholder")}
-              aria-invalid={isError}
-              className="flex-1 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              data-testid="newsletter-submit"
-              disabled={pending}
-              className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+              error={consentRequired ? t("newsletterConsentRequired") : null}
+              className="text-left"
             >
-              {pending ? t("newsletterPending") : t("newsletterButton")}
-            </button>
+              <ConsentPrivacySentence
+                locale={locale}
+                before={t("newsletterConsentBefore")}
+                linkLabel={t("newsletterConsentLink")}
+                after={t("newsletterConsentAfter")}
+              />
+            </ConsentCheckbox>
           </form>
         )}
 

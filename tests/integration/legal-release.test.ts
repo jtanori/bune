@@ -236,6 +236,10 @@ describe("ISS-126 real CLI mode fixtures and release propagation", () => {
       // ISS-211: production email needs a transport that delivers.
       EMAIL_PROVIDER: "resend",
       RESEND_API_KEY: "re_fixture_key",
+      // ISS-127: verified sender, contact destination, unsubscribe signing.
+      EMAIL_FROM: "Store <orders@store.test>",
+      CONTACT_EMAIL: "support@store.test",
+      UNSUBSCRIBE_SECRET: "fixture-unsubscribe-secret-value",
       SMTP_HOST: "smtp.test",
       RELEASE_AUDIT_SKIP_VERIFY: "1",
       RELEASE_AUDIT_SKIP_DB_CHECK: "1",

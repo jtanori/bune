@@ -8,6 +8,16 @@ import { deliver, resolveEmailTransport } from "./transport";
 import { renderOrderConfirmationEmail } from "./templates/order-confirmation";
 import { getSetting } from "@/modules/settings/service";
 
+/**
+ * Deployment-wide Reply-To default (ISS-127). Contact notifications pass their
+ * own value and are unaffected; this only fills the gap for transactional mail
+ * where a customer reply should reach the store rather than a no-reply mailbox.
+ */
+function defaultReplyTo(): string | undefined {
+  const configured = process.env.EMAIL_REPLY_TO?.trim();
+  return configured && configured.length > 0 ? configured : undefined;
+}
+
 export class EmailService {
   /**
    * Sends one email.
@@ -19,7 +29,11 @@ export class EmailService {
    */
   async send(options: SendEmailOptions): Promise<EmailSendResult> {
     const from = options.from ?? (await this.resolveFromAddress());
-    const resolved: SendEmailOptions = { ...options, from };
+    // ISS-127: an explicit `replyTo` always wins (contact notifications set the
+    // visitor's address); otherwise `EMAIL_REPLY_TO` supplies a store default so
+    // a transactional message can be answered without guessing.
+    const replyTo = options.replyTo ?? defaultReplyTo();
+    const resolved: SendEmailOptions = { ...options, from, ...(replyTo ? { replyTo } : {}) };
 
     // ISS-211 / G-S04: selection is explicit and shared with the release gate.
     // The old logic sent to Mailpit whenever production lacked a Resend key,

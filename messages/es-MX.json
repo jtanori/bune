@@ -88,7 +88,11 @@
     "newsletterError": "Algo salió mal. Inténtalo de nuevo.",
     "featuredEmptyTitle": "El catálogo se está preparando",
     "featuredEmptyHint": "Todavía no hay productos publicados. Vuelve a explorar el catálogo en un momento o navega por categoría abajo.",
-    "featuredEmptyCta": "Abrir el catálogo"
+    "featuredEmptyCta": "Abrir el catálogo",
+    "newsletterConsentBefore": "Acepto recibir correos del boletín y el",
+    "newsletterConsentLink": "aviso de privacidad",
+    "newsletterConsentAfter": ".",
+    "newsletterConsentRequired": "Acepta el aviso de privacidad para suscribirte."
   },
   "Catalog": {
     "title": "Catálogo de Productos",
@@ -485,7 +489,14 @@
     "imageRejectUploadFailed": "No se pudo confirmar el resultado de la carga. Revisa la galería antes de reintentar: es posible que la imagen ya esté ahí.",
     "inboxPageEmpty": "Esta página está vacía",
     "inboxPageEmptyHint": "No hay mensajes en esta página. Vuelve a la primera página para verlos.",
-    "clearRejections": "Descartar"
+    "clearRejections": "Descartar",
+    "newsletterStatusSubscribed": "Suscrito",
+    "newsletterStatusUnsubscribed": "Dado de baja",
+    "newsletterFilterAll": "Todos",
+    "searchSubscribersPlaceholder": "Buscar por correo",
+    "newsletterConsentVersion": "Versión del consentimiento",
+    "newsletterUnsubscribedAt": "Baja el",
+    "newsletterConsentUnknown": "Sin registro"
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",
@@ -639,7 +650,11 @@
     "contactRateLimitedBody": "Has enviado varios mensajes en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
     "contactInvalidBody": "Revisa los campos marcados e inténtalo de nuevo.",
     "contactPrivacyNote": "Usamos tus datos solo para responder a esta consulta. Consulta el aviso de privacidad.",
-    "contactHoneypotLabel": "Deja este campo vacío"
+    "contactHoneypotLabel": "Deja este campo vacío",
+    "contactConsentBefore": "He leído y acepto el",
+    "contactConsentLink": "aviso de privacidad",
+    "contactConsentAfter": "y acepto que mis datos se usen para responder a esta consulta.",
+    "contactConsentRequired": "Acepta el aviso de privacidad antes de enviar."
   },
   "Collaborator": {
     "sessions": "Sesiones Asignadas",
@@ -854,12 +869,24 @@
     "llmAuthSchemeHelp": "Cómo se presenta la clave de API: «bearer» (cabecera Authorization), «api-key» (cabecera api-key) o «none» para un modelo local.",
     "emailFromAddressLabel": "Dirección del remitente",
     "emailFromAddressHelp": "Dirección de envío del correo transaccional. Un remitente verificado en el proveedor configurado evita el filtro de spam.",
-    "emailProviderLabel": "Proveedor de correo",
-    "emailProviderHelp": "Qué transporte envía el correo transaccional. Las credenciales siguen viniendo de secretos; esto solo elige el adaptador.",
     "legalSmokeRoutesEnabledLabel": "Probar las rutas legales tras el despliegue",
     "legalSmokeRoutesEnabledHelp": "Cuando está activo, la comprobación posterior al despliegue solicita /privacy y /terms, de modo que una página legal rota haga fallar la publicación en lugar de salir a producción."
   },
   "Product": {
     "noImage": "Aún no hay imagen del producto"
+  },
+  "Unsubscribe": {
+    "title": "Darse de baja",
+    "subtitle": "Puedes salir de la lista del boletín aquí. Nada más de tu cuenta cambia.",
+    "confirmBody": "¿Salir de la lista del boletín para {email}?",
+    "confirmButton": "Darse de baja",
+    "confirmHint": "No pasa nada hasta que pulses el botón, y pulsarlo dos veces es seguro.",
+    "doneUnsubscribed": "Te has dado de baja. No recibirás más correos del boletín.",
+    "doneAlready": "Esta dirección ya estaba dada de baja: no se enviará más correo.",
+    "doneNotOnList": "Esta dirección no está en la lista del boletín, así que no hay nada que cancelar.",
+    "errorExpired": "Este enlace de baja ha caducado. Responde a cualquier correo del boletín y te quitaremos manualmente.",
+    "errorInvalid": "Este enlace de baja no es válido. Comprueba que copiaste el enlace completo del correo.",
+    "errorUnavailable": "La baja no está disponible en este despliegue ahora mismo. Inténtalo más tarde o contáctanos.",
+    "errorRetry": "No se pudo completar la baja. Inténtalo de nuevo en un momento."
   }
 }
