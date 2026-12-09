@@ -1,13 +1,27 @@
 # ISS-156 — RLS implementation assessment
 
-**Status: Implemented (unverified) — isolated prototype only; issue remains open.**
-The user chose defense in depth against accidentally omitted ownership predicates,
-not protection from arbitrary SQL or stolen runtime credentials. Issue
-[#77](https://github.com/jtanori/com/issues/77)'s broader threat claims need
-explicit revision before closure. The suggested shared runtime connection,
-`SET LOCAL ROLE` and caller-settable `app.user_id` can help with the first case,
-but cannot establish the latter two claims. No application RLS policies, roles,
-or runtime behavior were changed.
+**Status: Partially implemented — migrations committed, enforcement not active;
+issue remains open.** The user chose defense in depth against accidentally omitted
+ownership predicates, not protection from arbitrary SQL or stolen runtime
+credentials. Issue [#77](https://github.com/jtanori/com/issues/77)'s broader
+threat claims need explicit revision before closure. The suggested shared runtime
+connection, `SET LOCAL ROLE` and caller-settable `app.user_id` can help with the
+first case, but cannot establish the latter two claims.
+
+Current state, superseding the prototype-only framing below:
+
+- `drizzle/0017_rls_role_and_helpers.sql` (expand, journaled) creates the
+  `app_rls_runtime` role and the context helpers. No table is touched.
+- `docs/migrations/0018_rls_policies.contract.sql` (contract, **not** journaled)
+  holds the seven policies, grants and `ENABLE`/`FORCE`. It ships with the
+  enforcement release, not before, because it is not additive (see the measured
+  hazards in ADR-042) and a journaled contract migration blocks every normal
+  release preflight.
+- `tests/integration/rls-policy-enforcement.test.ts` (33 tests) exercises the
+  **application tables**, not a synthetic one, as a non-owner role.
+- No runtime behavior has changed: every ownership service still uses the shared
+  connection and no app `db` call runs in a scoped context. Application wiring
+  and the credential switch remain open.
 
 ## Real PostgreSQL experiment
 
@@ -75,12 +89,12 @@ predicates**. Existing authorization remains mandatory. This is a proposed
 change to the issue's broader problem statement, not a claim that the original
 SQL-injection or credential-theft risks are solved.
 
-`tests/integration/rls-defense-prototype.test.ts` now exercises an isolated,
-local-only disposable database and synthetic table. It checks missing context,
-transaction isolation, scoped reads, insert checks, and the deliberately
-reproducible identity-spoofing limitation. It requires database- and role-creation
-privileges and creates a randomly named test role, deleting it after the
-fixture database is dropped. It does not exercise any application table.
+`tests/integration/rls-defense-prototype.test.ts` is the **historical prototype**
+(all three tests are unchanged and still pass): an isolated, local-only disposable
+database and synthetic table. It checks missing context, transaction isolation,
+scoped reads, insert checks, and the deliberately reproducible identity-spoofing
+limitation. It does not exercise any application table; that coverage now lives in
+`rls-policy-enforcement.test.ts`.
 
 Before deployment, specify and validate privileged bootstrap, guest proof,
 staff/worker access, column-level collaborator restrictions, and runtime and

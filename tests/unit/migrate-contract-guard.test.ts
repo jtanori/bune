@@ -21,13 +21,14 @@ describe("contract migration guard", () => {
 
     // Derived from the journal, not hard-coded: a new contract migration is
     // exactly what this guard exists to catch, so adding one must not require
-    // editing the assertion. Both staged contract migrations are still pending
-    // against a database that has applied nothing.
+    // editing the assertion. 0013 is the staged audit contract migration.
     const all = pendingContractMigrations(root, 0);
     expect(all).toContain("0013_audit_immutability");
-    expect(all).toContain("0018_rls_policies");
     // Expand migrations are never listed, even though they are pending too.
     expect(all).not.toContain("0017_rls_role_and_helpers");
+    // ISS-156's enforcing migration is staged outside drizzle/ on purpose (it
+    // would block every release if journaled), so this guard cannot see it.
+    expect(all).not.toContain("0018_rls_policies");
 
     // Applied through the end of the journal: nothing pending.
     expect(pendingContractMigrations(root, last + 1)).toEqual([]);

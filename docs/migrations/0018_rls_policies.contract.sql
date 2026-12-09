@@ -35,24 +35,49 @@
 -- Policies
 -- ---------------------------------------------------------------------------
 -- Each table gets one policy for ALL commands with both USING (what is visible)
--- and WITH CHECK (what may be written). Omitting WITH CHECK would let a session
--- for user A insert a row owned by user B, which is the insert-side version of
--- the bug this issue exists to prevent.
+-- and WITH CHECK (what may be written).
+--
+-- Correctness note, measured on PG19: PostgreSQL already reuses USING as the
+-- write predicate when WITH CHECK is absent, so omitting it would NOT open the
+-- insert-side hole. A row owned by B inserted under A's context is refused with
+-- 42501 either way. The explicit identical clause is kept for clarity, and the
+-- comments below must not claim it fixes a hole that does not exist.
 --
 -- The policies are restricted to app_rls_runtime. Leaving them `TO PUBLIC`
 -- would apply them to every future role, including roles that legitimately need
 -- cross-tenant access (export, deletion, retention), and policy changes would
 -- then silently change those paths too.
 
--- orders: signed-in owner only. Guest orders (user_id IS NULL) are NOT visible:
--- the proof path is an application-signed token, not a database predicate, so
--- there is no column a guest policy could safely key on. They remain reachable
--- through the system context, which is what the guest order page uses.
+-- orders: the signed-in owner, or a collaborator the order is assigned to.
+-- Guest orders (user_id IS NULL) are NOT visible: the proof path is an
+-- application-signed token, not a database predicate, so there is no column a
+-- guest policy could safely key on. They remain reachable through the system
+-- context, which is what the guest order page uses.
+--
+-- The assigned-collaborator arm is required, not optional:
+-- `collaborators.getAssignedOrdersForCollaborator` selects orders by
+-- `assigned_to_user_id` and returns an operational projection (no monetary
+-- fields). Without this arm those reads return zero rows once the query runs in
+-- the collaborator's scoped transaction. Correct role membership does not help —
+-- row security filters on the row, not on the role.
+--
+-- The arm grants the whole row, and RLS cannot hide columns, so financial
+-- opacity for collaborators stays an application-projection concern (the
+-- existing `OperationalAssignedOrder` shape), not something this policy
+-- provides.
 DROP POLICY IF EXISTS orders_owner ON orders;
 CREATE POLICY orders_owner ON orders
   FOR ALL TO app_rls_runtime
-  USING (user_id IS NOT NULL AND user_id = public.app_current_user_id())
-  WITH CHECK (user_id IS NOT NULL AND user_id = public.app_current_user_id());
+  USING (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (assigned_to_user_id IS NOT NULL
+        AND assigned_to_user_id = public.app_current_user_id())
+  )
+  WITH CHECK (
+    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    OR (assigned_to_user_id IS NOT NULL
+        AND assigned_to_user_id = public.app_current_user_id())
+  );
 
 -- order_items: access derives from the parent order. A row is visible when its
 -- order is visible; a row may be written only into an order the caller owns.
@@ -106,7 +131,19 @@ CREATE POLICY deliverables_owner ON deliverables
     ))
   )
   WITH CHECK (
-    (user_id IS NOT NULL AND user_id = public.app_current_user_id())
+    -- A claimed owner must also own the parent order. Without this the two
+    -- foreign keys both pass while `user_id = A, order_id = B's order` is
+    -- stored; download authorization rejects the mismatch later, but the
+    -- inconsistent record is already written.
+    (user_id IS NOT NULL
+      AND user_id = public.app_current_user_id()
+      AND EXISTS (
+        SELECT 1 FROM orders o
+        WHERE o.id = deliverables.order_id
+          AND o.user_id IS NOT NULL
+          AND o.user_id = public.app_current_user_id()
+      ))
+    -- Legacy ownerless rows stay writable only through an order the caller owns.
     OR (user_id IS NULL AND EXISTS (
       SELECT 1 FROM orders o
       WHERE o.id = deliverables.order_id

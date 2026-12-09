@@ -47,21 +47,30 @@ and the recovery rehearsal remain pre-production gates (#84 and #80).
 
 ## RLS policies: committed in two migrations, enforced only for `app_rls_runtime`
 
-Issued as an **expand/contract pair**, because the enforcing half is not additive:
+Issued as an **expand/contract pair**, because the enforcing half is not
+additive. Only the expand half is journaled today:
 
-- `0017_rls_role_and_helpers` (**expand**) creates `app_rls_runtime`
-  (`NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`), grants it schema
-  usage, and defines `app_current_user_id()` / `app_current_guest_session()`.
-  It touches no table, so the application cannot behave differently after it.
-- `0018_rls_policies` (**contract**, `allow-destructive`) adds the seven policies
-  and grants, and runs `ENABLE` + `FORCE ROW LEVEL SECURITY`. This is the
-  migration that can take the site down, and it is marked so the release
-  preflight refuses to apply it (`pending-contract`) until the separate contract
-  workflow is used deliberately.
+- `drizzle/0017_rls_role_and_helpers.sql` (**expand**, journaled, idx 17)
+  creates `app_rls_runtime` (`NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB
+NOCREATEROLE`) and defines `app_current_user_id()` /
+  `app_current_guest_session()`. It touches no table, so the application cannot
+  behave differently after it.
+- `docs/migrations/0018_rls_policies.contract.sql` (**contract**,
+  `allow-destructive`, deliberately **outside** `drizzle/`) adds the seven
+  policies and grants and runs `ENABLE` + `FORCE ROW LEVEL SECURITY`.
 
-Each table has one `FOR ALL` policy carrying both `USING` and `WITH CHECK`.
-Omitting `WITH CHECK` would leave the insert-side hole open — a session for user
-A could write a row owned by user B — so both arms exist and both are tested.
+Why 0018 is not journaled: a journaled contract migration makes every normal
+release preflight fail (`pending-contract`) and the N-1 check rejects a tag that
+adds one, so keeping it in the journal would block all ship-able releases until
+the enforcement release is ready — including the release that would deploy 0017.
+It is published with the enforcement release, applied through the contract
+workflow in the same window as the runtime credential switch.
+
+Each table has one `FOR ALL` policy carrying both `USING` and `WITH CHECK`. The
+explicit `WITH CHECK` is for clarity, **not** to close a hole: measured on PG19,
+PostgreSQL reuses `USING` as the write predicate when `WITH CHECK` is omitted, so
+a session for user A inserting a row owned by user B is refused (`42501`) either
+way. An earlier draft of this ADR claimed otherwise; that was wrong.
 Policies are scoped `TO app_rls_runtime` rather than `PUBLIC`, so future roles
 (export, deletion, retention) do not silently inherit row filtering.
 
@@ -114,17 +123,26 @@ hosted role is inspected.
 
 ### What the tests prove
 
-`tests/integration/rls-policy-enforcement.test.ts` (28 tests) runs as a real
+`tests/integration/rls-policy-enforcement.test.ts` (33 tests) runs as a real
 `NOSUPERUSER NOBYPASSRLS` login that owns none of the seven tables, against a
-disposable database migrated through `0018_rls_policies` by name. It asserts role
+disposable database migrated through `0017` and then the staged `0018` file. The
+login holds **no direct grants** — every privilege and policy arrives through
+membership in `app_rls_runtime`, which is how the deployment is expected to work
+and which means a missing `GRANT` in the migration fails the suite instead of
+being masked by fixture grants. It asserts role
 and table properties first — owner, forced RLS, no BYPASSRLS — because a single
 privileged attribute would make every later assertion vacuous. Then: cross-tenant
 reads return zero rows for all seven tables; cross-tenant inserts and updates are
-refused on both arms; children cannot be moved to another owner; guest possession
-works and does not leak; legacy NULL-user deliverables resolve through the order;
-missing, malformed and stale context all fail closed; context does not survive a
-commit onto a reused pooled connection, does not survive a rollback, and
-concurrent scopes stay separate.
+refused; children cannot be moved to another owner; the assigned collaborator can
+still read the order they work on; a deliverable cannot claim an owner who does
+not own the parent order; guest possession works and does not leak; legacy
+NULL-user deliverables resolve through the order; missing, malformed and stale
+context all fail closed; context does not survive a commit onto a reused pooled
+connection, does not survive a rollback, and concurrent scopes stay separate.
+The final "owner still sees everything" assertion uses the fixture's privileged
+connection, so it proves the _fixture_ is unaffected — it is not a guard for a
+non-superuser application owner, which the suite's owner probe shows FORCE does
+restrict.
 
 The suite was checked against the bug: making `orders`' `USING` `true` fails six
 tests. A passing run therefore reflects enforcement, not a decorative policy.

@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildMigrationPlan, readMigrationPlan } from "../../scripts/migrations/plan";
+import { readMigrationPlan } from "../../scripts/migrations/plan";
 import {
   findDestructiveOps,
   hasAllowDestructive,
@@ -28,6 +28,10 @@ import {
 
 const ROOT = process.cwd();
 const read = (tag: string) => fs.readFileSync(path.join(ROOT, "drizzle", `${tag}.sql`), "utf8");
+// The enforcing migration is staged outside drizzle/ until the enforcement
+// release can ship it together with the runtime credential switch.
+const CONTRACT_PATH = path.join(ROOT, "docs", "migrations", "0018_rls_policies.contract.sql");
+const readContract = () => fs.readFileSync(CONTRACT_PATH, "utf8");
 
 const EXPAND_TAG = "0017_rls_role_and_helpers";
 const CONTRACT_TAG = "0018_rls_policies";
@@ -44,7 +48,7 @@ describe("Unit: RLS migration split (ISS-156)", () => {
   });
 
   it("keeps every ENABLE/FORCE and every policy in the contract phase", () => {
-    const sql = read(CONTRACT_TAG);
+    const sql = readContract();
     expect(parseMigrationPhase(sql)).toBe("contract");
     expect(hasAllowDestructive(sql)).toBe(true);
     // Seven tables, enabled and forced, with a policy each. Comments dropped
@@ -65,7 +69,7 @@ describe("Unit: RLS migration split (ISS-156)", () => {
   });
 
   it("never grants DELETE on orders", () => {
-    const sql = read(CONTRACT_TAG);
+    const sql = readContract();
     // Strip comments first: the prose explains *why* orders has no DELETE grant
     // and would otherwise match the statement scan.
     const statements = sql
@@ -80,38 +84,36 @@ describe("Unit: RLS migration split (ISS-156)", () => {
     }
   });
 
-  it("surfaces as a pending contract migration the release preflight must block", () => {
+  it("keeps 0018 out of the journal so a ship-able release is not blocked", () => {
+    // This is the finding that mattered most in review: a journaled contract
+    // migration fails every normal preflight (`pending-contract`) and is
+    // rejected by the N-1 check, so it would block every release — including the
+    // one that deploys the expand migration.
     const journal = JSON.parse(
       fs.readFileSync(path.join(ROOT, "drizzle", "meta", "_journal.json"), "utf8"),
     ) as { entries: { idx: number; tag: string }[] };
-    const files = fs
-      .readdirSync(path.join(ROOT, "drizzle"))
-      .filter((name) => name.endsWith(".sql"))
-      .map((name) => ({
-        name,
-        content: fs.readFileSync(path.join(ROOT, "drizzle", name), "utf8"),
-      }));
-    const expandIdx = journal.entries.find((entry) => entry.tag === EXPAND_TAG)!.idx;
-    const contractIdx = journal.entries.find((entry) => entry.tag === CONTRACT_TAG)!.idx;
-    expect(contractIdx).toBe(expandIdx + 1);
-
-    // With only the expand migration applied, the contract one is still pending.
-    const plan = buildMigrationPlan(journal, files, contractIdx);
-    expect(plan.contract).toContain(CONTRACT_TAG);
-    expect(plan.missingPhase).toEqual([]);
+    const tags = journal.entries.map((entry) => entry.tag);
+    expect(tags).toContain(EXPAND_TAG);
+    expect(tags).not.toContain(CONTRACT_TAG);
+    // Staged, not deleted: the file must still exist and still be a contract.
+    expect(fs.existsSync(CONTRACT_PATH)).toBe(true);
+    expect(parseMigrationPhase(readContract())).toBe("contract");
   });
 
-  it("classifies the committed journal the same way the preflight does", () => {
+  it("classifies the committed journal as having no pending contract entry from ISS-156", () => {
     const plan = readMigrationPlan(ROOT, 0);
     expect(plan.missingPhase).toEqual([]);
     expect(plan.expand).toContain(EXPAND_TAG);
-    expect(plan.contract).toContain(CONTRACT_TAG);
+    expect(plan.contract).not.toContain(CONTRACT_TAG);
+    // The pre-existing staged contract is still detected, so the mechanism is
+    // exercised rather than assumed.
+    expect(plan.contract).toContain("0013_audit_immutability");
   });
 
   it("treats the enforcing statements as destructive/blocking if the phase is dropped", () => {
     // Guards the classification itself: if someone keeps these statements but
     // removes the contract header, the safety scan must still flag them.
-    const stripped = read(CONTRACT_TAG)
+    const stripped = readContract()
       .replace(/--\s*migration-phase:\s*contract/i, "")
       .replace(/--\s*allow-destructive:.*/i, "");
     expect(parseMigrationPhase(stripped)).toBeNull();

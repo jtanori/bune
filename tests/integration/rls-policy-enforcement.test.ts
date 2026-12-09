@@ -33,6 +33,8 @@
  */
 
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { createDisposableDatabase } from "../helpers/disposable-database";
@@ -41,6 +43,9 @@ import { migrationDatabaseUrl } from "../../src/infrastructure/db/urls";
 // Configured roles are cluster-scoped (they survive DROP DATABASE), so the
 // fixture role must be unique per run or a failed run poisons the next one.
 const RUNTIME_ROLE = `rls_enf_${randomUUID().replaceAll("-", "")}`;
+// The enforcing migration lives outside drizzle/ until the enforcement release
+// can deploy it together with the runtime credential switch. See the header.
+const STAGED_CONTRACT_SQL = path.join("docs", "migrations", "0018_rls_policies.contract.sql");
 const rolePassword = randomUUID();
 
 const userA = randomUUID();
@@ -55,6 +60,13 @@ const otherGuestSession = `guest-${randomUUID()}`;
 const guestCartId = randomUUID();
 
 let fixture: Awaited<ReturnType<typeof createDisposableDatabase>>;
+
+/** Carries a value out of a transaction that is deliberately rolled back. */
+class RollbackSignal extends Error {
+  constructor(readonly value: string) {
+    super("rollback");
+  }
+}
 let runtime: postgres.Sql;
 
 /** Runs `fn` inside a transaction with the given context, like the app helper. */
@@ -92,9 +104,14 @@ const count = async (tx: postgres.Sql | postgres.TransactionSql, table: string) 
 describe("RLS policy enforcement on a non-owner runtime role", () => {
   beforeAll(async () => {
     fixture = await createDisposableDatabase();
-    // Through the enforcing migration by tag, so a future migration added after
-    // it cannot silently change what these tests exercise.
-    await fixture.migrateThrough("0018_rls_policies");
+    // Migrate through the journaled expand migration, then apply the staged
+    // contract file by hand. 0018 is deliberately NOT in the journal yet: a
+    // journaled contract migration blocks every normal release preflight
+    // (scripts/deploy/preflight.ts) and the N-1 check rejects it, so it ships
+    // with the enforcement release instead. Running it here is what keeps this
+    // suite valid before that release exists.
+    await fixture.migrateThrough("0017_rls_role_and_helpers");
+    await fixture.client.unsafe(fs.readFileSync(STAGED_CONTRACT_SQL, "utf8"));
 
     const seed = fixture.client;
     await seed`INSERT INTO users (id, email, role) VALUES
@@ -144,30 +161,11 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
     await fixture.client.unsafe(
       `CREATE ROLE ${RUNTIME_ROLE} LOGIN PASSWORD '${rolePassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
     );
-    // Grant the same privileges the migration grants to its NOLOGIN twin.
-    await fixture.client.unsafe(`GRANT USAGE ON SCHEMA public TO ${RUNTIME_ROLE}`);
-    for (const table of [
-      "orders",
-      "order_items",
-      "bookings",
-      "deliverables",
-      "carts",
-      "cart_items",
-      "sessions",
-    ]) {
-      await fixture.client.unsafe(`GRANT SELECT, INSERT, UPDATE ON ${table} TO ${RUNTIME_ROLE}`);
-    }
-    await fixture.client.unsafe(
-      `GRANT DELETE ON order_items, deliverables, carts, cart_items, sessions TO ${RUNTIME_ROLE}`,
-    );
-    await fixture.client.unsafe(
-      `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${RUNTIME_ROLE}`,
-    );
-
-    // Policies live on `app_rls_runtime`; grant this role membership so it
-    // inherits exactly the policies and nothing else. PostgreSQL applies RLS
-    // policies for all roles in the current user's membership chain, so this is
-    // equivalent to naming the test role in each policy.
+    // Deliberately NO direct table grants. The login gets every privilege and
+    // every policy through membership in `app_rls_runtime`, which is how the
+    // deployment is expected to work (membership inheritance, PG16+ default).
+    // Re-granting here would mask a missing grant in the migration: deleting
+    // its `SELECT` on orders would still let these tests pass.
     await fixture.client.unsafe(`GRANT app_rls_runtime TO ${RUNTIME_ROLE}`);
 
     const url = new URL(fixture.url);
@@ -269,6 +267,67 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
       } finally {
         await fixture.client.unsafe(`DROP TABLE IF EXISTS "${table}"`);
       }
+    });
+  });
+
+  describe("access paths the policies must not break", () => {
+    it("lets the assigned collaborator read the order they are working on", async () => {
+      // findAssignedOrders-style: WHERE assigned_to_user_id = <me>. Without the
+      // collaborator arm on orders this returns zero rows under enforcement,
+      // which would break the collaborator workspace the moment it is scoped.
+      // collaborator_id on bookings is NOT NULL, so `collaborator` is a real user
+      // id and can be used as the actor here.
+      await fixture.client.unsafe(
+        `UPDATE orders SET assigned_to_user_id = '${collaborator}' WHERE id = '${starOfA.order}'`,
+      );
+      const rows = await asUser(collaborator, (tx) =>
+        tx.unsafe(`SELECT order_number, assigned_to_user_id FROM orders`),
+      );
+      expect(rows).toHaveLength(1);
+      expect(first(rows).order_number).toBe("RLS-ORD-A");
+      // And the collaborator still cannot see the unassigned order.
+      const all = await asUser(collaborator, (tx) => tx.unsafe(`SELECT id FROM orders`));
+      expect(all).toHaveLength(1);
+    });
+
+    it("refuses a deliverable whose owner does not own the parent order", async () => {
+      // user_id = A with order_id = B's order passes both foreign keys. The
+      // download check rejects it later, but the inconsistent row should never
+      // be writable in the first place.
+      await expect(
+        asUser(
+          userA,
+          (tx) =>
+            tx`INSERT INTO deliverables (order_id, user_id, title, storage_path, file_size)
+             VALUES (${starOfB.order}, ${userA}, 'mismatch', 'x/y.pdf', 1)`,
+        ),
+      ).rejects.toThrow(/row-level security/i);
+    });
+
+    it("still allows the owner to create a deliverable on their own order", async () => {
+      // Rolled back deliberately: other tests assert the exact set of
+      // deliverable rows A can see, so leaving this behind would make them
+      // order-dependent.
+      const title = await runtime
+        .begin(async (tx) => {
+          await tx`SELECT set_config('app.user_id', ${userA}, true)`;
+          const [row] = await tx`INSERT INTO deliverables
+            (order_id, user_id, title, storage_path, file_size)
+            VALUES (${starOfA.order}, ${userA}, 'owned-ok', 'a/ok.pdf', 1)
+            RETURNING title`;
+          throw new RollbackSignal(row?.title as string);
+        })
+        .catch((error: unknown) => {
+          if (error instanceof RollbackSignal) return error.value;
+          throw error;
+        });
+      expect(title).toBe("owned-ok");
+
+      // And the rollback really happened.
+      const remaining = await fixture.client.unsafe(
+        `SELECT title FROM deliverables WHERE title = 'owned-ok'`,
+      );
+      expect(remaining).toHaveLength(0);
     });
   });
 
