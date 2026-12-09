@@ -23,16 +23,49 @@ Vercel default URL, with:
 
 Do **not**:
 
-- cut over `www.bune.mx` or change registrar DNS;
+- cut over the production domain or change registrar DNS;
 - claim the first owner or publish legal documents;
 - build the full theme;
 - create or import production products;
 - run `db:seed` against production;
 - run manual migrations or `vercel deploy --prod`.
 
-## 2. Run-specific context
+## 2. Ask the owner first
 
-Fill these in before the agent starts. Anything marked `TBD` is a stop condition.
+Do not assume the brand, domain, locales, currency, product category, repository
+location, or approval model. Ask the owner the questions below and wait for the
+answers before running any command that creates a resource or changes a
+repository.
+
+1. What is the site/brand name, and is there a legal entity or public business
+   name that must appear in the footer/legal pages?
+2. What is the production domain, including the canonical host (apex or `www`)?
+3. Is that domain already serving a live site? If yes, who owns the registrar and
+   what is the approved cutover window?
+4. Which locales are required, which is the default, and is translation content
+   supplied or should the agent keep key parity with placeholder copy?
+5. Which currency should the store display and charge in?
+6. What is the product focus for launch (for example physical goods, digital
+   products, services, or a single launch category), and are there category names
+   that must be used?
+7. Which GitHub org/account and repository name should own the fork, and should
+   it be public or private?
+8. Who is the owner, who approves production releases, and does the `production`
+   environment require reviewers?
+9. Where will the filled `.env.production` live, and how will the agent access it
+   without exposing values in chat or logs?
+10. Should the first deploy use the Vercel default `*.vercel.app` URL, or a
+    staging subdomain? Do not attach the production domain for the rehearsal.
+11. Are payments enabled for the rehearsal, or should Stripe/Conekta stay empty?
+12. Are the logo, favicon, brand colors, and approved copy available? If not,
+    should the agent use a neutral placeholder and leave final branding for the
+    theme phase?
+13. Is email already verified at the provider, and who can add SPF/DKIM records?
+14. Is there anything the agent must **not** touch (existing DNS, an existing
+    deployment, a specific Vercel team, a compliance constraint)?
+
+After the answers, fill this table. Anything still marked `TBD` is a stop
+condition.
 
 | Item                             | Value                                |
 | -------------------------------- | ------------------------------------ |
@@ -40,12 +73,12 @@ Fill these in before the agent starts. Anything marked `TBD` is a stop condition
 | Fork owner / org                 | `TBD`                                |
 | Fork repository name             | `TBD`                                |
 | Visibility                       | `TBD`                                |
-| Site brand                       | Bune                                 |
-| Canonical domain (later)         | `https://www.bune.mx`                |
-| Primary locale                   | `es-MX`                              |
-| Secondary locale                 | `en`                                 |
-| Currency                         | `MXN`                                |
-| Product focus                    | Electronics, TVs first               |
+| Site brand                       | `TBD`                                |
+| Canonical domain (later)         | `TBD`                                |
+| Primary locale                   | `TBD`                                |
+| Secondary locale                 | `TBD`                                |
+| Currency                         | `TBD`                                |
+| Product focus                    | `TBD`                                |
 | Owner contact                    | `TBD`                                |
 | Release approver                 | `TBD`                                |
 | Production environment reviewers | `TBD` (yes/no)                       |
@@ -231,11 +264,13 @@ Only these supported surfaces:
 - `src/config/navigation.ts`
 - `src/config/store.config.ts`
 - `src/config/theme.ts` (keep the default theme for now)
-- `messages/en.json` and `messages/es-MX.json` (key parity)
+- `messages/en.json` and `messages/es-MX.json` (keep both locales; preserve key
+  parity even when the site launches in one language)
 - `src/app/icon.svg` or the approved logo/favicon
 
-Set Bune, `es-MX` default, MXN, and the real navigation/copy. Do **not** create a
-ThemePack or override `LandingScreen` in this phase.
+Use the brand, default locale, currency, and navigation/copy from the owner's
+answers in §2. Do **not** create a ThemePack or override `LandingScreen` in this
+phase.
 
 Run:
 
@@ -347,11 +382,11 @@ curl -fsS https://<project>.vercel.app/api/ready
 
 Then check:
 
-- `/es-MX` and `/en`;
-- `/es-MX/catalog`;
+- the default locale and the secondary locale;
+- `/<default-locale>/catalog`;
 - a product page if the catalog is not empty;
 - `/status`;
-- both locales.
+- every configured locale.
 
 Record the release run URL, deployment ID, smoke result, and any warnings.
 
@@ -386,7 +421,7 @@ Post one status report with:
 | ------------------------------------------------- | --------------------------------- | ------------------------------------------------ |
 | Create/provide Neon, S3, Resend, payment accounts | Ownership and billing             | The exact key list and validation commands       |
 | Issue the Vercel token and grant project access   | Token is project-scoped           | The link/ID capture and env push                 |
-| Change DNS at the `bune.mx` registrar             | Registrar access and cutover risk | The records, TTL plan, and verification commands |
+| Change DNS at the production registrar            | Registrar access and cutover risk | The records, TTL plan, and verification commands |
 | Verify the Resend sending domain (SPF/DKIM)       | Provider/DNS ownership            | The DNS records and `EMAIL_FROM` check           |
 | Approve the GitHub `production` environment       | Required reviewers                | Open the gate only after approval                |
 | Claim the first owner and publish legal documents | Business/legal decision           | The token lifecycle and setup path               |
@@ -394,10 +429,10 @@ Post one status report with:
 
 ## 8. Phase B — domain cutover (human-led)
 
-1. Add `www.bune.mx` (and the apex redirect) in Vercel.
+1. Add the production domain (and the apex redirect) in Vercel.
 2. Human adds the Vercel DNS records at the registrar.
 3. Wait for domain verification and HTTPS.
-4. Update `APP_URL` and `NEXT_PUBLIC_APP_URL` to `https://www.bune.mx`.
+4. Update `APP_URL` and `NEXT_PUBLIC_APP_URL` to the canonical `https://` origin.
 5. Re-run `env:check` and `env:push:all --apply`.
 6. Update provider webhooks and the Resend sender if needed.
 7. Publish a new release.
@@ -412,7 +447,7 @@ the release evidence.
 
 After the rehearsal and real product data:
 
-- use the Bune theme prompt;
+- use the owner-provided theme prompt;
 - build the ThemePack and `LandingScreen` pack in the fork;
 - validate `theme:import` / `screens:import` / `theme:check`;
 - run the themed E2E;
@@ -469,13 +504,20 @@ Use `scripts/capture-evidence.ts` for local bundles and follow
 ```text
 You are the setup agent for a new site fork of Commerce Starter.
 
-Run-specific context:
+Before doing anything, ask the owner the questions in §2 of
+docs/guides/FORK-SETUP-AGENT-HANDOFF.md and wait for answers. Do not assume a
+brand, domain, locale, currency, product category, repository location, or
+approval model.
+
+Run-specific context (fill only from the owner's answers):
 - Upstream: https://github.com/jtanori/com.git
 - Fork: <org>/<repo>
-- Brand: Bune
-- Domain (later, not now): https://www.bune.mx
-- Locales: es-MX primary, en secondary
-- Currency: MXN
+- Brand: <brand>
+- Canonical domain (later, not now): <domain>
+- Default locale: <locale>
+- Secondary locale: <locale>
+- Currency: <currency>
+- Product focus: <focus>
 - Rehearsal URL: https://<project>.vercel.app
 - Owner/approver: <name>
 - .env.production path: <path>
