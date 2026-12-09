@@ -276,7 +276,7 @@ export async function cancelAccountDeletion(input: {
  * same scrypt verifier as login (accepting legacy hashes); TOTP is required when
  * the account enabled it. A generic failure avoids a password/TOTP oracle.
  */
-export async function verifyDeletionReauthentication(input: {
+export async function verifyAccountReauthentication(input: {
   userId: string;
   password: string;
   totpCode?: string | null;

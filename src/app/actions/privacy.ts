@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
+import { consumeRateLimit } from "@/modules/rate-limit/service";
 import {
   createPrivacyRequest,
   PrivacyRequestError,
@@ -16,8 +17,13 @@ import {
   cancelAccountDeletion,
   enqueueAccountDeletionJob,
   requestAccountDeletion,
-  verifyDeletionReauthentication,
+  verifyAccountReauthentication,
 } from "@/modules/privacy/deletion";
+import {
+  confirmEmailVerification,
+  EmailVerificationError,
+  sendEmailVerification,
+} from "@/modules/privacy/email-verification";
 
 const ADMIN_PATH = "/admin/arco";
 
@@ -98,7 +104,7 @@ export async function requestAccountDeletionAction(formData: FormData): Promise<
   if (!actor) redirect(`/${locale}/login`);
 
   try {
-    await verifyDeletionReauthentication({
+    await verifyAccountReauthentication({
       userId: actor.id,
       password: String(formData.get("password") || ""),
       totpCode: String(formData.get("totpCode") || ""),
@@ -132,4 +138,91 @@ export async function cancelAccountDeletionAction(formData: FormData): Promise<v
 
   revalidatePath(`/${locale}/account`);
   redirect(`/${locale}/account?tab=security&deletionCancelled=1`);
+}
+
+/** Sends a verification link to the current account email. */
+export async function sendEmailVerificationAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const actor = await getCurrentUser();
+  if (!actor) redirect(`/${locale}/login`);
+
+  const decision = await consumeRateLimit("email_verification", `user:${actor.id}`);
+  if (decision && !decision.allowed) {
+    redirect(`/${locale}/account?tab=security&emailError=rate_limited`);
+  }
+
+  try {
+    await sendEmailVerification({
+      userId: actor.id,
+      email: actor.email,
+      purpose: "verify",
+      locale,
+    });
+  } catch (error) {
+    const code = error instanceof EmailVerificationError ? error.code : "error";
+    redirect(`/${locale}/account?tab=security&emailError=${code}`);
+  }
+
+  revalidatePath(`/${locale}/account`);
+  redirect(`/${locale}/account?tab=security&emailVerificationSent=1`);
+}
+
+/** Starts a verified email change; the address changes only after confirmation. */
+export async function requestEmailChangeAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const actor = await getCurrentUser();
+  if (!actor) redirect(`/${locale}/login`);
+
+  const newEmail = String(formData.get("newEmail") || "").trim();
+  if (!newEmail || newEmail.toLowerCase() === actor.email.toLowerCase()) {
+    redirect(`/${locale}/account?tab=security&emailError=email_unchanged`);
+  }
+
+  const decision = await consumeRateLimit("email_change", `user:${actor.id}`);
+  if (decision && !decision.allowed) {
+    redirect(`/${locale}/account?tab=security&emailError=rate_limited`);
+  }
+
+  try {
+    await verifyAccountReauthentication({
+      userId: actor.id,
+      password: String(formData.get("password") || ""),
+      totpCode: String(formData.get("totpCode") || ""),
+    });
+    await sendEmailVerification({
+      userId: actor.id,
+      email: newEmail,
+      purpose: "change_email",
+      locale,
+    });
+  } catch (error) {
+    const code =
+      error instanceof AccountDeletionError || error instanceof EmailVerificationError
+        ? error.code
+        : "error";
+    redirect(`/${locale}/account?tab=security&emailError=${code}`);
+  }
+
+  revalidatePath(`/${locale}/account`);
+  redirect(`/${locale}/account?tab=security&emailChangeSent=1`);
+}
+
+/** Confirms the emailed token. An email change revokes sessions, so it re-logins. */
+export async function confirmEmailVerificationAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const token = String(formData.get("token") || "");
+
+  let changed = false;
+  try {
+    const confirmed = await confirmEmailVerification({ token });
+    changed = confirmed.purpose === "change_email";
+  } catch (error) {
+    const code = error instanceof EmailVerificationError ? error.code : "error";
+    redirect(`/${locale}/account/verify-email?error=${code}`);
+  }
+
+  if (changed) {
+    redirect(`/${locale}/login?emailChanged=1`);
+  }
+  redirect(`/${locale}/account?tab=security&emailVerified=1`);
 }

@@ -280,7 +280,8 @@ oversight.
 - `GET /api/v1/account/export` is scoped to the authenticated session user by
   id; no request field selects the subject. Unauthenticated calls get `401`.
 - The bundle intentionally contains the subject's own orders, addresses,
-  bookings, deliverables metadata, and order consent receipts. It omits
+  bookings, deliverable metadata, order consent receipts, and — only after email
+  verification — newsletter state. It omits
   password/MFA secrets, sessions, provider payloads/external ids, storage keys,
   staff-only notes, and skipped deliverables.
 - Newsletter rows are keyed only by email and registration does not verify
@@ -307,6 +308,9 @@ oversight.
 - `privacy_legal_holds` stores holds and audits placement/release. Retention and
   anonymization paths do not exist yet, so no shipped operation enforces a hold;
   enforcement lands with the retention phase.
+- Email verification/change tokens are 32 random bytes, stored as SHA-256 hashes,
+  expire after 24 hours, are single-use, and are never logged or returned in an
+  API response. A change revokes all sessions and writes an audit row.
 - Deletion requires password re-authentication (plus TOTP when enabled) and the
   literal `DELETE` confirmation. A 30-day grace period follows; the request is
   cancellable until execution starts, and self-service is restricted to

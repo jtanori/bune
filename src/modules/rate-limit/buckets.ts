@@ -34,6 +34,10 @@ export const RATE_LIMIT_WINDOWS = {
   privacy_request: { windowMs: 60 * 60 * 1000, max: 5 },
   /** Account-deletion requests/cancellations from an authenticated account. */
   account_deletion: { windowMs: 60 * 60 * 1000, max: 5 },
+  /** Verification email sends for the current address. */
+  email_verification: { windowMs: 60 * 60 * 1000, max: 3 },
+  /** Verification emails for a requested new address. */
+  email_change: { windowMs: 60 * 60 * 1000, max: 3 },
 } as const;
 
 export type RateLimitScope = keyof typeof RATE_LIMIT_WINDOWS;

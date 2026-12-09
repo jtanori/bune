@@ -1,7 +1,7 @@
 # ISS-163: Data-subject rights: export, deletion, rectification, retention
 
 - **Issue**: ISS-163
-- **Status**: Partially implemented — the account-linked export, ARCO request inbox, and account-deletion lifecycle ship. Rectification, retention jobs, E2E coverage, and export completion after verified email remain. Decisions are recorded in [ADR-043](../../adr/ADR-043-data-subject-rights-and-retention.md).
+- **Status**: Partially implemented — the account-linked export, ARCO request inbox, account-deletion lifecycle, and verified-email rectification ship. Staff-mediated order corrections, retention jobs, and E2E coverage remain. Decisions are recorded in [ADR-043](../../adr/ADR-043-data-subject-rights-and-retention.md).
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `compliance`, `privacy` (LFPDPPP ARCO)
 - **Subsystem**: new `src/modules/privacy/**`, `src/app/[locale]/account/page.tsx`, new `src/app/[locale]/admin/arco/`, `src/app/api/v1/account/export/route.ts`, `docs/domains/compliance.md`, `docs/operations/OPERATIONS.md`
@@ -50,11 +50,11 @@ GLOBAL-AUDIT **G-G01, G-G04**: no data-subject rights are implemented.
 > - **AC-3:** rectification covers verified email change and staff-mediated corrections of contact data on open records. Name/phone do not exist in `users`, and ISS-144 is unrelated to account profiles in this repository.
 > - **AC-5:** the app-level privacy page section links to the controls; the append-only legal notice body is a separate owner/legal review.
 
-- [ ] Export endpoint returns a complete bundle for the signed-in user (and is inaccessible for others). — **Partial:** `GET /api/v1/account/export` is session-scoped with no target parameter; tests cover the bundle, cross-user exclusion, secret/staff-note exclusion, skipped deliverables, and `401`. Still missing: historical guest orders and newsletter state, both pending verified ownership/email.
+- [ ] Export endpoint returns a complete bundle for the signed-in user (and is inaccessible for others). — **Partial:** `GET /api/v1/account/export` is session-scoped with no target parameter; tests cover the bundle, cross-user exclusion, secret/staff-note exclusion, skipped deliverables, and `401`. Newsletter state is included only after verified email (implemented); historical guest orders remain ARCO-only.
 - [ ] Deletion request → grace period → anonymization verified by integration test (financial records intact). — **Partial:** `account_deletion_requests`, re-auth + `DELETE` confirmation, 30-day grace/cancel, commerce blockers, delayed `privacy` job + daily sweep, and DB anonymization ship with integration coverage (financial totals retained, PII/files/sessions removed, idempotent rerun). Account-page E2E remains.
-- [ ] ARCO inbox records requests, due dates, and responses; audit rows written. — **Partial:** `privacy_requests` + `/admin/arco` + `/api/v1/account/privacy-requests` ship with the state machine, 20+15 business-day anchors, legal holds, capability gating, and audit rows. Response templates and the account-page form remain.
+- [ ] ARCO inbox records requests, due dates, and responses; audit rows written. — **Partial:** `privacy_requests` + `/admin/arco` + `/api/v1/account/privacy-requests` ship with the state machine, 20+15 business-day anchors, legal holds, capability gating, and audit rows. Verified email change ships; staff-mediated order/booking corrections and response templates remain.
 - [ ] Retention table documented and enforced by scheduled jobs with dry-run evidence.
-- [ ] Privacy notice links to the export/deletion UI once ISS-126 lands.
+- [x] Privacy notice links to the export/deletion UI once ISS-126 lands. — The privacy page renders an application-level rights section linking to `/account?tab=security` and the legal `arcoEmail`; the append-only notice body remains an owner/legal review (ADR-043).
 
 ## Verification level
 

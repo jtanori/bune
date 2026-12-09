@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db, type Database } from "@/infrastructure/db/client";
 import {
   bookings,
@@ -201,7 +201,10 @@ export interface AccountExportRows {
     >
   >;
   deliverables: Array<
-    Pick<DeliverableRow, "id" | "orderId" | "title" | "contentType" | "fileSize" | "metadata" | "createdAt">
+    Pick<
+      DeliverableRow,
+      "id" | "orderId" | "title" | "contentType" | "fileSize" | "metadata" | "createdAt"
+    >
   >;
   newsletter: Pick<
     NewsletterRow,
@@ -396,10 +399,17 @@ export async function buildAccountExport(
     .where(eq(deliverables.userId, userId))
     .orderBy(desc(deliverables.createdAt));
 
-  // Newsletter rows are keyed only by email and registration does not verify
-  // ownership of the supplied address (ISS-163). Matching on it would let an
-  // attacker register a victim's address and read their subscription state, so
-  // this bundle stays on user-id-linked data until a verified link exists.
+  // Newsletter rows are keyed only by email. Include them only after the
+  // account proved control of that address with a token (ISS-163); an
+  // unverified registration must not reveal a subscriber's state.
+  const [newsletter] = user.emailVerifiedAt
+    ? await connection
+        .select()
+        .from(newsletterSubscribers)
+        .where(sql`lower(${newsletterSubscribers.email}) = lower(${user.email})`)
+        .limit(1)
+    : [];
+
   return assembleAccountExport({
     user,
     orders: orderRows,
@@ -408,6 +418,6 @@ export async function buildAccountExport(
     payments: paymentRows,
     bookings: bookingRows,
     deliverables: deliverableRows,
-    newsletter: null,
+    newsletter: newsletter ?? null,
   });
 }

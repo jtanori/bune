@@ -1,6 +1,6 @@
 # ADR-043: Data-subject rights, deletion, and retention
 
-- **Status**: Proposed (2026-12-09) — Phases 1–2 (ARCO request foundation/inbox and account-deletion lifecycle) implemented; rectification, retention, and export completion remain. Owner acceptance is required before retention enforcement.
+- **Status**: Proposed (2026-12-09) — Phases 1–3 (ARCO request foundation/inbox, account-deletion lifecycle, and verified email/rectification) implemented; retention, staff-mediated order corrections, and closing E2E remain. Owner acceptance is required before retention enforcement.
 - **Issues**: #84 / ISS-163
 - **Related**: ADR-023 (security and privacy), ADR-029 (migration workflow), ADR-030 (documentation synchronization), ADR-037 (GitHub is the system of record)
 
@@ -95,7 +95,8 @@ survive. Direct identifiers do not.
 ### 4. Rectification has two lanes
 
 - **Account email**: self-serve only after verifying the new address; revoke
-  other sessions and audit the change.
+  all sessions and audit the change. Implemented in Phase 3 with a single-use
+  hashed token sent to the new address.
 - **Order/booking contact data**: corrected by staff on open records with an
   ARCO reference and audit. Paid/fulfilled financial snapshots and line items
   are immutable; the request records the correction instead of rewriting
@@ -144,7 +145,7 @@ files were removed, which is visible in the request state and audited.
 ### 6. Export scope
 
 - Account-linked data is complete for the signed-in subject.
-- Newsletter state is included only after email verification.
+- Newsletter state is included only after email verification (Phase 3).
 - Historical guest orders (`user_id IS NULL`) are not account data. They are
   fulfilled through an ARCO request with identity proof, or a future verified
   claim flow. The AC-1 “404 for others” wording is replaced by “no target-user

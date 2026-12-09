@@ -8,7 +8,7 @@ import {
   enqueueAccountDeletionJob,
   getActiveAccountDeletion,
   requestAccountDeletion,
-  verifyDeletionReauthentication,
+  verifyAccountReauthentication,
   type AccountDeletionRow,
 } from "@/modules/privacy/deletion";
 
@@ -78,7 +78,7 @@ export const POST = handleApi(async (request) => {
   const input = await parseJsonBody(request, RequestDeletionSchema);
 
   try {
-    await verifyDeletionReauthentication({
+    await verifyAccountReauthentication({
       userId: user.id,
       password: input.password,
       totpCode: input.totpCode,

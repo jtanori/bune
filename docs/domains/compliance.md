@@ -217,9 +217,9 @@ Access/portability is the first ARCO right implemented. `GET
 | Concern | Contract |
 |---|---|
 | Scope | Every query is keyed by the session user id. There is no target-user parameter, so an authenticated caller cannot request another person's bundle. Unauthenticated → `401`. |
-| Bundle | Profile, orders with item/address snapshots and payment summaries, bookings, deliverable metadata, and order consent receipts (privacy/terms versions). |
+| Bundle | Profile, orders with item/address snapshots and payment summaries, bookings, deliverable metadata, order consent receipts, and newsletter state once the address is verified. |
 | Excluded | Password/MFA secrets, sessions, payment provider ids/payloads, internal storage keys, staff-only `collaborator_notes`, and budget-skipped deliverable rows. |
-| Ownership limits | Newsletter rows are keyed only by email and registration does not verify address ownership, so the export omits them rather than risk disclosing another person's subscription. Historical web orders saved with a null `user_id` (pre-ISS-180) are also excluded until a verified ownership workflow exists. |
+| Ownership limits | Newsletter rows are keyed only by email; they are included only when `users.email_verified_at` is set by a confirmed token. Historical web orders saved with a null `user_id` (pre-ISS-180) are still handled through an ARCO request until a verified claim workflow exists. |
 | Transport | `Cache-Control: no-store` and `Content-Disposition: attachment`, so an intermediary never caches it and the browser downloads a file. The account security tab links to it. |
 | Logging | The bundle is never logged. The route emits nothing beyond the standard request id/correlation headers. |
 
@@ -257,9 +257,25 @@ scheduled 30 calendar days out; `DELETE` cancels it during the grace period.
 | Financial records | Totals and line items survive so the fiscal record remains accountable. Direct identifiers do not. |
 | Audit | Request, cancel, block, and completion events are written to `admin_audit_log` with ids and counts only. |
 
-Still to implement for ISS-163: rectification workflow (verified email change +
-staff-mediated corrections), retention schedule/purge jobs, and the privacy-page
-links.
+## Email verification and rectification (ISS-163)
+
+Changing the account email requires the current password (and TOTP when enabled)
+and a confirmation sent to the **new** address. `email_verification_tokens`
+stores only a SHA-256 hash, expires after 24 hours, is single-use, and a new token
+for the same purpose consumes the previous one. Confirming a change swaps the
+email, stamps `users.email_verified_at`, revokes every session, and writes
+`identity.email_changed`; a plain verification writes `identity.email_verified`.
+The export includes newsletter state only after this proof.
+
+Still to implement for ISS-163: staff-mediated corrections of order/booking
+contact data, retention schedule/purge jobs, and closing E2E.
+
+## Privacy-page links
+
+The privacy page renders an application-level “Your privacy rights” section that
+links to the account security tab (export/deletion/verification) and the legal
+`arcoEmail`. It does not rewrite the append-only legal notice body; a pack v2
+body change remains an owner/legal review task.
 
 ## Verification and safe fixtures
 
