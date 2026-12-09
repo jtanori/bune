@@ -1,82 +1,65 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
-import {
-  products,
-  productVariants,
-  inventoryLevels,
-  productImages,
-  productOptions,
-  productOptionValues,
-} from "@/infrastructure/db/schema";
+import { products, productVariants } from "@/infrastructure/db/schema";
 
-/** Route-owned PDP reads. Presentation and client state stay in components. */
+/**
+ * Route-owned PDP reads (ISS-190 / #176).
+ *
+ * One relational read replaces `1 + N` inventory lookups: the product, every
+ * variant with its inventory level, its images, and its customization options
+ * with values all come back in a constant number of statements, however many
+ * variants the product has.
+ *
+ * Every variant is returned, inactive ones included: the PDP must still render
+ * them, and inactive-variant correctness (price ranges, badges, disabling a
+ * purchase) belongs to ISS-192, not here.
+ */
 export async function loadProductPageData(slug: string) {
-  const [product] = await db.select().from(products).where(eq(products.slug, slug)).limit(1);
-  if (!product || product.isArchived) return null;
+  // Archived products are invisible here (`notFound()`), so the visibility
+  // predicate belongs in the statement: a request for a previously public slug
+  // is rejected before PostgreSQL loads variants, inventory, images, and
+  // customization options for a product no visitor may see.
+  const product = await db.query.products.findFirst({
+    where: and(eq(products.slug, slug), eq(products.isArchived, false)),
+    with: {
+      variants: {
+        orderBy: [asc(productVariants.createdAt), asc(productVariants.id)],
+        with: { inventoryLevel: true },
+      },
+      images: { orderBy: (images, { asc }) => [asc(images.sortOrder)] },
+      options: {
+        orderBy: (options, { asc }) => [asc(options.sortOrder)],
+        with: { values: { orderBy: (values, { asc }) => [asc(values.sortOrder)] } },
+      },
+    },
+  });
+  if (!product) return null;
 
-  const rawVariants = await db
-    .select()
-    .from(productVariants)
-    .where(eq(productVariants.productId, product.id));
-
-  const enrichedVariants = await Promise.all(
-    rawVariants.map(async (variant) => {
-      const [inventory] = await db
-        .select()
-        .from(inventoryLevels)
-        .where(eq(inventoryLevels.variantId, variant.id))
-        .limit(1);
-
-      return {
-        id: variant.id,
-        name: variant.name,
-        sku: variant.sku,
-        priceInCents: variant.priceInCents,
-        // ISS-113: display-only sale price; checkout always charges priceInCents.
-        compareAtPriceInCents: variant.compareAtPriceInCents ?? null,
-        currency: variant.currency,
-        availableStock: inventory?.availableStock ?? 0,
-      };
-    }),
-  );
-
-  const images = await db
-    .select()
-    .from(productImages)
-    .where(eq(productImages.productId, product.id))
-    .orderBy(productImages.sortOrder);
+  const enrichedVariants = product.variants.map((variant) => ({
+    id: variant.id,
+    name: variant.name,
+    sku: variant.sku,
+    priceInCents: variant.priceInCents,
+    // ISS-113: display-only sale price; checkout always charges priceInCents.
+    compareAtPriceInCents: variant.compareAtPriceInCents ?? null,
+    currency: variant.currency,
+    availableStock: variant.inventoryLevel?.availableStock ?? 0,
+  }));
 
   // Purchase-time customizations (ISS-115): option definitions with values,
   // ordered for deterministic rendering. Deltas shown here are display-only;
   // checkout re-resolves pricing server-side.
-  const optionRows = await db
-    .select()
-    .from(productOptions)
-    .where(eq(productOptions.productId, product.id))
-    .orderBy(productOptions.sortOrder);
-
-  const valueRows =
-    optionRows.length > 0
-      ? await db
-          .select()
-          .from(productOptionValues)
-          .where(inArray(productOptionValues.optionId, optionRows.map((option) => option.id)))
-          .orderBy(productOptionValues.sortOrder)
-      : [];
-
-  const customOptions = optionRows.map((option) => ({
+  const customOptions = product.options.map((option) => ({
     id: option.id,
     name: option.name,
     type: option.type as "select" | "text" | "checkbox",
     required: option.required,
-    values: valueRows
-      .filter((value) => value.optionId === option.id)
-      .map((value) => ({
-        id: value.id,
-        value: value.value,
-        priceDeltaInCents: value.priceDeltaInCents,
-      })),
+    values: option.values.map((value) => ({
+      id: value.id,
+      value: value.value,
+      priceDeltaInCents: value.priceDeltaInCents,
+    })),
   }));
 
-  return { product, enrichedVariants, images, customOptions };
+  return { product, enrichedVariants, images: product.images, customOptions };
 }

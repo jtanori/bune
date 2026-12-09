@@ -3,8 +3,9 @@ import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { buildPageMetadata } from "@/modules/seo/metadata";
 import { db } from "@/infrastructure/db/client";
-import { products, productVariants, inventoryLevels, categories } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
+import { categories } from "@/infrastructure/db/schema";
+import { asc } from "drizzle-orm";
+import { loadFeaturedProducts } from "@/modules/catalog/browse";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import { HeroSection } from "@/components/sections/hero-section";
@@ -32,6 +33,12 @@ interface HomePageProps {
   params: Promise<{ locale: string }>;
 }
 
+// Request-time by construction (ISS-190 SR-AC-01, measured): the localized
+// shell reads cookies (theme/session), and the featured strip renders live
+// price and stock. `revalidate` is inert here; #83 owns CDN headers and tag
+// invalidation once the shell can be split from the nonce.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {
@@ -52,40 +59,17 @@ export default async function HomePage({ params }: HomePageProps) {
   const tHome = await getTranslations({ locale, namespace: "Home" });
   const tCatalog = await getTranslations({ locale, namespace: "Catalog" });
 
-  const allProducts = await db
+  // One relational read (ISS-190 / #176): products + display-ordered variants +
+  // inventory in a constant number of statements. The previous 1 + 8x2 loop
+  // grew with the catalog; this does not.
+  const enrichedProducts = await loadFeaturedProducts(8);
+
+  // Deterministic storefront category order rather than physical table order.
+  const categoryRows = await db
     .select()
-    .from(products)
-    .where(eq(products.isArchived, false))
-    .limit(8);
-
-  const enrichedProducts = await Promise.all(
-    allProducts.map(async (product) => {
-      const variants = await db
-        .select()
-        .from(productVariants)
-        .where(eq(productVariants.productId, product.id));
-
-      const firstVariant = variants[0];
-      let stock = 0;
-      if (firstVariant) {
-        const [inv] = await db
-          .select()
-          .from(inventoryLevels)
-          .where(eq(inventoryLevels.variantId, firstVariant.id))
-          .limit(1);
-        stock = inv?.availableStock ?? 0;
-      }
-
-      return {
-        ...product,
-        priceInCents: firstVariant?.priceInCents ?? 0,
-        currency: (firstVariant?.currency ?? "USD") as CurrencyCode,
-        availableStock: stock,
-      };
-    })
-  );
-
-  const categoryRows = await db.select().from(categories).limit(12);
+    .from(categories)
+    .orderBy(asc(categories.sortOrder), asc(categories.name))
+    .limit(12);
 
   const landingProps = {
     locale,

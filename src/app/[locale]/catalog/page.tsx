@@ -12,12 +12,21 @@ import { buildPageMetadata } from "@/modules/seo/metadata";
 import { itemListJsonLd, serializeJsonLd } from "@/modules/seo/json-ld";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { catalogPageHref, catalogResetHref } from "@/modules/catalog/browse-filters";
 import { loadCatalogData, type CatalogSearchParams } from "./catalog-data";
+import { CatalogFilterBar } from "./catalog-filter-bar";
+import { CatalogPagination } from "./catalog-pagination";
 
 interface CatalogPageProps {
   params: Promise<{ locale: string }>;
   searchParams: Promise<CatalogSearchParams>;
 }
+
+// Request-time by construction (ISS-190 SR-AC-01, measured): the localized
+// shell reads cookies (theme/session), catalog reads searchParams, and the CSP
+// nonce comes from headers. `revalidate` is inert here; #83 owns CDN headers and
+// tag invalidation once the shell can be split from the nonce.
+export const dynamic = "force-dynamic";
 
 /**
  * SEO metadata for the catalog (ISS-114, SEO-AC-03). The canonical is the
@@ -57,72 +66,47 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
   const { locale } = await params;
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const t = await getTranslations({ locale, namespace: "Catalog" });
-  const {
-    allCategories,
-    enriched,
-    filtered,
-    attributeFilters,
-    hasActiveFilters,
-    q,
-    category,
-    sort,
-  } = await loadCatalogData(await searchParams);
+  const { rows, categories, filters, totalCount, range, hasActiveFilters } = await loadCatalogData(
+    await searchParams,
+  );
+
+  const resetHref = catalogResetHref(locale);
+  // Out-of-range is its own truth: the total is real, this page simply is not.
+  const showOutOfRange = range.outOfRange;
+  // A page that holds no rows reports no range; it states the total instead.
+  const rangeLabel = showOutOfRange
+    ? t("showingTotal", { total: totalCount })
+    : t("showingRange", { start: range.start, end: range.end, total: totalCount });
 
   const content = (
     <div className="mx-auto max-w-page px-4 py-12 sm:px-6 lg:px-8">
-      <div className="border-b border-zinc-200 pb-6">
-        <h1 className="text-3xl font-bold tracking-tight text-zinc-900">{t("title")}</h1>
-        <p className="mt-2 text-sm text-zinc-600">{t("subtitle")}</p>
+      <div className="border-b border-border-subtle pb-6">
+        <h1 className="text-3xl font-bold tracking-tight text-fg-primary">{t("title")}</h1>
+        <p className="mt-2 text-sm text-fg-muted">{t("subtitle")}</p>
       </div>
 
-      {/* Filter Bar */}
-      <form
-        method="GET"
-        className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:grid-cols-4"
-      >
-        {/* Preserve active attribute facets across GET submissions (ISS-113). */}
-        {attributeFilters.map((facet) => (
-          <input key={facet.key} type="hidden" name={`attr_${facet.key}`} value={facet.value} />
-        ))}
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder={t("searchPlaceholder")}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
-        />
-        <select
-          name="category"
-          defaultValue={category}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
-        >
-          <option value="">{t("allCategories")}</option>
-          {allCategories.map((item) => (
-            <option key={item.id} value={item.slug}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <select
-          name="sort"
-          defaultValue={sort}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
-        >
-          <option value="featured">{t("sortFeatured")}</option>
-          <option value="price-asc">{t("sortPriceAsc")}</option>
-          <option value="price-desc">{t("sortPriceDesc")}</option>
-        </select>
-        <button
-          type="submit"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
-        >
-          {t("sortBy")}
-        </button>
-      </form>
+      <CatalogFilterBar
+        filters={filters}
+        categories={categories}
+        labels={{
+          searchPlaceholder: t("searchPlaceholder"),
+          allCategories: t("allCategories"),
+          allStock: t("allStock"),
+          inStockOnly: t("inStockOnly"),
+          sortFeatured: t("sortFeatured"),
+          sortPriceAsc: t("sortPriceAsc"),
+          sortPriceDesc: t("sortPriceDesc"),
+          apply: t("sortBy"),
+        }}
+      />
 
-      <p className="mt-4 text-xs text-zinc-500">{t("showingCount", { count: filtered.length })}</p>
+      {totalCount > 0 && (
+        <p className="mt-4 text-xs text-fg-muted" data-testid="catalog-range">
+          {rangeLabel}
+        </p>
+      )}
 
-      {filtered.length === 0 ? (
+      {totalCount === 0 ? (
         // State 2 — "no results". Two different truths, two different regions:
         // filters that matched nothing (fixable by clearing them) are not the
         // same as a catalog with nothing published (fixable only by the store).
@@ -135,14 +119,30 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
           action={
             hasActiveFilters ? (
               <Button asChild variant="primary">
-                <Link href={`/${locale}/catalog`}>{t("clearFilters")}</Link>
+                <Link href={resetHref}>{t("clearFilters")}</Link>
               </Button>
             ) : undefined
           }
         />
+      ) : showOutOfRange ? (
+        // State 3 — the requested page is past the end. Honest total, one
+        // action that returns to data, and no fake "empty catalog" framing.
+        <EmptyState
+          data-testid="catalog-page-out-of-range"
+          className="mt-12 bg-surface-card py-12"
+          icon={<SearchGlyph />}
+          title={t("pageOutOfRangeTitle")}
+          description={t("pageOutOfRangeHint", { total: totalCount, page: filters.page })}
+          action={
+            <Button asChild variant="primary">
+              {/* Same filters, page 1 — `catalogPageHref` omits `page=1`. */}
+              <Link href={catalogPageHref(locale, filters, 1)}>{t("backToFirstPage")}</Link>
+            </Button>
+          }
+        />
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((product) => (
+          {rows.map((product) => (
             <StoreSlot
               key={product.id}
               name="ProductCard"
@@ -168,7 +168,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
   // SEO (ISS-114): ItemList structured data over the visible grid so search
   // engines can enumerate catalog products (absolute, locale-prefixed URLs).
   const catalogItemList = itemListJsonLd(
-    filtered.map((product) => ({
+    rows.map((product) => ({
       name: product.title,
       url: absoluteUrl(`/${locale}/products/${product.slug}`),
     })),
@@ -188,7 +188,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
         name="CatalogScreen"
         props={toCatalogScreenProps({
           locale,
-          products: enriched.map((product) => ({
+          products: rows.map((product) => ({
             id: product.id,
             slug: product.slug,
             title: product.title,
@@ -196,13 +196,32 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
             currency: product.currency,
             productType: product.productType,
           })),
-          searchQuery: q,
-          selectedCategory: category,
-          totalCount: enriched.length,
+          searchQuery: filters.q,
+          selectedCategory: filters.category,
+          totalCount,
         })}
         fallback={content}
-        state={filtered.length === 0 ? "empty" : "ready"}
+        state={totalCount === 0 ? "empty" : "ready"}
       />
+      {/* Paging lives outside the replaceable screen on purpose. A full-screen
+          theme pack draws its own CatalogScreen from `props.products` and is
+          free to ignore `children`, so a footer nested in the fallback would
+          vanish under that pack and strand every shopper on page 1. These
+          controls are route policy (which 24 rows exist), not themeable markup. */}
+      {/* Paging is a sibling of the replaceable screen, never part of it: a
+          theme pack may render its own CatalogScreen from `props.products` and
+          discard `children`, which would strand every shopper on page 1 (and,
+          past the end, leave no way back — the recovery EmptyState is body
+          content too). Rendered for all three states; `range.outOfRange` gives
+          it the reduced "previous page" form. */}
+      {totalCount > 0 && (
+        <CatalogPagination
+          locale={locale}
+          filters={filters}
+          range={range}
+          totalCount={totalCount}
+        />
+      )}
     </>
   );
 }

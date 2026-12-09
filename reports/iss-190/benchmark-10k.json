@@ -1,0 +1,250 @@
+{
+  "generatedAt": "2026-12-09T21:41:45.423Z",
+  "scale": 10000,
+  "pageSize": 24,
+  "budgetMs": 250,
+  "postgresVersion": "PostgreSQL 19.0 on x86_64-pc-linux-gnu",
+  "statements": {
+    "catalog page 1": 3,
+    "catalog page 1 inStock": 3,
+    "catalog deepest page": 3,
+    "home featured strip": 1
+  },
+  "plans": [
+    {
+      "query": "page-1 default sort",
+      "page": 1,
+      "offset": 0,
+      "executionMs": 0.598,
+      "planningMs": 0.829,
+      "rows": 24,
+      "nodes": [
+        "Sort",
+        "Nested Loop",
+        "Hash Join",
+        "Nested Loop",
+        "Limit",
+        "Index Scan",
+        "Index Scan",
+        "Hash",
+        "Seq Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan"
+      ],
+      "indexes": [
+        "idx_products_created_id",
+        "products_pkey",
+        "idx_product_variants_product",
+        "idx_inventory_variant"
+      ]
+    },
+    {
+      "query": "deepest page single-stage (pre-fix)",
+      "page": 396,
+      "offset": 9480,
+      "executionMs": 64.817,
+      "planningMs": 0.234,
+      "rows": 20,
+      "nodes": [
+        "Limit",
+        "Nested Loop",
+        "Nested Loop",
+        "Index Scan",
+        "Memoize",
+        "Index Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan"
+      ],
+      "indexes": [
+        "idx_products_created_id",
+        "categories_pkey",
+        "idx_product_variants_product",
+        "idx_inventory_variant"
+      ]
+    },
+    {
+      "query": "deepest page default sort",
+      "page": 396,
+      "offset": 9480,
+      "executionMs": 3.653,
+      "planningMs": 0.389,
+      "rows": 20,
+      "nodes": [
+        "Sort",
+        "Nested Loop",
+        "Hash Join",
+        "Nested Loop",
+        "Limit",
+        "Sort",
+        "Seq Scan",
+        "Index Scan",
+        "Hash",
+        "Seq Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan"
+      ],
+      "indexes": [
+        "products_pkey",
+        "idx_product_variants_product",
+        "idx_inventory_variant"
+      ]
+    },
+    {
+      "query": "page-1 price-asc",
+      "page": 1,
+      "offset": 0,
+      "executionMs": 34.015,
+      "planningMs": 0.37,
+      "rows": 24,
+      "nodes": [
+        "Sort",
+        "Nested Loop",
+        "Hash Join",
+        "Nested Loop",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Seq Scan",
+        "Limit",
+        "Sort",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan",
+        "Hash",
+        "Seq Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan"
+      ],
+      "indexes": [
+        "idx_product_variants_product",
+        "products_pkey",
+        "idx_product_variants_product",
+        "idx_inventory_variant"
+      ]
+    },
+    {
+      "query": "page-1 inStock=1",
+      "page": 1,
+      "offset": 0,
+      "executionMs": 0.553,
+      "planningMs": 0.464,
+      "rows": 24,
+      "nodes": [
+        "Sort",
+        "Nested Loop",
+        "Nested Loop",
+        "Nested Loop",
+        "Limit",
+        "Nested Loop",
+        "Index Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan",
+        "Index Scan",
+        "Memoize",
+        "Index Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan"
+      ],
+      "indexes": [
+        "idx_products_created_id",
+        "idx_product_variants_product",
+        "idx_inventory_variant",
+        "products_pkey",
+        "categories_pkey",
+        "idx_product_variants_product",
+        "idx_inventory_variant"
+      ]
+    },
+    {
+      "query": "page-1 category filter",
+      "page": 1,
+      "offset": 0,
+      "executionMs": 0.568,
+      "planningMs": 0.37,
+      "rows": 24,
+      "nodes": [
+        "Sort",
+        "Nested Loop",
+        "Nested Loop",
+        "Nested Loop",
+        "Limit",
+        "Nested Loop",
+        "Index Scan",
+        "Materialize",
+        "Seq Scan",
+        "Index Scan",
+        "Index Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan"
+      ],
+      "indexes": [
+        "idx_products_created_id",
+        "products_pkey",
+        "categories_pkey",
+        "idx_product_variants_product",
+        "idx_inventory_variant"
+      ]
+    },
+    {
+      "query": "page-1 search",
+      "page": 1,
+      "offset": 0,
+      "executionMs": 0.603,
+      "planningMs": 0.309,
+      "rows": 24,
+      "nodes": [
+        "Sort",
+        "Nested Loop",
+        "Nested Loop",
+        "Nested Loop",
+        "Limit",
+        "Index Scan",
+        "Index Scan",
+        "Index Scan",
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Bitmap Heap Scan",
+        "Bitmap Index Scan",
+        "Index Scan"
+      ],
+      "indexes": [
+        "idx_products_created_id",
+        "products_pkey",
+        "categories_pkey",
+        "idx_product_variants_product",
+        "idx_inventory_variant"
+      ]
+    }
+  ],
+  "maxExecutionMs": 64.817,
+  "withinBudget": true
+}

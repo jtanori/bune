@@ -105,6 +105,32 @@ CI runs both. `scripts/seed.ts --clean` truncates domain data first (destructive
 Schedule externally (Vercel cron or an external pinger every 1-5 min); see `docs/guides/BACKGROUND-JOBS.md`.
 A 5-minute cadence releases slots within ~20 minutes instead of 15.
 
+## Storefront rendering and cache boundary (ISS-190 / #176)
+
+The three browsing routes — `/[locale]`, `/[locale]/catalog`, `/[locale]/products/[slug]` — are
+**request-time dynamic** and say so explicitly (`export const dynamic = "force-dynamic"`). Measured
+on the production build: all three appear as `ƒ` in the build route table and return
+`Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate` with no `x-nextjs-cache`
+header. The cause is structural, not a setting — the localized shell reads cookies (theme, session)
+and the catalog/PDP read request headers (`searchParams`, CSP nonce).
+
+Consequences for operators:
+
+- **`revalidate` would be inert** on these routes. Do not "fix" a stale storefront by adding a
+  timer; there is no cached rendering for a timer to refresh. A newly created product appears on
+  home, catalog page 1 and its PDP on the next request with no redeploy (covered by
+  `tests/e2e/product-visibility-no-redeploy.spec.ts`).
+- **No ISR, no `revalidateTag`, no CDN caching for browsing pages yet.** CDN headers, `revalidateTag`
+  and any cacheable-shell split are ISS-162 / #83's scope and need an ADR; ISS-190 deliberately did
+  not add a second caching mechanism.
+- **Do not cache these routes at the edge ad hoc** (e.g. a CDN rule or a reverse-proxy cache).
+  A shared cache in front of a cookie-reading page can serve one visitor's theme/session shell to
+  another. The storefront shell must be decoupled before any cache-control change.
+
+Performance for browsing is a query property: catalog pages are a constant two statements plus the
+category list, and the 10k-product benchmark in `scripts/bench/storefront-catalog.ts` records the
+current envelope (`reports/iss-190/benchmark-10k.json`).
+
 ## Verification
 
 `bash scripts/verify.sh` runs 6 gates: typecheck, lint, unit, integration (live Postgres/MinIO/Mailpit),

@@ -56,6 +56,10 @@ test("products and orders page real filtered rows; a changed filter resets the p
     ["orders", `q=${prefix}&status=paid`],
   ]) {
     await page.goto(`/en/admin/${route}?${query}`);
+    // React can still hold a duplicate streamed copy of this list in a hidden
+    // `S:` container just after load; clicking then trips strict mode on two
+    // identical footers. Wait for the hand-off (helpers/streaming.ts).
+    await waitForStreamedContent(page);
     const table = page.locator('[data-slot="admin-data-table"]');
     await expect(table.locator("tbody tr")).toHaveCount(25);
     await page.locator('[data-testid="pagination-page"] a[rel="next"]').click();
