@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ErrorTemplate } from "@/components/surfaces/error-template";
 
@@ -21,6 +21,9 @@ export default function LocaleError({
   reset: () => void;
 }) {
   const t = useTranslations("Errors");
+  // The boundary sits inside `[locale]`, so the active locale is available from
+  // the provider rather than parsed out of a path that may be rewritten.
+  const locale = useLocale();
 
   useEffect(() => {
     // Structured logging arrives with ISS-158; keep the digest so a support
@@ -39,6 +42,12 @@ export default function LocaleError({
           </Button>
           <Button asChild variant="outline">
             <Link href="/">{t("home")}</Link>
+          </Button>
+          {/* ISS-164: "retry" is the wrong only option when the cause is an
+              outage. This gives the visitor a page that says whether it is
+              them or the store, without needing to find the footer. */}
+          <Button asChild variant="ghost">
+            <Link href={`/${locale}/status`}>{t("statusLink")}</Link>
           </Button>
         </>
       }

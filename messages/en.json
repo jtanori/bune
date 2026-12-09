@@ -34,7 +34,8 @@
       "privacyPolicy": "Privacy Policy",
       "cookiePolicy": "Cookie Policy",
       "refunds": "Returns & Refunds",
-      "accessibility": "Accessibility"
+      "accessibility": "Accessibility",
+      "zServiceStatus": "Service status"
     },
     "legalIdentityPending": "Legal identity pending review"
   },
@@ -793,7 +794,8 @@
     "body": "An unexpected error occurred while rendering this page. Please retry.",
     "retry": "Try again",
     "home": "Back to store",
-    "reference": "Reference"
+    "reference": "Reference",
+    "statusLink": "Check service status"
   },
   "Setup": {
     "title": "Set up your store",
@@ -888,5 +890,24 @@
     "errorInvalid": "This unsubscribe link is not valid. Check that you copied the whole link from the email.",
     "errorUnavailable": "Unsubscribe is not available on this deployment right now. Please try again later or contact us.",
     "errorRetry": "The unsubscribe could not be completed. Please try again in a moment."
+  },
+  "Status": {
+    "title": "Service status",
+    "subtitle": "The current state of this store's dependencies, checked each time you load this page.",
+    "operational": "Operational",
+    "degraded": "Degraded",
+    "outage": "Outage",
+    "notConfigured": "Not configured",
+    "components": "Components",
+    "application": "Storefront",
+    "database": "Database",
+    "email": "Email delivery",
+    "storage": "File storage",
+    "checkedAt": "Checked at {time} (UTC)",
+    "overallOk": "All systems operational",
+    "overallDegraded": "Some functionality is degraded",
+    "overallOutage": "We are currently experiencing an outage",
+    "outageHelp": "Our team is aware. If you are trying to place an order, please try again shortly. For an urgent matter, email us at {email}.",
+    "footerLink": "Service status"
   }
 }

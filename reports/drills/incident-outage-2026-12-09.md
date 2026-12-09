@@ -1,0 +1,100 @@
+# Incident drill — 2026-12-09 — database outage
+
+Executable record of the ISS-164 drill: **DB outage → maintenance mode → status
+page → recovery**, driven by `scripts/deploy/incident-drill.ts`.
+
+Unlike `restore-branch.md`, this drill could be run to completion locally: the
+database was a real PostgreSQL 16 instance on `localhost:5433`, stopped with
+`SIGSTOP` so that every query hung rather than failing fast — the failure shape
+that a killed postgres does not reproduce.
+
+- **Mode**: local, real server (`next start`, production build)
+- **Target**: `http://localhost:3000`
+- **Result**: PASS (all four phases, in order, as the environment changed)
+- **Run by**: sandbox
+- **Reviewed**: `docs/operations/incidents/2026-12-09-database-outage-drill.md`
+
+## How the outage was induced
+
+```bash
+# Freeze every postgres process, not just the postmaster:
+#   the client backends are separate PIDs and keep answering pooled queries.
+kill -STOP $(pgrep -f postgres)
+
+# Recover:
+kill -CONT $(pgrep -f postgres)
+```
+
+The first attempt froze only the postmaster and its workers. The running server
+still answered `select 1` from an already-established backend connection, so the
+status page reported `operational` while a *fresh* client failed to connect. That
+is worth recording: a pooled connection is more forgiving than the deployment is,
+and `nominal` passing after that freeze was a false negative, not a bug in the
+probe.
+
+## Phases
+
+### 1. Nominal
+
+```
+[incident-drill] PASS nominal: ready=200 status-page=200 overall=ok
+```
+
+### 2. Outage (database frozen)
+
+```
+[incident-drill] PASS outage: ready=503 status-page=200 overall=outage
+```
+
+Observed during this phase:
+
+| Endpoint | Before | During outage |
+| --- | --- | --- |
+| `/api/ready` | 200 | **503** (3s connect timeout) |
+| `/en/status` | 200, `ok` | 200, `outage`, in **2.03s** |
+| `/en` (storefront) | 200 | **500** |
+
+The storefront's 500 is the reason the runbook's next step is maintenance mode:
+an unhandled database error is a worse customer experience than an honest 503
+with a retry hint.
+
+The status page's 2.03s is the probe's timeout doing its job. The first value
+(5s) meant the page took five seconds to say "outage" — measured, not guessed —
+and was reduced to 2s.
+
+### 3. Maintenance mode (still during the outage)
+
+```
+[incident-drill] PASS maintenance: storefront=503 ready=503 status-page=200 admin=307
+```
+
+| Endpoint | Status | Meaning |
+| --- | --- | --- |
+| `/en` | 503 | Maintenance page, `Retry-After: 3600` |
+| `/en/status` | **200** | Still reachable — the whole point |
+| `/en/admin` | 307 | Redirects to login: admin stays reachable so the switch can be turned off without a redeploy |
+| `/api/ready` | 503 | Still honest about the database |
+
+**Finding fixed during this drill:** `/status` was *not* on the maintenance
+bypass list. The page customers are told to check was returning the maintenance
+page. `src/config/maintenance.ts` now bypasses it, and
+`tests/integration/maintenance-mode.test.ts` asserts it.
+
+### 4. Recovery
+
+```
+[incident-drill] PASS recovery: storefront=200 ready=200
+```
+
+Database unfrozen, maintenance off, storefront and readiness green again.
+
+## What the drill actually proved
+
+1. The operator sequence in `OPERATIONS.md` works as written, in order.
+2. The status page tells the truth during a real outage (503 readiness → `outage`
+   on the page) and does not require the database it is reporting on.
+3. The status page survives maintenance mode, which it previously did not.
+4. A frozen database costs the page ~2s, not an unbounded hang.
+5. **Not** proven here: a real Resend delivery, a real Vercel rollback, and the
+   paging path (no alert channel exists yet — ISS-158 Phase D). The review
+   records those as open.

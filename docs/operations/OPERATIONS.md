@@ -609,8 +609,11 @@ Keep it short enough to read during an incident.
 ### First 30 minutes (SEV-1)
 
 1. **Confirm** — `curl -sf https://<prod>/api/ready` (503 = DB unreachable);
-   `/api/health` (200 = process alive). Check the Vercel deployment list for a
-   release that started around the incident time.
+   `/api/health` (200 = process alive). Open `https://<prod>/en/status` next to
+   it: the page probes each dependency independently and stays up when the
+   database does not, so it tells you *which* component is failing without a
+   dashboard. Check the Vercel deployment list for a release that started around
+   the incident time.
 2. **Decide rollback vs. fix** using this tree:
    - Release within the last 60 min and the symptom started with it → **rollback now**
      (`gh workflow run rollback.yml -f target=<previous-tag>`), then investigate.
@@ -628,18 +631,70 @@ Keep it short enough to read during an incident.
    requests already admitted in an old process.
 4. **Preserve evidence** — export the failing request IDs, Vercel build logs,
    and `reports/verify-*.md` before touching state.
-5. **Communicate** — status page entry with impact, start time, and next update
-   time. Never promise an ETA you have not verified.
+5. **Communicate** — link customers to `/<locale>/status` and say the impact,
+   start time, and next update time. Never promise an ETA you have not verified.
+
+### Status page
+
+`/<locale>/status` is public, `force-dynamic` (a cached status page is worse than
+none), linked from the footer and every error boundary, and **exempt from
+maintenance mode** — the moment it matters most is the moment maintenance is on.
+
+It reports four components in a fixed order:
+
+| Component | What `operational` means |
+| --- | --- |
+| Storefront | The page was served by the running deployment. |
+| Database | A `select 1` answered through the shared pool within 2s. |
+| Email | A transport resolved and it is one that delivers in production. Mailpit in production is **degraded**, never green (G-S04). |
+| File storage | Configured. Presence is checked; nothing is written. |
+
+Limits worth knowing during an incident:
+
+- It probes through the **shared pool**, so a warm connection can answer while
+  new connections are refused. It is deliberately *more forgiving* than
+  `/api/ready`; trust readiness for "can we serve", the page for "which piece".
+- It does **not** announce an incident. Declaring one is a human decision (a
+  two-minute blip during a deploy is not a SEV-1); the page reports facts.
 
 ### On-call
 
-Single-owner project at this stage: the owner is primary on-call. Paging is
-the Vercel + provider email alerts plus the uptime monitor (audit G-O03).
-When a second operator joins, add a rotation table here.
+Single-owner project at this stage, so the rotation is one name — but it is still
+a rotation, and it is written down rather than assumed:
+
+| Role | Who | Reachable via | Covers |
+| --- | --- | --- | --- |
+| Primary | repository owner | paging path in ISS-158 Phase D (email → phone) | everything, 24/7 |
+| Secondary | none yet | — | add at the second operator |
+
+**Alert routing, honestly stated.** There is currently **no pager**: the signal is
+the Vercel deployment notification and provider email. ISS-158 Phase D (external
+pinger on `/api/ready` + escalation to phone) is the open item, and until it
+lands the realistic detection path is a customer report — which is exactly what
+audit G-O03 said. When the pinger exists, the SEV-1 target is a human reached
+within 5 minutes; the drill in
+`reports/drills/incident-outage-2026-12-09.md` could not measure that and says so.
+
+When a second operator joins: promote them to Secondary, split the week, and add
+the rotation dates here. A rotation nobody can read is not a rotation.
+
+### Game day (quarterly)
+
+Run `scripts/deploy/incident-drill.ts --base-url <target>` against a preview
+deployment, with the outage induced as described in
+`reports/drills/incident-outage-2026-12-09.md` (freeze **all** postgres PIDs, not
+just the postmaster — the client backends keep serving pooled connections).
+Then write the review. Fix whatever the drill finds in the runbook itself: the
+first run of this drill found `/status` gated behind maintenance mode.
 
 ### Post-incident review (within 5 business days, SEV-1/SEV-2)
 
-Blameless, one page, stored in `docs/operations/incidents/YYYY-MM-DD-<slug>.md`:
+Blameless, one page, from
+[`docs/operations/incidents/_TEMPLATE.md`](incidents/_TEMPLATE.md), stored as
+`docs/operations/incidents/YYYY-MM-DD-<slug>.md`. One file per SEV-1/SEV-2.
+
+The template exists so the review answers the same questions every time. The
+parts that are easy to skip and matter most:
 
 - Timeline (UTC, one line per event, include the detection time)
 - Customer impact (duration, affected surface, estimated orders/messages)
@@ -647,3 +702,8 @@ Blameless, one page, stored in `docs/operations/incidents/YYYY-MM-DD-<slug>.md`:
 - What detected it (if a customer did, that is the finding)
 - Action items with issue numbers (link ISS-…), owner, and due date
 - Did any audit finding predict this? Link it — that closes the loop.
+
+The first entry is
+[`2026-12-09-database-outage-drill.md`](incidents/2026-12-09-database-outage-drill.md),
+a drill rather than a real incident, so that the process has been used before it
+is needed.

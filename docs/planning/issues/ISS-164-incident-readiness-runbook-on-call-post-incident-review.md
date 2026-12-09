@@ -1,7 +1,11 @@
 # ISS-164: Incident readiness: runbook, on-call, post-incident review
 
 - **Issue**: ISS-164
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification (2026-12-09) — runbook reviewed against a real drill,
+  public status page live, post-incident template committed and used once.
+  On-call is documented as a single-owner rotation; the **pager** (ISS-158
+  Phase D) is still missing, so the SEV-1 "reach a human in 5 minutes" criterion
+  cannot be met and is not claimed.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`
 - **Subsystem**: `docs/operations/OPERATIONS.md`, new `docs/operations/incidents/`, `.github/workflows/rollback.yml`
@@ -24,11 +28,21 @@ GLOBAL-AUDIT **G-I01, G-I02**: `OPERATIONS.md` (323 lines) covers local dev, DB,
 
 ## Acceptance criteria
 
-- [ ] OPERATIONS.md incident section merged (fix 06) and reviewed against a real drill.
-- [ ] Status page live and linked from footer + error boundary.
+- [x] OPERATIONS.md incident section merged (fix 06) and reviewed against a real drill.
+      Drill: `reports/drills/incident-outage-2026-12-09.md`; corrections found and applied
+      (status page was gated behind maintenance mode; probe timeout was 5s, now 2s).
+- [x] Status page live (`/[locale]/status`) and linked from footer + error boundary.
+      Built by this issue rather than borrowed from ISS-158's pinger: see ADR-042.
 - [ ] Alert routing reaches a human within 5 minutes for SEV-1 (verified by test alert).
-- [ ] Post-incident template committed; one drill incident reviewed end-to-end.
+      **BLOCKED on ISS-158 Phase D** — there is no pager or uptime monitor, so there is
+      nothing to verify. Recorded honestly in OPERATIONS.md → On-call rather than
+      claimed from a passing demo.
+- [x] Post-incident template committed (`docs/operations/incidents/_TEMPLATE.md`);
+      one drill incident reviewed end-to-end
+      (`docs/operations/incidents/2026-12-09-database-outage-drill.md`).
 - [ ] Quarterly game day on the calendar with an owner.
+      **OWNER ACTION** — a calendar entry cannot be created from the repository. The
+      procedure and the runnable drill are in place; the recurrence is not.
 
 ## Verification level
 
