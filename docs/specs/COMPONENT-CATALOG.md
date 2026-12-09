@@ -17,9 +17,9 @@ transparent wrapper whose child/template owns the visual tokens.
 
 ## Summary
 
-- **Built entries:** 86 (22 atom, 22 molecule, 32 organism, 10 surface).
+- **Built entries:** 87 (22 atom, 23 molecule, 32 organism, 10 surface).
 - **Planned catalog entries:** 5 (4 standalone build candidates; 1 inline-only note).
-- **Token status:** 64 tokenized; 16 migration pending; 2 utility-only; 4 composition-only wrappers whose children/templates own styling.
+- **Token status:** 65 tokenized; 16 migration pending; 2 utility-only; 4 composition-only wrappers whose children/templates own styling.
 
 ## Atoms
 
@@ -52,8 +52,9 @@ transparent wrapper whose child/template owns the visual tokens.
 
 | Component | Status | Purpose | Use when | Do not use when | Owner surface | Tokens | A11y | File |
 |---|---|---|---|---|---|---|---|---|
+| **AccountDeletionPanel** | stable | Request or cancel the 30-day account deletion, with re-authentication and a visible grace-period state. | The security section of the account page. | Admin user management or staff-account deletion. | account | surface-card, border-subtle, text-sm, fg-muted, status-error, status-warning, focus-ring | destructive action is a real submit button, not styled text; the typed DELETE confirmation is labelled and hinted; scheduled/blocked state is announced in an alert | `src/components/surfaces/account/account-deletion-panel.tsx` |
 | **AccountPopover** | stable | Account menu trigger and identity links. | Account navigation in the storefront header. | Generic dropdown/menu; use a headless menu primitive when one exists. | account, global | surface-inverse, fg-inverse, fg-muted, fg-default, surface-card, surface-hover, border-subtle, radius-pill, avatar-sm, duration-fast | button semantics; focus review pending | `src/components/account/account-popover.tsx` |
-| **AccountSecurityPanel** | stable | Password, MFA, and account-data export entry points for the account holder. | The security section of the account page. | Admin user management. | account | surface-card, border-subtle, text-sm, fg-muted, focus-ring | actions are real links/buttons, not styled text | `src/components/surfaces/account/account-sections.tsx` |
+| **AccountSecurityPanel** | stable | Password, MFA, account-data export, and account-deletion entry points for the account holder. | The security section of the account page. | Admin user management. | account | surface-card, border-subtle, text-sm, fg-muted, focus-ring | actions are real links/buttons, not styled text | `src/components/surfaces/account/account-sections.tsx` |
 | **AdminEmptyState** | stable | Admin list/detail empty state with an optional next step. | A successful query that returned nothing. | Errors or loading — those are AdminStateRegion states. | admin | border-subtle, fg-muted, surface-card | explains why the region is empty rather than only 'no data' | `src/components/surfaces/admin/admin-empty-state.tsx` |
 | **AdminFilterBar** | stable | List toolbar: search, filters, active chips, reset. | Admin lists that filter server-side through the query string. | Client-side filtering of an already-loaded set. | admin | control-height-sm, focus-ring, text-sm, border-default, surface-card | plain GET form: the URL is the source of truth; every control has an associated label; uncontrolled controls are keyed by their applied value so a cleared filter cannot resubmit | `src/components/surfaces/admin/admin-filter-bar.tsx` |
 | **AdminFormSection** | stable | A titled group of form controls with help text and a muted tone. | Grouping settings or product fields inside a form. | A single control with no heading; use Field. | admin | border-subtle, text-sm, fg-muted, font-heading | heading is visual only; the control keeps its own label element; forwards data-* to the section | `src/components/surfaces/admin/admin-form-section.tsx` |

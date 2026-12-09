@@ -307,10 +307,19 @@ oversight.
 - `privacy_legal_holds` stores holds and audits placement/release. Retention and
   anonymization paths do not exist yet, so no shipped operation enforces a hold;
   enforcement lands with the retention phase.
-- Deletion will require password re-authentication (plus TOTP when enabled) and
-  a 30-day grace period; self-service is restricted to customers. Anonymization
-  keeps the pseudonymous `users` row and financial totals while removing direct
-  identifiers.
+- Deletion requires password re-authentication (plus TOTP when enabled) and the
+  literal `DELETE` confirmation. A 30-day grace period follows; the request is
+  cancellable until execution starts, and self-service is restricted to
+  customers (staff accounts need owner approval).
+- Execution is blocked while an order is `pending_payment`/`paid`/`processing`/
+  `shipped` or a booking is `pending`/`confirmed` in the future. Anonymization is
+  one DB transaction after file deletion; a storage failure leaves the request
+  retryable rather than committing a half-deleted account. The executor
+  deactivates the account before deleting files, re-checks the role and commerce
+  blockers before anonymizing, and checkout re-checks `is_active` under a share
+  lock. It keeps the pseudonymous `users` row, order totals,
+  line items, and payment amounts while removing direct identifiers, clearing
+  provider payloads/metadata, and deleting sessions and generated files.
 
 ## Commerce dashboard RBAC (ISS-117)
 

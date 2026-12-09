@@ -1754,7 +1754,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     name: "AccountSecurityPanel",
     layer: "molecule",
     file: "src/components/surfaces/account/account-sections.tsx",
-    purpose: "Password, MFA, and account-data export entry points for the account holder.",
+    purpose: "Password, MFA, account-data export, and account-deletion entry points for the account holder.",
     whenToUse: "The security section of the account page.",
     whenNotToUse: "Admin user management.",
     status: "stable",
@@ -1762,6 +1762,32 @@ export const componentManifest: ComponentManifestEntry[] = [
     tokens: ["surface-card", "border-subtle", "text-sm", "fg-muted", "focus-ring"],
     a11y: ["actions are real links/buttons, not styled text"],
     since: "ISS-203",
+  },
+  {
+    name: "AccountDeletionPanel",
+    layer: "molecule",
+    file: "src/components/surfaces/account/account-deletion-panel.tsx",
+    purpose:
+      "Request or cancel the 30-day account deletion, with re-authentication and a visible grace-period state.",
+    whenToUse: "The security section of the account page.",
+    whenNotToUse: "Admin user management or staff-account deletion.",
+    status: "stable",
+    ownerSurface: ["account"],
+    tokens: [
+      "surface-card",
+      "border-subtle",
+      "text-sm",
+      "fg-muted",
+      "status-error",
+      "status-warning",
+      "focus-ring",
+    ],
+    a11y: [
+      "destructive action is a real submit button, not styled text",
+      "the typed DELETE confirmation is labelled and hinted",
+      "scheduled/blocked state is announced in an alert",
+    ],
+    since: "ISS-163",
   },
 
   // ---------------------------------------------------------------------------

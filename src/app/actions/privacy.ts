@@ -11,6 +11,13 @@ import {
   type PrivacyRequestStatus,
   type PrivacyRequestType,
 } from "@/modules/privacy/requests";
+import {
+  AccountDeletionError,
+  cancelAccountDeletion,
+  enqueueAccountDeletionJob,
+  requestAccountDeletion,
+  verifyDeletionReauthentication,
+} from "@/modules/privacy/deletion";
 
 const ADMIN_PATH = "/admin/arco";
 
@@ -78,4 +85,51 @@ export async function updatePrivacyRequestStatusAction(formData: FormData): Prom
 
   revalidatePath(`/${locale}${ADMIN_PATH}`);
   redirect(`/${locale}${ADMIN_PATH}?updated=1`);
+}
+
+/**
+ * Requests deletion from the account security tab. The API route shares the same
+ * service; both require password (and TOTP when enabled) plus the literal
+ * DELETE confirmation.
+ */
+export async function requestAccountDeletionAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const actor = await getCurrentUser();
+  if (!actor) redirect(`/${locale}/login`);
+
+  try {
+    await verifyDeletionReauthentication({
+      userId: actor.id,
+      password: String(formData.get("password") || ""),
+      totpCode: String(formData.get("totpCode") || ""),
+    });
+    const created = await requestAccountDeletion({
+      userId: actor.id,
+      confirmation: String(formData.get("confirmation") || ""),
+    });
+    await enqueueAccountDeletionJob(created);
+  } catch (error) {
+    const code = error instanceof AccountDeletionError ? error.code : "error";
+    redirect(`/${locale}/account?tab=security&deletionError=${code}`);
+  }
+
+  revalidatePath(`/${locale}/account`);
+  redirect(`/${locale}/account?tab=security&deletionRequested=1`);
+}
+
+/** Cancels a scheduled deletion during the grace period. */
+export async function cancelAccountDeletionAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const actor = await getCurrentUser();
+  if (!actor) redirect(`/${locale}/login`);
+
+  try {
+    await cancelAccountDeletion({ userId: actor.id });
+  } catch (error) {
+    const code = error instanceof AccountDeletionError ? error.code : "error";
+    redirect(`/${locale}/account?tab=security&deletionError=${code}`);
+  }
+
+  revalidatePath(`/${locale}/account`);
+  redirect(`/${locale}/account?tab=security&deletionCancelled=1`);
 }

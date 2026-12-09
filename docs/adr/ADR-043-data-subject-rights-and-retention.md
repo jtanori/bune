@@ -1,6 +1,6 @@
 # ADR-043: Data-subject rights, deletion, and retention
 
-- **Status**: Proposed (2026-12-09) — Phase 1 (ARCO request foundation and inbox) implemented; deletion, rectification, and retention phases remain. Owner acceptance is required before retention enforcement.
+- **Status**: Proposed (2026-12-09) — Phases 1–2 (ARCO request foundation/inbox and account-deletion lifecycle) implemented; rectification, retention, and export completion remain. Owner acceptance is required before retention enforcement.
 - **Issues**: #84 / ISS-163
 - **Related**: ADR-023 (security and privacy), ADR-029 (migration workflow), ADR-030 (documentation synchronization), ADR-037 (GitHub is the system of record)
 
@@ -126,6 +126,20 @@ requires an explicit environment value, owner sign-off, and recorded dry-run
 evidence. `privacy_legal_holds` stores and audits holds; the retention phase
 must call `hasActiveLegalHold` before deleting/anonymizing a held entity. No
 shipped retention path does so yet, so enforcement is deferred and visible.
+
+### 5a. In-flight work during deletion
+
+The executor deactivates the account in the preparation transaction, so new
+authenticated checkout/booking work fails. `orderService.checkout` re-checks
+`users.is_active` under a share lock, and the final transaction re-checks the
+role and every order/booking again; a late role change or open commerce moves
+the request to `blocked` and reactivates the account. AI deliverable generation
+re-checks `is_active` before publishing and removes the uploaded object if the
+account is gone. Residual: `processed_webhook_events.payload` can still contain
+provider customer data and is not rewritten by the deletion executor; the
+retention phase must purge/redact it. Deliverable file removal happens before
+the terminal transaction; a late blocker can therefore block a request after its
+files were removed, which is visible in the request state and audited.
 
 ### 6. Export scope
 

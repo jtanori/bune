@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Money } from "@/components/ui/money";
+import { AccountDeletionPanel, type AccountDeletionPanelProps } from "./account-deletion-panel";
 
 /**
  * Account page regions (ISS-203, DESIGN-SYSTEM-SPEC.md §5.3 `Account`).
@@ -269,6 +270,7 @@ export function AccountSecurityPanel({
   dataDescription,
   dataButton,
   dataHref,
+  deletion,
 }: {
   passwordTitle: string;
   passwordLabel: string;
@@ -290,6 +292,7 @@ export function AccountSecurityPanel({
   dataDescription: string;
   dataButton: string;
   dataHref: string;
+  deletion: AccountDeletionPanelProps;
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-testid="account-security">
@@ -343,6 +346,8 @@ export function AccountSecurityPanel({
           </Button>
         </div>
       </AdminFormSection>
+
+      <AccountDeletionPanel {...deletion} />
     </div>
   );
 }

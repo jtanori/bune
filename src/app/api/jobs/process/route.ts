@@ -5,6 +5,7 @@ import {
   processExpiredPendingBookings,
   processUpcomingBookingReminders,
 } from "@/modules/booking/jobs";
+import { executeDueAccountDeletions } from "@/modules/privacy/deletion";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,9 @@ async function handleWorkerRequest(request: NextRequest): Promise<NextResponse> 
     // dispatch upcoming-session reminders before draining worker queues.
     const expiredBookings = await processExpiredPendingBookings();
     const reminders = await processUpcomingBookingReminders();
+    // Safety net for the delayed deletion job: execute any request whose grace
+    // period elapsed. The executor is idempotent.
+    const accountDeletions = await executeDueAccountDeletions();
 
     const url = new URL(request.url);
     const queueParam = url.searchParams.get("queue");
@@ -48,7 +52,7 @@ async function handleWorkerRequest(request: NextRequest): Promise<NextResponse> 
       return noStore(
         NextResponse.json({
           status: "ok",
-          maintenance: { expiredBookings, reminders },
+          maintenance: { expiredBookings, reminders, accountDeletions },
           results: [result],
         }),
       );
@@ -58,7 +62,7 @@ async function handleWorkerRequest(request: NextRequest): Promise<NextResponse> 
     return noStore(
       NextResponse.json({
         status: "ok",
-        maintenance: { expiredBookings, reminders },
+        maintenance: { expiredBookings, reminders, accountDeletions },
         results,
       }),
     );
