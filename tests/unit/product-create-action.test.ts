@@ -3,14 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   user: vi.fn(),
   create: vi.fn(),
+  update: vi.fn(),
   redirect: vi.fn((url: string): never => {
     throw new Error(`REDIRECT:${url}`);
   }),
 }));
 vi.mock("@/modules/auth/service", () => ({ getCurrentUser: mocks.user }));
-vi.mock("@/modules/catalog/service", () => ({ catalogService: { createProduct: mocks.create } }));
+vi.mock("@/modules/catalog/service", () => ({
+  catalogService: { createProduct: mocks.create, updateProduct: mocks.update },
+}));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-import { createProductAction } from "@/app/actions/admin";
+import { createProductAction, updateProductAction } from "@/app/actions/admin";
 
 function form(extra: Record<string, string> = {}) {
   const data = new FormData();
@@ -30,6 +33,7 @@ function form(extra: Record<string, string> = {}) {
 beforeEach(() => {
   mocks.user.mockReset().mockResolvedValue({ role: "admin" });
   mocks.create.mockReset().mockResolvedValue({ id: "created-id" });
+  mocks.update.mockReset().mockResolvedValue(undefined);
   mocks.redirect.mockClear();
 });
 
@@ -115,5 +119,46 @@ describe("ISS-170 create product action", () => {
     await expect(createProductAction(form())).rejects.toThrow(
       "REDIRECT:/en/admin/products/new?error=duplicate_slug",
     );
+  });
+});
+
+describe("ISS-117 update product action error classification", () => {
+  const productId = "22222222-2222-4222-8222-222222222222";
+  const editBack = `REDIRECT:/en/admin/products/${productId}/edit`;
+
+  function updateForm(extra: Record<string, string> = {}) {
+    const data = form();
+    for (const [name, value] of Object.entries({
+      productId,
+      locale: "en",
+      title: "Edited product",
+      slug: "edited-product",
+      variants: "[]",
+      options: "[]",
+      attributes: "{}",
+      ...extra,
+    }))
+      data.set(name, value);
+    return data;
+  }
+
+  it("maps a typed unique violation (unwrapped from a cause) to slug_taken", async () => {
+    mocks.update.mockRejectedValue({ cause: { code: "23505" } });
+    await expect(updateProductAction(updateForm())).rejects.toThrow(
+      `${editBack}?error=slug_taken`,
+    );
+  });
+
+  it("does not classify an unexpected error by its message text", async () => {
+    // DBSEC-03: an arbitrary Error whose message merely contains "duplicate
+    // key" or "slug" must not be treated as a unique violation.
+    mocks.update.mockRejectedValue(new Error("duplicate key value violates slug constraint"));
+    await expect(updateProductAction(updateForm())).rejects.toThrow(
+      `${editBack}?error=save_failed`,
+    );
+  });
+
+  it("redirects to the saved state on success", async () => {
+    await expect(updateProductAction(updateForm())).rejects.toThrow(`${editBack}?success=saved`);
   });
 });

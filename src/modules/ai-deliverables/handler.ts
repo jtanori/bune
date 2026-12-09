@@ -13,7 +13,7 @@ import { aiDeliverablesService } from "./service";
  */
 export async function aiDeliverableHandler(
   payload: Record<string, unknown>,
-  job?: { id: string; attempts: number; maxAttempts: number }
+  job?: { id: string; attempts: number; maxAttempts: number },
 ): Promise<Record<string, unknown>> {
   try {
     const result = await aiDeliverablesService.processGenerationJob(payload, {
@@ -38,7 +38,7 @@ export async function aiDeliverableHandler(
 /** Terminal job error for a `skipped_budget` refusal (ISS-157). */
 export class BudgetSkipError extends TerminalJobError {
   constructor(message: string) {
-    super(message);
+    super(message, "skipped_budget");
     this.name = "BudgetSkipError";
   }
 }

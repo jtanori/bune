@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { resolveDatabaseClientOptions } from "./client-options";
 import * as schema from "./schema";
-import { runtimeDatabaseUrl } from "./urls";
+import { postgresJsConnectionString, runtimeDatabaseUrl } from "./urls";
 
 const connectionString = runtimeDatabaseUrl();
 
@@ -13,7 +13,11 @@ const globalForDb = globalThis as unknown as {
 };
 
 export const sql =
-  globalForDb.conn ?? postgres(connectionString, resolveDatabaseClientOptions(connectionString));
+  globalForDb.conn ??
+  postgres(
+    postgresJsConnectionString(connectionString),
+    resolveDatabaseClientOptions(connectionString),
+  );
 
 globalForDb.conn = sql;
 

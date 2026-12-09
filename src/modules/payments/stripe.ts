@@ -4,6 +4,7 @@ import {
   PaymentOrderInput,
   PaymentProviderAdapter,
   PaymentProviderError,
+  WebhookValidationError,
   PaymentSessionResult,
   requireIdempotencyKey,
   toHttpPaymentError,
@@ -46,15 +47,18 @@ export class StripeAdapter implements PaymentProviderAdapter {
     rawBody: string,
     signatureHeader: string,
     secret = process.env.STRIPE_WEBHOOK_SECRET || "whsec_default_dev_secret",
-    toleranceSeconds = 300
+    toleranceSeconds = 300,
   ): boolean {
     if (!signatureHeader || !rawBody) return false;
 
-    const parts = signatureHeader.split(",").reduce((acc, item) => {
-      const [key, val] = item.trim().split("=");
-      if (key && val) acc[key] = val;
-      return acc;
-    }, {} as Record<string, string>);
+    const parts = signatureHeader.split(",").reduce(
+      (acc, item) => {
+        const [key, val] = item.trim().split("=");
+        if (key && val) acc[key] = val;
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
 
     const timestampStr = parts["t"];
     const expectedSignature = parts["v1"];
@@ -79,7 +83,7 @@ export class StripeAdapter implements PaymentProviderAdapter {
     try {
       return crypto.timingSafeEqual(
         Buffer.from(computedSignature, "hex"),
-        Buffer.from(expectedSignature, "hex")
+        Buffer.from(expectedSignature, "hex"),
       );
     } catch {
       return false;
@@ -92,13 +96,31 @@ export class StripeAdapter implements PaymentProviderAdapter {
   parseWebhookEvent(
     rawBody: string,
     signatureHeader: string,
-    secret = process.env.STRIPE_WEBHOOK_SECRET || "whsec_default_dev_secret"
+    secret = process.env.STRIPE_WEBHOOK_SECRET || "whsec_default_dev_secret",
   ): ParsedWebhookEvent {
     if (!this.verifyWebhookSignature(rawBody, signatureHeader, secret)) {
-      throw new Error("Invalid Stripe webhook signature");
+      throw new WebhookValidationError();
     }
 
-    const event = JSON.parse(rawBody) as {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      throw new WebhookValidationError();
+    }
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !("data" in parsed) ||
+      !parsed.data ||
+      typeof parsed.data !== "object" ||
+      !("object" in parsed.data) ||
+      !parsed.data.object ||
+      typeof parsed.data.object !== "object"
+    ) {
+      throw new WebhookValidationError();
+    }
+    const event = parsed as {
       id: string;
       type: string;
       data: {
@@ -116,13 +138,10 @@ export class StripeAdapter implements PaymentProviderAdapter {
     };
 
     const obj = event.data.object;
-    const orderId =
-      obj.metadata?.orderId ||
-      obj.metadata?.order_id ||
-      obj.client_reference_id;
+    const orderId = obj.metadata?.orderId || obj.metadata?.order_id || obj.client_reference_id;
 
     if (!orderId) {
-      throw new Error(`Stripe event ${event.id} does not contain an orderId in metadata`);
+      throw new WebhookValidationError();
     }
 
     let status: ParsedWebhookEvent["status"] = "pending";
@@ -163,7 +182,7 @@ export class StripeAdapter implements PaymentProviderAdapter {
    */
   async createPaymentSession(
     order: PaymentOrderInput,
-    idempotencyKey: string
+    idempotencyKey: string,
   ): Promise<PaymentSessionResult> {
     if (!this.isConfigured()) {
       return { status: "not_configured", provider: "stripe" };
@@ -193,7 +212,13 @@ export class StripeAdapter implements PaymentProviderAdapter {
     const items =
       order.items && order.items.length > 0
         ? order.items
-        : [{ title: `Order ${order.orderNumber}`, unitPriceInCents: order.totalInCents, quantity: 1 }];
+        : [
+            {
+              title: `Order ${order.orderNumber}`,
+              unitPriceInCents: order.totalInCents,
+              quantity: 1,
+            },
+          ];
 
     items.forEach((item, index) => {
       form.set(`line_items[${index}][price_data][currency]`, order.currency.toLowerCase());

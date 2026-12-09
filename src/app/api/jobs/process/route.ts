@@ -62,9 +62,8 @@ async function handleWorkerRequest(request: NextRequest): Promise<NextResponse> 
         results,
       }),
     );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown worker error";
-    return noStore(NextResponse.json({ status: "error", error: message }, { status: 500 }));
+  } catch {
+    return noStore(NextResponse.json({ status: "error", error: "Worker failed" }, { status: 500 }));
   }
 }
 

@@ -1,11 +1,9 @@
 "use server";
 
-import { db } from "@/infrastructure/db/client";
-import { deliverables, orders } from "@/infrastructure/db/schema";
-import { eq, and } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { getCurrentUser } from "@/modules/auth/service";
-import { isStaff } from "@/modules/auth/permissions";
-import { StorageService } from "@/modules/storage/service";
+import { createAuthorizedDownloadUrl } from "@/modules/deliverables/download";
+import { ORDER_PROOF_COOKIE } from "@/modules/orders/order-proof";
 
 export interface DownloadUrlResult {
   success: boolean;
@@ -14,49 +12,20 @@ export interface DownloadUrlResult {
 }
 
 export async function getDeliverableDownloadUrlAction(
-  deliverableId: string
+  deliverableId: string,
 ): Promise<DownloadUrlResult> {
   try {
     const user = await getCurrentUser();
-
-    // Query deliverable
-    const [deliverable] = await db
-      .select()
-      .from(deliverables)
-      .where(eq(deliverables.id, deliverableId))
-      .limit(1);
-
-    if (!deliverable) {
-      return { success: false, error: "Deliverable not found" };
-    }
-
-    // Verify ownership: must match userId or order owner
-    if (user) {
-      if (deliverable.userId && deliverable.userId !== user.id && !isStaff(user.role)) {
-        return { success: false, error: "Unauthorized access to deliverable" };
-      }
-    } else {
-      // For guest access, verify order existence
-      const [order] = await db
-        .select()
-        .from(orders)
-        .where(eq(orders.id, deliverable.orderId))
-        .limit(1);
-
-      if (!order) {
-        return { success: false, error: "Order not found" };
-      }
-    }
-
-    const storage = new StorageService();
-    const downloadUrl = await storage.getSignedDownloadUrl(deliverable.storagePath, 3600);
-
-    return {
-      success: true,
-      downloadUrl,
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to generate download URL";
-    return { success: false, error: message };
+    // The order page accepts this proof for guest orders whether or not the
+    // caller is signed in; the action must not silently drop it and offer a
+    // button that then fails. The policy still refuses to override an
+    // account-owned order.
+    const proof = (await cookies()).get(ORDER_PROOF_COOKIE)?.value ?? null;
+    const downloadUrl = await createAuthorizedDownloadUrl(deliverableId, user, proof);
+    if (!downloadUrl) return { success: false, error: "Deliverable not found" };
+    return { success: true, downloadUrl };
+  } catch {
+    // Do not return database, object-store, or signing error details to callers.
+    return { success: false, error: "Download unavailable" };
   }
 }

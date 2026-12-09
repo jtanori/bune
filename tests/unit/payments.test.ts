@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { StripeAdapter } from "../../src/modules/payments/stripe";
+import { WebhookValidationError } from "../../src/modules/payments/types";
 import { ConektaAdapter } from "../../src/modules/payments/conekta";
 
 describe("Payment Adapters Unit Tests", () => {
@@ -39,7 +40,7 @@ describe("Payment Adapters Unit Tests", () => {
     const isTampered = stripe.verifyWebhookSignature(
       JSON.stringify({ id: "evt_hacked" }),
       header,
-      secret
+      secret,
     );
     expect(isTampered).toBe(false);
 
@@ -48,6 +49,27 @@ describe("Payment Adapters Unit Tests", () => {
     const oldHeader = StripeAdapter.generateSignatureHeader(rawBody, secret, oldTimestamp);
     expect(stripe.verifyWebhookSignature(rawBody, oldHeader, secret)).toBe(false);
   });
+
+  it.each(["stripe", "conekta"] as const)(
+    "rejects malformed %s webhook bodies after signature verification",
+    (provider) => {
+      const parse = (body: string) =>
+        provider === "stripe"
+          ? stripe.parseWebhookEvent(
+              body,
+              StripeAdapter.generateSignatureHeader(body, secret),
+              secret,
+            )
+          : conekta.parseWebhookEvent(
+              body,
+              ConektaAdapter.generateSignatureHeader(body, secret),
+              secret,
+            );
+      for (const body of ["{", "{}", JSON.stringify({ data: { object: {} } })]) {
+        expect(() => parse(body)).toThrow(WebhookValidationError);
+      }
+    },
+  );
 
   it("verifies valid Conekta digest signature and maps events", () => {
     const rawBody = JSON.stringify({

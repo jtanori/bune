@@ -1,11 +1,8 @@
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db, DrizzleTx } from "../../infrastructure/db/client";
-import {
-  orders,
-  orderItems,
-  orderAddresses,
-} from "../../infrastructure/db/schema";
+import { orders, orderItems, orderAddresses } from "../../infrastructure/db/schema";
 import { cartService } from "../cart/service";
 import { inventoryService } from "../inventory/service";
 import { calculateOrderTotals } from "../pricing/calculator";
@@ -61,7 +58,7 @@ export class OrderService {
     // 2. Load and verify active cart
     const cart = await cartService.getCart(input.cartId);
     if (!cart || cart.items.length === 0) {
-      throw new Error("Cart is empty or not found.");
+      throw new DomainError("not_found", "Cart is empty or not found.");
     }
 
     // 3. Execute atomic transaction
@@ -69,7 +66,7 @@ export class OrderService {
       // 3a. Reserve inventory with row locks
       await inventoryService.reserveStock(
         cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
-        tx
+        tx,
       );
 
       // 3b. Calculate server-authoritative totals. Customization deltas
@@ -183,8 +180,8 @@ export class OrderService {
       .where(
         or(
           eq(orders.idempotencyKey, prefix),
-          sql`left(${orders.idempotencyKey}, ${retryPrefix.length}) = ${retryPrefix}`
-        )
+          sql`left(${orders.idempotencyKey}, ${retryPrefix.length}) = ${retryPrefix}`,
+        ),
       )
       .orderBy(desc(orders.createdAt))
       .limit(1);
@@ -215,12 +212,9 @@ export class OrderService {
 
       await inventoryService.releaseReservation(
         items
-          .filter(
-            (item): item is typeof item & { variantId: string } =>
-              Boolean(item.variantId)
-          )
+          .filter((item): item is typeof item & { variantId: string } => Boolean(item.variantId))
           .map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
-        tx
+        tx,
       );
 
       return true;

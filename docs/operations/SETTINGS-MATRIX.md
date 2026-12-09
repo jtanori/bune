@@ -17,11 +17,11 @@ invariants.
 
 **Rule of thumb**
 
-| Home | Choose it when | To change it |
-| --- | --- | --- |
-| **Secret** | The value authenticates, signs or decrypts something. | Rotate in Vercel; redeploy. Never in the DB. |
-| **Config var** | The value describes what the deployment *is*, or is read where the DB is unavailable. | Edit in Vercel; redeploy. |
-| **Admin setting** | The value is a business or operational *policy*. | Edit in `/{locale}/admin/settings/configuration`; effective on the next request. |
+| Home              | Choose it when                                                                        | To change it                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **Secret**        | The value authenticates, signs or decrypts something.                                 | Rotate in Vercel; redeploy. Never in the DB.                                     |
+| **Config var**    | The value describes what the deployment _is_, or is read where the DB is unavailable. | Edit in Vercel; redeploy.                                                        |
+| **Admin setting** | The value is a business or operational _policy_.                                      | Edit in `/{locale}/admin/settings/configuration`; effective on the next request. |
 
 ---
 
@@ -32,7 +32,7 @@ supplies the **default** that seeds the value; once set in admin, the database
 wins. Every change writes an `admin_audit_log` row with before and after.
 
 Labels and help text are **translated**, not embedded in the registry: each
-definition carries copy *keys* (`Settings.<slug>Label` / `Settings.<slug>Help`)
+definition carries copy _keys_ (`Settings.<slug>Label` / `Settings.<slug>Help`)
 and the wording lives in `messages/en.json` + `messages/es-MX.json`. The
 exhaustive literal lookup is `src/modules/settings/copy.ts` — literal because
 the i18n scanner rejects dynamic keys, and dot-free because next-intl splits
@@ -40,36 +40,36 @@ catalog keys on dots.
 
 ### Business
 
-| Setting key | Env default | Default | What it decides |
-| --- | --- | --- | --- |
-| `module.generatedDeliverables` | `MODULE_GENERATED_DELIVERABLES` | `false` | Whether AI deliverables are on sale. **Default-off, never seeded on.** |
-| `llm.dailyTokenBudget` | `LLM_DAILY_TOKEN_BUDGET` | `0` (uncapped) | Tokens per UTC day across all generations. |
-| `llm.maxTokensPerOrder` | `LLM_MAX_TOKENS_PER_ORDER` | `8000` | Total tokens one order may ever consume. |
-| `llm.maxCompletionTokens` | `LLM_MAX_COMPLETION_TOKENS` | `2000` | Hard `max_tokens` on every provider call. |
-| `email.provider` | `EMAIL_PROVIDER` | `mailpit` | Which transport sends mail. **Was dead; now drives nothing until wired in §6.** |
+| Setting key                    | Env default                     | Default        | What it decides                                                                 |
+| ------------------------------ | ------------------------------- | -------------- | ------------------------------------------------------------------------------- |
+| `module.generatedDeliverables` | `MODULE_GENERATED_DELIVERABLES` | `false`        | Whether AI deliverables are on sale. **Default-off, never seeded on.**          |
+| `llm.dailyTokenBudget`         | `LLM_DAILY_TOKEN_BUDGET`        | `0` (uncapped) | Tokens per UTC day across all generations.                                      |
+| `llm.maxTokensPerOrder`        | `LLM_MAX_TOKENS_PER_ORDER`      | `8000`         | Total tokens one order may ever consume.                                        |
+| `llm.maxCompletionTokens`      | `LLM_MAX_COMPLETION_TOKENS`     | `2000`         | Hard `max_tokens` on every provider call.                                       |
+| `email.provider`               | `EMAIL_PROVIDER`                | `mailpit`      | Which transport sends mail. **Was dead; now drives nothing until wired in §6.** |
 
 ### Operations
 
-| Setting key | Env default | Default | What it decides |
-| --- | --- | --- | --- |
-| `llm.costAlertPct` | `LLM_COST_ALERT_PCT` | `80` | Share of the daily budget that triggers one alert per day. |
-| `llm.alertEmail` | `LLM_ALERT_EMAIL` | *(empty)* | Destination for that alert. Empty keeps it in the audit trail. |
-| `email.fromAddress` | `EMAIL_FROM` | `orders@commerce.local` | From address on transactional mail. |
-| `legal.smokeRoutesEnabled` | `LEGAL_ROUTES_ENABLED` | `true` | Whether post-deploy smoke checks /privacy and /terms. |
+| Setting key                | Env default            | Default                 | What it decides                                                |
+| -------------------------- | ---------------------- | ----------------------- | -------------------------------------------------------------- |
+| `llm.costAlertPct`         | `LLM_COST_ALERT_PCT`   | `80`                    | Share of the daily budget that triggers one alert per day.     |
+| `llm.alertEmail`           | `LLM_ALERT_EMAIL`      | _(empty)_               | Destination for that alert. Empty keeps it in the audit trail. |
+| `email.fromAddress`        | `EMAIL_FROM`           | `orders@commerce.local` | From address on transactional mail.                            |
+| `legal.smokeRoutesEnabled` | `LEGAL_ROUTES_ENABLED` | `true`                  | Whether post-deploy smoke checks /privacy and /terms.          |
 
 ### Developer
 
 Shown behind an explicit disclosure: safe to change, but they require knowing
 how the integration works.
 
-| Setting key | Env default | Default | What it decides |
-| --- | --- | --- | --- |
-| `llm.model` | `LLM_MODEL` | `gpt-4o-mini` | Model id sent to the provider. |
-| `llm.baseUrl` | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible endpoint; provider name is inferred from it. |
-| `llm.temperature` | `LLM_TEMPERATURE` | `0.3` | 0–2 sampling temperature. |
-| `llm.timeoutMs` | `LLM_TIMEOUT_MS` | `30000` | Milliseconds before a provider call is abandoned. |
-| `llm.responseFormat` | `LLM_RESPONSE_FORMAT` | `auto` | `auto` / `json_schema` / `json_object` / `none`. |
-| `llm.authScheme` | `LLM_AUTH_SCHEME` | `bearer` | How the API key is presented. |
+| Setting key          | Env default           | Default                     | What it decides                                                |
+| -------------------- | --------------------- | --------------------------- | -------------------------------------------------------------- |
+| `llm.model`          | `LLM_MODEL`           | `gpt-4o-mini`               | Model id sent to the provider.                                 |
+| `llm.baseUrl`        | `LLM_BASE_URL`        | `https://api.openai.com/v1` | OpenAI-compatible endpoint; provider name is inferred from it. |
+| `llm.temperature`    | `LLM_TEMPERATURE`     | `0.3`                       | 0–2 sampling temperature.                                      |
+| `llm.timeoutMs`      | `LLM_TIMEOUT_MS`      | `30000`                     | Milliseconds before a provider call is abandoned.              |
+| `llm.responseFormat` | `LLM_RESPONSE_FORMAT` | `auto`                      | `auto` / `json_schema` / `json_object` / `none`.               |
+| `llm.authScheme`     | `LLM_AUTH_SCHEME`     | `bearer`                    | How the API key is presented.                                  |
 
 > `LLM_PROVIDER` is no longer read: the provider is inferred from `llm.baseUrl`
 > (`inferProvider`) unless `LLM_PROVIDER` is set explicitly, which only the pure
@@ -81,47 +81,47 @@ how the integration works.
 
 ### Edge-runtime and build-time constraints (cannot be DB reads)
 
-| Variable | Why it cannot be an admin setting |
-| --- | --- |
-| `MAINTENANCE_MODE` | Read in `src/middleware.ts` (Edge, no DB client). Must also work **when the DB is down** — a DB-backed flag fails exactly when needed. |
-| `HEADLESS_STOREFRONT_ONLY` | Read in `src/middleware.ts` to route before any Node runtime is reached. |
-| `CORS_ALLOWED_ORIGINS` | Read in `src/middleware.ts` to answer preflight before routing. |
-| `SPEC_PUBLIC_ENABLED` | Read in `src/middleware.ts`. |
-| `NEXT_PUBLIC_APP_URL` | `NEXT_PUBLIC_*` is inlined into the client bundle at build time. |
+| Variable                   | Why it cannot be an admin setting                                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAINTENANCE_MODE`         | Read in `src/middleware.ts` (Edge, no DB client). Must also work **when the DB is down** — a DB-backed flag fails exactly when needed. |
+| `HEADLESS_STOREFRONT_ONLY` | Read in `src/middleware.ts` to route before any Node runtime is reached.                                                               |
+| `CORS_ALLOWED_ORIGINS`     | Read in `src/middleware.ts` to answer preflight before routing.                                                                        |
+| `SPEC_PUBLIC_ENABLED`      | Read in `src/middleware.ts`.                                                                                                           |
+| `NEXT_PUBLIC_APP_URL`      | `NEXT_PUBLIC_*` is inlined into the client bundle at build time.                                                                       |
 
 ### Order proofs (ISS-181)
 
-| Variable | Default | What it decides |
-| --- | --- | --- |
+| Variable                  | Default               | What it decides                                                                                                                                                                                                                                                 |
+| ------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ORDER_PROOF_TTL_SECONDS` | `15552000` (180 days) | How long a guest order link stays valid. Shortening it is the safer direction; links already sent stop working. A config var, not an admin setting, because `issueOrderProof`/`verifyOrderProof` are synchronous and run on every guest order page — see §6.12. |
 
 ### Infrastructure identity
 
-| Variable | Why not an admin setting |
-| --- | --- |
-| `APP_URL` | Absolute origin for payment redirects; a deployment property. |
-| `COOKIE_DOMAIN` | A cookie domain that disagrees with the host logs everyone out. |
-| `S3_BUCKET_NAME`, `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` | Provisioning identity, paired with credentials that are secrets. |
-| `SMTP_HOST`, `SMTP_PORT` | Read by `modules/email/transport.ts` to decide whether a selected provider can deliver. No longer required by the gate; selected transport must be `resend` in production (ISS-211, §6.1). |
-| `JITSI_BASE_URL` | Third-party service identity. *Read by code, absent from every template — see §6.3.* |
-| `OWNER_SETUP_EMAIL` | Bootstrap allowlist that must be enforced before an owner exists. |
+| Variable                                                            | Why not an admin setting                                                                                                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `APP_URL`                                                           | Absolute origin for payment redirects; a deployment property.                                                                                                                              |
+| `COOKIE_DOMAIN`                                                     | A cookie domain that disagrees with the host logs everyone out.                                                                                                                            |
+| `S3_BUCKET_NAME`, `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` | Provisioning identity, paired with credentials that are secrets.                                                                                                                           |
+| `SMTP_HOST`, `SMTP_PORT`                                            | Read by `modules/email/transport.ts` to decide whether a selected provider can deliver. No longer required by the gate; selected transport must be `resend` in production (ISS-211, §6.1). |
+| `JITSI_BASE_URL`                                                    | Third-party service identity. _Read by code, absent from every template — see §6.3._                                                                                                       |
+| `OWNER_SETUP_EMAIL`                                                 | Bootstrap allowlist that must be enforced before an owner exists.                                                                                                                          |
 
 ---
 
 ## 3. Secrets (14) — environment only, never stored or displayed
 
-| Variable | Protects |
-| --- | --- |
-| `DATABASE_URL` | Database access (pooled runtime endpoint). |
-| `BETTER_AUTH_SECRET` | Session signing (ISS-212). Signs `v1.<sid>.<mac>`; rotating it revokes every session. Read by `modules/auth/session-token.ts`. |
-| `SETUP_AUDIT_SALT` | Salting the IP hash stored with disclaimer acceptance. |
-| `CRON_SECRET` | Bearer token for `/api/jobs/process`. |
-| `OWNER_SETUP_TOKEN` | One-time ownership claim. |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe API and webhook verification. |
-| `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` | Conekta API and webhook verification (`CONEKTA_SECRET_KEY` honored as legacy alias). |
-| `RESEND_API_KEY` | Resend transport. |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Object storage. |
-| `LLM_API_KEY` | LLM provider. Unset keeps the deterministic fallback. |
+| Variable                                        | Protects                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                  | Database access (pooled runtime endpoint).                                                                                     |
+| `BETTER_AUTH_SECRET`                            | Session signing (ISS-212). Signs `v1.<sid>.<mac>`; rotating it revokes every session. Read by `modules/auth/session-token.ts`. |
+| `SETUP_AUDIT_SALT`                              | Salting the IP hash stored with disclaimer acceptance.                                                                         |
+| `CRON_SECRET`                                   | Bearer token for `/api/jobs/process`.                                                                                          |
+| `OWNER_SETUP_TOKEN`                             | One-time ownership claim.                                                                                                      |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`    | Stripe API and webhook verification.                                                                                           |
+| `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` | Conekta API and webhook verification (`CONEKTA_SECRET_KEY` honored as legacy alias).                                           |
+| `RESEND_API_KEY`                                | Resend transport.                                                                                                              |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`      | Object storage.                                                                                                                |
+| `LLM_API_KEY`                                   | LLM provider. Unset keeps the deterministic fallback.                                                                          |
 
 **Why these are not admin settings.** An operator changing a policy and an
 operator rotating a credential are different actions with different review
@@ -144,8 +144,8 @@ return sendMailpitEmail(...);
 nothing. Adding Postmark today means: new adapter, new `*_API_KEY` secret, new
 branch in `service.ts`, redeploy.
 
-After ADR-035 the shape is: `email.provider` is an admin setting, so *selection*
-is a runtime decision; the credential stays a secret, so *authorization* is not.
+After ADR-035 the shape is: `email.provider` is an admin setting, so _selection_
+is a runtime decision; the credential stays a secret, so _authorization_ is not.
 Adding Postmark becomes:
 
 1. Add a `POSTMARK_API_KEY` **secret** and a `postmark` adapter.
@@ -165,20 +165,21 @@ matrix records it so the decision is not lost.
 These are operational tooling, not application settings. They are listed so the
 audit is complete.
 
-| Variable | Consumed by | Notes |
-| --- | --- | --- |
-| `DATABASE_URL_UNPOOLED`, `PROD_DATABASE_URL*` | migrations, backup, restore | Direct (non-pooled) endpoint. |
-| `DIRECT_DATABASE_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL` | `infrastructure/db/urls.ts` | Provider-injected aliases for the direct endpoint, resolved by keyed lookup so the migration helper works with whatever name the integration injects. Leave empty unless the provider supplies one; `POSTGRES_URL` is accepted but never pushed. |
-| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_API_KEY`, `NEON_PROJECT_ID` | deploy scripts | Deployment credentials, GitHub-only. |
-| `BACKUP_PASSPHRASE` | `scripts/deploy/backup.ts` | Encrypts backups. |
-| `RELEASE_GATE_ENABLED` | GitHub repository variable | Release kill switch. |
-| `MAILPIT_URL` | `src/modules/email/mailpit.ts` | Dev/CI mail capture. |
-| `ALLOW_DEMO_SEED` | `src/infrastructure/db/production-guard.ts` | Must never be true in production. |
-| `GITHUB_SHA`, `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY`, `GITHUB_REF_NAME`, `GITHUB_ACTOR` | CI only | Injected by Actions. |
-| `PROD_APP_URL`, `RELEASE_TAG`, `RELEASE_SHA`, `RELEASE_STATE_DIR`, `HEALTH_OK`, `READY_OK`, `CONTRACT_APPLIED`, `MIGRATION_FAILED`, `RESTORE_TARGET_URL`, `RESTORE_SCRATCH_URL`, `DRILL` | deploy/drill scripts | Script-local. |
-| `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | `llm-config.ts` fallbacks | Accepted as aliases, intentionally undeclared. |
-| `LLM_HTTP_REFERER`, `LLM_APP_NAME` | `llm-config.ts` (OpenRouter headers) | Intentionally undeclared; optional. |
-| `PLAYWRIGHT_TEST_BASE_URL`, `THEME_PACKS` | E2E tests | Test-only. |
+| Variable                                                                                                                                                                                 | Consumed by                                 | Notes                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL_UNPOOLED`, `PROD_DATABASE_URL_UNPOOLED`                                                                                                                                    | migrations, backup, restore                 | Direct (non-pooled) endpoint.                                                                                                                                                                                                                    |
+| `PROD_DATABASE_URL`                                                                                                                                                                      | release preflight audit                     | Protected copy of runtime URL; distinct runtime role.                                                                                                                                                                                            |
+| `DIRECT_DATABASE_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL`                                                                                                                        | `infrastructure/db/urls.ts`                 | Provider-injected aliases for the direct endpoint, resolved by keyed lookup so the migration helper works with whatever name the integration injects. Leave empty unless the provider supplies one; `POSTGRES_URL` is accepted but never pushed. |
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_API_KEY`, `NEON_PROJECT_ID`                                                                                                  | deploy scripts                              | Deployment credentials, GitHub-only.                                                                                                                                                                                                             |
+| `BACKUP_PASSPHRASE`                                                                                                                                                                      | `scripts/deploy/backup.ts`                  | Encrypts backups.                                                                                                                                                                                                                                |
+| `RELEASE_GATE_ENABLED`                                                                                                                                                                   | GitHub repository variable                  | Release kill switch.                                                                                                                                                                                                                             |
+| `MAILPIT_URL`                                                                                                                                                                            | `src/modules/email/mailpit.ts`              | Dev/CI mail capture.                                                                                                                                                                                                                             |
+| `ALLOW_DEMO_SEED`                                                                                                                                                                        | `src/infrastructure/db/production-guard.ts` | Must never be true in production.                                                                                                                                                                                                                |
+| `GITHUB_SHA`, `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY`, `GITHUB_REF_NAME`, `GITHUB_ACTOR`                                                             | CI only                                     | Injected by Actions.                                                                                                                                                                                                                             |
+| `PROD_APP_URL`, `RELEASE_TAG`, `RELEASE_SHA`, `RELEASE_STATE_DIR`, `HEALTH_OK`, `READY_OK`, `CONTRACT_APPLIED`, `MIGRATION_FAILED`, `RESTORE_TARGET_URL`, `RESTORE_SCRATCH_URL`, `DRILL` | deploy/drill scripts                        | Script-local.                                                                                                                                                                                                                                    |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`                                                                                                                                      | `llm-config.ts` fallbacks                   | Accepted as aliases, intentionally undeclared.                                                                                                                                                                                                   |
+| `LLM_HTTP_REFERER`, `LLM_APP_NAME`                                                                                                                                                       | `llm-config.ts` (OpenRouter headers)        | Intentionally undeclared; optional.                                                                                                                                                                                                              |
+| `PLAYWRIGHT_TEST_BASE_URL`, `THEME_PACKS`                                                                                                                                                | E2E tests                                   | Test-only.                                                                                                                                                                                                                                       |
 
 ---
 
@@ -190,7 +191,7 @@ audit gate reported both the moment this branch was rebased onto `main`:
 - `ORDER_PROOF_SECRET` — **secret**. It signs guest order links and must never
   render; it now also appears in both templates, so the "declared somewhere"
   check is satisfied rather than waived.
-- `ORDER_PROOF_TTL_SECONDS` — **config var**, deliberately *not* an admin
+- `ORDER_PROOF_TTL_SECONDS` — **config var**, deliberately _not_ an admin
   setting. `issueOrderProof`/`verifyOrderProof` are synchronous pure functions
   called on every guest order page; making them async to read `app_settings`
   would add a database round-trip to a hot path for a value that changes
@@ -212,7 +213,7 @@ went out over HTTP. The gate enforced a value with no bearing on whether mail
 sends, and an operator could pass it with mail silently going to Mailpit.
 
 Both halves are gone (ADR-036). `modules/email/transport.ts` is now the single
-decision, called by the runtime *and* by the gate, so they cannot disagree:
+decision, called by the runtime _and_ by the gate, so they cannot disagree:
 
 - Mailpit can never be selected in production.
 - `EMAIL_PROVIDER` selects the transport and is required in production.
@@ -310,20 +311,20 @@ on `LLM_API_KEY` presence. Now the switch the runtime actually obeys; see
 **Turn AI deliverables on, now, without a redeploy**
 
 1. `admin/settings/configuration` → Business → the generated-deliverables switch → **On** → Save.
-2. Set *Daily token budget* and *Token cap per order* on the same screen.
+2. Set _Daily token budget_ and _Token cap per order_ on the same screen.
 3. Confirm `LLM_API_KEY` is present in Vercel (shown as configured; the value is never displayed).
 4. The next request obeys the new policy. `/admin/llm-costs` shows the module state.
 
 **Review the defaults a deployment shipped with**
 
-The setup wizard's *Review your configuration* step lists how many settings were
+The setup wizard's _Review your configuration_ step lists how many settings were
 inherited from config vars versus already set in admin, and whether deliverables
 are on sale. Confirming records `setup.configuration_reviewed` in the audit trail.
 
 **Find out why a value is what it is**
 
-Every row on the configuration screen shows its provenance: *set in admin*, *env
-default*, or *built-in default*. A stored value that fails validation is flagged
+Every row on the configuration screen shows its provenance: _set in admin_, _env
+default_, or _built-in default_. A stored value that fails validation is flagged
 rather than silently replaced.
 
 ---

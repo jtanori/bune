@@ -25,27 +25,35 @@ vi.mock("@/infrastructure/db/client", () => ({
         dbAccesses.push(name);
         throw new Error(`DATABASE_ACCESSED:${name}`);
       },
-    }
+    },
   ),
 }));
 
-import { registerUser, REGISTRATION_ROLES, type RegistrationRole } from "@/modules/identity/service";
+async function identity() {
+  return import("@/modules/identity/service");
+}
 
-function attempt(role: unknown) {
+async function attempt(role: unknown) {
+  const { registerUser } = await identity();
   return registerUser({
     email: "someone@example.com",
     // Never used: every case below throws before password hashing.
     password: "not-used-because-the-guard-throws-first",
-    role: role as RegistrationRole,
+    role: role as never,
   });
 }
 
 describe("registerUser role guard", () => {
   beforeEach(() => {
+    // Other unit files mock the same DB client. With isolate:false the module
+    // cache persists across files, so clear it to guarantee this file's
+    // throwing proxy is the one the service receives.
+    vi.resetModules();
     dbAccesses.length = 0;
   });
 
-  it("exposes an explicit allowlist that excludes owner and collaborator", () => {
+  it("exposes an explicit allowlist that excludes owner and collaborator", async () => {
+    const { REGISTRATION_ROLES } = await identity();
     expect([...REGISTRATION_ROLES]).toEqual(["customer", "admin"]);
 
     const roles: readonly string[] = REGISTRATION_ROLES;
@@ -59,7 +67,7 @@ describe("registerUser role guard", () => {
       await expect(attempt(role)).rejects.toThrow("Invalid registration role");
 
       expect(dbAccesses, "the role check must run before any query").toEqual([]);
-    }
+    },
   );
 
   it.each([undefined, "customer", "admin"])(
@@ -70,6 +78,6 @@ describe("registerUser role guard", () => {
       await expect(attempt(role)).rejects.toThrow(/DATABASE_ACCESSED/);
 
       expect(dbAccesses.length).toBeGreaterThan(0);
-    }
+    },
   );
 });

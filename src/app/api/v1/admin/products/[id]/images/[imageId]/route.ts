@@ -39,12 +39,11 @@ export const DELETE = handleApi<{ id: string; imageId: string }>(async (request,
     if (!isExternalImageUrl(image.key)) {
       try {
         await storageService.deleteFile(image.key);
-      } catch (error) {
+      } catch {
         throw new ApiError(
           503,
           "storage_not_configured",
           "Object storage is unavailable, so the image was not detached",
-          { cause: error instanceof Error ? error.message : "unknown" },
         );
       }
     }

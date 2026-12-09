@@ -465,3 +465,15 @@ _Never trust a claim without evidence._
 ## Sessions
 
 Authentication uses DB-backed session tokens stored in the `commerce_session_user` cookie (30-day TTL, rotated on login, inactive users rejected). Administrators with `users:manage` can revoke a user's sessions or all sessions from the users page; both operations are audited. Revocation is serialized against containment and revalidates the presented session, current role, active state, and expiry inside the transaction; stale actions fail closed without a success audit. Rejected credentials generate a bounded per-reason security signal, not a count of attempts. See `docs/security/SECURITY.md` for limits and `docs/specs/ADMIN_SPEC.md` for the admin access matrix.
+
+Database security: the read-only [runtime role inventory](docs/security/DATABASE-ROLE-INVENTORY.md) provides partial checks, not a production-security or TLS identity certification.
+
+Audit-log mutation guards are staged as contract migration `0013` and are not
+an authorization to deploy them. See [ADR-042](docs/adr/ADR-042-scoped-rls-and-audit-guards.md)
+for role, retention and rollback prerequisites. Customer RLS context plumbing is
+not connected to application queries and no application RLS policies are enabled.
+
+Production preflight requires separate runtime/migration database usernames and
+verified-TLS URL settings. The GitHub audit copy `PROD_DATABASE_URL` must match
+the runtime principal, not the direct migration credential; see the deployment
+guide before changing existing protected secrets.

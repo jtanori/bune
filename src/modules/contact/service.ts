@@ -47,11 +47,7 @@ export const CONTACT_HONEYPOT_FIELD = "website";
 export const CONTACT_ACKNOWLEDGMENT_DISABLED_VALUE = "disabled";
 
 export type ContactSubmitStatus =
-  | "stored"
-  | "stored_notification_failed"
-  | "dropped"
-  | "invalid"
-  | "consent_required";
+  "stored" | "stored_notification_failed" | "dropped" | "invalid" | "consent_required";
 
 export interface ContactSubmitResult {
   /**
@@ -200,7 +196,10 @@ function isHoneypotTripped(honeypot: ContactSubmitOptions["honeypot"]): boolean 
 /** `CONTACT_ACKNOWLEDGMENT=disabled` turns the visitor email off explicitly. */
 function acknowledgmentEnabled(options: ContactSubmitOptions): boolean {
   if (typeof options.acknowledgment === "boolean") return options.acknowledgment;
-  return (process.env.CONTACT_ACKNOWLEDGMENT ?? "").trim().toLowerCase() !== CONTACT_ACKNOWLEDGMENT_DISABLED_VALUE;
+  return (
+    (process.env.CONTACT_ACKNOWLEDGMENT ?? "").trim().toLowerCase() !==
+    CONTACT_ACKNOWLEDGMENT_DISABLED_VALUE
+  );
 }
 
 /**
@@ -286,18 +285,19 @@ export async function submitContactMessage(
       .update(contactMessages)
       .set({ notificationStatus: "notified", notifiedAt: new Date(), notificationError: null })
       .where(eq(contactMessages.id, row.id));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+  } catch {
     await db
       .update(contactMessages)
-      .set({ notificationStatus: "failed", notificationError: message.slice(0, 2000) })
+      .set({ notificationStatus: "failed", notificationError: "Notification delivery failed" })
       .where(eq(contactMessages.id, row.id));
   }
 
   // 7. Acknowledge to the visitor (independent of the store notification).
   await sendContactAcknowledgment(row.id, input, { enabled: acknowledgmentEnabled(options) });
 
-  return notified ? { status: "stored", id: row.id } : { status: "stored_notification_failed", id: row.id };
+  return notified
+    ? { status: "stored", id: row.id }
+    : { status: "stored_notification_failed", id: row.id };
 }
 
 /**
@@ -551,11 +551,10 @@ export async function retryContactNotification(input: {
 
   try {
     await emailService.send(contactNotificationPayload(messageInput));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+  } catch {
     await db
       .update(contactMessages)
-      .set({ notificationStatus: "failed", notificationError: message.slice(0, 2000) })
+      .set({ notificationStatus: "failed", notificationError: "Notification delivery failed" })
       .where(eq(contactMessages.id, input.id));
     await db.insert(adminAuditLog).values({
       actorUserId: input.actorUserId,

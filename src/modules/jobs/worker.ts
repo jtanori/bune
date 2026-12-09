@@ -3,7 +3,7 @@ import { JobRecord, isTerminalJobError } from "./types";
 
 export type JobHandler = (
   payload: Record<string, unknown>,
-  job: JobRecord
+  job: JobRecord,
 ) => Promise<Record<string, unknown> | void>;
 
 export interface DrainResult {
@@ -39,8 +39,9 @@ export class JobWorker {
       await jobService.completeJob(job.id);
       return job;
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      await jobService.failJob(job.id, errorMsg, { terminal: isTerminalJobError(err) });
+      await jobService.failJob(job.id, err instanceof Error ? err : "Job failed", {
+        terminal: isTerminalJobError(err),
+      });
       return job;
     }
   }
@@ -70,8 +71,9 @@ export class JobWorker {
         await jobService.completeJob(job.id);
         completedIds.push(job.id);
       } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : String(err);
-        await jobService.failJob(job.id, errorMsg, { terminal: isTerminalJobError(err) });
+        await jobService.failJob(job.id, err instanceof Error ? err : "Job failed", {
+          terminal: isTerminalJobError(err),
+        });
         failedIds.push(job.id);
       }
     }

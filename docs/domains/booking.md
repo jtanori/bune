@@ -8,10 +8,10 @@ Sources: `modules/booking/{slots,service,state-machine,jobs,email,jitsi}.ts`, `a
 - `collaborator_profiles`, `collaborator_availability(day_of_week, start_minutes, end_minutes, is_active)`,
   `availability_exceptions(starts_at, ends_at, type, reason)`
 - `booking_configs(variant_id unique, duration_minutes, buffer_minutes, assignee_mode, collaborator_id,
-  max_advance_days, min_lead_hours, reschedule_cutoff_hours)`
+max_advance_days, min_lead_hours, reschedule_cutoff_hours)`
 - `bookings(booking_number unique, order_id, order_item_id, variant_id, user_id, customer_email/name,
-  collaborator_id, scheduled_start_at, scheduled_end_at, duration_minutes, status, meeting_provider,
-  meeting_room_name, meeting_url, voice_only_url, notes, reminder_24h_sent_at, reminder_1h_sent_at)`
+collaborator_id, scheduled_start_at, scheduled_end_at, duration_minutes, status, meeting_provider,
+meeting_room_name, meeting_url, voice_only_url, notes, reminder_24h_sent_at, reminder_1h_sent_at)`
 
 ## Slot generation (`slots.ts`)
 
@@ -70,3 +70,5 @@ and descending otherwise, with ID ascending as the unique tie-breaker. Admin bro
 and apply offsets server-side, preserving filters and deterministic ID tie-breakers.
 This is not a new scheduling or lifecycle rule. Weekly availability is a complete
 seven-day editor, not a paginated browse list; never page away editable weekdays.
+
+Booking actions return fixed messages for unexpected errors and typed public messages for expected failures; provider/database exception text is not returned.

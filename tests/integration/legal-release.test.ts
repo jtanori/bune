@@ -220,7 +220,8 @@ describe("ISS-126 real CLI mode fixtures and release propagation", () => {
   });
 
   it("release-audit writes the legal BLOCK section and exits nonzero; existing gates still execute", async () => {
-    // A syntactically valid contract, no external requests and no real secrets.
+    // No external requests or real secrets. The local DB deliberately fails the
+    // new production TLS contract while still exercising the legal gate.
     // The only database actually read is the direct URL for our local fixture.
     const auditEnv = {
       ...env,
@@ -246,9 +247,12 @@ describe("ISS-126 real CLI mode fixtures and release propagation", () => {
     };
     await fixture.connection.update(legalSettings).set({ complianceMode: "demo" });
     const passing = await run("bash", ["scripts/release-audit.sh"], auditEnv);
-    expect(passing.code, passing.output).toBe(0);
-    expect(fs.readFileSync("reports/release-audit.md", "utf8")).toContain("**PASSED**");
-    // Change only DB mode: the legal BLOCK alone must now fail the same audit.
+    expect(passing.code, passing.output).toBe(1);
+    const demoReport = fs.readFileSync("reports/release-audit.md", "utf8");
+    expect(demoReport).toContain("database-verified-tls | block | fail");
+    expect(demoReport).toContain("en/legal-identity | warn | fail");
+    expect(demoReport).not.toContain("en/legal-identity | block | fail");
+    // Change only DB mode: the same legal result must become a BLOCK.
     await fixture.connection.update(legalSettings).set({ complianceMode: "live" });
     const result = await run("bash", ["scripts/release-audit.sh"], auditEnv);
     expect(result.code, result.output).toBe(1);

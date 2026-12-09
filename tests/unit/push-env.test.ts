@@ -112,10 +112,13 @@ describe("manifest", () => {
     expect(validateManifest()).toEqual([]);
   });
 
-  it("maps DATABASE_URL_UNPOOLED to both GitHub names", () => {
+  it("maps runtime and migration URLs to separate GitHub names", () => {
     const entry = ENV_MANIFEST.find((item) => item.source === "DATABASE_URL_UNPOOLED");
     expect(entry?.targets).toBe("github");
-    expect(githubNames(entry!)).toEqual(["PROD_DATABASE_URL", "PROD_DATABASE_URL_UNPOOLED"]);
+    expect(githubNames(entry!)).toEqual(["PROD_DATABASE_URL_UNPOOLED"]);
+    const runtime = ENV_MANIFEST.find((item) => item.source === "DATABASE_URL");
+    expect(runtime?.targets).toBe("both");
+    expect(githubNames(runtime!)).toEqual(["PROD_DATABASE_URL"]);
   });
 
   it("keeps deploy credentials GitHub-only and unprefixed", () => {
@@ -191,7 +194,7 @@ describe("validateInputs", () => {
     const github = validateInputs(values, { target: "github" });
     expect(github.missing).toContain("DATABASE_URL_UNPOOLED");
     expect(github.missing).toContain("VERCEL_TOKEN");
-    expect(github.missing).not.toContain("DATABASE_URL");
+    expect(github.missing).toContain("DATABASE_URL");
   });
 
   it("validates only selected keys when --only is used", () => {
@@ -220,8 +223,13 @@ describe("validateInputs", () => {
     const never = validateInputs({}, { target: "all", only: new Set(["BETTER_AUTH_SECRET"]) });
     expect(never.errors).toContain("--only BETTER_AUTH_SECRET: never pushed by this tool");
 
-    const wrongTarget = validateInputs({}, { target: "github", only: new Set(["DATABASE_URL"]) });
-    expect(wrongTarget.errors).toContain("--only DATABASE_URL: not selected by --target github");
+    const wrongTarget = validateInputs(
+      {},
+      { target: "vercel", only: new Set(["DATABASE_URL_UNPOOLED"]) },
+    );
+    expect(wrongTarget.errors).toContain(
+      "--only DATABASE_URL_UNPOOLED: not selected by --target vercel",
+    );
 
     const temporary = validateInputs({}, { target: "all", only: new Set(["OWNER_SETUP_TOKEN"]) });
     expect(temporary.errors).toContain(

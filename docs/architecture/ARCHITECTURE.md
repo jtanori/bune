@@ -113,3 +113,5 @@ separate local migrated database and app/cache, never shared history restoration
   zero-cookie browse → cart → reserve → checkout → order flow, collaborator revenue opacity, and
   account ownership guards.
 - E2E: storefront, auth, admin, checkout, institutional/contact (Playwright + Chromium).
+
+Job failure records now use fixed public descriptions rather than arbitrary exception messages; existing records are not retroactively sanitized.

@@ -35,7 +35,7 @@ describe("Integration: Durable PostgreSQL Background Jobs Queue", () => {
   it("retries a failing job with backoff and marks failed when max attempts exceeded", async () => {
     const failQueue = `fail_queue_${Date.now()}`;
     jobService.registerHandler(`${failQueue}:flaky_task`, async () => {
-      throw new Error("Simulated transient network timeout");
+      throw new Error("Simulated transient network timeout person@example.test");
     });
 
     // Enqueue with maxAttempts = 2
@@ -43,7 +43,7 @@ describe("Integration: Durable PostgreSQL Background Jobs Queue", () => {
       failQueue,
       "flaky_task",
       { retry: true },
-      { maxAttempts: 2 }
+      { maxAttempts: 2 },
     );
 
     // First attempt: should fail and reschedule as pending with future scheduledAt
@@ -51,7 +51,7 @@ describe("Integration: Durable PostgreSQL Background Jobs Queue", () => {
     const afterFirst = await jobService.getJobById(job.id);
     expect(afterFirst?.status).toBe("pending");
     expect(afterFirst?.attempts).toBe(1);
-    expect(afterFirst?.lastError).toContain("Simulated transient network timeout");
+    expect(afterFirst?.lastError).toBe("Job failed");
 
     // Advance scheduledAt to past to simulate the exponential backoff window elapsing
     await db
@@ -70,6 +70,6 @@ describe("Integration: Durable PostgreSQL Background Jobs Queue", () => {
 
     const terminalJob = await jobService.getJobById(job.id);
     expect(terminalJob?.status).toBe("failed");
-    expect(terminalJob?.lastError).toBe("Second fatal error");
+    expect(terminalJob?.lastError).toBe("Job failed");
   });
 });

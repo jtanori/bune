@@ -1,13 +1,7 @@
 import { AiGeneratorAdapter } from "./interface";
 import { AiGenerationRequest, AiGenerationResponse, DeliverableContentSchema } from "../types";
 import { DeterministicAiGeneratorAdapter } from "./deterministic";
-import {
-  buildLlmHeaders,
-  getLlmChatCompletionsUrl,
-  getLlmConfig,
-  LlmConfig,
-} from "../llm-config";
-import { sanitizeProviderError } from "../cost-controls";
+import { buildLlmHeaders, getLlmChatCompletionsUrl, getLlmConfig, LlmConfig } from "../llm-config";
 import { createLogger } from "@/infrastructure/logging/logger";
 
 const logger = createLogger("ai.openai");
@@ -25,7 +19,7 @@ class LlmHttpError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly retryWithJsonObject: boolean
+    readonly retryWithJsonObject: boolean,
   ) {
     super(message);
     this.name = "LlmHttpError";
@@ -90,7 +84,7 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
 
   private async callProvider(
     request: AiGenerationRequest,
-    mode: "json_schema" | "json_object" | null
+    mode: "json_schema" | "json_object" | null,
   ): Promise<AiGenerationResponse> {
     const start = Date.now();
     const body: Record<string, unknown> = {
@@ -113,12 +107,11 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
 
     if (!response.ok) {
       const text = await response.text();
-      const retry =
-        mode === "json_schema" && (response.status === 400 || response.status === 422);
+      const retry = mode === "json_schema" && (response.status === 400 || response.status === 422);
       throw new LlmHttpError(
         `LLM endpoint returned HTTP ${response.status}: ${text}`,
         response.status,
-        retry
+        retry,
       );
     }
 
@@ -166,7 +159,9 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
     }
 
     const reason =
-      lastError instanceof Error ? lastError.message : String(lastError ?? "unknown error");
+      lastError instanceof LlmHttpError
+        ? `LLM endpoint returned HTTP ${lastError.status}`
+        : "provider request or response failed";
     return this.fallback(request, reason);
   }
 
@@ -177,13 +172,12 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
    */
   private async fallback(
     request: AiGenerationRequest,
-    reason: string
+    reason: string,
   ): Promise<AiGenerationResponse> {
-    const safeReason = sanitizeProviderError(reason);
+    const safeReason = reason;
     logger.warn("LLM fallback to deterministic adapter", {
       provider: this.config.provider,
       model: this.config.model,
-      baseUrl: this.config.baseUrl,
       reason: safeReason,
     });
 

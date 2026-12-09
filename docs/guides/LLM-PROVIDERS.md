@@ -21,16 +21,16 @@ variables still work for one migration cycle; `LLM_*` wins.
 
 ## Presets
 
-| Provider | `LLM_BASE_URL` | Key |
-|---|---|---|
-| OpenAI | https://api.openai.com/v1 | required |
-| OpenCode Zen | https://opencode.ai/zen/v1 | required |
-| OpenRouter | https://openrouter.ai/api/v1 | required |
-| Groq | https://api.groq.com/openai/v1 | required |
-| Together | https://api.together.xyz/v1 | required |
-| Mistral | https://api.mistral.ai/v1 | required |
-| Ollama | http://localhost:11434/v1 | none |
-| LM Studio | http://localhost:1234/v1 | none |
+| Provider     | `LLM_BASE_URL`                 | Key      |
+| ------------ | ------------------------------ | -------- |
+| OpenAI       | https://api.openai.com/v1      | required |
+| OpenCode Zen | https://opencode.ai/zen/v1     | required |
+| OpenRouter   | https://openrouter.ai/api/v1   | required |
+| Groq         | https://api.groq.com/openai/v1 | required |
+| Together     | https://api.together.xyz/v1    | required |
+| Mistral      | https://api.mistral.ai/v1      | required |
+| Ollama       | http://localhost:11434/v1      | none     |
+| LM Studio    | http://localhost:1234/v1       | none     |
 
 OpenCode model discovery:
 
@@ -86,3 +86,5 @@ then falls back to the deterministic generator on 429/5xx/timeout/invalid JSON/s
   "Generated from template". A fail-loudly flag is intentionally not implemented yet.
 - The cron trigger for booking maintenance is a deployment responsibility (see
   `docs/guides/BACKGROUND-JOBS.md`); local Mailpit delivery is not a production email provider.
+
+Fallback diagnostics retain a fixed failure category or HTTP status only, not provider response bodies or endpoint URLs.

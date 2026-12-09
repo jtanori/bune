@@ -12,14 +12,14 @@ Every external integration must report one of three explicit states:
 
 ## Service Registry
 
-| Provider               | Purpose             | Local Adapter               | Production Target      | Environment Variables                                                                   |
-| ---------------------- | ------------------- | --------------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
-| **PostgreSQL**         | Primary Database    | Docker (`localhost:5433`)   | Neon PostgreSQL        | `DATABASE_URL` (pooled runtime), `DATABASE_URL_UNPOOLED` (direct migrations/admin)      |
-| **Mailpit / Resend**   | Transactional email, newsletter, contact | Docker Mailpit (HTTP) | Resend (HTTPS)   | `EMAIL_PROVIDER` selects (`resend` \| `mailpit`; `smtp` is a legacy alias for Mailpit). `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `MAILPIT_URL`, `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION`, `CONTACT_EMAIL`, `UNSUBSCRIBE_SECRET`. `SMTP_*` are inert (ISS-211, ISS-127, ADR-036). See [email providers](../guides/EMAIL-PROVIDERS.md). |
-| **MinIO / S3**         | Object Storage      | Docker (`localhost:9002`)   | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`            |
-| **Stripe**             | Payment Processor   | Mock / Sandbox              | Stripe Production      | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                            |
-| **Conekta**            | Payment Processor   | Mock / Sandbox              | Conekta Production     | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` (legacy fallback: `CONEKTA_SECRET_KEY`) |
-| **OpenAI / Anthropic** | AI Deliverables     | Deterministic Test Provider | Real LLM Provider      | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`                                              |
+| Provider               | Purpose                                  | Local Adapter               | Production Target      | Environment Variables                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | ---------------------------------------- | --------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **PostgreSQL**         | Primary Database                         | Docker (`localhost:5433`)   | Neon PostgreSQL        | `DATABASE_URL` (pooled runtime), `DATABASE_URL_UNPOOLED` (direct migrations/admin)                                                                                                                                                                                                                                                        |
+| **Mailpit / Resend**   | Transactional email, newsletter, contact | Docker Mailpit (HTTP)       | Resend (HTTPS)         | `EMAIL_PROVIDER` selects (`resend` \| `mailpit`; `smtp` is a legacy alias for Mailpit). `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `MAILPIT_URL`, `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION`, `CONTACT_EMAIL`, `UNSUBSCRIBE_SECRET`. `SMTP_*` are inert (ISS-211, ISS-127, ADR-036). See [email providers](../guides/EMAIL-PROVIDERS.md). |
+| **MinIO / S3**         | Object Storage                           | Docker (`localhost:9002`)   | AWS S3 / Cloudflare R2 | `S3_ENDPOINT`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`                                                                                                                                                                                                                                                               |
+| **Stripe**             | Payment Processor                        | Mock / Sandbox              | Stripe Production      | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                                                                                                                                                                                                                                                                              |
+| **Conekta**            | Payment Processor                        | Mock / Sandbox              | Conekta Production     | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` (legacy fallback: `CONEKTA_SECRET_KEY`)                                                                                                                                                                                                                                                   |
+| **OpenAI / Anthropic** | AI Deliverables                          | Deterministic Test Provider | Real LLM Provider      | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`                                                                                                                                                                                                                                                                                                |
 
 **Neon endpoints (ISS-123):** the runtime uses the pooled `-pooler` URL. Migrations,
 Drizzle Kit, and admin scripts resolve `DATABASE_URL_UNPOOLED` (fallbacks
@@ -96,7 +96,6 @@ committed credentials, the `OPENAI_*` boundary, migration journal/applied state,
 annotations, and an empty `VERIFICATION-DEBT.md`. `.github/workflows/release.yml` is the sole
 `environment: production` path and uploads `reports/release-audit.md`.
 
-
 ## Legal readiness and checkout (ISS-126)
 
 Compliance is an internal DB-backed domain, **not** an external legal service or
@@ -114,3 +113,5 @@ new orders must pass current readiness. Orders store immutable acceptance snapsh
 are explicitly prefixed. This is an intentional pre-launch API contract change;
 OpenAPI and the agent builder pack document it. Contact/newsletter integrations
 and marketing consent remain ISS-127.
+
+Payment webhook routes distinguish typed validation errors from unexpected processing failures; the latter return a generic 500 without internal details.

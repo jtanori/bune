@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createLogger,
-  redact,
-  runWithRequestContext,
-} from "@/infrastructure/logging/logger";
+import { createLogger, redact, runWithRequestContext } from "@/infrastructure/logging/logger";
 
 // Built from fragments so the source does not contain a secret-shaped literal.
 // GitGuardian scans commit history for hardcoded credential fixtures.
@@ -30,6 +26,18 @@ describe("structured logger", () => {
     expect(serialized).not.toContain(secretValue);
     expect(serialized).not.toContain("person@example.com");
     expect(value).toMatchObject({ safe: "visible" });
+  });
+
+  it("omits arbitrary error messages, stacks, causes and properties recursively", () => {
+    const error = new Error("select * from users where email=person@example.com", {
+      cause: new Error("sensitive cause"),
+    });
+    error.name = "sensitive name";
+    const serialized = JSON.stringify(redact({ nested: [error] }));
+    expect(serialized).toBe('{"nested":[{"type":"Error"}]}');
+    expect(
+      JSON.stringify(redact({ error: "person@example.com", cause: { detail: "private" } })),
+    ).toBe('{"error":"[redacted-error]","cause":"[redacted-error]"}');
   });
 
   it("emits one JSON line with the request context and no secret values", () => {

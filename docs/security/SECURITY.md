@@ -91,11 +91,31 @@ Evidence lives in the referenced modules and their tests; this document records 
 
 - Presigned download URLs (default 1h TTL) via `@aws-sdk/s3-request-presigner`; the storage client never
   exposes credentials to the browser. Local MinIO credentials are development-only.
+- Deliverable server-action and account-API signing use the same order-bound authorization check.
+  Staff and the account order owner may download consistent records; an anonymous guest needs a
+  valid signed proof for that guest order. Legacy null-user rows follow their order owner;
+  inconsistent owner/order rows and budget-skipped rows are denied. A signed-in non-owner cannot
+  override ownership using a guest proof. A previously issued presigned URL remains usable until
+  expiry or provider-side revocation; private bucket configuration requires separate verification.
+
+For a read-only role and TLS evidence procedure, see [Database role inventory](DATABASE-ROLE-INVENTORY.md). It does not assert production configuration.
 
 ## Secrets and logging
 
+- Unexpected versioned API errors now return a fixed internal-error response;
+  expected public errors use explicit contracts. Booking and deliverable
+  download actions, webhook and worker routes, and image storage failures do not
+  return unexpected exception messages. Job failures and contact notification
+  failures store fixed descriptions rather than raw provider or database errors.
+- The structured logger omits Error names, messages, stacks and causes; callers
+  must still avoid placing sensitive free-form text or URLs in messages and
+  fields. This is not a guarantee that other console/logging paths are safe.
+- The release dump fallback keeps its database password out of command arguments
+  using a temporary private pgpass file. See the operations guide for cleanup,
+  runner isolation and remaining recovery verification requirements.
+
 - `.env.local` is gitignored; `.env.example` documents required variables with empty values.
-- LLM fallback warnings log `{provider, model, baseUrl, reason}` and never the API key.
+- LLM fallback warnings use fixed reason categories and do not log provider response bodies, endpoint URLs or API keys.
 - Dependency audit baseline (12 findings: 7 moderate, 3 high, 2 critical) is recorded in
   `docs/planning/BASELINE.md`; remediation is tracked, not silently ignored.
 
@@ -336,7 +356,6 @@ the layout guard (ADR-005):
 - **API-only mode:** `HEADLESS_STOREFRONT_ONLY=true` 404s public storefront pages while keeping
   `/{locale}/admin`, `/{locale}/login`, `/api/*`, and `/spec*` available.
 
-
 ## Owner legal governance and consent (ISS-126)
 
 `legal:manage` is owner-only on both legal pages and every action. Actions resolve
@@ -379,3 +398,17 @@ decision, not an environment-based prohibition silently added here. Existing
 ISS-118 checks and migration exemptions are not weakened: migration-only skip
 flags do not suppress the legal check. Actual production legal review remains an
 operator responsibility, not a certification performed by software.
+
+Contract migration 0013 stages audit row and truncate guards for non-superuser
+roles. The existing actor foreign key may be nulled by user deletion; owners and
+superusers can bypass the guards. Separate effective grants, retention approval,
+external audit export and deployment verification remain required (ADR-042).
+The preliminary RLS transaction helper is not yet used by application paths and
+is not a claim that application RLS protects production.
+
+Release environment checks require explicit runtime and direct URLs with
+`sslmode=verify-full&sslrootcert=system`, distinct configured usernames and a
+non-pooled direct endpoint. The GitHub production audit copy of `DATABASE_URL`
+is now `PROD_DATABASE_URL`; it is no longer the direct credential. These are
+static checks only: inspect effective roles and independently verify the runtime
+Vercel value, client certificate validation, CA trust and pooler transport.
