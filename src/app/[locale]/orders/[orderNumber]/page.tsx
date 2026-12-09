@@ -195,6 +195,12 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
           quantity: item.quantity,
           unitPriceInCents: item.unitPriceInCents,
         })),
+        deliverables: visibleDeliverables.map((item) => ({
+          id: item.id,
+          title: item.title,
+          contentType: item.contentType,
+          isFallback: isFallbackDeliverable(item.metadata as Record<string, unknown>),
+        })),
       })}
       fallback={content}
     />

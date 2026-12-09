@@ -243,7 +243,7 @@ name the closest catalog entry and state reuse/extend/create. A PR that cannot n
 | How do I run the audit? | `docs/planning/AUDIT-PROCEDURE.md` §1.7 |
 | How do I generate a theme/screen? | `docs/prompts/THEME_*`, `STEP_*` |
 | How do I add/change one component? | `docs/prompts/COMPONENT_BUILD_PROMPT.md` |
-| What is actually shipped vs. contracted? | `docs/specs/THEMING_SPEC.md` §1.1 (ISS-204 is open) |
+| What is actually shipped vs. contracted? | `docs/specs/THEMING_SPEC.md` §1.1 (ISS-204 defaults/slots implemented; pack coverage is separate) |
 
 When code and the catalog disagree, regenerate the catalog and fix the manifest. When code and the
 spec disagree, the spec wins and the code is the finding.

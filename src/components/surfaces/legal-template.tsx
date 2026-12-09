@@ -11,8 +11,8 @@ export interface LegalTemplateProps extends SurfaceStateProps {
 
 export function LegalTemplate(props: LegalTemplateProps) {
   return (
-    <SurfaceStateBoundary {...props}>
-      <section data-surface="legal">{props.children}</section>
+    <SurfaceStateBoundary {...props} surface="legal">
+      <section>{props.children}</section>
     </SurfaceStateBoundary>
   );
 }

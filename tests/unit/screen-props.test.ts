@@ -1,3 +1,4 @@
+import React from "react";
 import { describe, expect, it } from "vitest";
 import {
   toCatalogScreenProps,
@@ -76,11 +77,23 @@ describe("Unit: CommerceScreen prop builders", () => {
       currency: "USD",
       status: "pending_payment",
       items: [{ title: "Hoodie", quantity: 2, unitPriceInCents: 1999 }],
+      deliverables: [
+        { id: "d1", title: "Guide", contentType: "pdf", isFallback: true },
+      ],
     });
     expect(confirmation.status).toBe("pending_payment");
+    expect(confirmation.deliverables).toEqual([
+      { id: "d1", title: "Guide", contentType: "pdf", isFallback: true },
+    ]);
 
-    const institutional = toInstitutionalScreenProps({ locale: "en", title: "About" });
+    const body = React.createElement("p", null, "About body");
+    const institutional = toInstitutionalScreenProps({
+      locale: "en",
+      title: "About",
+      children: body,
+    });
     expect(institutional.title).toBe("About");
     expect(institutional.contentHtml).toBeUndefined();
+    expect(institutional.children).toBe(body);
   });
 });

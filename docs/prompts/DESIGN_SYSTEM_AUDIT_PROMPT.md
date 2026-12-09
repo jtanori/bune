@@ -12,11 +12,11 @@ SHARED PREAMBLE — read before anything else
 3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
    or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
    and a regenerated catalog in the same change.
-4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
-   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
-   the shared template wrapping route-authored markup. Do not describe that as ten
-   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
-   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+4. Honest status: ISS-204's default-screen and slot work is implemented. All ten keys have
+   built-in defaults, route-authored content is available to overrides as children, all 14 slots
+   have runtime usages, and tests/integration/surfaces exists. Only LandingScreen and CatalogScreen
+   have bundled pack overrides; that is pack coverage, not missing default implementations.
+   tests/e2e/theme-matrix.spec.ts and scripts/audit/design-system.ts still do not exist (ISS-207).
 5. Never change: unchecked required terms/privacy with policy links outside the labels and
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
@@ -59,19 +59,19 @@ MEASURE (paste command + summary + file:line)
 3. Modes: data-theme/data-mode/data-density applied? dark: count? inline <style>? setThemeId consumers?
    Note that ThemeSwitcher does not exist yet, so setThemeId has no consumer.
 4. Components: raw button/input/select/textarea/table/dialog; duplicated class strings; page-local
-   components; files over 250 lines; missing atoms. Known open: src/app/[locale]/products/[slug]/
-   page.tsx is 283 lines, product-details-form.tsx 636, legal-sections.tsx 370.
+   components; files over 250 lines; missing atoms. Re-measure the tree: ISS-204 extracted the catalog
+   and PDP route data loaders so every localized page is now within the 250-line budget.
 5. Surfaces/slots: declared screen contracts vs implementations vs fallbacks — count them honestly:
-   10 keys, 10 default templates, 2 bundled pack overrides (ISS-204 open). Declared slot names vs
+   10 keys, 10 built-in default templates, 2 bundled pack overrides. Declared slot names vs
    <StoreSlot> usages; orphan props; regions without contracts; note that PortalSlotName is still
    a future type and that AuthTemplate/AccountSurface are not screen contracts.
 6. Token gaps: shadows, radii, type sizes, arbitrary values, inline styles, container widths;
    confirm the legacy `ThemePreset.layout` field stays absent, `layoutTokens` is visual-only, and
    inspect `allowRuntimeThemePreview` only if it is reintroduced (it is currently gone).
 7. Governance: tests for tokens/contrast/palette; lint rules; manifest; verify wiring. State plainly
-   that catalog:check and theme:check pass locally but run in neither scripts/verify.sh nor ci.yml,
-   and that tests/integration/surfaces/*, tests/e2e/theme-matrix.spec.ts, tests/unit/component-catalog
-   .test.ts and scripts/audit/design-system.ts do not exist (ISS-207).
+   that catalog:check is wired into scripts/verify.sh and ci.yml, theme:check is local-only, and
+   tests/integration/surfaces/* plus tests/unit/component-catalog.test.ts exist. tests/e2e/theme-matrix
+   .spec.ts and scripts/audit/design-system.ts still do not exist (ISS-207).
 
 SEVERITY (AUDIT-PROCEDURE §1.5, unchanged)
 C = data loss / wrong money / wrong access / core flow cannot complete.

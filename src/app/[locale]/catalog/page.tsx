@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { db } from "@/infrastructure/db/client";
-import { products, productVariants, inventoryLevels, categories } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
-import { CurrencyCode } from "@/modules/pricing/types";
 import { ProductCardSlotFallback } from "@/components/catalog/product-card-slot";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toCatalogScreenProps } from "@/themes/screen-props";
@@ -15,20 +11,11 @@ import { buildPageMetadata } from "@/modules/seo/metadata";
 import { itemListJsonLd, serializeJsonLd } from "@/modules/seo/json-ld";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { loadCatalogData, type CatalogSearchParams } from "./catalog-data";
 
 interface CatalogPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{
-    q?: string | string[];
-    category?: string;
-    inStock?: string;
-    sort?: string;
-    /**
-     * ISS-113 facets: `?attr_<key>=<value>` filters products whose public
-     * `products.attributes[key]` matches (case-insensitive exact match).
-     */
-    [key: `attr_${string}`]: string | undefined;
-  }>;
+  searchParams: Promise<CatalogSearchParams>;
 }
 
 /**
@@ -67,85 +54,17 @@ function SearchGlyph() {
 
 export default async function CatalogPage({ params, searchParams }: CatalogPageProps) {
   const { locale } = await params;
-  const searchParamsObj = await searchParams;
-  const { q: repeatedQ, category = "", inStock = "", sort = "featured" } = searchParamsObj;
-  // Normalize once: the filter below and `hasActiveFilters` must agree, or a
-  // whitespace-only `q` excludes every product while the empty region claims
-  // the catalog itself is empty (and withholds the clear-filters link).
-  // `?q=a&q=b` arrives as an array — take the last value, as a form would, and
-  // never call `.trim()` on it (the declared type only describes the common case).
-  const q = (Array.isArray(repeatedQ) ? (repeatedQ.at(-1) ?? "") : (repeatedQ ?? "")).trim();
   const t = await getTranslations({ locale, namespace: "Catalog" });
-
-  // ISS-113 facet filters: every `attr_<key>=<value>` param narrows the grid to
-  // products whose public attributes match (case-insensitive exact match).
-  const attributeFilters: Array<{ key: string; value: string }> = [];
-  for (const [key, value] of Object.entries(searchParamsObj)) {
-    if (key.startsWith("attr_") && typeof value === "string" && value.trim() !== "") {
-      attributeFilters.push({ key: key.slice("attr_".length), value: value.trim() });
-    }
-  }
-
-  // Is the shopper filtering, or is the store empty? The empty region below
-  // depends on the answer, so it is computed once from the parsed query.
-  const hasActiveFilters =
-    q !== "" || category !== "" || inStock === "1" || attributeFilters.length > 0;
-
-  const allCategories = await db.select().from(categories);
-  const rawProducts = await db.select().from(products).where(eq(products.isArchived, false));
-
-  const enriched = await Promise.all(
-    rawProducts.map(async (product) => {
-      const variants = await db
-        .select()
-        .from(productVariants)
-        .where(eq(productVariants.productId, product.id));
-      const firstVariant = variants[0];
-      let stock = 0;
-      if (firstVariant) {
-        const [inv] = await db
-          .select()
-          .from(inventoryLevels)
-          .where(eq(inventoryLevels.variantId, firstVariant.id))
-          .limit(1);
-        stock = inv?.availableStock ?? 0;
-      }
-      const cat = allCategories.find((c) => c.id === product.categoryId);
-      return {
-        ...product,
-        categorySlug: cat?.slug ?? "",
-        priceInCents: firstVariant?.priceInCents ?? 0,
-        currency: (firstVariant?.currency ?? "USD") as CurrencyCode,
-        compareAtPriceInCents: firstVariant?.compareAtPriceInCents ?? null,
-        availableStock: stock,
-      };
-    }),
-  );
-
-  const filtered = enriched
-    .filter((p) => {
-      if (q && !`${p.title} ${p.description ?? ""}`.toLowerCase().includes(q.toLowerCase())) {
-        return false;
-      }
-      if (category && p.categorySlug !== category) {
-        return false;
-      }
-      if (inStock === "1" && p.availableStock <= 0) {
-        return false;
-      }
-      for (const { key, value } of attributeFilters) {
-        const actual = p.attributes[key];
-        if (!actual || actual.toLowerCase() !== value.toLowerCase()) {
-          return false;
-        }
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      if (sort === "price-asc") return a.priceInCents - b.priceInCents;
-      if (sort === "price-desc") return b.priceInCents - a.priceInCents;
-      return 0;
-    });
+  const {
+    allCategories,
+    enriched,
+    filtered,
+    attributeFilters,
+    hasActiveFilters,
+    q,
+    category,
+    sort,
+  } = await loadCatalogData(await searchParams);
 
   const content = (
     <div className="mx-auto max-w-page px-4 py-12 sm:px-6 lg:px-8">
@@ -176,9 +95,9 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
           className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
         >
           <option value="">{t("allCategories")}</option>
-          {allCategories.map((c) => (
-            <option key={c.id} value={c.slug}>
-              {c.name}
+          {allCategories.map((item) => (
+            <option key={item.id} value={item.slug}>
+              {item.name}
             </option>
           ))}
         </select>
@@ -205,8 +124,6 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
         // State 2 — "no results". Two different truths, two different regions:
         // filters that matched nothing (fixable by clearing them) are not the
         // same as a catalog with nothing published (fixable only by the store).
-        // Telling a shopper to "reset filters" when there are no products at all
-        // sends them in a circle.
         <EmptyState
           data-testid={hasActiveFilters ? "catalog-no-results" : "catalog-empty"}
           className="mt-12 bg-surface-card py-12"
@@ -281,6 +198,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
           totalCount: enriched.length,
         })}
         fallback={content}
+        state={filtered.length === 0 ? "empty" : "ready"}
       />
     </>
   );

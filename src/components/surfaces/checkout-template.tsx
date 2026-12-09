@@ -17,13 +17,22 @@ export function CheckoutTemplate({
   status,
   state = "ready",
   stateContent,
+  errorLabelledBy,
 }: CheckoutTemplateProps) {
   return (
-    <SurfaceStateBoundary state={state} stateContent={stateContent}>
-      <section data-surface="checkout">
+    <SurfaceStateBoundary
+      state={state}
+      stateContent={stateContent}
+      errorLabelledBy={errorLabelledBy}
+      surface="checkout"
+    >
+      <section>
         {status ? <div data-region="checkout-status">{status}</div> : null}
         <div className="grid grid-cols-1 gap-section lg:grid-cols-12">
-          <div className={`min-w-0 ${summary ? "lg:col-span-8" : "lg:col-span-12"}`} data-region="checkout-form">
+          <div
+            className={`min-w-0 ${summary ? "lg:col-span-8" : "lg:col-span-12"}`}
+            data-region="checkout-form"
+          >
             {checkoutForm}
           </div>
           {summary ? (

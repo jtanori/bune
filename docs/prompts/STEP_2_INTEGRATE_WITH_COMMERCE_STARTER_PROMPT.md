@@ -12,11 +12,11 @@ SHARED PREAMBLE — read before anything else
 3. Search COMPONENT-CATALOG.md by role and synonym before creating anything. Reuse, extend,
    or state why nothing fits (§4.10). A new component ships with a manifest entry, a test,
    and a regenerated catalog in the same change.
-4. Honest status: ISS-204 is still open. All ten CommerceScreen keys resolve, but only
-   LandingScreen and CatalogScreen have bundled pack overrides; the other eight defaults are
-   the shared template wrapping route-authored markup. Do not describe that as ten
-   implemented screens. Do not cite tests/integration/surfaces, tests/e2e/theme-matrix.spec.ts,
-   or scripts/audit/design-system.ts as passing: they do not exist yet (ISS-207).
+4. Honest status: ISS-204's default-screen and slot work is implemented. All ten keys have
+   built-in defaults, route-authored content is available to overrides as children, all 14 slots
+   have runtime usages, and tests/integration/surfaces exists. Only LandingScreen and CatalogScreen
+   have bundled pack overrides; that is pack coverage, not missing default implementations.
+   tests/e2e/theme-matrix.spec.ts and scripts/audit/design-system.ts still do not exist (ISS-207).
 5. Never change: unchecked required terms/privacy with policy links outside the labels and
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
@@ -65,10 +65,11 @@ STEPS
    only thing that renders if the pack is deselected, a different pack without that screen is
    activated, or the registry is cleared in a test. Removing it makes a route blank under a config
    change.
-   **Do not register About/Contact/FAQ/OrderConfirmation overrides**: their bodies (values grid,
-   contact form, translated Q&A, AI-deliverable download buttons) exist only in route markup and in
-   `fallback`, which an override never receives. Registering one renders an empty institutional page or
-   removes a buyer's downloads. That is ISS-204 contract work, not wiring.
+   **About/Contact/FAQ/OrderConfirmation overrides must render `children`**: the resolver passes the
+   route fallback to registered screens, and the institutional prop builder populates the body.
+   OrderConfirmationScreen also receives public `deliverables` metadata; its `children` retain the
+   authorized download actions and ISS-157 fallback badge. Dropping `children` silently removes page
+   behavior and is not a valid integration.
 5. If the pack needs a new region, add it as a real slot (closed union + typed props + default
    component + usage test), not as a direct render inside a page. There is no `PortalSlotName` type
    yet; adding one is a reviewed contract change (DESIGN-SYSTEM_SPEC §5.5).

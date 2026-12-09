@@ -939,9 +939,9 @@ statutory identity, and `CartDrawer`). It also wraps account/admin routes, so `S
 page-content surface and must not duplicate that global shell.
 
 Regions marked *(pack)* are rendered only by a screen-pack implementation; the built-in default
-template renders the route's own markup inside one page-content region. Only `LandingScreen` and
-`CatalogScreen` currently have a bundled pack implementation (ISS-204 open), so the region lists below
-are the **contracted target**, not a claim about the eight default screens.
+template renders the route's own markup inside one page-content region. All ten keys have a built-in
+default surface. `LandingScreen` and `CatalogScreen` also have bundled pack implementations; the
+remaining region lists below are the **contracted target for pack authors**, not missing defaults.
 
 | Surface | Regions (in order) |
 |---|---|
@@ -973,8 +973,9 @@ are the **contracted target**, not a claim about the eight default screens.
 
 Route-level errors continue to use `error.tsx`/`not-found.tsx` (both render `ErrorTemplate`); the surface
 state is for section-level failures (e.g., a failed list query). `SurfaceStateBoundary` implements the
-vocabulary and the explicit-null rule, but **no route currently passes `state` or `stateContent`** — the
-per-route state wiring is open ISS-204 scope, and the absence of a screen-level accessibility audit means
+vocabulary and the explicit-null rule and keeps `data-surface` stable while state content changes.
+Catalog loading and empty results are wired through the storefront surface; the remaining routes keep
+their existing Next loading/error boundaries. The absence of a screen-level accessibility audit means
 `loading`/`error` semantics are reviewed, not proven.
 
 #### 5.4.1 The `empty` state is a taxonomy, not one message
@@ -1223,9 +1224,14 @@ Exists today (names are runnable as written):
 - `tests/unit/components/*.test.tsx` — atom/molecule contracts, import boundary, manifest coverage of
   every `src/components/ui/*.tsx` file, planned-vs-shipped consistency.
 - `tests/unit/commerce-screen-defaults.test.tsx` — every `CommerceScreen` key renders its default
-  surface without moving route content; state boundary; registered pack wins.
+  surface without moving route content; state forwarding; registered pack wins and receives route
+  content as children.
+- `tests/integration/surfaces/storefront-contract.test.tsx` — all 10 screen contracts, all surface
+  states, PromoBar/CartDrawer overrides, legal/checkout source invariants, and the 250-line page budget.
+- `tests/unit/pdp-split.test.tsx` — PDP controller delegation plus gallery, buy-box, details, and
+  booking regression coverage.
 - `tests/unit/storefront-slot-usage.test.ts` — every `StorefrontSlotName` has a `<StoreSlot>` usage or
-  an `@slot-reserved` annotation.
+  an `@slot-reserved` annotation in comment-stripped source.
 - `tests/unit/surfaces/palette-gate.test.ts` — zero palette classes / hex / `dark:` in the
   admin+account+auth files that stream owns, plus the admin page size budget.
 - `tests/e2e/theme-token-contract.spec.ts` — cookie-driven attributes, computed token values, no
@@ -1237,7 +1243,6 @@ Exists today (names are runnable as written):
 
 Planned, **not present** (do not cite them as passing):
 
-- `tests/integration/surfaces/*.test.tsx` — surface states + slot overrides for all 10 screens (ISS-204/207).
 - `tests/e2e/theme-matrix.spec.ts` — one surface × 3 themes × 2 modes × 2 densities (ISS-207).
 
 ### 8.3 Review checklist (PR)
