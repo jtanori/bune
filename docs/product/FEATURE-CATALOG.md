@@ -1,5 +1,10 @@
 Here is the complete, itemized feature catalog for the **Commerce Starter** and the expected status of each feature after executing `batch-11.sh`.
 
+> **Historical snapshot (Post-Batch 11).** This document is not a current
+> verification claim. File paths and clearly moved/renamed entries were
+> reconciled on 2026-12-09; the `Status` column, counts and inline notes are the
+> Batch-11 snapshot. Current evidence lives in `reports/` and the GitHub issues.
+
 The features are evaluated against the 4 engineering states defined in the project standard:
 - **Verified**: Fully implemented and validated via static checks, automated unit/integration suites against live Docker containers, and Next.js production compilation.
 - **Implemented-unverified**: Fully written and type-safe in the codebase, but awaiting live browser execution (e.g., Playwright E2E spec execution against a running server) or third-party live webhook simulation.
@@ -84,17 +89,17 @@ The features are evaluated against the 4 engineering states defined in the proje
 | Point-in-time order and address snapshots (immutable historical data) | `src/infrastructure/db/schema.ts` | Integration | **Verified** |
 | Server-side inventory reservation validation prior to order creation | `src/modules/orders/service.ts` | Integration | **Verified** |
 | Server action `checkoutAction` orchestrating reservation, order, & payment session | `src/app/actions/commerce.ts` | Static & Integration | **Verified** |
-| Order status state machine (`pending` → `paid` → `fulfilled` / `failed`) | `src/modules/orders/service.ts` | Integration | **Verified** |
+| Order status lifecycle (`pending_payment` → `paid` → `processing` → `shipped` → `delivered`, plus `cancelled`/`refunded`) | `src/modules/orders/types.ts` | Integration | **Verified** |
 | Post-payment lifecycle hook (`onOrderPaid`) triggering deliverable jobs & notifications | `src/modules/orders/hooks.ts` | Unit & Integration | **Verified** |
 
 #### 7. Payment Processing & Webhooks
 | Feature | Implementation Path | Verification Level | Status Post-Batch 11 |
 |---|---|---|---|
-| Provider Adapter interface & factory pattern (`stripe`, `conekta`, `test`) | `src/modules/payments/index.ts` | Unit & Integration | **Verified** |
-| Instant test payment provider adapter for automated headless tests | `src/modules/payments/adapters/test.ts` | Unit & Integration | **Verified** |
-| Conekta provider adapter with OXXO cash vouchers & card support | `src/modules/payments/adapters/conekta.ts` | Unit & Integration | **Verified** |
-| Webhook replay protection ledger (`processed_webhook_events` deduplication table) | `src/modules/payments/webhooks.ts` | Integration | **Verified** |
-| Live Stripe / Conekta webhook gateway endpoint | `src/app/api/webhooks/[provider]/route.ts` | Static & Integration | **Implemented-unverified** *(Live Stripe CLI trigger pending)* |
+| Provider Adapter interface & registry (`stripe`, `conekta`) | `src/modules/payments/types.ts`, `src/modules/payments/service.ts` | Unit & Integration | **Verified** |
+| Instant test payment provider adapter for automated headless tests | — (no test adapter exists; headless tests use provider fixtures) | — | **Not present** |
+| Conekta provider adapter with OXXO cash vouchers & card support | `src/modules/payments/conekta.ts` | Unit & Integration | **Verified** |
+| Webhook replay protection ledger (`processed_webhook_events` deduplication table) | `src/modules/payments/service.ts` | Integration | **Verified** |
+| Live Stripe / Conekta webhook gateway endpoint | `src/app/api/webhooks/stripe/route.ts`, `src/app/api/webhooks/conekta/route.ts` | Static & Integration | **Implemented-unverified** *(live provider trigger pending)* |
 
 #### 8. Object Storage & Transactional Email
 | Feature | Implementation Path | Verification Level | Status Post-Batch 11 |
@@ -102,9 +107,9 @@ The features are evaluated against the 4 engineering states defined in the proje
 | S3/MinIO compatible object upload (`uploadFile`) | `src/modules/storage/service.ts` | Integration | **Verified** |
 | Time-limited presigned download URLs (`getSignedDownloadUrl`) | `src/modules/storage/service.ts` | Integration | **Verified** |
 | Head-object metadata verification (`getObjectInfo`) | `src/modules/storage/service.ts` | Integration | **Verified** |
-| SMTP transactional email sender via Nodemailer against Mailpit | `src/modules/email/service.ts` | Integration | **Verified** |
-| Responsive HTML/Text order confirmation email template | `src/modules/email/service.ts` | Integration | **Verified** |
-| Transactional email unit testing against MIME fixtures | `tests/unit/email.test.ts` | Unit | **Verified** |
+| Mailpit (local/CI) or Resend (production) HTTP email transport (no SMTP transport) | `src/modules/email/transport.ts`, `src/modules/email/service.ts` | Unit & Integration | **Verified** |
+| Responsive HTML/Text order confirmation email template | `src/modules/email/templates/order-confirmation.ts` | Integration | **Verified** |
+| Transactional email provider tests against stubbed HTTP responses | `tests/unit/email-provider.test.ts`, `tests/integration/email.test.ts` | Unit & Integration | **Verified** |
 
 #### 9. Durable Async Background Job Queue
 | Feature | Implementation Path | Verification Level | Status Post-Batch 11 |
@@ -120,10 +125,10 @@ The features are evaluated against the 4 engineering states defined in the proje
 | Feature | Implementation Path | Verification Level | Status Post-Batch 11 |
 |---|---|---|---|
 | Zod input/output schema validation for structured generation | `src/modules/ai-deliverables/types.ts` | Unit | **Verified** |
-| Deterministic AI generator test adapter | `src/modules/ai-deliverables/generator.ts` | Unit & Integration | **Verified** |
-| OpenAI structured JSON outputs generator adapter with rate-limit fallback | `src/modules/ai-deliverables/generator.ts` | Integration | **Verified** |
+| Deterministic AI generator test adapter | `src/modules/ai-deliverables/adapters/deterministic.ts` | Unit & Integration | **Verified** |
+| OpenAI structured JSON outputs generator adapter with rate-limit fallback | `src/modules/ai-deliverables/adapters/openai.ts` | Integration | **Verified** |
 | Render deliverable HTML & synthetic PDF buffer builder | `src/modules/ai-deliverables/renderer.ts` | Integration | **Verified** |
-| Async background deliverable job handler (`generate_deliverable` worker) | `src/modules/ai-deliverables/job-handler.ts` | Integration | **Verified** |
+| Async background deliverable job handler (`deliverables` queue) | `src/modules/ai-deliverables/handler.ts`, `src/modules/jobs/register-handlers.ts` | Integration | **Verified** |
 | Deliverables database association (`deliverables` table linked to user & order) | `src/infrastructure/db/schema.ts` | Integration | **Verified** |
 
 #### 11. Storefront Experience UI
@@ -135,7 +140,7 @@ The features are evaluated against the 4 engineering states defined in the proje
 | Slide-over / Dedicated Cart Page with real-time subtotal | `src/app/[locale]/cart/page.tsx` | Static & Build | **Verified** |
 | Storefront Authentication Pages (`/login`, `/register`) | `src/app/[locale]/login/page.tsx` | Static & Build | **Verified** |
 | Storefront Checkout Page with Multi-Provider Selector | `src/app/[locale]/checkout/page.tsx` | Static & Build | **Verified** |
-| Order Confirmation & Deliverable Download Portal with Signed URLs | `src/app/[locale]/orders/[id]/page.tsx` | Static & Build | **Verified** |
+| Order Confirmation & Deliverable Download Portal with Signed URLs | `src/app/[locale]/orders/[orderNumber]/page.tsx` | Static & Build | **Verified** |
 | Customer Account & Order History Portal | `src/app/[locale]/account/page.tsx` | Static & Build | **Verified** |
 | Playwright E2E Storefront Journey (PDP → Cart → Checkout → Order) | `tests/e2e/storefront.spec.ts` | E2E | **Implemented-unverified** *(Pending `npx playwright test`)* |
 

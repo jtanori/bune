@@ -517,7 +517,7 @@ no analytics/marketing cookies exist to gate); newsletter `source` always
 > `ISSUES.md` for the full allocation. Cite the document IDs (`C-01`, `U-C01`,
 > `F-C01`) in commits — they never change.
 
-- **ISS-190** — Storefront rendering: ISR/dynamic, joined queries, pagination (F-C01, F-P01/P02).
+- **ISS-190** ([#176](https://github.com/jtanori/com/issues/176)) — Storefront rendering: ISR/dynamic decision, joined queries, pagination (F-C01, F-P01/P02).
 - **ISS-191** — Product media end-to-end (images, gallery, `next/image`) (F-IMG01).
 - **ISS-192** — Catalog/PDP correctness: active variants, price ranges, type/facet filters (F-C02/C04).
 - **ISS-193** — Cart/checkout coherence: single cart truth, totals preview, shipping policy (F-C03, F-S03/S04).

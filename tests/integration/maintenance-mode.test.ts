@@ -34,6 +34,15 @@ describe("Integration: maintenance mode (DBM-AC-07)", () => {
     expect(middleware(request("/en/products/classic-hoodie")).status).toBe(503);
   });
 
+  it("keeps the status page reachable, because that is when it is needed", async () => {
+    // ISS-164: a customer hitting the maintenance page has one question — "is
+    // the store down or is it me?". The page that answers it must not itself
+    // return the maintenance page.
+    vi.stubEnv("MAINTENANCE_MODE", "true");
+    expect(middleware(request("/en/status")).status).not.toBe(503);
+    expect(middleware(request("/es-MX/status")).status).not.toBe(503);
+  });
+
   it("pauses the background worker with a machine-readable 503", async () => {
     vi.stubEnv("MAINTENANCE_MODE", "true");
 

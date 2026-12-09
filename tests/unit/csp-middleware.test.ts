@@ -70,4 +70,35 @@ describe("Unit: nonce-based CSP middleware", () => {
     expect(directive(policy, "img-src")).toContain("https://media.example.com");
     expect(directive(policy, "connect-src")).toContain("https://media.example.com");
   });
+
+  // ISS-164: the locale layout skips its database reads only when it sees this
+  // request header, and the status page cannot render during an outage without
+  // that skip. The header is set from the path, never trusted from the client.
+  const statusFlag = (pathname: string, inbound?: string) => {
+    const request = new NextRequest(`https://shop.example.com${pathname}`, {
+      headers: inbound ? { "x-status-route": inbound } : undefined,
+    });
+    return middleware(request).headers.get("x-middleware-request-x-status-route");
+  };
+
+  it("marks the status route as database-free in both locales", () => {
+    expect(statusFlag("/en/status")).toBe("1");
+    expect(statusFlag("/es-MX/status")).toBe("1");
+    // A bare `/status` is 307ed to the default locale by next-intl before the
+    // document is rendered, so the redirect carries no flag and needs none.
+    const bare = new NextRequest("https://shop.example.com/status");
+    expect(middleware(bare).status).toBe(307);
+  });
+
+  it("does not mark other routes", () => {
+    expect(statusFlag("/en/account")).toBeNull();
+    expect(statusFlag("/en/admin/status")).toBeNull();
+  });
+
+  it("ignores a client-supplied status header on other routes", () => {
+    // Otherwise any visitor could turn off the session lookup by sending a
+    // header, and the header would render signed-out for a signed-in user.
+    expect(statusFlag("/en/account", "1")).toBeNull();
+    expect(statusFlag("/en", "1")).toBeNull();
+  });
 });

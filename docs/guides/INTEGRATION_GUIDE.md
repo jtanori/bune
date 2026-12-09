@@ -68,7 +68,7 @@ register, so bundling is the reviewed step.
 
 ### Step 3: Replace Brand Logo & Translations
 - **Logo:** Customize `src/components/layout/brand-logo.tsx` or register a `BrandLogo` override.
-- **Copy & Translations:** Update `src/messages/en.json` and `src/messages/es-MX.json`. Run `npm run test:unit` to verify 100% bilingual key parity via `tests/unit/i18n.test.ts`.
+- **Copy & Translations:** Update `messages/en.json` and `messages/es-MX.json`. Run `npm run test:unit` to verify 100% bilingual key parity via `tests/unit/i18n.test.ts`.
 
 ### Step 4: Provision Database & Seed Initial Accounts
 ~~~bash

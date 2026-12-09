@@ -102,7 +102,7 @@ keep in step and no status line for a script to reconcile.
 are the canonical record, or that tells you to run `issues:sync` / `issues:state`,
 predates the retirement and is wrong. Planning documents under
 `docs/planning/issues/` are kept only while their issue is open — as context, not as
-a record — and are archived once it closes. See
+a record — and are removed once it closes. See
 `docs/planning/TRACKER-RETIREMENT-PLAN.md` for the phases.
 
 The 403 recorded in earlier revisions of this section is historical:

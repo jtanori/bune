@@ -15,8 +15,9 @@ parallel agent owns that block.
 comment/close`, GraphQL `addComment`, and `sync-issue-plans.ts --apply` all
 return `403 Resource not accessible by integration`, the failure already recorded
 in `docs/operations/SETUP.md`. The prepared comment/close runbook is
-[`PENDING-GITHUB-SYNC.md`](./PENDING-GITHUB-SYNC.md); the spec files in
-`docs/planning/issues/` remain canonical, as ADR-033 requires.
+[`PENDING-GITHUB-SYNC.md`](./PENDING-GITHUB-SYNC.md). That runbook and this triage
+are historical: ADR-037 retired the script-driven tracker and made GitHub issues
+the record.
 
 Method: `npx tsx scripts/sync-issue-state.ts` for tracker state, plus a direct
 read of the code each issue claims to describe. Baseline before any change:

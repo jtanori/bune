@@ -1,5 +1,7 @@
 # ISS-207 — Design-system governance gates
 
+> **Historical scratch (issue closed; ADR-037).** GitHub is the record. This file
+> is kept for reference only; do not treat it as current status or an instruction set.
 - **Epic:** EPIC-014
 - **Source:** DS-M05
 - **GitHub**: #113

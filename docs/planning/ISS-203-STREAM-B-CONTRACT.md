@@ -7,7 +7,7 @@ review remain required. Historical triage: [verified review plan](./ISS-203-PR-1
 The stream-era counts and handoff notes below are historical; see the
 [combined review](./ISS-203-CLOSEOUT-REVIEW.md) for current evidence.
 **Issue:** [`ISS-203-admin-surface-contracts.md`](./issues/ISS-203-admin-surface-contracts.md) (GitHub #109)
-**Standard:** [`DESIGN-SYSTEM-SPEC.md`](../specs/DESIGN-SYSTEM_SPEC.md) §5.2, §5.3, §5.4, §5.6
+**Standard:** [`DESIGN-SYSTEM_SPEC.md`](../specs/DESIGN-SYSTEM_SPEC.md) §5.2, §5.3, §5.4, §5.6
 **Sibling streams:** `ISS-202` (Stream A: `login`, `register`, `admin/setup`,
 `admin/products/new`, `product-details-form`) — those five files are **not**
 edited here and still count toward the combined AC-06 palette count.
@@ -181,7 +181,7 @@ translatable at the call site.
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/unit/surfaces/admin-contract.test.tsx`        | fixture-props render of shell, template (all five states), data table (empty + footer), form section slots, tab nav (links + tabs), status badge, stat card, account surface (each tab + slot override) |
 | `tests/unit/surfaces/palette-gate.test.ts`           | AC-06 for every file this stream owns; AC-07 (250-line ceiling); e2e selector contract (every `getByTestId` target still rendered); surface `data-testid`/`data-source` passthrough; label text         |
-| `tests/unit/component-boundaries.test.ts` (existing) | atom import boundary                                                                                                                                                                                    |
+| `tests/unit/components/atom-contract.test.ts` (existing) | atom import boundary (AC-04)                                                                                                                                                                            |
 | `tests/unit/i18n.test.ts` (existing)                 | parity + static key resolution for all new `Admin.*`, `Collaborator.*`, `Account.*` keys                                                                                                                |
 
 Latest run (branch `arena/16aaee3d-com`, 2026-12-06):

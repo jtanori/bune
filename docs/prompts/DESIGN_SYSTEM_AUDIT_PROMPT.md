@@ -16,7 +16,9 @@ SHARED PREAMBLE — read before anything else
    built-in defaults, route-authored content is available to overrides as children, all 14 slots
    have runtime usages, and tests/integration/surfaces exists. Only LandingScreen and CatalogScreen
    have bundled pack overrides; that is pack coverage, not missing default implementations.
-   tests/e2e/theme-matrix.spec.ts and scripts/audit/design-system.ts still do not exist (ISS-207).
+   tests/e2e/theme-token-contract.spec.ts, theme-override.spec.ts and theme-fallback.spec.ts
+   cover the token/override/fallback paths, and scripts/audit/design-system.ts exists and runs in
+   verify (ISS-207). A full surface × theme × mode × density matrix spec is not present.
 5. Never change: unchecked required terms/privacy with policy links outside the labels and
    aria-describedby; checkoutAction / POST /api/v1/checkout as the only order path; MX
    statutory identity and draft/integrity warnings outside replaceable screens; collaborator
@@ -70,8 +72,10 @@ MEASURE (paste command + summary + file:line)
    inspect `allowRuntimeThemePreview` only if it is reintroduced (it is currently gone).
 7. Governance: tests for tokens/contrast/palette; lint rules; manifest; verify wiring. State plainly
    that catalog:check is wired into scripts/verify.sh and ci.yml, theme:check is local-only, and
-   tests/integration/surfaces/* plus tests/unit/component-catalog.test.ts exist. tests/e2e/theme-matrix
-   .spec.ts and scripts/audit/design-system.ts still do not exist (ISS-207).
+   tests/integration/surfaces/* plus tests/unit/component-catalog.test.ts exist. The design-system
+   audit script (`scripts/audit/design-system.ts`) exists and runs in verify (ISS-207); theme e2e
+   coverage is `theme-token-contract.spec.ts`, `theme-override.spec.ts`, `theme-fallback.spec.ts`.
+   A full surface × theme × mode × density matrix spec does not exist.
 
 SEVERITY (AUDIT-PROCEDURE §1.5, unchanged)
 C = data loss / wrong money / wrong access / core flow cannot complete.

@@ -3,7 +3,7 @@
 **Status:** Phase A landed (contract, audit, ADR-034, prompts, continuity seed).
 **Branch / PR:** `docs/design-system-contract` (PR opened after this commit).
 **Audit revision:** `79aa8eb`; landed after `d677a6a` (ISS-180/181 only; no design-system files).
-**Standard:** [`docs/specs/DESIGN-SYSTEM-SPEC.md`](../specs/DESIGN-SYSTEM_SPEC.md)
+**Standard:** [`docs/specs/DESIGN-SYSTEM_SPEC.md`](../specs/DESIGN-SYSTEM_SPEC.md)
 **Inventory:** [`docs/specs/COMPONENT-CATALOG.md`](../specs/COMPONENT-CATALOG.md)
 **Audit:** [`docs/planning/DESIGN-SYSTEM-AUDIT.md`](./DESIGN-SYSTEM-AUDIT.md)
 **Decision:** [`docs/adr/ADR-034-component-surface-token-architecture.md`](../adr/ADR-034-component-surface-token-architecture.md)

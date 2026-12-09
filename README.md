@@ -267,7 +267,8 @@ acceptance even if legal readiness later fails; only a new order (including a
 cancelled retry) resolves current readiness. Mandatory acceptance/input validation
 still runs first. Policy links are separate from checkbox labels.
 Demo IDs carry `demo:` and are not live consent.
-Contact/newsletter communications and their consent remain ISS-127.
+Newsletter and contact consent are implemented (ISS-127, PR #166); the remaining
+contact helpdesk work is [#175](https://github.com/jtanori/com/issues/175).
 
 ```bash
 npx tsx scripts/check-legal-compliance.ts --report reports/legal-compliance.md
@@ -449,7 +450,7 @@ Payment keys and the optional LLM module are intentionally not configured by def
 | `docs/planning/AUDIT-PROCEDURE.md`                              | How every audit runs (design-system audit = §1.7)                                                 |
 | `docs/planning/`                                                | Development plan, milestones, epics, issues, baseline                                             |
 | `docs/agent-workflow/`                                          | Agent operating procedure and verification standards                                              |
-| `docs/security/`, `docs/testing/`, `docs/operations/`           | Security, testing, and operations guides                                                          |
+| `docs/security/`, `docs/guides/`, `docs/operations/`            | Security, integration/testing, and operations guides                                              |
 | `reports/`                                                      | Machine-generated verification evidence reports                                                   |
 
 ---

@@ -1,7 +1,11 @@
 # ISS-164: Incident readiness: runbook, on-call, post-incident review
 
 - **Issue**: ISS-164
-- **Status**: Ready (planning complete; implementation not started)
+- **Status**: Verification (2026-12-09) — runbook reviewed against a real drill,
+  public status page live, post-incident template committed and used once.
+  On-call is documented as a single-owner rotation; the **pager** (ISS-158
+  Phase D) is still missing, so the SEV-1 "reach a human in 5 minutes" criterion
+  cannot be met and is not claimed.
 - **Epic**: `EPIC-012` (post-baseline hardening & operational maturity)
 - **Priority**: P1 — `operations`
 - **Subsystem**: `docs/operations/OPERATIONS.md`, new `docs/operations/incidents/`, `.github/workflows/rollback.yml`
@@ -24,11 +28,30 @@ GLOBAL-AUDIT **G-I01, G-I02**: `OPERATIONS.md` (323 lines) covers local dev, DB,
 
 ## Acceptance criteria
 
-- [ ] OPERATIONS.md incident section merged (fix 06) and reviewed against a real drill.
-- [ ] Status page live and linked from footer + error boundary.
+- [x] OPERATIONS.md incident section merged (fix 06) and reviewed against a real drill.
+      Drill: `reports/drills/incident-outage-2026-12-09.md`; corrections found and applied
+      (status page was gated behind maintenance mode; probe timeout was 5s, now 2s).
+- [x] Status page live (`/[locale]/status`) and linked from footer + error boundary.
+      Built by this issue rather than borrowed from ISS-158's pinger: see ADR-044.
+      Verified on a preview deployment (E2E in en + es-MX, signed-out and
+      signed-in) and against a frozen database; **live production confirmation of
+      the route and its links is pending the first deploy** — a preview is not
+      production.
 - [ ] Alert routing reaches a human within 5 minutes for SEV-1 (verified by test alert).
-- [ ] Post-incident template committed; one drill incident reviewed end-to-end.
+      **BLOCKED on ISS-158 Phase D** — there is no pager or uptime monitor, so there is
+      nothing to verify. Recorded honestly in OPERATIONS.md → On-call rather than
+      claimed from a passing demo.
+- [x] Post-incident template committed (`docs/operations/incidents/_TEMPLATE.md`);
+      one drill incident reviewed end-to-end
+      (`docs/operations/incidents/2026-12-09-database-outage-drill.md`).
 - [ ] Quarterly game day on the calendar with an owner.
+      **OWNER ACTION** — a calendar entry cannot be created from the repository. The
+      procedure and the runnable drill are in place; the recurrence is not.
+      Phases 1–4 (nominal, outage, maintenance, recovery) ran against a real
+      production build with a frozen database. **Phase 5, rollback, is unverified**:
+      `rollback.yml` needs a release tag and a live target deployment, and the only
+      tag (`v0.1.1`) has no shipped deployment to roll back to. It becomes runnable
+      the first time a release ships and a second tag follows it.
 
 ## Verification level
 
@@ -36,8 +59,6 @@ Operational drill + documentation review
 
 ## Tracker
 
-1. Create the GitHub issue, paste the number into the `GitHub` field above.
-2. `npx tsx scripts/sync-issue-plans.ts ISS-164 --dry-run` → review the diff.
-3. `npx tsx scripts/sync-issue-plans.ts ISS-164 --apply` → the spec becomes the issue body.
+ADR-037 retired `sync-issue-plans.ts`; the GitHub issue body is the system of record. This file is scratch and may be archived when the issue closes.
 
 <!-- synced-by: sync-issue-plans -->

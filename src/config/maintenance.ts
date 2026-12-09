@@ -26,7 +26,12 @@ function withoutLocale(pathname: string): string[] {
 
 /**
  * Paths that remain reachable during maintenance:
- * admin, login, health, readiness, spec, Next internals, and static assets.
+ * admin, login, health, readiness, status, spec, Next internals, and assets.
+ *
+ * `status` is here for a specific reason (ISS-164): the moment maintenance mode
+ * is on is the moment a customer most needs to know whether the store is down
+ * or their connection is. Serving them the bare 503 HTML and hiding the page
+ * that answers that question would be the opposite of the runbook's advice.
  */
 export function isMaintenanceBypassedPath(pathname: string): boolean {
   const path = pathOnly(pathname);
@@ -42,7 +47,25 @@ export function isMaintenanceBypassedPath(pathname: string): boolean {
   if (path === "/spec" || path.startsWith("/spec/")) return true;
 
   const root = withoutLocale(path)[0];
-  return root === "admin" || root === "login" || root === "owner-setup";
+  return (
+    root === "admin" ||
+    root === "login" ||
+    root === "owner-setup" ||
+    // A status page that is unavailable during an outage is not a status page.
+    root === "status"
+  );
+}
+
+/**
+ * The status page is the one route that must render without the database
+ * (ISS-164). The locale layout reads three database-backed things for every
+ * page; the status page skips all of them, and the shell falls back to safe
+ * defaults. Measured with the database frozen: 10.2s before this bypass, because
+ * each skipped read waits out the pool's 10s `connect_timeout`. The trade is a
+ * signed-out header on this one route — see ADR-043.
+ */
+export function isDatabaseFreeStatusPath(pathname: string): boolean {
+  return withoutLocale(pathOnly(pathname))[0] === "status";
 }
 
 /** The worker route is paused so background writes do not race a migration. */

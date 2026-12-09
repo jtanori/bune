@@ -77,7 +77,7 @@ Integration (real DB) + E2E (account portal + admin ARCO).
 
 ## Tracker
 
-GitHub #84 is the system of record (ADR-037). `scripts/sync-issue-plans.ts` was retired. Update the issue body from this file, attach the evidence comment, and close #84 after the CI run:
+ADR-037 retired `sync-issue-plans.ts`; the GitHub issue body is the system of record. This file is scratch and may be archived when the issue closes. After the CI evidence is attached:
 
 ```bash
 gh issue edit 84 --body-file docs/planning/issues/ISS-163-data-subject-rights-export-deletion-rectification-retention.md

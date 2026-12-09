@@ -11,6 +11,7 @@ import {
   isStorefrontPath,
 } from "./config/headless";
 import {
+  isDatabaseFreeStatusPath,
   isMaintenanceBypassedPath,
   isMaintenanceMode,
   isMaintenancePausedPath,
@@ -59,6 +60,15 @@ function withSecurityHeaders(
   return response;
 }
 
+/**
+ * Marks the status route so the locale layout can skip its database reads.
+ *
+ * This is the only way to signal a layout from the edge without moving ~30 route
+ * directories into a route group: a nested layout always runs the parent layout
+ * too, so the status page cannot opt out on its own.
+ */
+const STATUS_LAYOUT_HEADER = "x-status-route";
+
 function forwardedRequestHeaders(
   request: NextRequest,
   requestId: string,
@@ -67,6 +77,13 @@ function forwardedRequestHeaders(
   const headers = new Headers(request.headers);
   headers.set("x-request-id", requestId);
   headers.set("x-nonce", security.nonce);
+  if (isDatabaseFreeStatusPath(request.nextUrl.pathname)) {
+    headers.set(STATUS_LAYOUT_HEADER, "1");
+  } else {
+    // Never trust an inbound value: a client must not be able to turn off the
+    // session lookup for other pages by sending their own header.
+    headers.delete(STATUS_LAYOUT_HEADER);
+  }
   // Next.js reads the nonce from the enforcing request header to stamp its own
   // scripts, even while the response is report-only.
   headers.set("Content-Security-Policy", security.policy.value);
