@@ -47,6 +47,7 @@ All foundational technical choices are recorded here. Status values: `Proposed`,
 | [ADR-041](./ADR-041-nonce-based-csp.md)                                   | Nonce-based Content Security Policy                                   | Proposed — implemented and CI-verified 2026-12-09; owner acceptance pending                                                                                             |
 | [ADR-042](./ADR-042-scoped-rls-and-audit-guards.md)                       | Staged scoped database access and audit guards                        | Proposed                                                                                                                                                                |
 | [ADR-043](./ADR-043-data-subject-rights-and-retention.md)                 | Data-subject rights, deletion, and retention                          | Proposed — ARCO inbox foundation implemented; deletion/rectification/retention phases remain; owner acceptance required before enforcement                              |
+| [ADR-044](./ADR-044-status-page-reports-facts.md)                         | The status page reports facts, not incidents                          | Accepted                                                                                                                                                                |
 
 ## Design-system documents
 

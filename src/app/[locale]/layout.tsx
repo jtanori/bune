@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { ThemeProvider } from "@/themes/theme-provider";
 import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
 import { resolveThemeSettings, THEME_COOKIE_NAMES } from "@/lib/theme-cookie";
@@ -19,7 +19,7 @@ import { OfflineNotice } from "@/components/layout/offline-notice";
 import { Footer } from "@/components/layout/footer";
 import { PromoBar } from "@/components/layout/promo-bar";
 import { StatutoryIdentity } from "@/components/compliance/statutory-identity";
-import { statutoryIdentityState } from "@/modules/compliance/identity";
+import { resolveLegalIdentity, statutoryIdentityState } from "@/modules/compliance/identity";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { CookieBanner } from "@/components/consent/cookie-banner";
 import { CookiePreferencesModal } from "@/components/consent/preferences-modal";
@@ -68,10 +68,33 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
   }
 
   const messages = await getMessages();
-  const user = await getCurrentUser();
-  const legalIdentity = await getLegalIdentity(locale);
-  const legalBundle = await getLegalBundle(locale);
-  const statutory = statutoryIdentityState(legalBundle);
+
+  // The status page must render while the database does not (ISS-164). Every
+  // read below goes to the database, and with the pool unable to acquire a
+  // connection each one waits out the 10s `connect_timeout` in turn — measured
+  // as 10.2s for `/en/status` with the database frozen, which is exactly the
+  // moment the page exists for. The middleware marks this one route so the
+  // layout can skip them and fall back to safe defaults.
+  //
+  // The cost is a signed-out header on `/status`. That is the right trade: the
+  // header is cosmetic, the page is not. See ADR-043.
+  const statusRoute = (await headers()).get("x-status-route") === "1";
+
+  let user = null;
+  let legalIdentity: ReturnType<typeof resolveLegalIdentity>;
+  let statutory: ReturnType<typeof statutoryIdentityState>;
+  if (statusRoute) {
+    // The same placeholder the layout already renders when the database is
+    // unreachable mid-outage (`statutoryIdentityState` marks it unavailable and
+    // resolves this identity), so the status page looks like the outage page
+    // instead of like a second, different failure.
+    legalIdentity = resolveLegalIdentity(null, {}, "live");
+    statutory = { visible: true, unavailable: true, identity: legalIdentity };
+  } else {
+    user = await getCurrentUser();
+    legalIdentity = await getLegalIdentity(locale);
+    statutory = statutoryIdentityState(await getLegalBundle(locale));
+  }
   const tLegal = await getTranslations({ locale, namespace: "Legal" });
 
   const HeaderFallback = (_props: NavbarSlotProps) => <Header user={user} />;

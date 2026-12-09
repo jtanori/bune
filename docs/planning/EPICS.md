@@ -94,6 +94,15 @@
   and the Sprint-0 correctness issues from the three page audits.
 - **Tracker:** `docs/planning/issues/ISS-15*.md`, `ISS-16*.md` (synced via
   `scripts/sync-issue-plans.ts` once GitHub issues are created).
+- **ISS-164 status:** Verification — runbook incident section reviewed against a
+  real local drill (`reports/drills/incident-outage-2026-12-09.md`), a public
+  status page (`/[locale]/status`, ADR-044) linked from the footer and error
+  boundaries, a post-incident template plus its first use
+  (`docs/operations/incidents/`), and a repeatable drill script. The drill found
+  two defects the documents had hidden: `/status` was gated behind maintenance
+  mode, and the probe took 5s to report an outage. **Not done:** the SEV-1
+  "reach a human in 5 minutes" criterion needs the ISS-158 Phase D pager, and the
+  quarterly game-day calendar entry is an owner action.
 
 ## EPIC-014: Design System Contract (audit-derived)
 

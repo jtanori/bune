@@ -34,7 +34,8 @@
       "privacyPolicy": "Política de Privacidad",
       "cookiePolicy": "Política de Cookies",
       "refunds": "Devoluciones y Reembolsos",
-      "accessibility": "Accesibilidad"
+      "accessibility": "Accesibilidad",
+      "zServiceStatus": "Estado del servicio"
     },
     "legalIdentityPending": "Identidad legal pendiente de revisión"
   },
@@ -905,7 +906,8 @@
     "body": "Ocurrió un error inesperado al mostrar esta página. Inténtalo de nuevo.",
     "retry": "Reintentar",
     "home": "Volver a la tienda",
-    "reference": "Referencia"
+    "reference": "Referencia",
+    "statusLink": "Ver el estado del servicio"
   },
   "Setup": {
     "title": "Configura tu tienda",
@@ -1000,5 +1002,24 @@
     "errorInvalid": "Este enlace de baja no es válido. Comprueba que copiaste el enlace completo del correo.",
     "errorUnavailable": "La baja no está disponible en este despliegue ahora mismo. Inténtalo más tarde o contáctanos.",
     "errorRetry": "No se pudo completar la baja. Inténtalo de nuevo en un momento."
+  },
+  "Status": {
+    "title": "Estado del servicio",
+    "subtitle": "El estado actual de las dependencias de esta tienda, revisado cada vez que cargas esta página.",
+    "operational": "Operativo",
+    "degraded": "Degradado",
+    "outage": "Interrupción",
+    "notConfigured": "No configurado",
+    "components": "Componentes",
+    "application": "Tienda en línea",
+    "database": "Base de datos",
+    "email": "Entrega de correo",
+    "storage": "Almacenamiento de archivos",
+    "checkedAt": "Revisado a las {time} (UTC)",
+    "overallOk": "Todos los sistemas operan con normalidad",
+    "overallDegraded": "Algunas funciones están degradadas",
+    "overallOutage": "Estamos experimentando una interrupción",
+    "outageHelp": "Mostramos esto porque nuestras propias comprobaciones de estado están fallando. Si intentas hacer un pedido, vuelve a intentarlo en un momento. Para un asunto urgente, escríbenos a {email}.",
+    "footerLink": "Estado del servicio"
   }
 }

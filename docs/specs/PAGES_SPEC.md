@@ -195,6 +195,31 @@ best-effort send with its own recorded state.
 - **API parity:** `GET /api/v1/newsletter/unsubscribe` verifies without mutating;
   `POST` is the idempotent unsubscribe. Both documented in the OpenAPI spec.
 
+### Status page (`/[locale]/status`)
+
+- **File:** `src/app/[locale]/status/page.tsx` · **i18n namespace:** `Status`
+- **Public, no session, `force-dynamic`.** A cached status page is worse than
+  none: it would confidently report "operational" from before the incident.
+- **Four components in a fixed order** — storefront, database, email, storage —
+  probed by `src/modules/status/health.ts` (pure) through
+  `src/modules/status/service.ts` (real dependencies). See
+  [ADR-043](../adr/ADR-043-status-page-reports-facts.md).
+- **States:** `operational` / `degraded` / `outage` / `not_configured`. Overall is
+  `outage` if any component is, else `degraded` if any is, else `ok`. A component
+  that is not configured does **not** make the page look unwell.
+- **Email is `degraded`, not green, when the transport cannot deliver** — Mailpit
+  selected in production is the G-S04 defect made visible.
+- **Survives maintenance mode** (`src/config/maintenance.ts` bypasses it) and
+  **does not depend on the database it reports on**.
+- **Linked from** the footer (`Navigation.footerLinks.zServiceStatus`) and every
+  route error boundary (`Errors.statusLink`), so a visitor who already hit an
+  error does not have to find the footer to learn whether it is them or the store.
+- **Does not announce incidents.** It reports dependency facts; declaring a SEV is
+  an operator decision recorded in `docs/operations/OPERATIONS.md`.
+- **Drill:** `scripts/deploy/incident-drill.ts` asserts each phase
+  (nominal → outage → maintenance → recovery); evidence in
+  `reports/drills/incident-outage-2026-12-09.md`.
+
 The six legal routes
 use DB-backed `LegalDocumentPage` (ISS-125), with `Legal` UI labels and document
 body copy in the registry/database, not message catalogs:

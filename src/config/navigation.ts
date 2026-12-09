@@ -45,6 +45,14 @@ export const navigationConfig: NavigationConfig = {
   ],
   footerLegalLinks: [
     {
+      // ISS-164: the runbook's "post a status update" step has to point at a
+      // page customers can reach. Placed first so it is the easiest link to
+      // find when someone is already worried.
+      label: "Service status",
+      labelKey: "footerLinks.zServiceStatus",
+      href: "/status",
+    },
+    {
       label: "Terms of Service",
       labelKey: "footerLinks.termsOfService",
       href: "/terms",
