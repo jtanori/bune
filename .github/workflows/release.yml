@@ -163,6 +163,15 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Six Verification Gates
+        # Local E2E only. These mirror ci.yml's CI fixtures and are scoped to
+        # this step so they cannot leak into preflight or the production deploy.
+        # Gate 5 builds with NODE_ENV=production, so session/order proofs and
+        # Mailpit both need an explicit CI-only value or the E2E journeys fail.
+        env:
+          EMAIL_PROVIDER: mailpit
+          EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true"
+          ORDER_PROOF_SECRET: ci-only-order-proof-secret-not-a-production-value
+          BETTER_AUTH_SECRET: ci-only-session-signing-secret-not-a-production-value
         run: bash scripts/verify.sh
 
       - name: Assert exact-SHA CI
