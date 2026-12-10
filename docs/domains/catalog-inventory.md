@@ -87,6 +87,24 @@ JSON fields are:
 [{"name":"Size","type":"select","required":true,"values":[{"value":"Small","priceDeltaInCents":0}]}]
 ```
 
+## Admin catalog import (ISS-213 v1)
+
+`/admin/products/import` accepts **CSV, TSV, JSON, and NDJSON** under
+`catalog:manage`. CSV/TSV use one row per variant with the product columns
+repeated and JSON columns for `attributes`, `metadata`, `variantOptions`,
+`optionDefinitions`, and `images`; JSON is an array of product objects; NDJSON is
+one product object per line.
+
+The wizard previews the file without writing catalog rows, reports row/field
+issues, and commits only after confirmation. The v1 commit is **create-only**:
+within-file duplicates, existing slugs/SKUs, and unknown category slugs are
+errors, and all products/variants are written in one transaction (with an audit
+row). The limit is 5,000 records / 10 MB; the API route enforces the byte cap.
+
+Remaining #213 scope: update/upsert by SKU/slug, delta stock, image/option
+updates on existing products, the presigned upload path needed above Vercel's
+request limit, and the background-job path for very large files.
+
 ## Concurrency-safe reservations
 
 `modules/inventory/service.ts` locks rows with `SELECT ... FOR UPDATE`, sorting variant IDs deterministically

@@ -400,5 +400,13 @@
     "reason": "Over-250-line surface pending extraction; warning baseline.",
     "reviewedAt": "2026-12-09",
     "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/catalog/catalog-import-wizard.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Native file input for catalog import; no generic file-dropzone atom exists yet (ISS-213).",
+    "reviewedAt": "2026-12-10",
+    "expires": "2027-03-31"
   }
 ]

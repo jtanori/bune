@@ -822,6 +822,42 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           responses: { 201: jsonResponse("ProductEnvelope"), ...authResponses },
         },
       },
+      "/api/v1/admin/products/import": {
+        post: {
+          tags: ["Admin"],
+          summary: "Preview or commit a product catalog import",
+          description:
+            "Create-only v1. Send multipart/form-data with `file`; use `?mode=preview` for the read-only preview or `?mode=commit` with `confirm=1` to commit. CSV/TSV/JSON/NDJSON; existing slugs/SKUs are rejected.",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "mode",
+              in: "query",
+              schema: { type: "string", enum: ["preview", "commit"] },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  required: ["file"],
+                  properties: {
+                    file: { type: "string", format: "binary" },
+                    confirm: { type: "string", enum: ["1"] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: jsonResponse("ProductImportResult"),
+            ...authResponses,
+            ...errorResponses(["400", "Invalid file or missing confirmation"]),
+          },
+        },
+      },
       "/api/v1/admin/products/{id}": {
         get: {
           tags: ["Admin"],
@@ -1052,6 +1088,26 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
         Ok: {
           type: "object",
           properties: { data: { type: "object", properties: { ok: { type: "boolean" } } } },
+        },
+        ProductImportResult: {
+          type: "object",
+          required: ["data"],
+          properties: {
+            data: {
+              type: "object",
+              required: ["ok"],
+              properties: {
+                ok: { type: "boolean" },
+                format: { type: "string" },
+                fileHash: { type: "string" },
+                summary: { type: "object", additionalProperties: true },
+                products: { type: "array", items: { type: "object", additionalProperties: true } },
+                issues: { type: "array", items: { type: "object", additionalProperties: true } },
+                createdProducts: { type: "integer" },
+                createdVariants: { type: "integer" },
+              },
+            },
+          },
         },
         Accepted: {
           type: "object",

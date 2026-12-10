@@ -17,9 +17,9 @@ transparent wrapper whose child/template owns the visual tokens.
 
 ## Summary
 
-- **Built entries:** 90 (23 atom, 25 molecule, 32 organism, 10 surface).
+- **Built entries:** 91 (23 atom, 25 molecule, 33 organism, 10 surface).
 - **Planned catalog entries:** 5 (4 standalone build candidates; 1 inline-only note).
-- **Token status:** 74 tokenized; 11 migration pending; 1 utility-only; 4 composition-only wrappers whose children/templates own styling.
+- **Token status:** 75 tokenized; 11 migration pending; 1 utility-only; 4 composition-only wrappers whose children/templates own styling.
 
 ## Atoms
 
@@ -90,6 +90,7 @@ transparent wrapper whose child/template owns the visual tokens.
 | **BookingSlotPicker** | stable | Consultation availability grid and selection. | Booking product detail pages. | Admin availability editing; that is a different surface. | pdp, booking | radius-card, border-default, surface-card, fg-default, fg-muted, status-error, brand-primary, brand-primary-hover, fg-on-brand, surface-muted, radius-control, radius-pill | grid keyboard review pending; timezone label pending | `src/components/pdp/booking-slot-picker.tsx` |
 | **BrandStory** | stable | Brand story section. | Landing BrandStory slot. | Institutional legal pages. | landing | surface-inverse, fg-inverse, surface-card, fg-default, surface-hover | heading order | `src/components/sections/brand-story.tsx` |
 | **CartDrawer** | stable | Sliding cart with lines, totals, free-shipping progress, and checkout CTA. | Storefront shell cart overlay, rendered by the locale layout through the typed CartDrawer slot. | Checkout summary; checkout owns its own totals/consent regions. Do not mount directly in page content; use the CartDrawer slot. | cart | overlay-backdrop, surface-card, surface-muted, surface-hover, surface-sunken, fg-default, fg-muted, border-subtle, status-success, status-error, radius-control, radius-pill, shadow-overlay, max-w-dialog-md | dialog review pending; focus trap pending | `src/components/cart/CartDrawer.tsx` |
+| **CatalogImportWizard** | stable | Admin catalog import: file input, read-only preview with row-level issues, and a confirmed create-only commit. | The /admin/products/import route. | Storefront catalog browsing or single-product forms. | admin, catalog | surface-card, surface-muted, fg-default, fg-muted, border-default, border-subtle, status-success-bg, status-success-fg, status-warning-bg, status-warning-fg, status-error-bg, status-error-fg | the file input has a visible label; preview and commit results use status/alert live regions; row-level issues name the row and field | `src/components/catalog/catalog-import-wizard.tsx` |
 | **ContactContent** | stable | Contact page content and form. | Contact route. | Newsletter signup. | contact | surface-page, surface-card, surface-muted, fg-default, fg-muted, border-subtle, border-default, brand-primary, brand-primary-fg, status-success-bg, status-success-fg, status-warning-bg, status-warning-fg, status-error-bg, status-error-fg | form controls are labeled; status banners use role=status/alert | `src/components/sections/contact-content.tsx` |
 | **CookieBanner** | stable | Cookie consent banner with accept/reject/preferences. | Global storefront shell. | Inside a modal or a theme override. | global | migration pending | dialog/region review pending; keyboard review pending | `src/components/consent/cookie-banner.tsx` |
 | **DocumentEditor** | stable | Owner-only editor for a legal document draft. | Admin legal document editing. | Public legal rendering; use LegalDocumentView. | admin-legal | fg-muted, fg-default, border-subtle, status-error, status-warning-border, status-warning-bg, status-warning-fg, radius-control, space-card | labelled fields pending; owner-only boundary | `src/components/compliance/document-editor.tsx` |
