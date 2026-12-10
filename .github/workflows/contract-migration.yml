@@ -123,8 +123,23 @@ jobs:
           PROD_S3_BUCKET_NAME: ${{ secrets.PROD_S3_BUCKET_NAME }}
           PROD_SMTP_HOST: ${{ secrets.PROD_SMTP_HOST }}
           PROD_SMTP_PORT: ${{ secrets.PROD_SMTP_PORT }}
+          # Keep this in sync with release.yml: the production env contract
+          # includes Resend/contact/unsubscribe and the optional providers.
+          PROD_EMAIL_PROVIDER: ${{ secrets.PROD_EMAIL_PROVIDER }}
+          PROD_EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: ${{ secrets.PROD_EMAIL_ALLOW_MAILPIT_IN_PRODUCTION }}
+          PROD_RESEND_API_KEY: ${{ secrets.PROD_RESEND_API_KEY }}
+          PROD_EMAIL_FROM: ${{ secrets.PROD_EMAIL_FROM }}
+          PROD_EMAIL_REPLY_TO: ${{ secrets.PROD_EMAIL_REPLY_TO }}
+          PROD_CONTACT_EMAIL: ${{ secrets.PROD_CONTACT_EMAIL }}
+          PROD_UNSUBSCRIBE_SECRET: ${{ secrets.PROD_UNSUBSCRIBE_SECRET }}
+          PROD_LLM_API_KEY: ${{ secrets.PROD_LLM_API_KEY }}
+          PROD_LLM_MODEL: ${{ secrets.PROD_LLM_MODEL }}
+          PROD_LLM_BASE_URL: ${{ secrets.PROD_LLM_BASE_URL }}
+          PROD_SENTRY_DSN: ${{ secrets.PROD_SENTRY_DSN }}
+          PROD_ANALYTICS_ID: ${{ secrets.PROD_ANALYTICS_ID }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
           ALLOW_CONTRACT_EXPAND_CATCHUP: ${{ inputs.allow_expand_catchup }}
+          RELEASE_GATE_ENABLED: ${{ vars.RELEASE_GATE_ENABLED }}
         run: npx tsx scripts/deploy/preflight.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --contract-only
 
       - name: Record catch-up approval
