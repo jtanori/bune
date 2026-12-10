@@ -126,7 +126,7 @@ if [ -f .env.production ]; then
   FILLED="$(grep -E '^[A-Z][A-Z0-9_]*=.+' .env.production 2>/dev/null | wc -l | tr -d ' ')"
   TOTAL="$(grep -E '^[A-Z][A-Z0-9_]*=' .env.production 2>/dev/null | wc -l | tr -d ' ')"
   pass "$FILLED/$TOTAL production keys have a value (names only)"
-  skip "validate with: npm run env:check -- --file .env.production"
+  skip "validate with: npm run env:check -- --file .env.production (names only; the apply-time promotion guard requires an explicit EMAIL_ALLOW_MAILPIT_IN_PRODUCTION)"
 else
   skip ".env.production missing - copy .env.production.example and follow docs/operations/DEPLOYMENT.md"
 fi

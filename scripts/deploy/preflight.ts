@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
 import { checkEnvContract, type EnvMap } from "../check-env-contract";
+import type { AuditCheck } from "../release-audit/types";
 import { checkPreflightLegal } from "./legal-preflight";
 import { checkVerificationDebt } from "../check-verification-debt";
 import { readMigrationPlan, type MigrationPlan } from "../migrations/plan";
@@ -59,6 +60,7 @@ const PROD_ENV_MAP: Record<string, string> = {
   PROD_CONTACT_EMAIL: "CONTACT_EMAIL",
   PROD_UNSUBSCRIBE_SECRET: "UNSUBSCRIBE_SECRET",
   PROD_EMAIL_PROVIDER: "EMAIL_PROVIDER",
+  PROD_EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "EMAIL_ALLOW_MAILPIT_IN_PRODUCTION",
   PROD_LLM_API_KEY: "LLM_API_KEY",
   PROD_LLM_MODEL: "LLM_MODEL",
   PROD_LLM_BASE_URL: "LLM_BASE_URL",
@@ -135,6 +137,14 @@ async function appliedCount(url: string): Promise<number> {
   }
 }
 
+/** Preserve nonblocking email transport exceptions in both console and JSON output. */
+export function emailTransportWarning(checks: AuditCheck[]): Check | null {
+  const transport = checks.find(
+    (entry) => entry.check === "email-transport" && entry.status === "warn",
+  );
+  return transport ? warn("email-transport", "warn", transport.detail) : null;
+}
+
 /**
  * A fresh install applies the entire chain — including contract entries — as
  * its initial schema; there is no prior data or running code to protect. A
@@ -172,6 +182,7 @@ export function evaluatePendingContract(
   };
 }
 
+
 export async function runPreflight(
   root: string,
   options: { dryRun?: boolean; contractOnly?: boolean; env?: EnvMap } = {},
@@ -197,6 +208,9 @@ export async function runPreflight(
           blocking.map((entry) => `${entry.check}: ${entry.detail}`).join("; "),
         ),
   );
+
+  const emailWarning = emailTransportWarning(contractChecks);
+  if (emailWarning) checks.push(emailWarning);
 
   // Audit G-R04: the workflow gate is a repository variable. The preflight runs
   // inside the gated workflow, so a missing value is a configuration warning,

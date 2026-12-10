@@ -120,10 +120,13 @@ describe("Unit: limiter keys (ISS-127 AC-12, PII)", () => {
     );
   });
 
-  it("bounds and defaults the key so a missing fingerprint still limits", () => {
+  it("hashes the full fingerprint and bounds the stored digest", () => {
     expect(rateLimitKey("contact", "")).toBe(rateLimitKey("contact", "unknown"));
-    // Truncation happens before hashing, so over-long input stays one key
-    // rather than growing the row's varchar.
-    expect(rateLimitKey("contact", "x".repeat(500))).toBe(rateLimitKey("contact", "x".repeat(200)));
+    // The key length is bounded by the digest, not by truncating the input, so
+    // distinct long addresses cannot collide after a suffix is cut off.
+    expect(rateLimitKey("contact", "x".repeat(500))).not.toBe(
+      rateLimitKey("contact", "x".repeat(200)),
+    );
+    expect(rateLimitKey("contact", "x".repeat(500)).length).toBeLessThan(80);
   });
 });

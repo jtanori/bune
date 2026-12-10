@@ -17,6 +17,7 @@ import {
   parseArgs,
   parseEnvFile,
   planPush,
+  promotionSafetyProblems,
   validateInputs,
 } from "../../scripts/deploy/push-env";
 
@@ -121,6 +122,21 @@ describe("manifest", () => {
     expect(githubNames(runtime!)).toEqual(["PROD_DATABASE_URL"]);
   });
 
+  it("copies production email configuration to release preflight", () => {
+    for (const source of [
+      "EMAIL_PROVIDER",
+      "EMAIL_FROM",
+      "RESEND_API_KEY",
+      "CONTACT_EMAIL",
+      "UNSUBSCRIBE_SECRET",
+      "EMAIL_REPLY_TO",
+    ]) {
+      const entry = ENV_MANIFEST.find((item) => item.source === source)!;
+      expect(entry.targets).toBe("both");
+      expect(githubNames(entry)).toEqual([`PROD_${source}`]);
+    }
+  });
+
   it("keeps deploy credentials GitHub-only and unprefixed", () => {
     for (const source of [
       "VERCEL_TOKEN",
@@ -169,9 +185,21 @@ describe(".env.production.example", () => {
     (entry) => entry.source,
   );
 
-  it("parses without errors and uses empty values only", () => {
+  it("parses without errors and keeps only the explicit safe override nonblank", () => {
     expect(parsed.errors).toEqual([]);
-    expect(Object.values(parsed.values).every((value) => value === "")).toBe(true);
+    expect(
+      Object.fromEntries(Object.entries(parsed.values).filter(([, value]) => value !== "")),
+    ).toEqual({ EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "false" });
+  });
+
+  it("satisfies the override guard with an explicit false", () => {
+    expect(
+      promotionSafetyProblems(
+        parsed.values,
+        { target: "vercel" },
+        planPush(parsed.values, { target: "vercel" }),
+      ),
+    ).toEqual([]);
   });
 
   it("contains exactly the manifest's pushed keys", () => {
@@ -403,5 +431,29 @@ describe("parseArgs", () => {
   it("rejects --check with --apply and unknown targets", () => {
     expect(() => parseArgs(["--check", "--apply"])).toThrow(/mutually exclusive/);
     expect(() => parseArgs(["--target", "staging"])).toThrow(/vercel, github, or all/);
+  });
+});
+
+describe("promotion safety", () => {
+  it("rejects a blank selected Mailpit override without printing values", () => {
+    const options = { target: "all" as const };
+    const values = { ...BASE_VALUES, RESEND_API_KEY: "secret-do-not-print" };
+    const problems = promotionSafetyProblems(values, options, planPush(values, options));
+    expect(problems.join(" ")).toContain("explicitly");
+    expect(problems.join(" ")).not.toContain("secret-do-not-print");
+  });
+  it("rejects skipped existing keys in all-target promotion unless explicitly forced", () => {
+    const values = { ...BASE_VALUES, EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "false" };
+    const existing = {
+      vercel: new Set(["EMAIL_FROM"]),
+      githubSecrets: new Set<string>(),
+      githubVariables: new Set<string>(),
+    };
+    const options = { target: "all" as const, existing };
+    expect(promotionSafetyProblems(values, options, planPush(values, options)).join(" ")).toContain(
+      "--force",
+    );
+    const force = { ...options, force: true };
+    expect(promotionSafetyProblems(values, force, planPush(values, force))).toEqual([]);
   });
 });

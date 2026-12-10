@@ -5,6 +5,7 @@ import { EmailSendResult, SendEmailOptions } from "./types";
 import { sendMailpitEmail } from "./mailpit";
 import { sendResendEmail } from "./resend";
 import { deliver, resolveEmailTransport } from "./transport";
+import { EmailDeliveryError } from "./errors";
 import { renderOrderConfirmationEmail } from "./templates/order-confirmation";
 import { getSetting } from "@/modules/settings/service";
 
@@ -41,7 +42,9 @@ export class EmailService {
     // so the gate and the runtime disagreed about what production does.
     const decision = resolveEmailTransport();
     if (!decision.transport) {
-      throw new Error(`Email cannot be delivered: ${decision.detail}`);
+      throw new EmailDeliveryError(`Email cannot be delivered: ${decision.detail}`, {
+        confirmed: true,
+      });
     }
 
     return deliver(decision.transport, resolved, {
@@ -54,7 +57,9 @@ export class EmailService {
   private async resolveFromAddress(): Promise<string | undefined> {
     try {
       const configured = await getSetting<string>("email.fromAddress");
-      return typeof configured === "string" && configured.trim().length > 0 ? configured : undefined;
+      return typeof configured === "string" && configured.trim().length > 0
+        ? configured
+        : undefined;
     } catch {
       // Configuration is a nicety here; an outage must not stop transactional mail.
       return undefined;
@@ -74,7 +79,10 @@ export class EmailService {
     if (!customerEmail) return null;
 
     const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-    const addresses = await db.select().from(orderAddresses).where(eq(orderAddresses.orderId, order.id));
+    const addresses = await db
+      .select()
+      .from(orderAddresses)
+      .where(eq(orderAddresses.orderId, order.id));
     const shippingAddress = addresses.find((a) => a.type === "shipping") ?? null;
 
     const template = renderOrderConfirmationEmail({

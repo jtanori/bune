@@ -529,19 +529,139 @@ Companion references: [email providers](../guides/EMAIL-PROVIDERS.md) ·
 2. `RESEND_API_KEY` present, and `EMAIL_FROM` (admin setting `email.fromAddress`,
    seeded from `EMAIL_FROM`) is a **verified** sender on the Resend domain.
    An unverified sender is rejected or silently filtered.
-3. Check Resend's own delivery log for the message id; the application records a
-   failure on the row (`contact_messages.notification_status = 'failed'` and the
-   error) rather than only in logs, which is where to look for contact mail.
+3. Check Resend's own delivery log for the message id. A terminal provider
+   failure records `contact_messages.notification_status = 'failed'` with the
+   error. An ambiguous failure (timeout, crash, or an unrecorded provider error)
+   leaves `pending` with a retained claim and no recorded error; the inbox shows
+   the pending/unknown badge and **no Retry control**. Reconcile a retained
+   claim instead of retrying it.
 
 ### "A contact enquiry was stored but staff never saw it"
 
-The row is safe. `/admin/contact` shows `Notified: failed` with the recorded
-error. The retry action exists in `src/app/actions/contact.ts` but the inbox does
-not render a control for it yet ([#175](https://github.com/jtanori/com/issues/175));
-until then, coordinate a re-send through `retryContactNotification` rather than
-deleting the row. Retrying a message that was already notified is a no-op by
-design (no double notification). The visitor may already have received the
-acknowledgement — the two emails have independent delivery state.
+The row is safe. `/admin/contact` shows either `Notified: failed` with the
+recorded error and a **Retry** control (terminal failure, no retained claim), or
+a pending/unknown badge with no **Retry** control (the provider may have
+accepted the send, so the claim is retained). Retry only the terminal failed
+state; retrying a message that was already notified is a no-op by design (no
+double notification). The visitor may already have received the acknowledgement
+— the two emails have independent delivery state. Retry uses a database row lock
+to serialize concurrent retries and deletion, but email delivery and database
+commits are not atomic: a provider may accept a message before a timeout or
+process failure. Verify provider delivery before retrying an uncertain attempt;
+duplicate notifications remain possible. Deletion is rejected while initial
+notification or acknowledgement is pending or a claim is retained. A process
+crash or provider timeout can leave a row pending/unknown; use the audited
+reconciliation command after provider investigation and worker quiescence before
+clearing the state.
+
+For a retained claim, do not use **Retry**. Load the intended production
+settings, verify the selected database without printing credentials, and run:
+
+```bash
+# Node's env-file parser does not expand shell syntax, so unquoted ampersands
+# in valid URLs are preserved.
+node --env-file=.env.production -e 'const u = new URL(process.env.DATABASE_URL); console.log(u.host, u.pathname)'
+node --env-file=.env.production --conditions=react-server --import tsx \
+  scripts/reconcile-contact-delivery.ts \
+  --id <contact-message-id> --actor-id <active-staff-user-id> \
+  --notification <delivered|not_delivered|unchanged> \
+  --acknowledgment <sent|failed|disabled|unchanged> \
+  [--attempt-id <uuid>] [--acknowledgment-attempt-id <uuid>] \
+  --confirm-provider-checked --confirm-workers-stopped
+```
+
+Do not source the production file with `.`/`source`: the shell interprets
+unquoted `&` and other metacharacters. The command refuses a localhost
+`DATABASE_URL` unless `--allow-local` is passed; use that only for a verified
+disposable database. It requires both confirmation flags, an active
+`contact:manage` actor, and at least one non-`unchanged` outcome. Use
+`unchanged` for the delivery you are leaving fenced. Omit an attempt-id flag
+only when the corresponding column is null.
+
+Look up the retained ids without selecting message content:
+
+```sql
+select notification_status, notification_attempt_id, notification_attempt_started_at,
+       acknowledgment_status, acknowledgment_attempt_id, acknowledgment_attempt_started_at
+from contact_messages where id = '<contact-message-id>';
+```
+
+The command locks the row, requires the supplied attempt ids to match the
+retained claims, checks the age of the delivery being resolved, clears only that
+delivery's claim, and writes one `admin_audit_log` row. It records ids and
+statuses only, never message content. A stale timestamp is not proof that no
+send occurred: if provider investigation is inconclusive, leave the claim in
+place and keep it pending.
+
+### Rollback and the delivery freeze
+
+The guarded rollback (`scripts/deploy/rollback.ts`) refuses while any retained
+delivery claim exists. For a real promotion it takes an exclusive advisory lock
+that blocks new claim transactions, sets
+`app_settings.configuration["contact.deliveryFreeze"] = true`, promotes the
+previous deployment, and keeps the freeze after a successful promotion. A
+failed or aborted promotion clears it. The direct
+`scripts/deploy/vercel.ts --rollback` path is disabled; use the guarded script.
+
+While frozen, a new contact submission is stored with
+`notification_status = 'pending'`, `notification_error = 'delivery frozen during
+rollback'`, no attempt ids, and the acknowledgment disabled. The inbox shows
+pending/unknown with no Retry, and retries are refused. This prevents a queued
+submission from creating a claim the promoted pre-claim build would ignore.
+The freeze record stores the generation, target deployment, and status. A
+repeat rollback refuses while that status is `unknown`; verify the live
+deployment and thaw it first. If the runner stops after the freeze write, read
+the durable record directly:
+
+```sql
+select value->>'contact.deliveryFreezeGeneration' as generation,
+       value->>'contact.deliveryFreezeTarget' as target,
+       value->>'contact.deliveryFreezeStatus' as status
+from app_settings where key = 'configuration';
+```
+
+A refused repeat rollback also reports the generation and target it found.
+
+For an `unknown` status, inspect
+`GET https://api.vercel.com/v9/projects/<projectId>?teamId=<teamId>&rollbackInfo=true`:
+
+- If `lastAliasRequest.type` is `rollback` and
+  `lastAliasRequest.toDeploymentId` equals the recorded target, with a terminal
+  `jobStatus`:
+  - `jobStatus = failed` and the claim-aware deployment that was serving is
+    still live (verify the target is not live): the rollback did not promote.
+    Thaw with `--confirm-no-promotion`.
+  - `jobStatus = succeeded` (or the target was live): the promotion occurred.
+    Forward-fix to a claim-aware build, verify it is live, then thaw with
+    `--confirm-promoted-restored`. Do not thaw while a pre-claim target is live.
+- If there is no rollback to the target and the claim-aware deployment that was
+  serving is still live (verify the target is not live), the request did not
+  promote. Thaw with `--confirm-no-promotion`.
+- If the request is pending, in progress, or unreadable, wait and keep contact
+  notifications frozen.
+
+Clear the freeze only after a claim-aware build is live, using the generation
+printed by the rollback (also recorded as `rollback.generation` in the release
+state):
+
+```bash
+node --env-file=.env.production --import tsx scripts/thaw-contact-delivery.ts \
+  --generation <generation>
+```
+
+For a verified non-promotion of an `unknown` attempt, add
+`--confirm-no-promotion`. For a verified promotion followed by a restored
+claim-aware build, add `--confirm-promoted-restored`. The command refuses an
+unknown outcome without one of these attestations.
+
+The thaw takes the same exclusive advisory lock as rollback, so it serializes
+with a new promotion, and it refuses if the stored generation changed; a stale
+thaw cannot clear a newer rollback's freeze.
+
+Clearing the freeze alone does not make frozen submissions retryable: they are
+pending with no attempt id. After the 30-minute cutoff, reconcile each one with
+`--notification not_delivered --acknowledgment unchanged`; it becomes `failed`
+and Retry is available (or delete it).
 
 ### "Someone wants to unsubscribe but has no link"
 

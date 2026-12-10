@@ -152,6 +152,6 @@ export const test = base.extend<
     },
     { scope: "worker", timeout: 90000 },
   ],
-  baseURL: async ({ legalApp }, use) => use(legalApp.url),
+  baseURL: async ({ legalApp }, provide) => provide(legalApp.url),
 });
 export { expect } from "@playwright/test";

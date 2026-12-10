@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db, type Database } from "@/infrastructure/db/client";
 import {
   accountDeletionRequests,
@@ -282,20 +282,50 @@ export async function runRetention(input: RunRetentionInput = {}): Promise<Reten
   const contactRows = await database
     .select({ id: contactMessages.id })
     .from(contactMessages)
-    .where(lt(contactMessages.createdAt, contactCutoff))
+    .where(
+      and(
+        lt(contactMessages.createdAt, contactCutoff),
+        isNull(contactMessages.notificationAttemptId),
+        isNull(contactMessages.acknowledgmentAttemptId),
+      ),
+    )
     .limit(batchSize);
+  const [claimedContact] = await database
+    .select({ count: sql<number>`count(*)::int` })
+    .from(contactMessages)
+    .where(
+      and(
+        lt(contactMessages.createdAt, contactCutoff),
+        or(
+          isNotNull(contactMessages.notificationAttemptId),
+          isNotNull(contactMessages.acknowledgmentAttemptId),
+        ),
+      ),
+    );
+  const claimedContactCount = claimedContact?.count ?? 0;
+  // A retained delivery claim is the only recovery record for a send whose
+  // outcome is unknown. Claims are excluded before the batch limit so they
+  // cannot starve ordinary expiry; holds still consume the batch (pre-existing).
   const contactIds = contactRows
     .filter((row) => !isHeld("contact_message", row.id))
     .map((row) => row.id);
   result.tables.contactMessages = {
-    due: contactRows.length,
+    due: contactRows.length + claimedContactCount,
     applied: 0,
-    skipped: contactRows.length - contactIds.length,
+    skipped: contactRows.length - contactIds.length + claimedContactCount,
   };
   if (mode === "enforce" && contactIds.length > 0) {
     const deleted = await database
       .delete(contactMessages)
-      .where(inArray(contactMessages.id, contactIds))
+      .where(
+        and(
+          inArray(contactMessages.id, contactIds),
+          // Recheck on the locked row: a retry may have committed a claim after
+          // the batch SELECT.
+          isNull(contactMessages.notificationAttemptId),
+          isNull(contactMessages.acknowledgmentAttemptId),
+        ),
+      )
       .returning({ id: contactMessages.id });
     result.tables.contactMessages.applied = deleted.length;
   }

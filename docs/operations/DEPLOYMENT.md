@@ -106,15 +106,15 @@ personal all-projects token.
 | `S3_ENDPOINT`                                                                                                                                            | R      | R      | Managed S3-compatible endpoint, not MinIO                                                                              |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`                                                                                                              | R      | R      | Never `commerce` / `commerce-dev`                                                                                      |
 | `S3_BUCKET_NAME`                                                                                                                                         | R      | R      | Private deliverables bucket                                                                                            |
-| `EMAIL_PROVIDER`                                                                                                                                         | R      | —      | Transport selector (ISS-211). Must be `resend` in production; `mailpit` and `smtp` fail the gate                       |
+| `EMAIL_PROVIDER`                                                                                                                                         | R      | R      | Transport selector (ISS-211). Must be `resend` in production; `mailpit` and `smtp` fail the gate                       |
 | `SMTP_HOST` / `SMTP_PORT`                                                                                                                                | O      | O      | **Not required** (ISS-211): no transport reads them for delivery. Set only when preparing a future SMTP implementation |
-| `EMAIL_FROM`                                                                                                                                             | R      | —      | Sender identity, for example `Store <no-reply@your-domain.com>`                                                        |
+| `EMAIL_FROM`                                                                                                                                             | R      | R      | Sender identity, for example `Store <no-reply@your-domain.com>`                                                        |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`                                                                                                            | O      | O      | Empty disables Stripe; if enabled, the webhook secret must be a real endpoint secret                                   |
 | `CONEKTA_PRIVATE_KEY` / `CONEKTA_WEBHOOK_SECRET`                                                                                                         | O      | O      | Empty disables Conekta                                                                                                 |
 | `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL`                                                                                                             | O      | O      | Optional deliverables provider                                                                                         |
 | `SENTRY_DSN` / `ANALYTICS_ID`                                                                                                                            | O      | O      | Optional monitoring; the audit warns when both are absent                                                              |
 | `S3_REGION`, `S3_FORCE_PATH_STYLE`, `STRIPE_PUBLISHABLE_KEY`                                                                                             | O      | —      | Vercel runtime only                                                                                                    |
-| `RESEND_API_KEY`                                                                                                                                         | O      | —      | Optional until the Resend rollout (ISS-127)                                                                            |
+| `RESEND_API_KEY`                                                                                                                                         | R      | R      | Resend production API key; audit copy is `PROD_RESEND_API_KEY`                                                                            |
 | `MAINTENANCE_MODE`                                                                                                                                       | O      | —      | `true` opens the storefront 503 window                                                                                 |
 | `MODULE_GENERATED_DELIVERABLES`, `LLM_PROVIDER`, `LLM_TIMEOUT_MS`, `LLM_TEMPERATURE`, `LLM_RESPONSE_FORMAT`, `LLM_AUTH_SCHEME`, `LLM_EXTRA_HEADERS_JSON` | O      | —      | Optional module tuning                                                                                                 |
 | `LLM_DAILY_TOKEN_BUDGET`, `LLM_MAX_TOKENS_PER_ORDER`, `LLM_MAX_COMPLETION_TOKENS`, `LLM_COST_ALERT_PCT`                                                  | O      | R      | ISS-157 cost caps; the audit warns when the module is on and the daily budget is unset                                 |
@@ -125,6 +125,8 @@ personal all-projects token.
 | `BACKUP_PASSPHRASE`                                                                                                                                      | —      | R      | Dump fallback encryption                                                                                               |
 | `RELEASE_GATE_ENABLED`                                                                                                                                   | —      | O      | Repository variable; keep `false` until setup is complete                                                              |
 | `LEGAL_ROUTES_ENABLED`                                                                                                                                   | —      | O      | Repository variable; `true` makes smoke exercise `/privacy` and `/terms`                                               |
+
+`EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `RESEND_API_KEY`, `CONTACT_EMAIL`, `UNSUBSCRIBE_SECRET` and the optional Mailpit override are also pushed to GitHub as `PROD_*` audit copies.
 
 The local `scripts/check-env-contract.ts` severity matrix remains authoritative:
 missing database/public URL/cron/storage values block, and so does a production
@@ -317,3 +319,27 @@ gh variable set RELEASE_GATE_ENABLED --body false
 `vercel env pull` writes a local file only. `vercel deploy --prod` is **not** the
 release path. Bulk writes belong to `npm run env:push:*`; the release workflow
 performs the actual production deploy.
+
+### Environment promotion safety (ISS-127 work in progress)
+
+For a promotion that selects `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION`, supply an
+explicit `false` (or `true` for an authorized staging capture deployment).
+A blank value can leave a stale remote override and is refused on apply.
+All-target promotion also refuses to skip existing destinations: review the
+plan and use `--force` only when intentionally overwriting them. Targeted
+promotions, omitted keys, and writes made outside this tool are not proof of
+parity. GitHub and Vercel writes are not atomic; if any write fails, stop the
+release, inspect each destination and repeat the authorized promotion after
+correcting the error. Encrypted values cannot be independently compared by
+this tool. Separately verify the effective database-backed `email.fromAddress`
+and the sender domain: `EMAIL_FROM` seeds the setting but does not override it.
+
+The checks above do not yet constitute an automatic release parity gate; see
+ISS-127's implementation plan before relying on this for production readiness.
+
+The release workflow sets `PUBLIC_LAUNCH=true` for a published non-prerelease
+release or a manual production dispatch. The env contract then fails
+`email-public-launch` if `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true`; a
+prerelease keeps the staging warning. This is separate from GitHub/Vercel
+parity: captured mail never delivers, no matter how consistent the stores are.
+See [`EMAIL-PROVIDERS.md`](../guides/EMAIL-PROVIDERS.md).

@@ -61,12 +61,12 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -101,13 +101,36 @@ jobs:
             echo "RELEASE_TAG=$TAG"
             echo "RELEASE_SHA=$SHA"
             echo "RELEASE_PRERELEASE=$PRE"
+            # A published non-prerelease release (or a manual production
+            # dispatch) is a public launch. The env contract then refuses a
+            # Mailpit override that captures customer mail.
+            if [ "$PRE" = "true" ]; then
+              echo "PUBLIC_LAUNCH=false"
+            else
+              echo "PUBLIC_LAUNCH=true"
+            fi
           } >> "$GITHUB_ENV"
 
       - name: Checkout exact release SHA
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.target.outputs.sha }}
           fetch-depth: 0
+
+      - name: Require a claim-aware release candidate
+        run: |
+          missing=""
+          for file in src/modules/contact/delivery-lock.ts scripts/reconcile-contact-delivery-args.ts; do
+            if [ ! -f "$file" ]; then missing="$missing $file"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "Release candidate predates the contact delivery-claim fence:$missing" >&2
+            exit 1
+          fi
+          if ! grep -q "email-public-launch" scripts/check-env-contract.ts; then
+            echo "Release candidate predates the public-launch Mailpit guard." >&2
+            exit 1
+          fi
 
       - name: Install Dependencies
         run: npm ci
@@ -171,6 +194,7 @@ jobs:
           # ISS-127: production email contract (Resend + verified sender +
           # contact destination + unsubscribe signing).
           PROD_EMAIL_PROVIDER: ${{ secrets.PROD_EMAIL_PROVIDER }}
+          PROD_EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: ${{ secrets.PROD_EMAIL_ALLOW_MAILPIT_IN_PRODUCTION }}
           PROD_RESEND_API_KEY: ${{ secrets.PROD_RESEND_API_KEY }}
           PROD_EMAIL_FROM: ${{ secrets.PROD_EMAIL_FROM }}
           PROD_EMAIL_REPLY_TO: ${{ secrets.PROD_EMAIL_REPLY_TO }}
@@ -273,6 +297,8 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: npx tsx scripts/deploy/rollback.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --auto
 
       - name: Smoke after rollback
@@ -289,7 +315,7 @@ jobs:
 
       - name: Upload release evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-evidence-${{ steps.target.outputs.tag }}
           path: reports/releases/

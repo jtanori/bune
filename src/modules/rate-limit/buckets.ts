@@ -120,7 +120,7 @@ export function decideRateLimit(
  * real guarantee is that the plaintext never reaches the table.
  */
 export function rateLimitKey(scope: RateLimitScope, fingerprint: string): string {
-  const normalized = (fingerprint || "unknown").trim().toLowerCase().slice(0, 200);
+  const normalized = (fingerprint || "unknown").trim().toLowerCase();
   const digest = createHash("sha256").update(`${scope}:${normalized}`).digest("hex");
   const kind = normalized.split(":")[0] === "email" ? "email" : "ip";
   return `${scope}:${kind}:${digest.slice(0, 40)}`;
