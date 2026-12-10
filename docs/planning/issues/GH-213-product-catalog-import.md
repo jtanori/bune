@@ -194,6 +194,11 @@ NDJSON is one product object per line, with the same shape.
   - The browser uploads the file directly to object storage, bypassing Vercel's
     4.5 MB function request limit. The object is private and expires/deletes
     after commit (or via lifecycle).
+  - Document the bucket CORS prerequisite for browser uploads: allow the
+    application origin, `PUT`/`POST`, and the `content-type` plus `x-amz-*`
+    headers; expose `ETag`. Local MinIO needs the same CORS rule. If the app
+    proxies the upload through its own origin instead, CORS is unnecessary —
+    state which mode is used.
 - New `POST /api/v1/admin/products/import?mode=preview` route:
   - Accept a small JSON body `{objectKey}` (not the file).
   - Download the object through the storage module with a bounded reader;
@@ -288,10 +293,14 @@ NDJSON is one product object per line, with the same shape.
     storage, then call `POST …/import?mode=preview` with `{objectKey}`.
   - Summary cards, a preview table grouped by product, per-row errors, and a
     prominent **deactivation list** (every omitted variant is shown).
+  - The wizard generates one `idempotencyKey` (UUID v4) per import run when the
+    preview succeeds, stores it in `sessionStorage` keyed by the file hash, and
+    reuses it on retry after a lost response; editing the file generates a new
+    key. Commit sends `{objectKey, previewToken, idempotencyKey,
+confirmDeactivations: true}`; a stale token forces a new preview. The
+    `catalog_import_commits` unique key is this value.
   - “Commit” is disabled until preview succeeds. The confirmation dialog repeats
-    the deactivation list and requires an explicit acknowledgement. Commit sends
-    `{objectKey, previewToken, confirmDeactivations: true}`; a stale token forces
-    a new preview. Result summary with counts and a link back to the list.
+    the deactivation list and requires an explicit acknowledgement.
 - Template download: `src/app/[locale]/admin/products/import/template/route.ts`
   or a static `public/` CSV/JSON sample; use the documented header.
 - Reuse `AdminTemplate`, `AdminPageHeader`, `Alert`, `Button`, `AdminDataTable`,
@@ -319,7 +328,8 @@ NDJSON is one product object per line, with the same shape.
 - Add action names to the audit inventory if one exists; do not log row content.
 - Docs: `docs/domains/catalog-inventory.md` (import format + limits),
   `docs/specs/ADMIN_SPEC.md` (capability/route), `docs/specs/PAGES_SPEC.md`
-  (import screen), `docs/specs/COMPONENT-CATALOG.md` if a component changes.
+  (import screen), `docs/specs/COMPONENT-CATALOG.md` if a component changes, and
+  the S3/MinIO bucket CORS rule in `docs/operations/DEPLOYMENT.md`.
 - Evidence: preview JSON with errors, commit log with counts, audit rows,
   E2E screenshot/assertions.
 
@@ -332,7 +342,7 @@ NDJSON is one product object per line, with the same shape.
 | Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                                                                                                                                                         |
 | Integration | `tests/integration/catalog-import.test.ts`               | Preview writes nothing; create/update; omitted variant deactivation; stale preview token; conflict → zero writes; stock set/delta and below-reserved rejection; cart/checkout rejects a deactivated variant; audit; idempotent retry; RBAC. |
 | Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                                                                                                                                                            |
-| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Upload → preview errors → fix → commit → product visible; denied for collaborator.                                                                                                                                                          |
+| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Presigned browser upload (CORS preflight) → preview errors → fix → commit → product visible; idempotent retry; denied for collaborator.                                                                                                     |
 | Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                                                                                                                                               |
 
 ## 8. Rollout and rollback
