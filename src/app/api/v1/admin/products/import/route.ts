@@ -1,7 +1,15 @@
 import { ApiError, handleApi, json } from "@/app/api/v1/_lib/http";
 import { requireApiUser, requireCapability } from "@/app/api/v1/_lib/auth";
 import { recordAuditEvent } from "@/modules/authorization/owner-governance";
-import { commitCatalogImport, previewCatalogImport } from "@/modules/catalog/import/service";
+import {
+  commitCatalogImport,
+  hashImportFile,
+  previewCatalogImport,
+} from "@/modules/catalog/import/service";
+import {
+  createPreviewToken,
+  verifyPreviewToken,
+} from "@/modules/catalog/import/preview-token";
 import { readBoundedRequestBytes } from "@/modules/catalog/image-upload";
 
 export const runtime = "nodejs";
@@ -56,12 +64,31 @@ export const POST = handleApi(async (request) => {
       before: null,
       after: { fileHash: preview.fileHash, summary: preview.summary },
     });
-    return json({ data: preview });
+    return json({
+      data: {
+        ...preview,
+        previewToken: createPreviewToken({ actorId: user.id, fileHash: preview.fileHash }),
+      },
+    });
   }
 
   if (mode === "commit") {
     if (form.get("confirm") !== "1") {
       throw new ApiError(400, "confirm_required", "Confirm the preview before committing");
+    }
+    const previewToken = form.get("previewToken");
+    if (
+      typeof previewToken !== "string" ||
+      !verifyPreviewToken(previewToken, {
+        actorId: user.id,
+        fileHash: hashImportFile(text),
+      })
+    ) {
+      throw new ApiError(
+        400,
+        "preview_required",
+        "Preview this exact file before committing the import",
+      );
     }
     const result = await commitCatalogImport({
       text,

@@ -1100,6 +1100,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                 ok: { type: "boolean" },
                 format: { type: ["string", "null"] },
                 fileHash: { type: "string" },
+                previewToken: { type: "string" },
                 summary: { type: "object", additionalProperties: true },
                 products: { type: "array", items: { type: "object", additionalProperties: true } },
                 issues: { type: "array", items: { type: "object", additionalProperties: true } },

@@ -44,7 +44,10 @@ export function CatalogImportWizard() {
     try {
       const body = new FormData();
       body.set("file", file);
-      if (mode === "commit") body.set("confirm", "1");
+      if (mode === "commit") {
+        body.set("confirm", "1");
+        body.set("previewToken", preview?.previewToken ?? "");
+      }
       const response = await fetch(`/api/v1/admin/products/import?mode=${mode}`, {
         method: "POST",
         body,
@@ -91,10 +94,12 @@ export function CatalogImportWizard() {
           accept=".csv,.tsv,.json,.ndjson,.jsonl,text/csv,application/json"
           className="block w-full rounded-control border border-border-default bg-surface-card px-3 py-2 text-sm text-fg-default file:mr-3 file:rounded-control file:border-0 file:bg-surface-muted file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-fg-default"
           data-testid="catalog-import-file"
+          disabled={busy}
           onChange={(event) => {
             const nextFile = event.target.files?.[0] ?? null;
             selectedFileRef.current = nextFile;
             requestIdRef.current += 1;
+            setBusy(false);
             setFile(nextFile);
             setPreview(null);
             setPreviewFile(null);

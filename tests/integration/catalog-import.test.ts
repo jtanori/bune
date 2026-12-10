@@ -114,6 +114,21 @@ describe("catalog import service (ISS-213)", () => {
         ),
       );
     expect(audit.length).toBeGreaterThan(0);
+
+    // A lost response retry recovers the committed run from the audit row.
+    const replay = await commitCatalogImport({
+      text: jsonCatalog(slug, sku),
+      filename: "catalog.json",
+      actorId: adminId,
+    });
+    expect(replay).toMatchObject({
+      ok: true,
+      replayed: true,
+      createdProducts: 1,
+      createdVariants: 2,
+    });
+    const sameProduct = await db.select().from(products).where(eq(products.slug, slug));
+    expect(sameProduct).toHaveLength(1);
   });
 
   it("blocks a duplicate slug or SKU with a row-level issue", async () => {
@@ -133,6 +148,19 @@ describe("catalog import service (ISS-213)", () => {
     });
     expect(preview.ok).toBe(false);
     expect(preview.issues.some((issue) => /already exists/.test(issue.message))).toBe(true);
+  });
+
+  it("rejects a JSON file over the variant-work cap before database lookups", async () => {
+    const stamp = Date.now();
+    const variants = Array.from({ length: 5_001 }, (_, index) => ({
+      sku: `CAP-${stamp}-${index}`,
+      name: "Variant",
+      priceInCents: 100,
+    }));
+    const text = JSON.stringify([{ slug: `cap-${stamp}`, title: "Cap", variants }]);
+    const preview = await previewCatalogImport({ text, filename: "catalog.json" });
+    expect(preview.ok).toBe(false);
+    expect(preview.issues.some((issue) => /variants; the limit/.test(issue.message))).toBe(true);
   });
 
   it("reports an unknown category slug", async () => {

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { adminAuditLog } from "@/infrastructure/db/schema";
 import { catalogService } from "../service";
@@ -7,7 +8,7 @@ import { parseImportFile } from "./parser";
 import { validateParsedCatalog } from "./validation";
 import type { ImportCommitResult, ImportPreview } from "./types";
 
-function hashFile(text: string): string {
+export function hashImportFile(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
@@ -16,7 +17,7 @@ export async function previewCatalogImport(input: {
   filename: string;
   contentType?: string;
 }): Promise<ImportPreview> {
-  const fileHash = hashFile(input.text);
+  const fileHash = hashImportFile(input.text);
   const parsed = parseImportFile(input);
   const validated = await validateParsedCatalog(parsed);
 
@@ -24,6 +25,7 @@ export async function previewCatalogImport(input: {
     ok: validated.issues.length === 0,
     format: parsed.format,
     fileHash,
+    previewToken: "",
     summary: validated.summary,
     products: validated.valid.map((entry) => ({
       row: entry.row,
@@ -46,6 +48,32 @@ export async function commitCatalogImport(input: {
   contentType?: string;
   actorId: string;
 }): Promise<ImportCommitResult> {
+  const fileHash = hashImportFile(input.text);
+
+  // Recover a committed run whose HTTP response was lost. The audit row is the
+  // durable replay record; a failed/rolled-back run has no row and can retry.
+  const [prior] = await db
+    .select({ after: adminAuditLog.after })
+    .from(adminAuditLog)
+    .where(
+      and(
+        eq(adminAuditLog.action, "catalog.import.commit"),
+        eq(adminAuditLog.actorUserId, input.actorId),
+        sql`${adminAuditLog.after}->>'fileHash' = ${fileHash}`,
+      ),
+    )
+    .limit(1);
+  if (prior?.after && typeof prior.after === "object") {
+    const after = prior.after as { products?: unknown; variants?: unknown };
+    return {
+      ok: true,
+      createdProducts: Number(after.products ?? 0),
+      createdVariants: Number(after.variants ?? 0),
+      replayed: true,
+      issues: [],
+    };
+  }
+
   const parsed = parseImportFile(input);
   const validated = await validateParsedCatalog(parsed);
   if (validated.issues.length > 0 || validated.valid.length === 0) {
@@ -57,7 +85,6 @@ export async function commitCatalogImport(input: {
     };
   }
 
-  const fileHash = hashFile(input.text);
   let createdProducts = 0;
   let createdVariants = 0;
 

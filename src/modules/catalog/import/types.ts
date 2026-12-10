@@ -46,6 +46,8 @@ export interface ImportPreview {
   ok: boolean;
   format: ImportFormat | null;
   fileHash: string;
+  /** Signed by the preview route; required by commit for the same actor/file. */
+  previewToken: string;
   summary: { products: number; variants: number; errors: number };
   products: Array<{ row: number; slug: string; title: string; variants: number }>;
   issues: ImportIssue[];
@@ -55,5 +57,7 @@ export interface ImportCommitResult {
   ok: boolean;
   createdProducts: number;
   createdVariants: number;
+  /** True when an earlier committed run for the same actor/file was recovered. */
+  replayed?: boolean;
   issues: ImportIssue[];
 }

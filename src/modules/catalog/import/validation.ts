@@ -5,6 +5,7 @@ import { CreateProductSchema, type CreateProductInput } from "../types";
 import type { ImportIssue, ParsedCatalog } from "./types";
 
 export const MAX_IMPORT_RECORDS = 5_000;
+export const MAX_IMPORT_VARIANTS = 5_000;
 
 export interface ValidatedProduct {
   /** Source row/index to preserve when validation filters other products. */
@@ -27,12 +28,16 @@ export async function validateParsedCatalog(
   options: { createOnly: boolean } = { createOnly: true },
 ): Promise<ValidatedCatalog> {
   const issues: ImportIssue[] = [...parsed.issues];
-  if (parsed.records > MAX_IMPORT_RECORDS) {
+  const variantCount = parsed.products.reduce((sum, product) => sum + product.variants.length, 0);
+  if (parsed.records > MAX_IMPORT_RECORDS || variantCount > MAX_IMPORT_VARIANTS) {
     // Reject before any duplicate/category lookups so an over-limit batch does
     // not consume database work beyond the record cap.
     issues.push({
       row: null,
-      message: `The file has ${parsed.records} records; the limit is ${MAX_IMPORT_RECORDS}`,
+      message:
+        variantCount > MAX_IMPORT_VARIANTS
+          ? `The file has ${variantCount} variants; the limit is ${MAX_IMPORT_VARIANTS}`
+          : `The file has ${parsed.records} records; the limit is ${MAX_IMPORT_RECORDS}`,
     });
     return {
       valid: [],
