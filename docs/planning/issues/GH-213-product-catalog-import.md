@@ -29,8 +29,8 @@ never bypasses `catalogService` or the inventory service.
 | Upsert keys            | `product.slug` and `variant.sku`                                                                                                  | Both are unique in the schema. SKU is global.                                                           |
 | Duplicate handling     | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                |
 | Commit atomicity       | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                      |
-| Synchronous cap        | 1,000 rows / 5 MB                                                                                                                 | Bounded transaction and memory.                                                                         |
-| Hard cap               | 5,000 rows / 10 MB hard reject; v1 rejects above the 1,000-row synchronous cap                                                    | The background job is a follow-up, not a v1 promise.                                                    |
+| Synchronous processing | Up to 5,000 rows / 10 MB in one transaction                                                                                       | Matches IMP-AC-08; one bounded transaction, statement timeout, advisory lock.                           |
+| Hard cap               | Reject only above 5,000 rows or 10 MB; the background job is a follow-up                                                          | Larger files are rejected, not silently partial; IMP-AC-08 allows this.                                 |
 | Update scope           | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
 | Variant reconciliation | Import updates are **full-replacement** like the edit form: omitted variants are deactivated (never deleted)                      | Matches IMP-AC-07; the dry-run lists every deactivation so adding B without A is explicit, not silent.  |
 | Stock                  | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                       |
@@ -215,6 +215,18 @@ NDJSON is one product object per line, with the same shape.
       the new SKU is not deactivated as "omitted" (current code at
       `src/modules/catalog/service.ts` 285–346). Test: existing A + import only B
       deactivates A; importing A+B keeps A active and adds B.
+    - Preview/commit binding: the preview returns a signed `previewToken`
+      containing the file hash and the exact create/update/deactivate plan. The
+      commit revalidates inside the transaction, compares the new deactivation
+      set with the token, and aborts with `preview_stale` if anything differs.
+      The check and reconciliation run in the same transaction, so the list
+      cannot change between them.
+    - Deactivated variants must be rejected at checkout: `cartService`,
+      `inventoryService.reserveStock`, and order creation reject a line whose
+      variant is `isActive=false` (including a variant already in a cart when an
+      import deactivates it) with `variant_unavailable`. The row is deactivated,
+      never deleted, so carts/orders keep referential integrity. Add an
+      integration test for a cart containing a variant deactivated by import.
     - Preserve `isArchived` for updates: `mapping.ts` loads the existing product
       and passes its archive state through; `UpdateProductSchema` must not
       default it back to `false`.
@@ -272,13 +284,16 @@ NDJSON is one product object per line, with the same shape.
   `AdminFormSection`, `EmptyState`. If a new preview component is needed,
   register it in `src/components/ui/manifest.ts` and regenerate the catalog.
 
-### Phase 4 — large files (deferred)
+### Phase 4 — limits and splitting (no separate job path in v1)
 
-- v1 rejects more than 1,000 rows with a clear "split the file" message; it does
-  **not** link to a job path that does not exist. No partial processing.
+- v1 processes up to **5,000 rows / 10 MB** synchronously. Reject only a file
+  that exceeds either limit, before parsing, with no partial processing.
+- The rejection message must say **split by complete products, never split a
+  product's variants across files**. A later file is a full replacement for the
+  products it contains; splitting variants would deactivate the earlier ones.
 - A background `catalog.import` job (via `jobService`, with a report artifact
-  and status) is a follow-up. The issue can close on the synchronous path
-  because IMP-AC-08 allows a larger file to be rejected.
+  and status) is a follow-up for files above the limit. IMP-AC-08 allows v1 to
+  reject them.
 
 ### Phase 5 — audit, docs, evidence
 
@@ -291,15 +306,15 @@ NDJSON is one product object per line, with the same shape.
 
 ## 7. Test matrix
 
-| Layer       | Test                                                     | Asserts                                                                                                        |
-| ----------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Unit        | `tests/unit/catalog-import-parser.test.ts`               | CSV quotes/BOM/CRLF/delimiter, JSON/NDJSON, format detection, invalid JSON.                                    |
-| Unit        | `tests/unit/catalog-import-validation.test.ts`           | Required fields, slug/SKU rules, currency/cents, image URL, duplicate rows, group conflicts.                   |
-| Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                            |
-| Integration | `tests/integration/catalog-import.test.ts`               | Preview writes nothing; create/update; conflict → zero writes; stock set/delta; audit; idempotent retry; RBAC. |
-| Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                               |
-| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Upload → preview errors → fix → commit → product visible; denied for collaborator.                             |
-| Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                  |
+| Layer       | Test                                                     | Asserts                                                                                                                                                                                                                                     |
+| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | `tests/unit/catalog-import-parser.test.ts`               | CSV quotes/BOM/CRLF/delimiter, JSON/NDJSON, format detection, invalid JSON.                                                                                                                                                                 |
+| Unit        | `tests/unit/catalog-import-validation.test.ts`           | Required fields, slug/SKU rules, currency/cents, image URL, duplicate rows, group conflicts.                                                                                                                                                |
+| Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                                                                                                                                                         |
+| Integration | `tests/integration/catalog-import.test.ts`               | Preview writes nothing; create/update; omitted variant deactivation; stale preview token; conflict → zero writes; stock set/delta and below-reserved rejection; cart/checkout rejects a deactivated variant; audit; idempotent retry; RBAC. |
+| Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                                                                                                                                                            |
+| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Upload → preview errors → fix → commit → product visible; denied for collaborator.                                                                                                                                                          |
+| Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                                                                                                                                               |
 
 ## 8. Rollout and rollback
 
@@ -315,16 +330,16 @@ NDJSON is one product object per line, with the same shape.
 
 ## 9. Risks
 
-| Risk                                                | Mitigation                                                                                                 |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Parser accepts malformed CSV silently               | RFC 4180 fixtures, quoted newline/comma tests, reject NUL/unbalanced quotes.                               |
-| Partial writes on a mid-file error                  | One transaction; re-validate inside it; rollback on any error.                                             |
-| Duplicate SKU/slug races between preview and commit | Re-validate inside the transaction; `23505` → row error + rollback.                                        |
-| Large file memory/CPU                               | Hard cap, bounded read, synchronous cap; reject >1,000 rows with a split-file message (job path deferred). |
-| Image/option updates silently ignored               | Explicit row error; document the limitation; follow-up extends `updateProduct`.                            |
-| Stock overwritten by a stale set                    | Lock the inventory row and recompute the delta inside the transaction.                                     |
-| Audit rows leak catalog content                     | Record counts/hash only; no row values or prices.                                                          |
-| New dependency creep                                | Hand-written parser; no new package.                                                                       |
+| Risk                                                | Mitigation                                                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Parser accepts malformed CSV silently               | RFC 4180 fixtures, quoted newline/comma tests, reject NUL/unbalanced quotes.                                                         |
+| Partial writes on a mid-file error                  | One transaction; re-validate inside it; rollback on any error.                                                                       |
+| Duplicate SKU/slug races between preview and commit | Re-validate inside the transaction; `23505` → row error + rollback.                                                                  |
+| Large file memory/CPU                               | Hard cap 5,000 rows / 10 MB, bounded read, one transaction; reject larger files with a split-by-product message (job path deferred). |
+| Image/option updates silently ignored               | Explicit row error; document the limitation; follow-up extends `updateProduct`.                                                      |
+| Stock overwritten by a stale set                    | Lock the inventory row and recompute the delta inside the transaction.                                                               |
+| Audit rows leak catalog content                     | Record counts/hash only; no row values or prices.                                                                                    |
+| New dependency creep                                | Hand-written parser; no new package.                                                                                                 |
 
 ## 10. Definition of done
 
