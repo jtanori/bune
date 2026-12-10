@@ -90,8 +90,31 @@ test.describe("Generated theme token runtime contract", () => {
     await page.goto("/en/login", { waitUntil: "domcontentloaded" });
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "minimal-mono");
-    await expect(page.locator("html")).toHaveAttribute("data-mode", "system");
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
     await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");
     await expect(page.locator("style#commerce-theme-vars")).toHaveCount(0);
+  });
+});
+
+test.describe("Default storefront mode", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("no cookie ignores the dark OS preference and defaults to light", async ({ page }) => {
+    await page.context().clearCookies();
+    await page.goto("/en", { waitUntil: "domcontentloaded" });
+
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background).toBe("rgb(255, 255, 255)");
+  });
+
+  test("an explicit system mode still follows the dark OS preference", async ({ page }) => {
+    await page.context().clearCookies();
+    await setThemeCookies(page, "minimal-mono", "system");
+    await page.goto("/en", { waitUntil: "domcontentloaded" });
+
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "system");
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background).not.toBe("rgb(255, 255, 255)");
   });
 });

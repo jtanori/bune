@@ -373,9 +373,11 @@ describe("design token contract", () => {
     });
     expect(resolveThemeSettings({}, "warm-editorial")).toMatchObject({
       themeId: "warm-editorial",
-      mode: "system",
+      mode: "light",
       density: "comfortable",
     });
+    expect(resolveThemeSettings({ mode: "system" })).toMatchObject({ mode: "system" });
+    expect(resolveThemeSettings({ mode: "dark" })).toMatchObject({ mode: "dark" });
 
     const invalid = resolveThemeSettings(
       { theme: "../../injected", mode: "sepia", density: "huge" },
@@ -383,7 +385,7 @@ describe("design token contract", () => {
     );
     expect(invalid).toMatchObject({
       themeId: "minimal-mono",
-      mode: "system",
+      mode: "light",
       density: "comfortable",
       invalid: { theme: true, mode: true, density: true, defaultTheme: true },
     });

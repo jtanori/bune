@@ -30,7 +30,7 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({
   defaultThemeId = DEFAULT_THEME_ID,
-  defaultMode = "system",
+  defaultMode = "light",
   defaultDensity = "comfortable",
   availableThemes = BUNDLED_THEME_OPTIONS,
   children,
@@ -89,7 +89,7 @@ export function useStoreTheme(): ThemeContextValue {
 
   return {
     themeId: DEFAULT_THEME_ID,
-    mode: "system",
+    mode: "light",
     density: "comfortable",
     setThemeId: () => undefined,
     setMode: () => undefined,
