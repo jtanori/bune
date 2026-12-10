@@ -20,23 +20,23 @@ never bypasses `catalogService` or the inventory service.
 
 ## 2. Decisions locked for v1
 
-| Decision               | Choice                                                                                                                            | Reason                                                                                                  |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Formats                | CSV, TSV, JSON array, NDJSON                                                                                                      | Practical, no new dependency; XLSX/remote URLs are explicit follow-ups.                                 |
-| Parser                 | Hand-written RFC 4180 CSV/TSV parser + `JSON.parse`                                                                               | `package.json` has no CSV parser; AGENTS requires an ADR for a new dependency.                          |
-| CSV shape              | **One row per variant**, product columns repeated, JSON columns for `attributes`, `variantOptions`, `images`, `optionDefinitions` | Keeps the common case flat and deterministic; groups rows by `slug`.                                    |
-| JSON shape             | Array of product objects with nested `variants`, `options`, `images`                                                              | Zero-dependency, natural nesting.                                                                       |
-| Upsert keys            | `product.slug` and `variant.sku`                                                                                                  | Both are unique in the schema. SKU is global.                                                           |
-| Duplicate handling     | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                |
-| Commit atomicity       | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                      |
-| Synchronous processing | Up to 5,000 records / 10 MB in one transaction                                                                                    | Matches IMP-AC-08; one bounded transaction, statement timeout, advisory lock.                           |
-| Hard cap               | Reject only above 5,000 rows or 10 MB; the background job is a follow-up                                                          | Larger files are rejected, not silently partial; IMP-AC-08 allows this.                                 |
-| Update scope           | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
-| Variant reconciliation | Import updates are **full-replacement** like the edit form: omitted variants are deactivated (never deleted)                      | Matches IMP-AC-07; the dry-run lists every deactivation so adding B without A is explicit, not silent.  |
-| Stock                  | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                       |
-| Transport              | Presigned S3/MinIO upload for the file, then JSON `{objectKey}` to `.../import?mode=preview/commit`                               | Vercel's 4.5 MB function request limit is below the 10 MB issue cap; the object store carries the file. |
-| Audit                  | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                               |
-| Feature flag           | None; permission-gated by `catalog:manage` / `inventory:manage`                                                                   | The capability is the gate.                                                                             |
+| Decision               | Choice                                                                                                                            | Reason                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Formats                | CSV, TSV, JSON array, NDJSON                                                                                                      | Practical, no new dependency; XLSX/remote URLs are explicit follow-ups.                                                 |
+| Parser                 | Hand-written RFC 4180 CSV/TSV parser + `JSON.parse`                                                                               | `package.json` has no CSV parser; AGENTS requires an ADR for a new dependency.                                          |
+| CSV shape              | **One row per variant**, product columns repeated, JSON columns for `attributes`, `variantOptions`, `images`, `optionDefinitions` | Keeps the common case flat and deterministic; groups rows by `slug`.                                                    |
+| JSON shape             | Array of product objects with nested `variants`, `options`, `images`                                                              | Zero-dependency, natural nesting.                                                                                       |
+| Upsert keys            | `product.slug` and `variant.sku`                                                                                                  | Both are unique in the schema. SKU is global.                                                                           |
+| Duplicate handling     | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                                |
+| Commit atomicity       | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                                      |
+| Synchronous processing | Up to 5,000 records / 10 MB in one transaction                                                                                    | Matches IMP-AC-08; one bounded transaction, statement timeout, advisory lock.                                           |
+| Hard cap               | Reject only above 5,000 rows or 10 MB; the background job is a follow-up                                                          | Larger files are rejected, not silently partial; IMP-AC-08 allows this.                                                 |
+| Update scope           | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it.                 |
+| Variant reconciliation | Import updates are **full-replacement** like the edit form: omitted variants are deactivated (never deleted)                      | Matches IMP-AC-07; the dry-run lists every deactivation so adding B without A is explicit, not silent.                  |
+| Stock                  | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                                       |
+| Transport              | Presigned S3/MinIO **POST policy** (0–10 MB content-length-range), then JSON `{objectKey}` to `.../import?mode=preview/commit`    | Vercel's 4.5 MB function request limit is below the 10 MB issue cap; the object store and POST policy carry/enforce it. |
+| Audit                  | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                                               |
+| Feature flag           | None; permission-gated by `catalog:manage` / `inventory:manage`                                                                   | The capability is the gate.                                                                                             |
 
 ## 3. Current code map
 
@@ -154,8 +154,9 @@ NDJSON is one product object per line, with the same shape.
    mapping; merge their errors into the row report.
 8. A dry-run returns `{summary, rows:[{rowNumber, action, errors[]}]}` and writes
    no catalog rows. The preview **route** records one `catalog.import.preview`
-   audit row (actor, file hash, counts); the zero-write test allows that one
-   audit row and asserts no product/variant/image/option/inventory rows.
+   audit row and one `catalog_import_commits` row with `status='preview'` (actor,
+   file hash, plan hash, counts); the zero-write test allows those two rows and
+   asserts no product/variant/image/option/inventory rows.
 9. Commit runs the same validation, aborts on any error, then writes in one
    transaction.
 
@@ -180,25 +181,30 @@ NDJSON is one product object per line, with the same shape.
   - `previewProductImport({rows, actor})` performs normalization, structural
     validation, grouping, DB lookups, and classification.
   - Returns the summary and per-row errors; it writes no catalog rows.
-- The preview route records one `catalog.import.preview` audit row after the
-  service returns (success or validation failure); the audit row is the only
-  write performed by a preview.
+- The preview route records one `catalog.import.preview` audit row and one
+  `catalog_import_commits` preview row (status `preview`, plan hash, counts)
+  after the service returns; those are the only writes performed by a preview.
+  Re-previewing the same `(actor, file_hash)` returns the existing preview row
+  and its server-issued `idempotency_key`, so closing the tab does not lose the
+  key.
 - New `src/modules/catalog/import/mapping.ts` maps rows to
   `CreateProductSchema`/`UpdateProductSchema` inputs.
 - New `POST /api/v1/admin/products/import/upload` route:
   - `requireCapability(user, "catalog:manage")` (and `inventory:manage` for a
     stock-only file).
-  - Return a short-lived presigned S3/MinIO PUT/POST URL and a namespaced object
-    key (`imports/<actor>/<uuid>/<filename>`), with a content-length-range of
-    0–10 MB and an allowlist of CSV/TSV/JSON/NDJSON content types.
-  - The browser uploads the file directly to object storage, bypassing Vercel's
-    4.5 MB function request limit. The object is private and expires/deletes
-    after commit (or via lifecycle).
+  - Return a short-lived presigned S3/MinIO **POST policy** and a namespaced
+    object key (`imports/<actor>/<uuid>/<filename>`). The POST policy carries
+    the 0–10 MB `content-length-range`, so storage enforces the cap at upload
+    time; the allowlist is CSV/TSV/JSON/NDJSON content types.
+  - The browser uploads the file directly to object storage with `POST`,
+    bypassing Vercel's 4.5 MB function request limit. The object is private and
+    expires/deletes after commit (or via lifecycle). The preview route still
+    re-reads the object metadata and enforces the cap.
   - Document the bucket CORS prerequisite for browser uploads: allow the
-    application origin, `PUT`/`POST`, and the `content-type` plus `x-amz-*`
-    headers; expose `ETag`. Local MinIO needs the same CORS rule. If the app
-    proxies the upload through its own origin instead, CORS is unnecessary —
-    state which mode is used.
+    application origin, `POST`, and the multipart/form-data content type plus
+    the `x-amz-*` form fields; expose `ETag`. Local MinIO needs the same CORS
+    rule. If the app proxies the upload through its own origin instead, CORS is
+    unnecessary — state which mode is used.
 - New `POST /api/v1/admin/products/import?mode=preview` route:
   - Accept a small JSON body `{objectKey}` (not the file).
   - Download the object through the storage module with a bounded reader;
@@ -207,8 +213,9 @@ NDJSON is one product object per line, with the same shape.
     envelope.
 - The preview/commit flow never trusts a client-supplied size or content type;
   the route re-reads the object metadata.
-- Integration test: preview writes no catalog rows (one preview audit row is
-  allowed), duplicate/field errors are exact.
+- Integration test: preview writes no catalog rows (one preview audit row and
+  one preview `catalog_import_commits` row are allowed); duplicate/field errors
+  are exact; re-previewing the same file returns the same server-issued key.
 
 ### Phase 2 — commit service
 
@@ -255,9 +262,12 @@ NDJSON is one product object per line, with the same shape.
   - Reject updates that try to change images/options with a row error before any
     write (v1 limitation; document it).
   - Idempotency/replay: add an expand migration `0021_catalog_import_commits`
-    with a unique `idempotency_key`, `file_hash`, `actor_id`, `counts`, and
-    `created_at`. The commit checks/inserts the key in the **same transaction**
-    as the stock adjustments. Retry rules:
+    with a unique server-issued `idempotency_key`, `file_hash`, `actor_id`,
+    `status` (`preview`/`committing`/`committed`), `plan_hash`, `counts`, and
+    `created_at`. The preview inserts the preview row and returns its key; the
+    key is bound to `(actor, file_hash)`, not to a browser tab, so a re-preview
+    after closing the tab returns the same key. The commit checks/inserts the
+    key in the **same transaction** as the stock adjustments. Retry rules:
     - same key + same `file_hash` → return the stored counts, no writes;
     - same key + different `file_hash` → reject with `idempotency_key_reused`
       before writing;
@@ -265,8 +275,14 @@ NDJSON is one product object per line, with the same shape.
       return the stored counts. This unique violation is **not** a row error;
       `23505` on product slug/variant SKU remains a row error.
       The audit file hash alone is not replay protection.
+  - Commit ordering: inside the transaction, insert/lock the
+    `catalog_import_commits` row first (`status='committing'`, unique key, plan
+    hash), perform the catalog/stock writes, then mark it `committed` with the
+    counts as the **last** statement. The HTTP response is sent only after the
+    transaction commits. A lost response retry finds `committed` and returns the
+    stored counts; a rollback removes the row so a retry can proceed.
   - Insert one `admin_audit_log` row (`catalog.import.commit`) with actor, file
-    hash, counts, and outcome.
+    hash, counts, and outcome, in the same transaction.
   - Return `{created, updated, skipped, errors}`; revalidate the product and
     inventory paths.
 - Duplicate-safe behavior: a `23505` is classified by `isUniqueViolation` and
@@ -289,16 +305,19 @@ NDJSON is one product object per line, with the same shape.
 - New `src/app/[locale]/admin/products/import/page.tsx` (server, guard
   `catalog:manage`) and a client `product-import-wizard.tsx`:
   - File input, format hint, template download link.
-  - On file select: request the presigned upload URL, `PUT` the file to object
-    storage, then call `POST …/import?mode=preview` with `{objectKey}`.
+  - On file select: request the presigned upload policy, `POST` the multipart
+    form to object storage, then call `POST …/import?mode=preview` with
+    `{objectKey}`.
   - Summary cards, a preview table grouped by product, per-row errors, and a
     prominent **deactivation list** (every omitted variant is shown).
-  - The wizard generates one `idempotencyKey` (UUID v4) per import run when the
-    preview succeeds, stores it in `sessionStorage` keyed by the file hash, and
-    reuses it on retry after a lost response; editing the file generates a new
-    key. Commit sends `{objectKey, previewToken, idempotencyKey,
-confirmDeactivations: true}`; a stale token forces a new preview. The
-    `catalog_import_commits` unique key is this value.
+  - The wizard uses the **server-issued** `idempotencyKey` returned by preview,
+    stores it in `sessionStorage` keyed by the file hash for convenience, and
+    reuses it on retry after a lost response. Closing the tab is safe: a
+    re-preview of the same file returns the same key. Editing the file produces
+    a new hash and a new key. Commit sends
+    `{objectKey, previewToken, idempotencyKey, confirmDeactivations: true}`; a
+    stale token forces a new preview. The `catalog_import_commits` unique key is
+    this value.
   - “Commit” is disabled until preview succeeds. The confirmation dialog repeats
     the deactivation list and requires an explicit acknowledgement.
 - Template download: `src/app/[locale]/admin/products/import/template/route.ts`
@@ -335,21 +354,24 @@ confirmDeactivations: true}`; a stale token forces a new preview. The
 
 ## 7. Test matrix
 
-| Layer       | Test                                                     | Asserts                                                                                                                                                                                                                                     |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit        | `tests/unit/catalog-import-parser.test.ts`               | CSV quotes/BOM/CRLF/delimiter, JSON/NDJSON, format detection, invalid JSON.                                                                                                                                                                 |
-| Unit        | `tests/unit/catalog-import-validation.test.ts`           | Required fields, slug/SKU rules, currency/cents, image URL, duplicate rows, group conflicts.                                                                                                                                                |
-| Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                                                                                                                                                         |
-| Integration | `tests/integration/catalog-import.test.ts`               | Preview writes nothing; create/update; omitted variant deactivation; stale preview token; conflict → zero writes; stock set/delta and below-reserved rejection; cart/checkout rejects a deactivated variant; audit; idempotent retry; RBAC. |
-| Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                                                                                                                                                            |
-| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Presigned browser upload (CORS preflight) → preview errors → fix → commit → product visible; idempotent retry; denied for collaborator.                                                                                                     |
-| Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                                                                                                                                               |
+| Layer       | Test                                                     | Asserts                                                                                                                                                                                                                                                                                                                                                                |
+| ----------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | `tests/unit/catalog-import-parser.test.ts`               | CSV quotes/BOM/CRLF/delimiter, JSON/NDJSON, format detection, invalid JSON.                                                                                                                                                                                                                                                                                            |
+| Unit        | `tests/unit/catalog-import-validation.test.ts`           | Required fields, slug/SKU rules, currency/cents, image URL, duplicate rows, group conflicts.                                                                                                                                                                                                                                                                           |
+| Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                                                                                                                                                                                                                                                                                    |
+| Integration | `tests/integration/catalog-import.test.ts`               | Preview writes only its audit/preview rows; same-file re-preview returns the same key; upload POST policy rejects >10 MB; create/update; omitted variant deactivation; stale preview token; lost-response retry returns stored counts; conflict → zero writes; stock set/delta and below-reserved rejection; cart/checkout rejects a deactivated variant; audit; RBAC. |
+| Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                                                                                                                                                                                                                                                                                       |
+| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Presigned browser upload (CORS preflight) → preview errors → fix → commit → product visible; idempotent retry; denied for collaborator.                                                                                                                                                                                                                                |
+| Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                                                                                                                                                                                                                                                                          |
 
 ## 8. Rollout and rollback
 
 - Adds one **expand** migration, `0021_catalog_import_commits` (the idempotency
   table). The normal release workflow applies it before the code deploy; it is
   additive and creates no data loss.
+- Pre-deploy: apply the documented bucket CORS rule to every deployed bucket
+  (local MinIO and production S3) before deploying the upload route and wizard.
+  A missing rule makes the browser upload fail at preflight, not at parse.
 - No feature flag.
 - Rollback is removing the route/UI; the idempotency table can remain (it is
   additive), and imported rows can be archived with the existing
