@@ -300,6 +300,14 @@ expand migration → insert-only legal seed → applied-count check → legal co
 check → Vercel API deploy → smoke → evidence. The
 applied-migration check never runs before the migration.
 
+`ci-assert.ts` requires completed/success check-runs for the exact promoted SHA
+(Full System Verification, Schema drift, Migration phase, Migration rehearsal).
+The verification job therefore runs on every push to `main` as well as tags and
+pull requests; `release.yml` has no `push` trigger, so there is no duplicate.
+A manual dispatch of a SHA whose verification never ran fails as `missing`, and
+a tag release dispatched before that tag's CI finishes fails with the pending
+state — wait for the tag run rather than bypassing the assertion.
+
 **Required GitHub `production` environment secrets:** `PROD_DATABASE_URL` is the
 protected audit copy of the restricted runtime URL; `PROD_DATABASE_URL_UNPOOLED`
 is the separately privileged direct migration URL. Existing installations that

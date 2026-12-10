@@ -844,6 +844,7 @@ bash scripts/verify.sh
 | Symptom                                                 | Likely cause / fix                                                                                                           |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Release workflow does not start                         | `RELEASE_GATE_ENABLED` is not `true`, or the release is not published / the tag is not `v*`.                                 |
+| Exact-SHA CI fails with `missing`                       | That commit never ran **Full System Verification**. Push it to `main`/a `v*` tag and wait for the run; do not bypass `ci-assert.ts`. |
 | `production environment is missing`                     | Create it with the `gh api` command in §1.3.                                                                                 |
 | Vercel `403` during env push                            | Token is not project-scoped, or `VERCEL_ORG_ID` does not match the team.                                                     |
 | Vercel `404` on env push                                | Wrong `VERCEL_PROJECT_ID`, or the token cannot see the project.                                                              |
