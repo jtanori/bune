@@ -75,29 +75,39 @@ Rules:
      release gate checks URL shape only, not live certificate validation or
      effective privileges. Verify both endpoints and credentials separately.
 
-   **Current production setup (2026-12-10):** the runtime login is
-   `commerce_runtime`; migrations use the owner login `neondb_owner`, so the
-   two usernames are distinct. Both URLs carry
-   `sslmode=verify-full&sslrootcert=system`. The runtime role has `CONNECT` on
-   the database, `USAGE` on `public`, DML on all tables, sequence usage, function
-   execution, and matching `ALTER DEFAULT PRIVILEGES`. Verified with
-   `select current_user` through both URLs. If the runtime role is recreated,
-   re-apply those grants before deploying:
+   **Create the runtime login with SQL, not the Neon API/console.** Neon adds
+   API/CLI/console-created roles to `neon_superuser`, which grants
+   `BYPASSRLS`, `CREATEROLE`, `CREATEDB`, and `REPLICATION`; those attributes
+   cannot be narrowed later and would make the RLS policies inert. The owner
+   login can create a least-privilege login directly:
 
    ```sql
-   GRANT CONNECT ON DATABASE neondb TO commerce_runtime;
-   GRANT USAGE ON SCHEMA public TO commerce_runtime;
-   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO commerce_runtime;
-   GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO commerce_runtime;
-   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO commerce_runtime;
+   CREATE ROLE commerce_app LOGIN PASSWORD '<generated>'
+     NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION INHERIT;
+   GRANT CONNECT ON DATABASE neondb TO commerce_app;
+   GRANT USAGE ON SCHEMA public TO commerce_app;
+   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO commerce_app;
+   GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO commerce_app;
+   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO commerce_app;
    ALTER DEFAULT PRIVILEGES IN SCHEMA public
-     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO commerce_runtime;
+     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO commerce_app;
    ALTER DEFAULT PRIVILEGES IN SCHEMA public
-     GRANT USAGE, SELECT ON SEQUENCES TO commerce_runtime;
+     GRANT USAGE, SELECT ON SEQUENCES TO commerce_app;
    ```
 
-   Contract migration `0013_audit_immutability` remains pending until the
-   separate contract workflow runs; do not bypass it in a normal release.
+   **Current production setup (2026-12-10):** the runtime login is
+   `commerce_app` (`rolsuper=false`, `rolbypassrls=false`,
+   `rolcreaterole=false`, `rolcreatedb=false`, `rolreplication=false`); migrations
+   use the owner login `neondb_owner`, so the usernames are distinct. Both URLs
+   carry `sslmode=verify-full&sslrootcert=system`. The runtime role has the
+   grants above and has been verified through the pooled URL. The earlier
+   API-created `commerce_runtime` role is retained only until the next
+   exact-SHA deploy is verified, then it is dropped; do not use it for new
+   deployments.
+
+   Contract migration `0013_audit_immutability` was applied on 2026-12-10
+   through `contract-migration.yml` with `allow_expand_catchup=true`; normal
+   releases now see no pending contract.
 3. Create a Neon API key and record the project ID. They become
    `NEON_API_KEY` / `NEON_PROJECT_ID` in GitHub; the release workflow uses them
    to create a branch backup before every expand migration.
