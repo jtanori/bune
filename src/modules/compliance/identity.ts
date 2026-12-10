@@ -43,16 +43,33 @@ export function resolveLegalIdentity(
 export function missingFields(
   identity: LegalIdentity,
   required: readonly LegalIdentityField[],
+  /** Demo brand fallbacks are display-only; readiness must not certify them. */
+  fallbackFields: readonly LegalIdentityField[] = [],
 ): LegalIdentityField[] {
   return [...new Set(required)].filter((field) => {
     const value = identity[field];
-    return !value.trim() || isPlaceholder(value);
+    return !value.trim() || isPlaceholder(value) || fallbackFields.includes(field);
   });
 }
 
 /** Fail visible on cold-start/outage: unknown jurisdiction is NOT evidence that
  * MX is disabled. Show a pending identity block without inventing merchant data.
  * This avoids a second env/config authority for owner-managed jurisdiction. */
+/** Display fallback values must not masquerade as owner-configured disclosures. */
+function configuredStatutoryIdentity(
+  identity: LegalIdentity,
+  fallbackFields: readonly LegalIdentityField[] = [],
+): LegalIdentity {
+  if (!fallbackFields.length) return identity;
+  const configured = Object.fromEntries(
+    LEGAL_IDENTITY_FIELDS.map((field) => [
+      field,
+      fallbackFields.includes(field) ? "" : identity[field],
+    ]),
+  ) as LegalIdentityInput;
+  return resolveLegalIdentity(configured, {}, "live");
+}
+
 export function statutoryIdentityState(bundle: LegalBundle) {
   const unavailable =
     !bundle.databaseAvailable ||
@@ -61,6 +78,8 @@ export function statutoryIdentityState(bundle: LegalBundle) {
   return {
     visible: bundle.jurisdictionPacks.includes("mx") || unavailable,
     unavailable,
-    identity: unavailable ? resolveLegalIdentity(null, {}, "live") : bundle.identity,
+    identity: unavailable
+      ? resolveLegalIdentity(null, {}, "live")
+      : configuredStatutoryIdentity(bundle.identity, bundle.fallbackIdentityFields),
   };
 }

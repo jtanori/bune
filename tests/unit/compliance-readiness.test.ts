@@ -72,6 +72,34 @@ describe("identity and interpolation (LEG-AC-05/06)", () => {
     ]);
   });
 
+  it("accepts the new brand values when the owner configures them", () => {
+    // The brand fallback is display-only; these literals are valid legal data.
+    expect(isPlaceholder("Bune.mx")).toBe(false);
+    expect(isPlaceholder("México")).toBe(false);
+    expect(missingFields(resolveLegalIdentity({ state: "México" }), ["state"])).toEqual([]);
+  });
+
+  it("does not certify demo brand fallbacks as owner-configured identity", () => {
+    const bundle = buildLegalBundle({
+      locale: "en",
+      settings: { complianceMode: "demo", jurisdictionPacks: [] },
+      fallbackIdentity: {
+        legalName: "Bune.mx",
+        addressLine1: "México",
+        contactEmail: "contacto@bune.mx",
+      },
+      databaseAvailable: true,
+    });
+    expect(bundle.fallbackIdentityFields).toEqual(
+      expect.arrayContaining(["legalName", "addressLine1", "contactEmail"]),
+    );
+    expect(evaluateCompliance(bundle).checks.find((check) => check.check === "legal-identity")).toMatchObject(
+      { severity: "warn", status: "fail" },
+    );
+    // The display identity still carries the brand fallback for rendering.
+    expect(bundle.identity.legalName).toBe("Bune.mx");
+  });
+
   it("does not silently promote brand fallbacks to a live legal identity", () => {
     expect(resolveLegalIdentity(null, configured, "demo").legalName).toBe(configured.legalName);
     const live = resolveLegalIdentity({ legalName: " " }, configured, "live");

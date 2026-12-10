@@ -143,7 +143,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                 />
                 {statutory.visible && (
                   <StatutoryIdentity
-                    identity={statutory.unavailable ? statutory.identity : legalIdentity}
+                    identity={statutory.identity}
                     label={statutory.unavailable ? tLegal("identityUnavailableTitle") : tLegal("statutoryIdentity")}
                     pending={tLegal("identityPending")}
                     unavailableNotice={statutory.unavailable ? tLegal("identityUnavailable") : undefined}

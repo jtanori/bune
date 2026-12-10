@@ -1,6 +1,6 @@
 {
   "Navigation": {
-    "store": "Commerce Starter",
+    "store": "Bune.mx",
     "home": "Inicio",
     "catalog": "Catálogo",
     "about": "Nosotros",
@@ -18,12 +18,13 @@
     "footerCompany": "Compañía",
     "footerLegal": "Legal y Privacidad",
     "manageCookies": "Preferencias de Cookies",
-    "footerTagline": "Comercio electrónico modular listo para producción",
+    "footerTagline": "Televisores y electrónica",
     "footerCopyright": "© {year} {brand}. Todos los derechos reservados.",
     "footerLinks": {
       "allProducts": "Todos los Productos",
       "apparel": "Ropa",
       "digitalGoods": "Productos Digitales",
+      "televisions": "Televisores",
       "myAccount": "Mi Cuenta",
       "shoppingCart": "Carrito de Compras",
       "aboutUs": "Sobre Nosotros",
@@ -775,7 +776,7 @@
   "Pages": {
     "lastUpdated": "Última actualización",
     "onThisPage": "En esta página",
-    "aboutTitle": "Acerca de Commerce Starter",
+    "aboutTitle": "Acerca de Bune.mx",
     "aboutSubtitle": "Una plataforma modular de comercio electrónico diseñada para velocidad y confiabilidad.",
     "aboutMissionTitle": "Nuestra Misión de Ingeniería",
     "aboutMissionBody": "Creemos que las plantillas de comercio electrónico nunca deben comprometer la precisión financiera ni la concurrencia de inventario.",

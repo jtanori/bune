@@ -145,6 +145,63 @@ describe("PR72 operability and consent presentation", () => {
     base.jurisdictionPacks = ["mx"];
     expect(statutoryIdentityState(base)).toMatchObject({ visible: true, unavailable: false });
   });
+  it("does not present demo brand fallbacks as statutory identity", () => {
+    const fallbackIdentity = {
+      legalName: "Bune.mx",
+      tradeName: "Bune.mx",
+      addressLine1: "México",
+      contactEmail: "contacto@bune.mx",
+      phone: "+526381281004",
+    };
+    const demoEnabled = buildLegalBundle({
+      locale: "en",
+      settings: { complianceMode: "demo", jurisdictionPacks: ["mx"] },
+      fallbackIdentity,
+      databaseAvailable: true,
+    });
+    const state = statutoryIdentityState(demoEnabled);
+    // Incomplete demo identity is not an outage, and MX is enabled.
+    expect(state).toMatchObject({ visible: true, unavailable: false });
+    expect(state.identity.legalName).toBe("");
+    expect(state.identity.addressLine1).toBe("");
+    expect(state.identity.contactEmail).toBe("");
+    expect(state.identity.phone).toBe("");
+
+    // A known jurisdiction selection still hides the block when MX is disabled.
+    const demoDisabled = buildLegalBundle({
+      locale: "en",
+      settings: { complianceMode: "demo", jurisdictionPacks: [] },
+      fallbackIdentity,
+      databaseAvailable: true,
+    });
+    expect(statutoryIdentityState(demoDisabled).visible).toBe(false);
+  });
+  it("keeps owner-configured statutory fields while suppressing only fallbacks", () => {
+    const bundle = buildLegalBundle({
+      locale: "en",
+      settings: {
+        complianceMode: "demo",
+        jurisdictionPacks: ["mx"],
+        legalName: "Bune Technologies SA de CV",
+        addressLine1: "Av. Reforma 1",
+        contactEmail: "legal@bune.mx",
+      },
+      fallbackIdentity: {
+        legalName: "Bune.mx",
+        tradeName: "Bune.mx",
+        addressLine1: "México",
+        contactEmail: "contacto@bune.mx",
+      },
+      databaseAvailable: true,
+    });
+    const state = statutoryIdentityState(bundle);
+    expect(state.unavailable).toBe(false);
+    expect(state.identity.legalName).toBe("Bune Technologies SA de CV");
+    expect(state.identity.address).toBe("Av. Reforma 1");
+    expect(state.identity.contactEmail).toBe("legal@bune.mx");
+    // Trade name was never configured; the brand fallback must not leak.
+    expect(state.identity.tradeName).toBe("");
+  });
   it("renders policy links outside labels with associated checkbox descriptions", () => {
     const html = renderToStaticMarkup(
       <LegalConsent

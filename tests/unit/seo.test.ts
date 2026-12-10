@@ -204,7 +204,7 @@ describe("Unit: page metadata (SEO-AC-03)", () => {
     const languages = meta.alternates?.languages as Record<string, string>;
     expect(languages.en).toBe("https://shop.test/en/products/hoodie");
     expect(languages["es-MX"]).toBe("https://shop.test/es-MX/products/hoodie");
-    expect(languages["x-default"]).toBe("https://shop.test/en/products/hoodie");
+    expect(languages["x-default"]).toBe("https://shop.test/es-MX/products/hoodie");
   });
 
   it("emits OG + Twitter fields, switching the card type when images exist", () => {
@@ -220,7 +220,7 @@ describe("Unit: page metadata (SEO-AC-03)", () => {
     const noImagesTw = noImages.twitter as { card?: string };
     expect(noImagesOg.type).toBe("website");
     expect(noImagesOg.locale).toBe("es_MX");
-    expect(noImagesOg.siteName).toBe("Commerce Starter");
+    expect(noImagesOg.siteName).toBe("Bune.mx");
     expect(noImagesTw.card).toBe("summary");
 
     const withImages = buildPageMetadata({

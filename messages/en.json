@@ -1,6 +1,6 @@
 {
   "Navigation": {
-    "store": "Commerce Starter",
+    "store": "Bune.mx",
     "home": "Home",
     "catalog": "Catalog",
     "about": "About",
@@ -18,12 +18,13 @@
     "footerCompany": "Company",
     "footerLegal": "Legal & Privacy",
     "manageCookies": "Manage Cookie Preferences",
-    "footerTagline": "Production-ready modular e-commerce",
+    "footerTagline": "Televisions and electronics",
     "footerCopyright": "© {year} {brand}. All rights reserved.",
     "footerLinks": {
       "allProducts": "All Products",
       "apparel": "Apparel",
       "digitalGoods": "Digital Goods",
+      "televisions": "Televisions",
       "myAccount": "My Account",
       "shoppingCart": "Shopping Cart",
       "aboutUs": "About Us",
@@ -775,7 +776,7 @@
   "Pages": {
     "lastUpdated": "Last Updated",
     "onThisPage": "On this page",
-    "aboutTitle": "About Commerce Starter",
+    "aboutTitle": "About Bune.mx",
     "aboutSubtitle": "An evidence-driven, modular e-commerce starter engineered for reliability and speed.",
     "aboutMissionTitle": "Our Engineering Mission",
     "aboutMissionBody": "We believe e-commerce templates should never cut corners on financial accuracy, inventory concurrency, or verification rigor.",

@@ -9,14 +9,10 @@ export interface BrandConfig {
 }
 
 export const brandConfig: BrandConfig = {
-  name: "Commerce Starter",
-  tagline: "Production-ready modular e-commerce",
-  email: "support@commerce-starter.dev",
-  phone: "+1 (555) 000-0000",
-  address: "123 Architecture Ave, Suite 400, Austin, TX 78701",
-  socials: [
-    { label: "Twitter", url: "https://twitter.com" },
-    { label: "GitHub", url: "https://github.com" },
-    { label: "LinkedIn", url: "https://linkedin.com" },
-  ],
+  name: "Bune.mx",
+  tagline: "Televisores y electrónica",
+  email: "contacto@bune.mx",
+  phone: "+526381281004",
+  address: "México",
+  socials: [],
 };
