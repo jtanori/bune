@@ -333,10 +333,10 @@ owner editor/consent scope.
 - **i18n Namespaces:** `Admin`, `Collaborator`
 - **Role-Scoped Capabilities (`src/modules/auth/permissions.ts`):**
   - **Collaborator Views (`role === "collaborator"`):**
-    - `/admin/my-sessions`: Launch Jitsi video room, mark `completed`, mark `no_show` (after 10-min grace period), and record private specialist notes.
+    - `/admin/my-sessions`: Launch Jitsi video room, mark `completed`, mark `no_show` (after 10-min grace period), and record private specialist notes. Hidden/redirects when the per-user booking preference is off.
     - `/admin/my-orders`: Strictly operational view of assigned orders (**zero revenue or financial fields exposed**).
-    - `/admin/my-calendar`: Weekly recurring availability editor (Mon–Sun) and vacation/date exception manager.
-    - `/admin/my-profile`: Specialist display name, bio, and specialties editor.
+    - `/admin/my-calendar`: Weekly recurring availability editor (Mon–Sun) and vacation/date exception manager. Hidden/redirects when the per-user booking preference is off.
+    - `/admin/my-profile`: Specialist display name, bio, and specialties editor; hosts the always-reachable booking-preference toggle.
   - **Administrator Views (`role === "admin"`):**
     - `/admin`: Store KPIs, revenue metrics, and inventory adjustment controls.
     - `/admin/products/new`: Create `physical`, `digital`, `booking`, or `service` products with a category, initial variant/stock, and optional JSON attributes, metadata, images, and purchase-time options. Booking duration, buffer, and assignee configuration are not provided by this form.

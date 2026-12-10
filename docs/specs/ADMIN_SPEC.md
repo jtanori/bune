@@ -256,6 +256,14 @@ presentation-only. The admin `Sessions` screen is in Sales & Bookings and keeps
 its existing capability gate; a user's booking preference does not remove it for
 staff.
 
+**Per-user booking preference (ISS-216).** The existing
+`collaborator_profiles.is_accepting_bookings` flag is read for the current user.
+When it is off, the layout hides **My Sessions** and **My Calendar** and the
+collaborator dashboard hides its booking cards; those routes redirect. The staff
+**Sessions** screen, admin dashboard KPIs, and owner links stay for staff. The
+preference is per user, not an `app_settings`/env global, and My Profile remains
+reachable so the user can turn it back on.
+
 `AdminPageHeader` owns the standard page heading and breadcrumbs. Lists use
 `AdminFilterBar` for route-owned GET filters, `AdminDataTable` for the semantic
 table/row/empty/footer structure, and `AdminEmptyState` for a successful empty

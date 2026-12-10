@@ -154,7 +154,10 @@ export async function saveCollaboratorProfileAction(formData: FormData): Promise
   const displayName = String(formData.get("displayName") || "Collaborator").trim();
   const bio = String(formData.get("bio") || "").trim();
   const timezone = String(formData.get("timezone") || "America/New_York").trim();
-  const isAcceptingBookings = formData.get("isAcceptingBookings") === "on";
+  const preferencePresent = formData.get("isAcceptingBookingsPresent") === "1";
+  const isAcceptingBookings = preferencePresent
+    ? formData.get("isAcceptingBookings") === "on"
+    : undefined;
 
   await collaboratorService.updateCollaboratorProfile(actor.id, {
     displayName,

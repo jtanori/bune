@@ -14,6 +14,7 @@ import {
 import { eq, desc, and, gte, lt } from "drizzle-orm";
 import { getCurrentUser } from "@/modules/auth/service";
 import { collaboratorService } from "@/modules/collaborators/service";
+import { isBookingEnabledForUser } from "@/modules/booking/preference";
 import { adjustInventoryAction } from "@/app/actions/commerce";
 import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
@@ -38,8 +39,11 @@ async function DashboardContent({ params }: { params: Promise<{ locale: string }
   // ISS-117 DASH-P1-AC-05).
   if (user.role === "collaborator") {
     const profile = await collaboratorService.ensureCollaboratorProfile(user.id);
+    const bookingEnabled = await isBookingEnabledForUser(user.id);
     const assignedOrders = await collaboratorService.getAssignedOrdersForCollaborator(user.id);
-    const mySessions = await collaboratorService.getCollaboratorSessions(user.id);
+    const mySessions = bookingEnabled
+      ? await collaboratorService.getCollaboratorSessions(user.id)
+      : [];
 
     return (
       <AdminTemplate
@@ -47,24 +51,30 @@ async function DashboardContent({ params }: { params: Promise<{ locale: string }
         description={tCollab("sessionsSubtitle")}
         data-testid="collaborator-dashboard"
       >
-        <AdminStatGrid className="sm:grid-cols-3">
-          <AdminStatCard label={tCollab("mySessions")} value={mySessions.length} />
+        <AdminStatGrid className={bookingEnabled ? "sm:grid-cols-3" : "sm:grid-cols-1"}>
+          {bookingEnabled ? (
+            <AdminStatCard label={tCollab("mySessions")} value={mySessions.length} />
+          ) : null}
           <AdminStatCard label={tCollab("myOrders")} value={assignedOrders.length} />
-          <AdminStatCard
-            label={tCollab("acceptingBookings")}
-            value={profile.isAcceptingBookings ? "Active" : "Paused"}
-            hint={profile.timezone}
-            tone={profile.isAcceptingBookings ? "success" : "warning"}
-          />
+          {bookingEnabled ? (
+            <AdminStatCard
+              label={tCollab("acceptingBookings")}
+              value={profile.isAcceptingBookings ? "Active" : "Paused"}
+              hint={profile.timezone}
+              tone={profile.isAcceptingBookings ? "success" : "warning"}
+            />
+          ) : null}
         </AdminStatGrid>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <AdminStatCard
-            label={tCollab("myCalendar")}
-            value="→"
-            hint={tCollab("calendarSubtitle")}
-            href={`/${locale}/admin/my-calendar`}
-          />
+          {bookingEnabled ? (
+            <AdminStatCard
+              label={tCollab("myCalendar")}
+              value="→"
+              hint={tCollab("calendarSubtitle")}
+              href={`/${locale}/admin/my-calendar`}
+            />
+          ) : null}
           <AdminStatCard
             label={tCollab("myOrders")}
             value="→"

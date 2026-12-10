@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can, isStaff } from "@/modules/auth/permissions";
 import { readSetupState } from "@/modules/setup/wizard";
+import { isBookingEnabledForUser } from "@/modules/booking/preference";
 import { logoutAction } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { AdminShell } from "@/components/surfaces/admin/admin-shell";
@@ -57,6 +58,7 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   const tCommon = await getTranslations({ locale, namespace: "common" });
   const tAuth = await getTranslations({ locale, namespace: "Auth" });
   const isAdmin = isStaff(user.role);
+  const bookingEnabled = await isBookingEnabledForUser(user.id);
 
   // A setup-state read must never break the admin area itself. It must also not
   // be reported as "complete" when it failed: collapsing a failure into `false`
@@ -145,9 +147,8 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
       icon: <SalesNavIcon />,
       items: [
         ...(isAdmin && ordersItem && sessionsItem ? [ordersItem, sessionsItem] : []),
-        mySessionsItem,
+        ...(bookingEnabled ? [mySessionsItem, myCalendarItem] : []),
         myOrdersItem,
-        myCalendarItem,
       ],
     },
     {
