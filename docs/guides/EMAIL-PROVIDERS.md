@@ -74,6 +74,24 @@ non-prerelease release (or a manual production dispatch), and the
 `email-public-launch` check then fails if the Mailpit override is enabled.
 Matching Vercel configuration is not enough; captured mail never delivers.
 
+## Controlled Resend smoke
+
+The repository ships a one-off operator smoke for the production Resend path:
+
+```bash
+npm run smoke:resend -- --env-file .env.production --dry-run
+npm run smoke:resend -- --env-file .env.production --to <controlled-recipient>
+```
+
+It prints only the provider result id and the sender/recipient domains. It never
+prints the API key, sender address, recipient address, or message body. The
+`--dry-run` form validates the file and transport selection without sending.
+
+A live run is provider evidence, not a substitute for the integration suite. If
+Resend rejects the sender domain, the output names the domain and the provider
+message; fix the domain verification under the key's account rather than
+switching providers or weakening the gate.
+
 ## Reply-To: who gets the answer
 
 Every message is sent **from** the store domain and authorised by it. When a
