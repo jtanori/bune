@@ -23,7 +23,9 @@ A portal user can turn off their own booking preference. When it is off:
   cards disappear;
 - the **admin Sessions** screen and the admin dashboard’s Today’s sessions / All
   Bookings KPIs remain for staff;
-- another user’s preferences and the public booking flow are unaffected.
+- another user’s preferences are unaffected. Because this reuses the
+  availability flag, the user is also removed from new-booking availability; if
+  no other collaborator is available, the public slots endpoint returns none.
 
 The preference is per user. It is primarily for collaborators, but admins can
 use it too.
@@ -61,13 +63,13 @@ issue. Do not overload the global settings system.
 
 ## 4. Semantics
 
-| Actor          | Preference off                                                                                                                                                                  | Preference on    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Collaborator   | My Sessions/My Calendar hidden; routes redirect; collaborator dashboard cards hidden; availability excludes them (existing behavior); admin Sessions never visible (capability) | Current behavior |
-| Admin          | Personal My Sessions/My Calendar hidden; routes redirect; **admin Sessions remains**; admin dashboard KPIs remain                                                               | Current behavior |
-| Owner          | Same as admin; owner governance links unchanged                                                                                                                                 | Current behavior |
-| Another user   | Unaffected                                                                                                                                                                      | Unaffected       |
-| Public visitor | Public booking flow unchanged (the preference is per user; the existing availability rules still apply)                                                                         | Unchanged        |
+| Actor          | Preference off                                                                                                                                                                                                 | Preference on    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Collaborator   | My Sessions/My Calendar hidden; routes redirect; collaborator dashboard cards hidden; removed from the availability query, so new bookings are not assigned to them; admin Sessions never visible (capability) | Current behavior |
+| Admin          | Personal My Sessions/My Calendar hidden; routes redirect; **admin Sessions remains**; admin dashboard KPIs remain. If the admin is in the availability pool, they are excluded like any collaborator.          | Current behavior |
+| Owner          | Same as admin; owner governance links unchanged                                                                                                                                                                | Current behavior |
+| Another user   | Unaffected                                                                                                                                                                                                     | Unaffected       |
+| Public visitor | Slots reflect the remaining available collaborators; `/api/v1/booking/slots` returns none when nobody is available. The public flow otherwise is unchanged.                                                    | Unchanged        |
 
 The admin Sessions screen and `/admin/bookings` alias are **not** gated by this
 preference. They remain capability-gated (`bookings:manage_all`).
@@ -129,15 +131,21 @@ Do **not** change:
 ### Phase 5 — preference UI and persistence
 
 - My Calendar already renders an `isAcceptingBookings` checkbox
-  (`src/app/[locale]/admin/my-calendar/page.tsx` 106–114).
-- My Profile currently preserves the flag with a hidden input
-  (`src/app/[locale]/admin/my-profile/page.tsx` 29–31). Add a visible checkbox
-  with clear copy (or link to My Calendar) so all portal users can find it.
-- `saveCollaboratorProfileAction` (`src/app/actions/portal.ts` 149–164) already
-  persists the flag; verify it does not reset it when the profile form is saved
-  without the field.
-- Add copy in `messages/en.json` and `messages/es-MX.json` (label + help). The
-  i18n parity test must pass.
+  (`src/app/[locale]/admin/my-calendar/page.tsx` 106–114). It redirects when the
+  preference is off, so it **cannot be the only control**.
+- Add a visible `isAcceptingBookings` checkbox to My Profile (always reachable at
+  `/admin/my-profile`) with label/help stating that off hides My Sessions/My
+  Calendar and stops new bookings from being assigned to the user.
+- Every form that renders the control must include a hidden
+  `isAcceptingBookingsPresent=1` marker. Update
+  `saveCollaboratorProfileAction` (`src/app/actions/portal.ts` 149–164) so:
+  - marker present + checked → true;
+  - marker present + unchecked → false;
+  - marker absent → preserve the existing value.
+    A bare `formData.get(...) === "on"` cannot distinguish unchecked from omitted.
+- Keep the My Calendar checkbox for convenience, with the same marker.
+- Add copy in `messages/en.json` and `messages/es-MX.json` (label + help,
+  including the availability effect). The i18n parity test must pass.
 
 ### Phase 6 — tests and docs
 
@@ -146,12 +154,17 @@ Do **not** change:
   route guards use the session user.
 - E2E:
   - collaborator off → My Sessions/My Calendar absent; routes redirect;
-    collaborator dashboard cards hidden; admin Sessions absent (capability).
+    collaborator dashboard cards hidden; admin Sessions absent (capability);
+    My Profile still reachable and its checkbox turns the preference back on.
   - collaborator on → restored.
   - admin off → personal My Sessions/My Calendar absent; admin Sessions and
     dashboard KPIs present.
   - admin on → restored.
   - second user unaffected.
+  - unchecked checkbox turns the preference off; an omitted control preserves
+    the existing value.
+  - availability excludes the user; the slots endpoint returns none when they
+    are the only available collaborator.
 - Docs: `docs/domains/booking.md` (per-user preference semantics),
   `docs/specs/ADMIN_SPEC.md` (nav visibility + admin Sessions exception),
   `docs/specs/PAGES_SPEC.md` (my-sessions/my-calendar/my-profile). If the #215
