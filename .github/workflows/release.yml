@@ -167,6 +167,12 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Six Verification Gates
+        # Gate 6 runs the production build against the ephemeral Mailpit. Select
+        # it only for this verification step; the production preflight below
+        # still reads the real PROD_* values and must require Resend.
+        env:
+          EMAIL_PROVIDER: mailpit
+          EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true"
         run: bash scripts/verify.sh
 
       - name: Assert exact-SHA CI
