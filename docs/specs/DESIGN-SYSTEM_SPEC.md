@@ -490,13 +490,13 @@ export default {
 `<html>` carries three attributes, rendered by the server from cookies:
 
 ```html
-<html lang="en" data-theme="minimal-mono" data-mode="system" data-density="comfortable">
+<html lang="en" data-theme="minimal-mono" data-mode="light" data-density="comfortable">
 ```
 
 | Attribute | Values | Resolution |
 |---|---|---|
 | `data-theme` | a known preset/pack id | Server reads `theme` cookie; falls back to `activeThemeConfig.activeTheme`; unknown → default + warning. |
-| `data-mode` | `light`, `dark`, `system` | Server reads `mode` cookie; default `system`. CSS resolves `system` via `prefers-color-scheme`. |
+| `data-mode` | `light`, `dark`, `system` | Server reads `mode` cookie; **default `light`**. `system` is an explicit value; CSS resolves it via `prefers-color-scheme`. |
 | `data-density` | `comfortable`, `compact` | Server reads `density` cookie; default `comfortable`; admin surfaces may set compact. |
 
 **No inline `<style>` and no inline theme script.** The generated CSS contains all presets, and `color-scheme` is declared per block. This is CSP-safe (ISS-161) and flash-free (no FOUC), because the server renders the correct attributes in the first HTML byte.

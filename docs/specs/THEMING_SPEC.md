@@ -259,8 +259,10 @@ Rules that follow from the token contract:
 `src/app/layout.tsx` imports `globals.css` and the generated theme CSS once. The locale layout resolves
 `commerce_theme`, `commerce_theme_mode`, and `commerce_theme_density` from cookies against closed
 allowlists (`src/lib/theme-cookie.ts`) and renders `data-theme`, `data-mode`, and `data-density` on
-`<html>`. Invalid **cookie** values fall back safely and produce a server warning; an invalid configured
-`activeTheme` does not, because `getThemePreset()` maps it to `minimal-mono` before the layout can see it.
+`<html>`. With no valid `commerce_theme_mode` cookie the mode is **`light`**; `system` is an explicit
+cookie value that follows `prefers-color-scheme`. Invalid **cookie** values fall back safely and produce a
+server warning; an invalid configured `activeTheme` does not, because `getThemePreset()` maps it to
+`minimal-mono` before the layout can see it.
 The client `ThemeProvider`
 updates the same attributes and persists only validated values. No token values are fetched or injected
 at runtime.
