@@ -123,10 +123,25 @@ the caller must retry.
 
 Statuses are `open → read → replied`, with `spam` reachable from any state and
 recoverable (`spam → open`) because a false positive must be fixable. Every
-mutation writes one `admin_audit_log` row. The service also exposes retry of a
-failed notification and delete-with-confirmation (audited without the content),
-but the current inbox renders only the status transitions — the controls and the
-rest of the helpdesk are tracked in [#175](https://github.com/jtanori/com/issues/175).
+mutation writes one `admin_audit_log` row.
+
+The helpdesk (ISS-175) adds a detail view and thread:
+
+- **Replies by email.** Sent to the visitor, stored in
+  `contact_message_replies` with `sent_at` and the provider message id, and the
+  message moves to `replied` (the first reply is stamped separately).
+- **Internal notes.** Stored in the same thread with `is_internal_note = true`
+  and no `sent_at`; they are never emailed and never appear in the visitor
+  acknowledgment.
+- **Assignment.** `contact_messages.assigned_to_user_id` points at an active
+  admin/owner; collaborators and customers are rejected server-side.
+- **Tags.** `contact_message_tags` is a composite-key label set; the inbox can
+  filter by tag and sort newest/oldest.
+- **Search and filters.** Name, email, subject, body, and order number; plus
+  status, assignee, tag, and date range. Pagination preserves every filter.
+- **Retry/delete.** Retry is offered for a terminal failure; a retained or
+  uncertain delivery claim must be reconciled instead. Delete is audited without
+  the message content.
 
 ## Rate limiting
 
@@ -159,6 +174,6 @@ RETURNING count
 - `…/export` — the same filters, streamed `text/csv`, seven columns:
   `email,source,status,consent_version,subscribed_at,unsubscribed_at,created_at`.
   A missing timestamp is an empty field, never a fabricated date.
-- `/admin/contact` — inbox and status transitions; the audited retry/delete actions exist server-side but have no rendered control yet (see above and #175).
+- `/admin/contact` — inbox with status tabs, search, assignee/tag/date filters, and newest/oldest sorting; retry/delete controls; and `/admin/contact/[id]` for the full thread, reply, internal notes, assignment and tags.
 
 Both admin surfaces are PII: access is capability-gated and nothing is logged.

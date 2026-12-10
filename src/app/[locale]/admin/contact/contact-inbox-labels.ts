@@ -63,6 +63,8 @@ export function contactErrorMessage(error: string | undefined, t: Translate): st
   if (error === "invalid_transition") return t("contactErrorInvalidTransition");
   if (error === "delivery_pending") return t("contactDeliveryPending");
   if (error === "not_found") return t("contactErrorNotFound");
+  if (error === "invalid_input") return t("contactErrorInvalidInput");
+  if (error === "delivery_failed") return t("contactErrorDeliveryFailed");
   return t("contactErrorGeneric");
 }
 

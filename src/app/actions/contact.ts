@@ -10,8 +10,12 @@ import {
   CONTACT_HONEYPOT_FIELD,
   ContactError,
   consentAccepted,
+  addContactInternalNote,
+  assignContactMessage,
   deleteContactMessage,
+  replyToContactMessage,
   retryContactNotification,
+  setContactMessageTags,
   submitContactMessage,
   updateContactMessageStatus,
 } from "@/modules/contact/service";
@@ -198,4 +202,104 @@ export async function deleteContactMessageAction(formData: FormData): Promise<vo
 
   revalidatePath(`/${locale}/admin/contact`);
   redirect(`/${locale}/admin/contact?deleted=1`);
+}
+
+/**
+ * Reply by email and record the thread entry (ISS-175). Capability-gated
+ * server-side; the generated reply is visible only after the provider accepts.
+ */
+export async function replyContactMessageAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const id = String(formData.get("id") || "");
+  const body = String(formData.get("body") || "");
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "contact:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  try {
+    await replyToContactMessage({ id, actorUserId: user.id, body });
+  } catch (error) {
+    const code = error instanceof ContactError ? error.code : "error";
+    redirect(`/${locale}/admin/contact/${id}?error=${code}`);
+  }
+
+  revalidatePath(`/${locale}/admin/contact`);
+  revalidatePath(`/${locale}/admin/contact/${id}`);
+  redirect(`/${locale}/admin/contact/${id}?updated=reply`);
+}
+
+/** Internal note. Never emailed; audited by the service. */
+export async function addContactNoteAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const id = String(formData.get("id") || "");
+  const body = String(formData.get("body") || "");
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "contact:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  try {
+    await addContactInternalNote({ id, actorUserId: user.id, body });
+  } catch (error) {
+    const code = error instanceof ContactError ? error.code : "error";
+    redirect(`/${locale}/admin/contact/${id}?error=${code}`);
+  }
+
+  revalidatePath(`/${locale}/admin/contact`);
+  revalidatePath(`/${locale}/admin/contact/${id}`);
+  redirect(`/${locale}/admin/contact/${id}?updated=note`);
+}
+
+export async function assignContactMessageAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const id = String(formData.get("id") || "");
+  const raw = String(formData.get("assignee") || "").trim();
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "contact:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  try {
+    await assignContactMessage({
+      id,
+      actorUserId: user.id,
+      assigneeUserId: raw || null,
+    });
+  } catch (error) {
+    const code = error instanceof ContactError ? error.code : "error";
+    redirect(`/${locale}/admin/contact/${id}?error=${code}`);
+  }
+
+  revalidatePath(`/${locale}/admin/contact`);
+  revalidatePath(`/${locale}/admin/contact/${id}`);
+  redirect(`/${locale}/admin/contact/${id}?updated=assignment`);
+}
+
+export async function setContactMessageTagsAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const id = String(formData.get("id") || "");
+  const tags = String(formData.get("tags") || "")
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "contact:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  try {
+    await setContactMessageTags({ id, actorUserId: user.id, tags });
+  } catch (error) {
+    const code = error instanceof ContactError ? error.code : "error";
+    redirect(`/${locale}/admin/contact/${id}?error=${code}`);
+  }
+
+  revalidatePath(`/${locale}/admin/contact`);
+  revalidatePath(`/${locale}/admin/contact/${id}`);
+  redirect(`/${locale}/admin/contact/${id}?updated=tags`);
 }
