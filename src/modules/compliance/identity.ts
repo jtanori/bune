@@ -9,7 +9,7 @@ import {
 
 /** Starter/demo data must never make a live identity appear configured. */
 export function isPlaceholder(value: string): boolean {
-  return /\b(?:TODO|TBD|Lorem)\b|example\.(?:com|org|net)|\+1\s*\(555\)|123 Architecture Ave|commerce-starter\.dev|^Commerce Starter$|\{\{|\}\}/i.test(
+  return /\b(?:TODO|TBD|Lorem)\b|example\.(?:com|org|net)|\+1\s*\(555\)|123 Architecture Ave|commerce-starter\.dev|^Commerce Starter$|^Bune\.mx$|^México$|\{\{|\}\}/i.test(
     value,
   );
 }

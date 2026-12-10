@@ -65,6 +65,8 @@ describe("identity and interpolation (LEG-AC-05/06)", () => {
     "123 Architecture Ave, Suite 4",
     "{{legalName}}",
     "Commerce Starter",
+    "Bune.mx",
+    "México",
   ])("detects placeholder %s", (value) => {
     expect(isPlaceholder(value)).toBe(true);
     expect(missingFields(resolveLegalIdentity({ legalName: value }), ["legalName"])).toEqual([
