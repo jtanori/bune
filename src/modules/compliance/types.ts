@@ -101,6 +101,8 @@ export interface LegalBundle {
   mode: ComplianceMode;
   jurisdictionPacks: string[];
   identity: LegalIdentity;
+  /** Fields supplied by the demo brand fallback, never owner-configured. */
+  fallbackIdentityFields?: LegalIdentityField[];
   documents: Record<LegalDocumentKey, LegalDocument>;
   databaseAvailable: boolean;
   /** Missing settings is unknown mode, not an implicit demo authorization. */

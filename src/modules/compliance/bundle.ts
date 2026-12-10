@@ -2,6 +2,7 @@ import { resolveLegalIdentity } from "./identity";
 import { getDefaultLegalDocuments } from "./registry";
 import {
   LEGAL_DOCUMENT_KEYS,
+  LEGAL_IDENTITY_FIELDS,
   LegalContentSchema,
   legalLocale,
   type LegalBundle,
@@ -122,12 +123,18 @@ export function buildLegalBundle(input: {
     };
   }
 
+  const configuredIdentity = resolveLegalIdentity(input.settings ?? null, {}, mode);
+  const identity = resolveLegalIdentity(input.settings ?? null, input.fallbackIdentity, mode);
+
   return {
     locale,
     mode,
     jurisdictionPacks,
     documents,
-    identity: resolveLegalIdentity(input.settings ?? null, input.fallbackIdentity, mode),
+    identity,
+    fallbackIdentityFields: LEGAL_IDENTITY_FIELDS.filter(
+      (field) => !configuredIdentity[field] && !!identity[field],
+    ),
     databaseAvailable: input.databaseAvailable,
     settingsAvailable: !!input.settings,
   };

@@ -60,9 +60,10 @@ export const DocumentPublishSchema = DocumentTransitionSchema.extend({ reviewed:
 export function invalidIdentityFields(
   identity: LegalIdentity,
   packs: readonly string[],
+  fallbackFields: readonly LegalIdentityField[] = [],
 ): LegalIdentityField[] {
   const required = enabledLegalPacks(packs).flatMap((pack) => pack.requiredIdentityFields);
-  const invalid = new Set<LegalIdentityField>(missingFields(identity, required));
+  const invalid = new Set<LegalIdentityField>(missingFields(identity, required, fallbackFields));
   const parsed = LegalIdentitySchema.safeParse(identity);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {

@@ -49,7 +49,11 @@ export function evaluateCompliance(bundle: LegalBundle) {
     unknownPacks.length === 0,
     unknownPacks.length ? "Unregistered packs configured" : "All enabled packs registered",
   );
-  const missing = invalidIdentityFields(bundle.identity, bundle.jurisdictionPacks);
+  const missing = invalidIdentityFields(
+    bundle.identity,
+    bundle.jurisdictionPacks,
+    bundle.fallbackIdentityFields,
+  );
   add(
     "legal-identity",
     missing.length === 0,
@@ -70,7 +74,11 @@ export function evaluateCompliance(bundle: LegalBundle) {
         !document.publicationMismatch,
       "Requires a published, reviewed immutable database version",
     );
-    const fields = missingFields(bundle.identity, document.requiredIdentityFields);
+    const fields = missingFields(
+      bundle.identity,
+      document.requiredIdentityFields,
+      bundle.fallbackIdentityFields,
+    );
     add(
       `legal-${key}-identity`,
       fields.length === 0,
