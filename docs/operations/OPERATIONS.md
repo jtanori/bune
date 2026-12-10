@@ -345,6 +345,15 @@ unless `ALLOW_CONTRACT_MIGRATIONS=true`. The contract workflow sets that only
 after its approval, maintenance, backup and N-1 gates; disposable local
 databases are exempt so rehearsals can still apply the full journal.
 
+A database that missed several releases can have a contract in the middle of the
+pending journal. The normal release then blocks on the contract while the
+contract preflight blocks on the pending expand migrations. For that case only,
+dispatch the contract workflow with `allow_expand_catchup=true` after the normal
+maintenance, backup, owner approval and an old-code compatibility review. It
+applies the full pending chain in the same maintenance window and records a
+`contract-catchup` warning. The default remains `false`, and `pending-expand`
+still fails without it.
+
 ### Rollback
 
 `Production Rollback` accepts `previous` or a deployment ID. It refuses contract releases
