@@ -16,6 +16,7 @@ import { checkEnvContract, type EnvMap } from "../check-env-contract";
 import { checkPreflightLegal } from "./legal-preflight";
 import { checkVerificationDebt } from "../check-verification-debt";
 import { readMigrationPlan, type MigrationPlan } from "../migrations/plan";
+import { isFreshEmptyDatabaseUrl } from "../../src/infrastructure/db/fresh-database";
 import {
   hasExplicitMigrationDatabaseUrl,
   isPooledDatabaseUrl,
@@ -134,6 +135,43 @@ async function appliedCount(url: string): Promise<number> {
   }
 }
 
+/**
+ * A fresh install applies the entire chain — including contract entries — as
+ * its initial schema; there is no prior data or running code to protect. A
+ * dry-run does not read the database, so it reports the pending contract as a
+ * skip rather than pretending it is clearance.
+ */
+export function evaluatePendingContract(
+  plan: Pick<MigrationPlan, "contract">,
+  options: { dryRun: boolean; contractOnly: boolean; freshEmpty: boolean },
+): { status: "pass" | "fail" | "skip"; detail: string } {
+  if (options.contractOnly) {
+    return plan.contract.length > 0
+      ? { status: "pass", detail: `contract migrations: ${plan.contract.join(", ")}` }
+      : { status: "fail", detail: "no pending contract migrations" };
+  }
+  if (options.dryRun && plan.contract.length > 0) {
+    return {
+      status: "skip",
+      detail:
+        "dry-run: applied count not read; pending contract cannot be evaluated; not release clearance",
+    };
+  }
+  if (plan.contract.length === 0) {
+    return { status: "pass", detail: "no pending contract migrations" };
+  }
+  if (options.freshEmpty) {
+    return {
+      status: "pass",
+      detail: `fresh empty database: contract migrations are part of the initial schema: ${plan.contract.join(", ")}`,
+    };
+  }
+  return {
+    status: "fail",
+    detail: `pending contract migrations: ${plan.contract.join(", ")}; use contract-migration.yml`,
+  };
+}
+
 export async function runPreflight(
   root: string,
   options: { dryRun?: boolean; contractOnly?: boolean; env?: EnvMap } = {},
@@ -234,6 +272,7 @@ export async function runPreflight(
       ? block("migration-phase", "pass", "every non-legacy migration declares a phase")
       : block("migration-phase", "fail", `missing phase: ${plan.missingPhase.join(", ")}`),
   );
+
   if (options.contractOnly) {
     checks.push(
       plan.expand.length === 0
@@ -244,22 +283,31 @@ export async function runPreflight(
             `pending expand migrations: ${plan.expand.join(", ")}; release the code first`,
           ),
     );
-    checks.push(
-      plan.contract.length > 0
-        ? block("pending-contract", "pass", `contract migrations: ${plan.contract.join(", ")}`)
-        : block("pending-contract", "fail", "no pending contract migrations"),
-    );
-  } else {
-    checks.push(
-      plan.contract.length === 0
-        ? block("pending-contract", "pass", "no pending contract migrations")
-        : block(
-            "pending-contract",
-            "fail",
-            `pending contract migrations: ${plan.contract.join(", ")}; use contract-migration.yml`,
-          ),
-    );
   }
+
+  let freshEmpty = false;
+  if (
+    !options.dryRun &&
+    !options.contractOnly &&
+    plan.contract.length > 0 &&
+    applied === 0 &&
+    explicitUrl &&
+    !isPooledDatabaseUrl(migrationUrl)
+  ) {
+    try {
+      freshEmpty = await isFreshEmptyDatabaseUrl(migrationUrl);
+    } catch {
+      // Leave false: a failed probe must not grant the fresh-install exception.
+      freshEmpty = false;
+    }
+  }
+
+  const pendingContract = evaluatePendingContract(plan, {
+    dryRun: Boolean(options.dryRun),
+    contractOnly: Boolean(options.contractOnly),
+    freshEmpty,
+  });
+  checks.push(block("pending-contract", pendingContract.status, pendingContract.detail));
 
   const debtPath = path.join(root, "docs", "planning", "VERIFICATION-DEBT.md");
   if (fs.existsSync(debtPath)) {

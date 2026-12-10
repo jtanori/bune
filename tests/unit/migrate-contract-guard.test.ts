@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isLocalDatabaseUrl, pendingContractMigrations } from "@/infrastructure/db/migrate";
+import {
+  isLocalDatabaseUrl,
+  pendingContractMigrations,
+  shouldBlockContractMigration,
+} from "@/infrastructure/db/migrate";
 
 describe("contract migration guard", () => {
   it("treats only loopback hosts as local", () => {
@@ -40,5 +44,16 @@ describe("contract migration guard", () => {
 
     // Applied through the end of the journal: nothing pending.
     expect(pendingContractMigrations(root, last + 1)).toEqual([]);
+  });
+
+  it("allows contract migrations on a provably fresh non-local database", () => {
+    const pending = ["0013_audit_immutability"];
+    const base = { pending, isLocal: false, freshEmpty: false, allowContract: false };
+
+    expect(shouldBlockContractMigration(base)).toBe(true);
+    expect(shouldBlockContractMigration({ ...base, freshEmpty: true })).toBe(false);
+    expect(shouldBlockContractMigration({ ...base, isLocal: true })).toBe(false);
+    expect(shouldBlockContractMigration({ ...base, allowContract: true })).toBe(false);
+    expect(shouldBlockContractMigration({ ...base, pending: [] })).toBe(false);
   });
 });

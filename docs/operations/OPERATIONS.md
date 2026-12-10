@@ -450,17 +450,19 @@ create it, run the verify, then delete it. `restore.ts` treats a missing
    [deployment setup guide](DEPLOYMENT.md) and `npm run env:push:all`.
 2. Have the authorized release operator confirm the actual schema state. A
    genuinely empty database (no relations in `public`, no applied journal, zero
-   migrations in the plan) is a verified fresh bootstrap. An existing database
-   must have a readable, hash/timestamp-matching journal prefix with 0007 expand
-   pending and all legal tables absent. Both cases permit preflight deferral
-   only; let the protected workflow perform backup **before** expand/seed, then
-   require its strict legal gate before deployment. Do not run a manual
-   out-of-band provisioning path. Outages, a non-empty database without a
-   journal, partial/already-migrated broken schema and missing settings after
-   migration remain BLOCK. Obtain owner review of both locales before commercial
-   go-live. Known demo remains nonblocking even in a production runtime: whether
-   unreviewed demo orders may be accepted there is an **open product/legal
-   decision**, not approval conveyed by this checklist.
+   migrations in the plan) is a verified fresh bootstrap, and applies the full
+   chain — including contract-phase migrations such as `0013_audit_immutability`
+   — as its initial schema. An existing database must have a readable,
+   hash/timestamp-matching journal prefix with 0007 expand pending and all legal
+   tables absent. Both cases permit preflight deferral only; let the protected
+   workflow perform backup **before** expand/seed, then require its strict legal
+   gate before deployment. Do not run a manual out-of-band provisioning path.
+   Outages, a non-empty database without a journal, partial/already-migrated
+   broken schema and missing settings after migration remain BLOCK. Obtain owner
+   review of both locales before commercial go-live. Known demo remains
+   nonblocking even in a production runtime: whether unreviewed demo orders may
+   be accepted there is an **open product/legal decision**, not approval conveyed
+   by this checklist.
 3. Confirm the release gate: repository variable `RELEASE_GATE_ENABLED=true`, the
    `production` environment exists with its required secrets, and this manual
    checklist is complete. Preflight records `SEC-C-release-gate`; an unset

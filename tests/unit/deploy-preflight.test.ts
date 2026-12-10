@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isMissingMigrationsTable, mappedProductionEnv } from "../../scripts/deploy/preflight";
+import {
+  evaluatePendingContract,
+  isMissingMigrationsTable,
+  mappedProductionEnv,
+} from "../../scripts/deploy/preflight";
 
 describe("Unit: release preflight environment mapping (REL2-AC-03)", () => {
   it("maps PROD_* secrets onto the runtime contract names", () => {
@@ -35,5 +39,67 @@ describe("Unit: first-deploy migration table detection (REL2-AC-03)", () => {
     expect(isMissingMigrationsTable({ code: "28P01" })).toBe(false);
     expect(isMissingMigrationsTable({ code: "ECONNREFUSED" })).toBe(false);
     expect(isMissingMigrationsTable(null)).toBe(false);
+  });
+});
+
+describe("Unit: pending contract decisions on a fresh database", () => {
+  const pending = { contract: ["0013_audit_immutability"] };
+  const none = { contract: [] };
+
+  it("treats contract migrations as initial schema on a fresh empty database", () => {
+    expect(
+      evaluatePendingContract(pending, {
+        dryRun: false,
+        contractOnly: false,
+        freshEmpty: true,
+      }),
+    ).toMatchObject({ status: "pass" });
+  });
+
+  it("still blocks a pending contract on an existing database", () => {
+    expect(
+      evaluatePendingContract(pending, {
+        dryRun: false,
+        contractOnly: false,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "fail" });
+  });
+
+  it("skips a dry-run instead of claiming release clearance", () => {
+    expect(
+      evaluatePendingContract(pending, {
+        dryRun: true,
+        contractOnly: false,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "skip" });
+  });
+
+  it("keeps the contract workflow's expected pending contract", () => {
+    expect(
+      evaluatePendingContract(pending, {
+        dryRun: false,
+        contractOnly: true,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "pass" });
+    expect(
+      evaluatePendingContract(none, {
+        dryRun: false,
+        contractOnly: true,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "fail" });
+  });
+
+  it("passes when nothing is pending", () => {
+    expect(
+      evaluatePendingContract(none, {
+        dryRun: false,
+        contractOnly: false,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "pass" });
   });
 });

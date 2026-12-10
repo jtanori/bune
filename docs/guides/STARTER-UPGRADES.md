@@ -3,14 +3,14 @@
 **Applies to:** downstream copies created with Pattern A (white-label fork) in
 [`INTEGRATION_GUIDE.md`](./INTEGRATION_GUIDE.md).
 
-**Starter version:** [`STARTER_VERSION`](../../STARTER_VERSION) currently reads `0.1.1`, which
+**Starter version:** [`STARTER_VERSION`](../../STARTER_VERSION) currently reads `0.1.2`, which
 corresponds to the latest stable tag `v0.1.1`. Treat `v*` tags as the supported upgrade points.
 
 This guide explains how to pull starter improvements into a copy without diffing the whole tree,
 which files are safe to customize, and how to avoid the migration conflict caused by the single
 Drizzle journal.
 
-> Examples that need a "next" release use `v0.1.2` as a placeholder. Replace it with the tag you
+> Examples that need a "next" release use `v0.1.3` as a placeholder. Replace it with the tag you
 > are actually upgrading to.
 
 ---
