@@ -119,6 +119,15 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   (this is why the row is written before the mail), and **delete** behind an
   explicit confirmation. Every mutation writes one `admin_audit_log` row; delete
   is audited without the message content. Capability: `contact:manage`.
+- **Contact detail and thread** (`/admin/contact/[id]`, ISS-175): full message,
+  consent version, delivery/acknowledgment state, status transitions, retry and
+  delete; a staff thread with emailed replies and internal notes; assignment to an
+  active admin/owner; and free-form tags. Replies are emailed and record the
+  provider message id; internal notes are never emailed. Reply, note, assignment,
+  and tag changes each write one `admin_audit_log` row. The inbox supports search
+  over name/email/subject/body/order number, assignee/tag/date filters, and
+  newest/oldest sorting; the query is filter-preserving across pagination and
+  export. Capability: `contact:manage`.
   A retained notification or acknowledgment claim suppresses **Retry** and blocks
   delete; only a terminal failure offers Retry, and retained claims are resolved
   through the audited reconciliation command. During a guarded rollback,
@@ -184,9 +193,10 @@ or unsafe page values normalize to page 1. Valid page values beyond
 `MAX_PAGE = 40_000` (offset ≤ 999,975) clamp to the cap. At the cap, a
 `role="status"` notice replaces Next only when the lookahead proves more rows.
 Search/filter controls can reach older rows only when their predicates reduce the
-matching set; they are not a universal cap workaround. `/admin/contact` has status
-tabs but no within-status search, so a status bucket with over one million
-messages remains capped. Current paginated views without operator-controlled
+matching set; they are not a universal cap workaround. `/admin/contact` now has
+within-status search and assignee/tag/date filters, so a filtered bucket can
+reach older rows; an unfiltered status bucket with over one million messages
+remains capped. Current paginated views without operator-controlled
 search/filter are `/admin/users`, `/admin/inventory`, `/admin/newsletter`,
 `/admin/jobs` (recent and failed), `/admin/deliverables` (generated and failed
 generations), `/admin/my-orders`, `/admin/my-sessions`, `/admin/my-calendar`

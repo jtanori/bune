@@ -1,5 +1,6 @@
 import { withListBoundary } from "../_list-boundary";
 import { PAGE_SIZE, pageNumber, paginationFooter } from "../_pagination";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
@@ -7,25 +8,18 @@ import { can } from "@/modules/auth/permissions";
 import {
   CONTACT_STATUSES,
   countContactMessages,
+  listAssignableStaff,
   listContactMessages,
+  listContactTags,
   type ContactStatus,
 } from "@/modules/contact/service";
-import { updateContactStatusAction } from "@/app/actions/contact";
-import { ContactRecoveryActions } from "./contact-recovery-actions";
-import { ContactDeliveryStatus } from "./contact-delivery-status";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
-import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
-import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
+import { AdminFilterBar } from "@/components/surfaces/admin/admin-filter-bar";
 import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
+import { ContactInboxList } from "./contact-inbox-list";
 import { ContactInboxEmpty } from "./contact-inbox-empty";
-import {
-  contactErrorMessage,
-  contactResultMessage,
-  contactStatusLabel,
-  contactTransitions,
-} from "./contact-inbox-labels";
+import { contactErrorMessage, contactResultMessage, contactStatusLabel } from "./contact-inbox-labels";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +28,12 @@ interface AdminContactPageProps {
   searchParams: Promise<{
     page?: string;
     status?: string;
+    q?: string;
+    assignee?: string;
+    tag?: string;
+    sort?: string;
+    from?: string;
+    to?: string;
     updated?: string;
     error?: string;
     retried?: string;
@@ -54,6 +54,7 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
   const { status: statusParam, updated, error, retried, deleted } = query;
 
   const t = await getTranslations({ locale, namespace: "Admin" });
+  const tCommon = await getTranslations({ locale, namespace: "common" });
 
   const isStatusFilter = (value: string | undefined): value is ContactStatus =>
     !!value && (CONTACT_STATUSES as readonly string[]).includes(value);
@@ -61,9 +62,22 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
     statusParam === "all" ? "all" : isStatusFilter(statusParam) ? statusParam : "open"
   ) as ContactStatus | "all";
 
-  const [result, totals] = await Promise.all([
-    listContactMessages({ status: filter, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE }),
+  const sort = query.sort === "oldest" ? ("oldest" as const) : ("newest" as const);
+  const listOptions = {
+    status: filter,
+    q: query.q,
+    assignedTo: query.assignee || undefined,
+    tag: query.tag || undefined,
+    from: query.from,
+    to: query.to,
+    sort,
+  };
+
+  const [result, totals, staff, tags] = await Promise.all([
+    listContactMessages({ ...listOptions, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE }),
     countContactMessages(),
+    listAssignableStaff(),
+    listContactTags(),
   ]);
 
   const messages = result.slice(0, PAGE_SIZE);
@@ -76,9 +90,14 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
   );
 
   const statusLabel = (status: string) => contactStatusLabel(status, t);
-
   const errorMessage = contactErrorMessage(error, t);
-  const transitionsFor = (status: string) => contactTransitions(status, t);
+  const exportParams = new URLSearchParams();
+  for (const [name, value] of Object.entries({ ...query, status: filter })) {
+    if (typeof value === "string" && value && !["updated", "error", "retried", "deleted"].includes(name)) {
+      exportParams.set(name, value);
+    }
+  }
+  const exportHref = `/${locale}/admin/contact/export?${exportParams.toString()}`;
 
   return (
     <AdminTemplate
@@ -116,6 +135,62 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
         />
       }
     >
+      <AdminFilterBar
+        data-testid="contact-filters"
+        submitLabel={t("filter")}
+        resetLabel={tCommon("resetFilters")}
+        resetHref={`/${locale}/admin/contact?status=${filter}`}
+        hiddenFields={{ status: filter }}
+        controls={[
+          {
+            kind: "search",
+            name: "q",
+            label: t("contactSearchPlaceholder"),
+            placeholder: t("contactSearchPlaceholder"),
+            defaultValue: query.q,
+          },
+          {
+            kind: "select",
+            name: "assignee",
+            label: t("contactFilterAssignee"),
+            options: [
+              { value: "", label: t("contactFilterAll") },
+              ...staff.map((member) => ({ value: member.id, label: member.email })),
+              { value: "unassigned", label: t("contactUnassigned") },
+            ],
+            defaultValue: query.assignee ?? "",
+          },
+          {
+            kind: "select",
+            name: "tag",
+            label: t("contactFilterTag"),
+            options: [
+              { value: "", label: t("contactFilterAll") },
+              ...tags.map((tag) => ({ value: tag, label: tag })),
+            ],
+            defaultValue: query.tag ?? "",
+          },
+          {
+            kind: "select",
+            name: "sort",
+            label: t("contactFilterSort"),
+            options: [
+              { value: "newest", label: t("contactSortNewest") },
+              { value: "oldest", label: t("contactSortOldest") },
+            ],
+            defaultValue: sort,
+          },
+          { kind: "date", name: "from", label: t("contactFromDate"), defaultValue: query.from },
+          { kind: "date", name: "to", label: t("contactToDate"), defaultValue: query.to },
+        ]}
+      />
+
+      <p className="text-sm">
+        <Link href={exportHref} className="underline underline-offset-2">
+          {t("contactExportCsv")}
+        </Link>
+      </p>
+
       {updated && (
         <Alert tone="success" data-testid="contact-updated">
           {t("contactUpdated")}
@@ -153,80 +228,7 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
           }}
         />
       ) : (
-        <ul className="space-y-4">
-          {messages.map((message) => (
-            <li key={message.id} data-testid={`contact-row-${message.id}`}>
-              <AdminFormSection>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-fg-default">
-                      {message.subject || t("contactDetail")}
-                      {message.orderNumber ? ` · ${message.orderNumber}` : ""}
-                    </p>
-                    <p className="mt-1 text-xs text-fg-muted">
-                      {message.name} ·{" "}
-                      <a href={`mailto:${message.email}`} className="underline">
-                        {message.email}
-                      </a>{" "}
-                      · {new Date(message.createdAt).toISOString().slice(0, 16).replace("T", " ")}{" "}
-                      UTC
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <AdminStatusBadge status={message.status} label={statusLabel(message.status)} />
-                    <ContactDeliveryStatus
-                      status={message.notificationStatus}
-                      attemptId={message.notificationAttemptId}
-                      acknowledgmentStatus={message.acknowledgmentStatus}
-                      legacyAcknowledgment={!message.consentVersion && !message.privacyAcceptedAt}
-                      t={t}
-                    />
-                  </div>
-                </div>
-
-                <p
-                  data-testid={`contact-body-${message.id}`}
-                  className="whitespace-pre-wrap rounded-control bg-surface-sunken p-3 text-sm text-fg-default"
-                >
-                  {message.body}
-                </p>
-
-                <div className="flex flex-wrap gap-2">
-                  <ContactRecoveryActions
-                    locale={locale}
-                    id={message.id}
-                    failed={
-                      message.notificationStatus === "failed" &&
-                      !message.notificationAttemptId &&
-                      !message.acknowledgmentAttemptId
-                    }
-                    labels={{
-                      retry: t("contactRetry"),
-                      delete: t("contactDelete"),
-                      confirm: t("contactDeleteConfirm"),
-                      confirmButton: t("contactDeleteConfirmButton"),
-                    }}
-                  />
-                  {transitionsFor(message.status).map((transition) => (
-                    <form key={transition.value} action={updateContactStatusAction}>
-                      <input type="hidden" name="locale" value={locale} />
-                      <input type="hidden" name="id" value={message.id} />
-                      <input type="hidden" name="status" value={transition.value} />
-                      <Button
-                        type="submit"
-                        variant="outline"
-                        size="sm"
-                        data-testid={`contact-transition-${transition.value}-${message.id}`}
-                      >
-                        {transition.label}
-                      </Button>
-                    </form>
-                  ))}
-                </div>
-              </AdminFormSection>
-            </li>
-          ))}
-        </ul>
+        <ContactInboxList locale={locale} messages={messages} />
       )}
 
       {footer}

@@ -1,9 +1,17 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
-import { adminAuditLog, appSettings, contactMessages } from "@/infrastructure/db/schema";
+import {
+  adminAuditLog,
+  appSettings,
+  contactMessageReplies,
+  contactMessageTags,
+  contactMessages,
+  users,
+} from "@/infrastructure/db/schema";
+import { searchPattern } from "@/lib/pagination";
 import { emailService } from "@/modules/email/service";
 import { EmailDeliveryError } from "@/modules/email/errors";
 import { brandConfig } from "@/config/brand";
@@ -446,7 +454,13 @@ export function canTransitionContactStatus(from: ContactStatus, to: ContactStatu
 
 export class ContactError extends Error {
   readonly code:
-    "not_found" | "invalid_transition" | "invalid_status" | "forbidden" | "delivery_pending";
+    | "not_found"
+    | "invalid_transition"
+    | "invalid_status"
+    | "invalid_input"
+    | "forbidden"
+    | "delivery_pending"
+    | "delivery_failed";
   constructor(code: ContactError["code"], message?: string) {
     super(message ?? code);
     this.name = "ContactError";
@@ -470,6 +484,20 @@ export interface ContactMessageSummary {
   acknowledgmentAttemptStartedAt: Date | null;
   consentVersion: string | null;
   privacyAcceptedAt: Date | null;
+  assignedToUserId: string | null;
+  firstRepliedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface ContactReply {
+  id: string;
+  messageId: string;
+  authorUserId: string | null;
+  authorEmail: string | null;
+  body: string;
+  isInternalNote: boolean;
+  sentAt: Date | null;
+  providerMessageId: string | null;
   createdAt: Date;
 }
 
@@ -477,8 +505,24 @@ export interface ContactMessageDetail extends ContactMessageSummary {
   notificationError: string | null;
   notifiedAt: Date | null;
   acknowledgmentSentAt: Date | null;
-  privacyAcceptedAt: Date | null;
   handledByUserId: string | null;
+  replies: ContactReply[];
+  tags: string[];
+}
+
+export interface ContactListOptions {
+  status?: ContactStatus | "all";
+  /** Free-text search over name, email, subject, body, and order number. */
+  q?: string;
+  /** A staff user id, or `unassigned`. */
+  assignedTo?: string | "unassigned";
+  tag?: string;
+  /** ISO date (`YYYY-MM-DD`), inclusive. */
+  from?: string;
+  to?: string;
+  sort?: "newest" | "oldest";
+  limit?: number;
+  offset?: number;
 }
 
 const summaryColumns = {
@@ -497,27 +541,86 @@ const summaryColumns = {
   acknowledgmentAttemptStartedAt: contactMessages.acknowledgmentAttemptStartedAt,
   consentVersion: contactMessages.consentVersion,
   privacyAcceptedAt: contactMessages.privacyAcceptedAt,
+  assignedToUserId: contactMessages.assignedToUserId,
+  firstRepliedAt: contactMessages.firstRepliedAt,
   createdAt: contactMessages.createdAt,
 };
+
+function dateBoundary(value: string | undefined, endOfDay: boolean): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function contactConditions(options: ContactListOptions): SQL[] {
+  const conditions: SQL[] = [];
+  const status = options.status ?? "all";
+  if (status !== "all") conditions.push(eq(contactMessages.status, status));
+
+  const q = options.q?.trim();
+  if (q) {
+    const pattern = searchPattern(q);
+    conditions.push(
+      or(
+        ilike(contactMessages.name, pattern),
+        ilike(contactMessages.email, pattern),
+        ilike(contactMessages.subject, pattern),
+        ilike(contactMessages.body, pattern),
+        ilike(sql`coalesce(${contactMessages.orderNumber}, '')`, pattern),
+      )!,
+    );
+  }
+
+  if (options.assignedTo === "unassigned") {
+    conditions.push(sql`${contactMessages.assignedToUserId} is null`);
+  } else if (options.assignedTo) {
+    conditions.push(eq(contactMessages.assignedToUserId, options.assignedTo));
+  }
+
+  if (options.tag) {
+    conditions.push(
+      sql`exists (select 1 from contact_message_tags t where t.message_id = ${contactMessages.id} and t.tag = ${options.tag})`,
+    );
+  }
+
+  const from = dateBoundary(options.from, false);
+  const to = dateBoundary(options.to, true);
+  if (from) conditions.push(gte(contactMessages.createdAt, from));
+  if (to) conditions.push(lte(contactMessages.createdAt, to));
+  return conditions;
+}
 
 /**
  * Lists the inbox. Spam is excluded by default so a spam wave cannot bury the
  * real enquiries; pass `status: "spam"` (or `"all"`) to see it.
  */
 export async function listContactMessages(
-  options: { status?: ContactStatus | "all"; limit?: number; offset?: number } = {},
+  options: ContactListOptions = {},
 ): Promise<ContactMessageSummary[]> {
   const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
-  const query = db
+  const order =
+    options.sort === "oldest"
+      ? [asc(contactMessages.createdAt), asc(contactMessages.id)]
+      : [desc(contactMessages.createdAt), desc(contactMessages.id)];
+
+  return db
     .select(summaryColumns)
     .from(contactMessages)
-    .orderBy(desc(contactMessages.createdAt), desc(contactMessages.id))
+    .where(and(...contactConditions(options)))
+    .orderBy(...order)
     .limit(limit)
     .offset(Math.max(0, Math.trunc(options.offset ?? 0)));
+}
 
-  const status = options.status ?? "all";
-  if (status === "all") return query;
-  return query.where(and(eq(contactMessages.status, status)));
+/** Total for the current filters; the status tabs use `countContactMessages`. */
+export async function countFilteredContactMessages(
+  options: ContactListOptions = {},
+): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(contactMessages)
+    .where(and(...contactConditions(options)));
+  return Number(row?.count ?? 0);
 }
 
 export async function getContactMessage(id: string): Promise<ContactMessageDetail | null> {
@@ -543,8 +646,44 @@ export async function getContactMessage(id: string): Promise<ContactMessageDetai
     acknowledgmentSentAt: row.acknowledgmentSentAt,
     privacyAcceptedAt: row.privacyAcceptedAt,
     handledByUserId: row.handledByUserId,
+    assignedToUserId: row.assignedToUserId,
+    firstRepliedAt: row.firstRepliedAt,
+    replies: [],
+    tags: [],
     createdAt: row.createdAt,
   };
+}
+
+/** Detail view with the staff thread and tags (ISS-175). */
+export async function getContactMessageDetail(id: string): Promise<ContactMessageDetail | null> {
+  const message = await getContactMessage(id);
+  if (!message) return null;
+
+  const [replies, tagRows] = await Promise.all([
+    db
+      .select({
+        id: contactMessageReplies.id,
+        messageId: contactMessageReplies.messageId,
+        authorUserId: contactMessageReplies.authorUserId,
+        authorEmail: users.email,
+        body: contactMessageReplies.body,
+        isInternalNote: contactMessageReplies.isInternalNote,
+        sentAt: contactMessageReplies.sentAt,
+        providerMessageId: contactMessageReplies.providerMessageId,
+        createdAt: contactMessageReplies.createdAt,
+      })
+      .from(contactMessageReplies)
+      .leftJoin(users, eq(users.id, contactMessageReplies.authorUserId))
+      .where(eq(contactMessageReplies.messageId, id))
+      .orderBy(asc(contactMessageReplies.createdAt), asc(contactMessageReplies.id)),
+    db
+      .select({ tag: contactMessageTags.tag })
+      .from(contactMessageTags)
+      .where(eq(contactMessageTags.messageId, id))
+      .orderBy(asc(contactMessageTags.tag)),
+  ]);
+
+  return { ...message, replies, tags: tagRows.map((row) => row.tag) };
 }
 
 export async function countContactMessages(): Promise<Record<ContactStatus | "total", number>> {
@@ -622,6 +761,267 @@ export async function updateContactMessageStatus(input: {
     });
 
     return { previousStatus: previous, status: next };
+  });
+}
+
+function normalizeStaffBody(raw: string): string {
+  const body = raw.trim();
+  if (!body) throw new ContactError("invalid_input", "message body is required");
+  if (body.length > 5000) throw new ContactError("invalid_input", "message body is too long");
+  return body;
+}
+
+/** Staff assignees are admins/owners; collaborators never receive contact PII. */
+export async function listAssignableStaff(): Promise<Array<{ id: string; email: string }>> {
+  return db
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where(and(inArray(users.role, ["admin", "owner"]), eq(users.isActive, true)))
+    .orderBy(asc(users.email));
+}
+
+export async function listContactTags(): Promise<string[]> {
+  const rows = await db
+    .select({ tag: contactMessageTags.tag })
+    .from(contactMessageTags)
+    .groupBy(contactMessageTags.tag)
+    .orderBy(asc(contactMessageTags.tag));
+  return rows.map((row) => row.tag);
+}
+
+/**
+ * Emails the visitor and records the reply. The reply is inserted only after the
+ * provider accepts, so a failed send is visible as an error rather than a
+ * phantom thread entry; internal notes use `addContactInternalNote` and never
+ * touch the email transport.
+ */
+export async function replyToContactMessage(input: {
+  id: string;
+  actorUserId: string;
+  body: string;
+}): Promise<ContactReply> {
+  const body = normalizeStaffBody(input.body);
+  const message = await getContactMessage(input.id);
+  if (!message) throw new ContactError("not_found", "contact message not found");
+  if (message.status === "spam") {
+    throw new ContactError("invalid_transition", "move the message out of spam before replying");
+  }
+
+  const replyId = randomUUID();
+  const subject = `Re: ${(message.subject ?? "your message").replace(/[\r\n]+/g, " ")}`;
+  let providerMessageId: string;
+  try {
+    const sent = await emailService.send({
+      to: message.email,
+      from: storeSender(),
+      replyTo: process.env.CONTACT_EMAIL || brandConfig.email,
+      subject,
+      text: body,
+      html: `<p>${escapeHtml(body).replace(/\n/g, "<br/>")}</p>`,
+      idempotencyKey: `contact-reply/${replyId}`,
+    });
+    providerMessageId = sent.id;
+  } catch {
+    throw new ContactError("delivery_failed", "the reply could not be delivered");
+  }
+
+  return db.transaction(async (tx) => {
+    const now = new Date();
+    const [reply] = await tx
+      .insert(contactMessageReplies)
+      .values({
+        id: replyId,
+        messageId: message.id,
+        authorUserId: input.actorUserId,
+        body,
+        isInternalNote: false,
+        sentAt: now,
+        providerMessageId,
+      })
+      .returning();
+    await tx
+      .update(contactMessages)
+      .set({
+        status: "replied",
+        handledByUserId: input.actorUserId,
+        firstRepliedAt: message.firstRepliedAt ?? now,
+        updatedAt: now,
+      })
+      .where(eq(contactMessages.id, message.id));
+    await tx.insert(adminAuditLog).values({
+      actorUserId: input.actorUserId,
+      action: "contact.message.reply",
+      entityType: "contact_message",
+      entityId: message.id,
+      before: null,
+      after: { replyId, providerMessageId },
+    });
+    return {
+      id: reply!.id,
+      messageId: reply!.messageId,
+      authorUserId: reply!.authorUserId,
+      authorEmail: null,
+      body: reply!.body,
+      isInternalNote: reply!.isInternalNote,
+      sentAt: reply!.sentAt,
+      providerMessageId: reply!.providerMessageId,
+      createdAt: reply!.createdAt,
+    };
+  });
+}
+
+/** Internal note: persisted and audited, never emailed. */
+export async function addContactInternalNote(input: {
+  id: string;
+  actorUserId: string;
+  body: string;
+}): Promise<ContactReply> {
+  const body = normalizeStaffBody(input.body);
+  return db.transaction(async (tx) => {
+    const [message] = await tx
+      .select({ id: contactMessages.id })
+      .from(contactMessages)
+      .where(eq(contactMessages.id, input.id))
+      .limit(1);
+    if (!message) throw new ContactError("not_found", "contact message not found");
+    const [reply] = await tx
+      .insert(contactMessageReplies)
+      .values({
+        messageId: input.id,
+        authorUserId: input.actorUserId,
+        body,
+        isInternalNote: true,
+        sentAt: null,
+      })
+      .returning();
+    await tx.insert(adminAuditLog).values({
+      actorUserId: input.actorUserId,
+      action: "contact.message.note",
+      entityType: "contact_message",
+      entityId: input.id,
+      before: null,
+      after: { noteId: reply!.id },
+    });
+    return {
+      id: reply!.id,
+      messageId: reply!.messageId,
+      authorUserId: reply!.authorUserId,
+      authorEmail: null,
+      body: reply!.body,
+      isInternalNote: reply!.isInternalNote,
+      sentAt: reply!.sentAt,
+      providerMessageId: reply!.providerMessageId,
+      createdAt: reply!.createdAt,
+    };
+  });
+}
+
+export async function assignContactMessage(input: {
+  id: string;
+  actorUserId: string;
+  assigneeUserId: string | null;
+}): Promise<void> {
+  if (input.assigneeUserId) {
+    const [assignee] = await db
+      .select({ id: users.id, role: users.role, isActive: users.isActive })
+      .from(users)
+      .where(eq(users.id, input.assigneeUserId))
+      .limit(1);
+    if (
+      !assignee ||
+      !assignee.isActive ||
+      (assignee.role !== "admin" && assignee.role !== "owner")
+    ) {
+      throw new ContactError("invalid_input", "assignee must be an active admin or owner");
+    }
+  }
+
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ assignedToUserId: contactMessages.assignedToUserId })
+      .from(contactMessages)
+      .where(eq(contactMessages.id, input.id))
+      .for("update")
+      .limit(1);
+    if (!row) throw new ContactError("not_found", "contact message not found");
+    if (row.assignedToUserId === input.assigneeUserId) return;
+    await tx
+      .update(contactMessages)
+      .set({ assignedToUserId: input.assigneeUserId, updatedAt: new Date() })
+      .where(eq(contactMessages.id, input.id));
+    await tx.insert(adminAuditLog).values({
+      actorUserId: input.actorUserId,
+      action: "contact.message.assign",
+      entityType: "contact_message",
+      entityId: input.id,
+      before: { assignedToUserId: row.assignedToUserId },
+      after: { assignedToUserId: input.assigneeUserId },
+    });
+  });
+}
+
+export async function setContactMessageTags(input: {
+  id: string;
+  actorUserId: string;
+  tags: readonly string[];
+}): Promise<string[]> {
+  const normalized = Array.from(
+    new Set(
+      input.tags
+        .map((tag) => tag.trim().toLowerCase())
+        .filter((tag) => tag.length > 0),
+    ),
+  );
+  if (normalized.length > 20) {
+    throw new ContactError("invalid_input", "at most 20 tags are allowed");
+  }
+  if (normalized.some((tag) => tag.length > 50)) {
+    throw new ContactError("invalid_input", "a tag is too long");
+  }
+
+  return db.transaction(async (tx) => {
+    const [message] = await tx
+      .select({ id: contactMessages.id })
+      .from(contactMessages)
+      .where(eq(contactMessages.id, input.id))
+      .limit(1);
+    if (!message) throw new ContactError("not_found", "contact message not found");
+
+    const before = await tx
+      .select({ tag: contactMessageTags.tag })
+      .from(contactMessageTags)
+      .where(eq(contactMessageTags.messageId, input.id));
+    const beforeTags = before.map((row) => row.tag).sort();
+    const next = [...normalized].sort();
+    const removed = beforeTags.filter((tag) => !next.includes(tag));
+    const added = next.filter((tag) => !beforeTags.includes(tag));
+
+    if (removed.length > 0) {
+      await tx
+        .delete(contactMessageTags)
+        .where(
+          and(
+            eq(contactMessageTags.messageId, input.id),
+            inArray(contactMessageTags.tag, removed),
+          ),
+        );
+    }
+    if (added.length > 0) {
+      await tx
+        .insert(contactMessageTags)
+        .values(added.map((tag) => ({ messageId: input.id, tag })));
+    }
+    if (removed.length > 0 || added.length > 0) {
+      await tx.insert(adminAuditLog).values({
+        actorUserId: input.actorUserId,
+        action: "contact.message.tags",
+        entityType: "contact_message",
+        entityId: input.id,
+        before: { tags: beforeTags },
+        after: { tags: next },
+      });
+    }
+    return next;
   });
 }
 
@@ -916,4 +1316,88 @@ export async function deleteContactMessage(input: {
       after: null,
     });
   });
+}
+
+export interface ContactExportRow extends ContactMessageSummary {
+  assigneeEmail: string | null;
+  tags: string[];
+}
+
+/** Filter-preserving export rows. The route streams these as CSV. */
+export async function listContactExportRows(
+  options: ContactListOptions = {},
+): Promise<ContactExportRow[]> {
+  const order =
+    options.sort === "oldest"
+      ? [asc(contactMessages.createdAt), asc(contactMessages.id)]
+      : [desc(contactMessages.createdAt), desc(contactMessages.id)];
+  const rows = await db
+    .select({ ...summaryColumns, assigneeEmail: users.email })
+    .from(contactMessages)
+    .leftJoin(users, eq(users.id, contactMessages.assignedToUserId))
+    .where(and(...contactConditions(options)))
+    .orderBy(...order)
+    .limit(10_000);
+
+  const ids = rows.map((row) => row.id);
+  const tagRows =
+    ids.length === 0
+      ? []
+      : await db
+          .select({ messageId: contactMessageTags.messageId, tag: contactMessageTags.tag })
+          .from(contactMessageTags)
+          .where(inArray(contactMessageTags.messageId, ids))
+          .orderBy(asc(contactMessageTags.tag));
+  const tagsByMessage = new Map<string, string[]>();
+  for (const row of tagRows) {
+    const list = tagsByMessage.get(row.messageId) ?? [];
+    list.push(row.tag);
+    tagsByMessage.set(row.messageId, list);
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    assigneeEmail: row.assigneeEmail ?? null,
+    tags: tagsByMessage.get(row.id) ?? [],
+  }));
+}
+
+function csvCell(value: unknown): string {
+  const text = value == null ? "" : String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Stable header and column order for the filtered contact export. */
+export function serializeContactCsv(rows: readonly ContactExportRow[]): string {
+  const header = [
+    "id",
+    "created_at",
+    "status",
+    "name",
+    "email",
+    "subject",
+    "order_number",
+    "assigned_to",
+    "first_replied_at",
+    "consent_version",
+    "tags",
+  ];
+  const lines = rows.map((row) =>
+    [
+      row.id,
+      row.createdAt.toISOString(),
+      row.status,
+      row.name,
+      row.email,
+      row.subject ?? "",
+      row.orderNumber ?? "",
+      row.assigneeEmail ?? "",
+      row.firstRepliedAt?.toISOString() ?? "",
+      row.consentVersion ?? "",
+      row.tags.join("|"),
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  return [header.join(","), ...lines].join("\n") + "\n";
 }
