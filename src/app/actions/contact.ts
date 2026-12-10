@@ -12,6 +12,7 @@ import {
   consentAccepted,
   addContactInternalNote,
   assignContactMessage,
+  bulkUpdateContactMessages,
   deleteContactMessage,
   replyToContactMessage,
   retryContactNotification,
@@ -225,8 +226,6 @@ export async function replyContactMessageAction(formData: FormData): Promise<voi
     redirect(`/${locale}/admin/contact/${id}?error=${code}`);
   }
 
-  revalidatePath(`/${locale}/admin/contact`);
-  revalidatePath(`/${locale}/admin/contact/${id}`);
   redirect(`/${locale}/admin/contact/${id}?updated=reply`);
 }
 
@@ -248,8 +247,6 @@ export async function addContactNoteAction(formData: FormData): Promise<void> {
     redirect(`/${locale}/admin/contact/${id}?error=${code}`);
   }
 
-  revalidatePath(`/${locale}/admin/contact`);
-  revalidatePath(`/${locale}/admin/contact/${id}`);
   redirect(`/${locale}/admin/contact/${id}?updated=note`);
 }
 
@@ -274,8 +271,6 @@ export async function assignContactMessageAction(formData: FormData): Promise<vo
     redirect(`/${locale}/admin/contact/${id}?error=${code}`);
   }
 
-  revalidatePath(`/${locale}/admin/contact`);
-  revalidatePath(`/${locale}/admin/contact/${id}`);
   redirect(`/${locale}/admin/contact/${id}?updated=assignment`);
 }
 
@@ -299,7 +294,48 @@ export async function setContactMessageTagsAction(formData: FormData): Promise<v
     redirect(`/${locale}/admin/contact/${id}?error=${code}`);
   }
 
-  revalidatePath(`/${locale}/admin/contact`);
-  revalidatePath(`/${locale}/admin/contact/${id}`);
   redirect(`/${locale}/admin/contact/${id}?updated=tags`);
+}
+
+/** Bulk status/spam/restore/delete over the selected inbox rows. */
+export async function bulkContactMessagesAction(formData: FormData): Promise<void> {
+  const locale = String(formData.get("locale") || "en");
+  const action = String(formData.get("action") || "");
+  const ids = formData
+    .getAll("ids")
+    .map((value) => String(value))
+    .filter(Boolean);
+  if (!["read", "spam", "open", "delete"].includes(action)) {
+    redirect(`/${locale}/admin/contact?error=invalid_input`);
+  }
+  if (action === "delete" && String(formData.get("confirm") || "") !== "1") {
+    redirect(`/${locale}/admin/contact?error=confirmation_required`);
+  }
+
+  const user = await getCurrentUser();
+  if (!user || !can(user.role, "contact:manage")) {
+    redirect(`/${locale}/login`);
+  }
+
+  let result = { updated: 0, skipped: 0 };
+  try {
+    result = await bulkUpdateContactMessages({
+      ids,
+      action: action as "read" | "spam" | "open" | "delete",
+      actorUserId: user.id,
+    });
+  } catch (error) {
+    const code = error instanceof ContactError ? error.code : "error";
+    redirect(`/${locale}/admin/contact?error=${code}`);
+  }
+
+  const requested = String(formData.get("returnTo") || "");
+  const base = requested.startsWith(`/${locale}/admin/contact`)
+    ? requested.split("?")[0]
+    : `/${locale}/admin/contact`;
+  const params = new URLSearchParams(requested.split("?")[1] ?? "");
+  params.set("updated", "bulk");
+  params.set("count", String(result.updated));
+  params.set("skipped", String(result.skipped));
+  redirect(`${base}?${params.toString()}`);
 }

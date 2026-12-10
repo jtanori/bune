@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   note: vi.fn(),
   assign: vi.fn(),
   tags: vi.fn(),
+  bulk: vi.fn(),
 }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }),
@@ -39,6 +40,7 @@ vi.mock("@/modules/contact/service", () => ({
   addContactInternalNote: mocks.note,
   assignContactMessage: mocks.assign,
   setContactMessageTags: mocks.tags,
+  bulkUpdateContactMessages: mocks.bulk,
 }));
 vi.mock("@/modules/marketing/newsletter", () => ({ consentAccepted: () => true }));
 vi.mock("@/modules/marketing/newsletter-service", () => ({
@@ -54,6 +56,7 @@ import {
   addContactNoteAction,
   assignContactMessageAction,
   setContactMessageTagsAction,
+  bulkContactMessagesAction,
 } from "@/app/actions/contact";
 import { subscribeNewsletterAction } from "@/app/actions/newsletter";
 
@@ -84,6 +87,8 @@ describe("communication server action boundaries", () => {
       form.set("id", "message-id");
       form.set("confirm", "1");
       form.set("status", "read");
+      form.set("action", "read");
+      form.append("ids", "message-id");
       for (const action of [
         updateContactStatusAction,
         retryContactNotificationAction,
@@ -92,6 +97,7 @@ describe("communication server action boundaries", () => {
         addContactNoteAction,
         assignContactMessageAction,
         setContactMessageTagsAction,
+        bulkContactMessagesAction,
       ]) {
         await expect(action(form)).rejects.toThrow("redirect:/en/login");
       }
@@ -102,8 +108,27 @@ describe("communication server action boundaries", () => {
       expect(mocks.note).not.toHaveBeenCalled();
       expect(mocks.assign).not.toHaveBeenCalled();
       expect(mocks.tags).not.toHaveBeenCalled();
+      expect(mocks.bulk).not.toHaveBeenCalled();
     });
   }
+
+  it("applies bulk actions for staff and reports the counts", async () => {
+    mocks.user.mockResolvedValue({ id: "admin-id", role: "admin" });
+    mocks.bulk.mockResolvedValue({ updated: 2, skipped: 1 });
+    const form = new FormData();
+    form.set("locale", "en");
+    form.set("action", "read");
+    form.append("ids", "a");
+    form.append("ids", "b");
+    await expect(bulkContactMessagesAction(form)).rejects.toThrow(
+      "redirect:/en/admin/contact?updated=bulk&count=2&skipped=1",
+    );
+    expect(mocks.bulk).toHaveBeenCalledWith({
+      ids: ["a", "b"],
+      action: "read",
+      actorUserId: "admin-id",
+    });
+  });
 
   it("passes reply, note, assignment and tag inputs to the service for staff", async () => {
     mocks.user.mockResolvedValue({ id: "admin-id", role: "admin" });

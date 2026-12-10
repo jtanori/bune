@@ -127,7 +127,9 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   and tag changes each write one `admin_audit_log` row. The inbox supports search
   over name/email/subject/body/order number, assignee/tag/date filters, and
   newest/oldest sorting; the query is filter-preserving across pagination and
-  export. Capability: `contact:manage`.
+  export. Bulk actions mark selected rows read/spam, restore them to open, or
+  delete them (delete requires the confirmation control); each row keeps its
+  own audit entry. Capability: `contact:manage`.
   A retained notification or acknowledgment claim suppresses **Retry** and blocks
   delete; only a terminal failure offers Retry, and retained claims are resolved
   through the audited reconciliation command. During a guarded rollback,

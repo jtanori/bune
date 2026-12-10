@@ -6,6 +6,7 @@ import { adminAuditLog, contactMessages, rateLimitBuckets, users } from "@/infra
 import {
   addContactInternalNote,
   assignContactMessage,
+  bulkUpdateContactMessages,
   countFilteredContactMessages,
   getContactMessageDetail,
   listContactExportRows,
@@ -186,6 +187,26 @@ describe("Integration: contact helpdesk core (ISS-175)", () => {
     expect(csv).toContain("id,created_at,status,name,email,subject");
     expect(csv).toContain('"Quote, ""urgent"""');
     expect(csv).toContain("return");
+  });
+
+  it("applies bulk status and delete, reporting skipped rows", async () => {
+    const first = await createMessage({ email: emailFor("bulk-a") });
+    const second = await createMessage({ email: emailFor("bulk-b") });
+    const read = await bulkUpdateContactMessages({
+      ids: [first, second],
+      action: "read",
+      actorUserId: adminId,
+    });
+    expect(read).toEqual({ updated: 2, skipped: 0 });
+    expect((await getContactMessageDetail(first))?.status).toBe("read");
+
+    const deleted = await bulkUpdateContactMessages({
+      ids: [first, "00000000-0000-4000-8000-000000000000"],
+      action: "delete",
+      actorUserId: adminId,
+    });
+    expect(deleted).toEqual({ updated: 1, skipped: 1 });
+    expect(await getContactMessageDetail(first)).toBeNull();
   });
 
   it("searches by name, email, subject, body, and order number", async () => {

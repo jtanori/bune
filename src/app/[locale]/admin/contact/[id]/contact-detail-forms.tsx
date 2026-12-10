@@ -31,7 +31,7 @@ export async function ContactDetailForms({
 
   return (
     <>
-      <AdminFormSection title={t("contactAssignment")}>
+      <AdminFormSection title={t("contactAssignment")} data-testid="contact-assignment-form">
         <form action={assignContactMessageAction} className="flex flex-wrap items-end gap-3">
           <NativeHiddenInput name="locale" value={locale} />
           <NativeHiddenInput name="id" value={id} />
@@ -51,7 +51,7 @@ export async function ContactDetailForms({
         </form>
       </AdminFormSection>
 
-      <AdminFormSection title={t("contactTags")}>
+      <AdminFormSection title={t("contactTags")} data-testid="contact-tags-form">
         <form action={setContactMessageTagsAction} className="flex flex-wrap items-end gap-3">
           <NativeHiddenInput name="locale" value={locale} />
           <NativeHiddenInput name="id" value={id} />
@@ -69,7 +69,7 @@ export async function ContactDetailForms({
         </form>
       </AdminFormSection>
 
-      <AdminFormSection title={t("contactReply")}>
+      <AdminFormSection title={t("contactReply")} data-testid="contact-reply-form">
         <form action={replyContactMessageAction} className="flex flex-col gap-3">
           <NativeHiddenInput name="locale" value={locale} />
           <NativeHiddenInput name="id" value={id} />
@@ -90,7 +90,7 @@ export async function ContactDetailForms({
         </form>
       </AdminFormSection>
 
-      <AdminFormSection title={t("contactInternalNote")}>
+      <AdminFormSection title={t("contactInternalNote")} data-testid="contact-note-form">
         <form action={addContactNoteAction} className="flex flex-col gap-3">
           <NativeHiddenInput name="locale" value={locale} />
           <NativeHiddenInput name="id" value={id} />
