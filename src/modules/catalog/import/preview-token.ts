@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { ImportFormat } from "./types";
 
 /**
@@ -11,10 +11,12 @@ import type { ImportFormat } from "./types";
 
 const TTL_MS = 30 * 60 * 1000;
 
-interface PreviewPayload {
+export interface PreviewPayload {
   actorId: string;
   fileHash: string;
   format: ImportFormat | null;
+  /** One per preview; a fresh preview starts a new import rather than a replay. */
+  jti: string;
   exp: number;
 }
 
@@ -40,18 +42,16 @@ export function createPreviewToken(input: {
     actorId: input.actorId,
     fileHash: input.fileHash,
     format: input.format,
+    jti: randomUUID(),
     exp: (input.now ?? Date.now()) + TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${encoded}.${sign(encoded)}`;
 }
 
-export function verifyPreviewToken(
-  token: string,
-  input: { actorId: string; fileHash: string; format: ImportFormat | null; now?: number },
-): boolean {
+export function decodePreviewToken(token: string, now: number = Date.now()): PreviewPayload | null {
   const [encoded, signature] = token.split(".");
-  if (!encoded || !signature) return false;
+  if (!encoded || !signature) return null;
 
   const expected = sign(encoded);
   const received = Buffer.from(signature);
@@ -60,18 +60,27 @@ export function verifyPreviewToken(
     received.length !== expectedBuffer.length ||
     !timingSafeEqual(received, expectedBuffer)
   ) {
-    return false;
+    return null;
   }
 
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as PreviewPayload;
-    return (
+    if (!payload.jti || typeof payload.jti !== "string") return null;
+    return payload.exp > now ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+export function verifyPreviewToken(
+  token: string,
+  input: { actorId: string; fileHash: string; format: ImportFormat | null; now?: number },
+): boolean {
+  const payload = decodePreviewToken(token, input.now);
+  return Boolean(
+    payload &&
       payload.actorId === input.actorId &&
       payload.fileHash === input.fileHash &&
-      payload.format === input.format &&
-      payload.exp > (input.now ?? Date.now())
-    );
-  } catch {
-    return false;
-  }
+      payload.format === input.format,
+  );
 }

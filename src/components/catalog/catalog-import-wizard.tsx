@@ -186,14 +186,19 @@ export function CatalogImportWizard() {
 
       {result ? (
         <Alert
-          tone={result.ok ? "success" : "danger"}
+          tone={result.ok ? (result.replayed ? "info" : "success") : "danger"}
           live={result.ok ? "polite" : "assertive"}
           title={
             result.ok
-              ? t("importSuccess", {
-                  products: result.createdProducts,
-                  variants: result.createdVariants,
-                })
+              ? result.replayed
+                ? t("importReplayed", {
+                    products: result.createdProducts,
+                    variants: result.createdVariants,
+                  })
+                : t("importSuccess", {
+                    products: result.createdProducts,
+                    variants: result.createdVariants,
+                  })
               : t("importError")
           }
         >

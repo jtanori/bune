@@ -219,6 +219,7 @@
     "importVariants": "variantes",
     "importRow": "Fila {row}",
     "importSuccess": "Se importaron {products} productos y {variants} variantes.",
+    "importReplayed": "Este archivo ya se importó; el resultado guardado es {products} productos y {variants} variantes.",
     "importError": "La importación falló.",
     "importFileRequired": "Elige un archivo primero.",
     "productTitle": "Título del Producto",

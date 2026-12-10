@@ -23,12 +23,12 @@ Sources: `modules/catalog/*`, `modules/inventory/*`, `modules/pricing/*`, table 
 
 ## JSON boundaries (authoritative 4-way distinction)
 
-| Field / table | Scope | Purpose | Examples |
-|---|---|---|---|
-| `products.metadata` (existing) | Internal / system | Operational or integration data; never rendered as storefront filters | `{"erpId": "...", "taxCategory": "..."}` |
-| `products.attributes` (ISS-113) | Public product specs | Customer-facing, filterable specifications | `{"material": "Merino Wool", "fit": "Regular"}` |
-| `product_variants.options` (existing) | SKU-defining axes | Variant dimensions that map to a SKU and inventory row | `{"size": "M", "color": "Black"}` |
-| `product_options` + `product_option_values` (ISS-115) | Purchase-time customizations | Per-item personalization/add-ons, no separate inventory SKU | "Engraving Text", "Gift Wrap (+$5.00)" |
+| Field / table                                         | Scope                        | Purpose                                                               | Examples                                        |
+| ----------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
+| `products.metadata` (existing)                        | Internal / system            | Operational or integration data; never rendered as storefront filters | `{"erpId": "...", "taxCategory": "..."}`        |
+| `products.attributes` (ISS-113)                       | Public product specs         | Customer-facing, filterable specifications                            | `{"material": "Merino Wool", "fit": "Regular"}` |
+| `product_variants.options` (existing)                 | SKU-defining axes            | Variant dimensions that map to a SKU and inventory row                | `{"size": "M", "color": "Black"}`               |
+| `product_options` + `product_option_values` (ISS-115) | Purchase-time customizations | Per-item personalization/add-ons, no separate inventory SKU           | "Engraving Text", "Gift Wrap (+$5.00)"          |
 
 ISS-115 semantics (implemented):
 
@@ -96,7 +96,10 @@ repeated and JSON columns for `attributes`, `metadata`, `variantOptions`,
 one product object per line.
 
 The wizard previews the file without writing catalog rows, reports row/field
-issues, and commits only after confirmation. The v1 commit is **create-only**:
+issues, and commits only after confirmation. The commit requires a short-lived
+signed token for the same actor, file hash, format, and preview; a new preview
+starts a new import, while retrying the same preview recovers the committed
+result from the audit record instead of duplicating rows. The v1 commit is **create-only**:
 within-file duplicates, existing slugs/SKUs, and unknown category slugs are
 errors, and all products/variants are written in one transaction (with an audit
 row). The limit is 5,000 records / 10 MB; the API route enforces the byte cap.

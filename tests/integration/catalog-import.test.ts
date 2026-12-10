@@ -86,6 +86,7 @@ describe("catalog import service (ISS-213)", () => {
       text: jsonCatalog(slug, sku),
       filename: "catalog.json",
       actorId: adminId,
+      previewId: "preview-commit",
     });
 
     expect(result).toMatchObject({ ok: true, createdProducts: 1, createdVariants: 2 });
@@ -120,6 +121,7 @@ describe("catalog import service (ISS-213)", () => {
       text: jsonCatalog(slug, sku),
       filename: "catalog.json",
       actorId: adminId,
+      previewId: "preview-commit",
     });
     expect(replay).toMatchObject({
       ok: true,
@@ -139,6 +141,7 @@ describe("catalog import service (ISS-213)", () => {
       text: jsonCatalog(slug, sku),
       filename: "catalog.json",
       actorId: adminId,
+      previewId: "preview-concurrent",
     };
 
     const [first, second] = await Promise.all([
@@ -161,6 +164,7 @@ describe("catalog import service (ISS-213)", () => {
       text: jsonCatalog(slug, sku),
       filename: "catalog.json",
       actorId: adminId,
+      previewId: "preview-duplicate",
     });
     expect(first.ok).toBe(true);
 
@@ -183,6 +187,33 @@ describe("catalog import service (ISS-213)", () => {
     const preview = await previewCatalogImport({ text, filename: "catalog.json" });
     expect(preview.ok).toBe(false);
     expect(preview.issues.some((issue) => /variants; the limit/.test(issue.message))).toBe(true);
+  });
+
+  it("starts a new import for a fresh preview after the old keys are freed", async () => {
+    const stamp = Date.now();
+    const slug = `import-fresh-${stamp}`;
+    const sku = `IMP-FRESH-${stamp}`;
+    const first = await commitCatalogImport({
+      text: jsonCatalog(slug, sku),
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: "preview-old",
+    });
+    expect(first.ok).toBe(true);
+
+    const [product] = await db.select().from(products).where(eq(products.slug, slug));
+    await db.delete(products).where(eq(products.id, product!.id));
+
+    const fresh = await commitCatalogImport({
+      text: jsonCatalog(slug, sku),
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: "preview-new",
+    });
+    expect(fresh.ok).toBe(true);
+    expect(fresh.replayed).toBeUndefined();
+    const rows = await db.select().from(products).where(eq(products.slug, slug));
+    expect(rows).toHaveLength(1);
   });
 
   it("reports an unknown category slug", async () => {

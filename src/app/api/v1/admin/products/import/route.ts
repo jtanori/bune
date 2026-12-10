@@ -8,7 +8,7 @@ import {
 } from "@/modules/catalog/import/service";
 import {
   createPreviewToken,
-  verifyPreviewToken,
+  decodePreviewToken,
 } from "@/modules/catalog/import/preview-token";
 import { detectFormat } from "@/modules/catalog/import/parser";
 import { readBoundedRequestBytes } from "@/modules/catalog/image-upload";
@@ -82,13 +82,14 @@ export const POST = handleApi(async (request) => {
       throw new ApiError(400, "confirm_required", "Confirm the preview before committing");
     }
     const previewToken = form.get("previewToken");
+    const format = detectFormat(file.name, file.type);
+    const token =
+      typeof previewToken === "string" ? decodePreviewToken(previewToken) : null;
     if (
-      typeof previewToken !== "string" ||
-      !verifyPreviewToken(previewToken, {
-        actorId: user.id,
-        fileHash: hashImportFile(text),
-        format: detectFormat(file.name, file.type),
-      })
+      !token ||
+      token.actorId !== user.id ||
+      token.fileHash !== hashImportFile(text) ||
+      token.format !== format
     ) {
       throw new ApiError(
         400,
@@ -101,6 +102,7 @@ export const POST = handleApi(async (request) => {
       filename: file.name,
       contentType: file.type,
       actorId: user.id,
+      previewId: token.jti,
     });
     return json({ data: result });
   }

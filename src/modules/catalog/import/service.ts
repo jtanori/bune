@@ -50,6 +50,7 @@ async function findCommittedImport(
     actorId: string;
     fileHash: string;
     format: ImportFormat | null;
+    previewId: string;
   },
 ): Promise<ImportCommitResult | null> {
   const [prior] = await database
@@ -61,6 +62,7 @@ async function findCommittedImport(
         eq(adminAuditLog.actorUserId, input.actorId),
         sql`${adminAuditLog.after}->>'fileHash' = ${input.fileHash}`,
         sql`coalesce(${adminAuditLog.after}->>'format', '') = ${input.format ?? ""}`,
+        sql`${adminAuditLog.after}->>'previewId' = ${input.previewId}`,
       ),
     )
     .limit(1);
@@ -90,6 +92,8 @@ export async function commitCatalogImport(input: {
   filename: string;
   contentType?: string;
   actorId: string;
+  /** The `jti` of the preview token; a fresh preview starts a new import. */
+  previewId: string;
 }): Promise<ImportCommitResult> {
   const fileHash = hashImportFile(input.text);
   const parsed = parseImportFile(input);
@@ -99,6 +103,7 @@ export async function commitCatalogImport(input: {
     actorId: input.actorId,
     fileHash,
     format,
+    previewId: input.previewId,
   });
   if (alreadyCommitted) return alreadyCommitted;
 
@@ -114,6 +119,7 @@ export async function commitCatalogImport(input: {
         actorId: input.actorId,
         fileHash,
         format,
+        previewId: input.previewId,
       });
       if (committed) {
         result = committed;
@@ -146,7 +152,13 @@ export async function commitCatalogImport(input: {
         entityType: "catalog_import",
         entityId: null,
         before: null,
-        after: { fileHash, format, products: createdProducts, variants: createdVariants },
+        after: {
+          fileHash,
+          format,
+          previewId: input.previewId,
+          products: createdProducts,
+          variants: createdVariants,
+        },
       });
       result = {
         ok: true,
@@ -160,6 +172,7 @@ export async function commitCatalogImport(input: {
       actorId: input.actorId,
       fileHash,
       format,
+      previewId: input.previewId,
     });
     if (committed) return committed;
     return {
