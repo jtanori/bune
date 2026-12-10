@@ -142,9 +142,10 @@ The explicit catch-up exception is the `allow_expand_catchup` input on
 3. Dispatch the contract workflow with `allow_expand_catchup=true` plus the normal
    `confirm_contract` and `n1_verified` approvals.
 4. The workflow applies the **full pending chain** in journal order — expand, contract,
-   expand — inside the same maintenance window. The post-contract applied-count and smoke
-   checks require the whole journal, so catch-up is a single jump rather than a partial
-   prefix.
+   expand — inside the same maintenance window. It then runs the insert-only legal seed and
+   the strict legal compliance gate, because the expand release that normally does that is
+   folded into this window. The post-contract applied-count and smoke checks require the
+   whole journal, so catch-up is a single jump rather than a partial prefix.
 5. Disable maintenance, then run the normal release to deploy the code at that tag.
 
 The default stays fail-closed: without the explicit input, `pending-expand` still blocks.
