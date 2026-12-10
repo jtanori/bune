@@ -30,9 +30,9 @@ never bypasses `catalogService` or the inventory service.
 | Duplicate handling     | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                |
 | Commit atomicity       | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                      |
 | Synchronous cap        | 1,000 rows / 5 MB                                                                                                                 | Bounded transaction and memory.                                                                         |
-| Hard cap               | 5,000 rows / 10 MB, then reject with a job-path message                                                                           | Prevents accidental huge uploads.                                                                       |
+| Hard cap               | 5,000 rows / 10 MB hard reject; v1 rejects above the 1,000-row synchronous cap                                                    | The background job is a follow-up, not a v1 promise.                                                    |
 | Update scope           | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
-| Variant reconciliation | Import updates are **additive**: omitted variants stay active; only `isActive=false` deactivates a SKU                            | Adding SKU B must not drop SKU A; the product edit form keeps its full-replacement behavior.            |
+| Variant reconciliation | Import updates are **full-replacement** like the edit form: omitted variants are deactivated (never deleted)                      | Matches IMP-AC-07; the dry-run lists every deactivation so adding B without A is explicit, not silent.  |
 | Stock                  | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                       |
 | Transport              | `POST /api/v1/admin/products/import?mode=preview` or `?mode=commit` (multipart)                                                   | Avoids Next server-action body limits; reuses the API auth envelope.                                    |
 | Audit                  | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                               |
@@ -145,8 +145,8 @@ NDJSON is one product object per line, with the same shape.
      slug with a new SKU** (adds a variant to that product).
    - `skip`: an intentionally unchanged row (optional; no write). `isActive=false`
      is **not** a skip: an existing row with `isActive=false` is an update that
-     applies the inactive state. Import updates are additive; omitted variants
-     stay active.
+     applies the inactive state. Omitted variants are deactivated by the
+     full-replacement reconciliation below, never deleted.
    - `conflict`: SKU belongs to a different product, a duplicate SKU within the
      file, or an update that changes images/options (metadata updates are
      implemented, not rejected).
@@ -207,19 +207,24 @@ NDJSON is one product object per line, with the same shape.
     - `createProduct(input, tx?)` / `updateProduct(input, tx?)` accept an
       optional transaction and use it instead of starting a nested one. Errors
       propagate out so a later product failure rolls back earlier writes.
-    - Import variant reconciliation is **additive**: omitted existing variants
-      stay active; only an explicit `isActive=false` deactivates that SKU. This
-      differs from the product edit form's full-replacement behavior. Add an
-      `updateProduct(..., { reconcileVariants: false })` option (or an
-      import-specific update path) and still add the inserted variant ID to the
-      known set so the new SKU is not deactivated. Test: existing SKU A + import
-      SKU B leaves A active and adds B.
+    - Variant reconciliation matches IMP-AC-07 and the edit form: the import
+      passes the complete variant set, and omitted existing variants are
+      deactivated (never deleted). The dry-run lists each deactivation and the
+      commit requires confirmation, so adding SKU B without SKU A is explicit.
+      Still add inserted variant IDs to the known set before reconciliation so
+      the new SKU is not deactivated as "omitted" (current code at
+      `src/modules/catalog/service.ts` 285–346). Test: existing A + import only B
+      deactivates A; importing A+B keeps A active and adds B.
     - Preserve `isArchived` for updates: `mapping.ts` loads the existing product
       and passes its archive state through; `UpdateProductSchema` must not
       default it back to `false`.
     - Implement `metadata` updates in `UpdateProductSchema`/`updateProduct`
       (the import contract accepts metadata). If this is deferred, reject a
       metadata change with a documented row error; do not ignore it.
+    - `CreateProductSchema` variants accept an optional `isActive` (default
+      true) and `createProduct` inserts it, so a newly imported inactive
+      variant stays inactive instead of taking the database default. If the
+      intent is product-level archiving, use `isArchived` explicitly.
   - Reject updates that try to change images/options with a row error before any
     write (v1 limitation; document it).
   - Idempotency/replay: add an expand migration `0021_catalog_import_commits`
@@ -241,6 +246,11 @@ NDJSON is one product object per line, with the same shape.
   turned into a row error; the transaction rolls back.
 - Add `setStock` to `src/modules/inventory/service.ts` if the delta computation
   cannot be made race-safe with `adjustStock` (use `SELECT … FOR UPDATE`).
+- Stock safety: `setStock`/`adjustStock` must reject a target or delta that
+  would leave `totalStock < reservedStock` (for example `stock_below_reserved`).
+  Releasing a reservation must keep `available = total - reserved` with
+  `available <= total`. Add tests for set below reserved, delta below reserved,
+  and release.
 - Integration tests: create + update (including a new variant on an existing
   product), conflict → zero rows written, stock set/delta, duplicate idempotency
   key → no double delta, RBAC, audit rows, retry.
@@ -262,14 +272,13 @@ NDJSON is one product object per line, with the same shape.
   `AdminFormSection`, `EmptyState`. If a new preview component is needed,
   register it in `src/components/ui/manifest.ts` and regenerate the catalog.
 
-### Phase 4 — large files (follow-up within the issue if time allows)
+### Phase 4 — large files (deferred)
 
-- If the synchronous cap is exceeded, reject with a clear message and a link to
-  the job path; do not partially process.
-- Optional: `POST …/import?mode=commit` enqueues a `catalog.import` job using
-  `jobService`, writes a report artifact, and exposes status on the import page.
-  This is a separate increment; the issue can close on the synchronous path if
-  the AC's “≤5,000 rows, larger rejected” clause is met.
+- v1 rejects more than 1,000 rows with a clear "split the file" message; it does
+  **not** link to a job path that does not exist. No partial processing.
+- A background `catalog.import` job (via `jobService`, with a report artifact
+  and status) is a follow-up. The issue can close on the synchronous path
+  because IMP-AC-08 allows a larger file to be rejected.
 
 ### Phase 5 — audit, docs, evidence
 
@@ -306,16 +315,16 @@ NDJSON is one product object per line, with the same shape.
 
 ## 9. Risks
 
-| Risk                                                | Mitigation                                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Parser accepts malformed CSV silently               | RFC 4180 fixtures, quoted newline/comma tests, reject NUL/unbalanced quotes.    |
-| Partial writes on a mid-file error                  | One transaction; re-validate inside it; rollback on any error.                  |
-| Duplicate SKU/slug races between preview and commit | Re-validate inside the transaction; `23505` → row error + rollback.             |
-| Large file memory/CPU                               | Hard cap, bounded read, synchronous cap; job path for larger.                   |
-| Image/option updates silently ignored               | Explicit row error; document the limitation; follow-up extends `updateProduct`. |
-| Stock overwritten by a stale set                    | Lock the inventory row and recompute the delta inside the transaction.          |
-| Audit rows leak catalog content                     | Record counts/hash only; no row values or prices.                               |
-| New dependency creep                                | Hand-written parser; no new package.                                            |
+| Risk                                                | Mitigation                                                                                                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Parser accepts malformed CSV silently               | RFC 4180 fixtures, quoted newline/comma tests, reject NUL/unbalanced quotes.                               |
+| Partial writes on a mid-file error                  | One transaction; re-validate inside it; rollback on any error.                                             |
+| Duplicate SKU/slug races between preview and commit | Re-validate inside the transaction; `23505` → row error + rollback.                                        |
+| Large file memory/CPU                               | Hard cap, bounded read, synchronous cap; reject >1,000 rows with a split-file message (job path deferred). |
+| Image/option updates silently ignored               | Explicit row error; document the limitation; follow-up extends `updateProduct`.                            |
+| Stock overwritten by a stale set                    | Lock the inventory row and recompute the delta inside the transaction.                                     |
+| Audit rows leak catalog content                     | Record counts/hash only; no row values or prices.                                                          |
+| New dependency creep                                | Hand-written parser; no new package.                                                                       |
 
 ## 10. Definition of done
 
