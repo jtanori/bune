@@ -26,6 +26,11 @@ on:
         required: true
         type: boolean
         default: false
+      allow_expand_catchup:
+        description: "Catch-up only: approve applying pending expand migrations in the same maintenance window (database several releases behind)"
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: production-contract-migration
@@ -119,7 +124,13 @@ jobs:
           PROD_SMTP_HOST: ${{ secrets.PROD_SMTP_HOST }}
           PROD_SMTP_PORT: ${{ secrets.PROD_SMTP_PORT }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          ALLOW_CONTRACT_EXPAND_CATCHUP: ${{ inputs.allow_expand_catchup }}
         run: npx tsx scripts/deploy/preflight.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --contract-only
+
+      - name: Record catch-up approval
+        if: inputs.allow_expand_catchup
+        run: |
+          echo "::warning::Contract catch-up approved: pending expand migrations apply in the same maintenance window. Keep the pre-contract backup and verify old-code compatibility."
 
       - name: Verify maintenance mode is active
         env:
