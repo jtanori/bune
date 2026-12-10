@@ -311,22 +311,22 @@ describe("e2e selector contract (ISS-203 migration guard)", () => {
     // the e2e locator misses. Asserted by rendering, not by grepping source:
     // AdminStatGrid lost `llm-spend-windows` this way, and AdminFormSection lost
     // `data-source` on every settings row.
+    type GridProbeProps = Omit<React.ComponentProps<typeof AdminStatGrid>, "children">;
+    type SectionProbeProps = Omit<React.ComponentProps<typeof AdminFormSection>, "children">;
+    const GridProbe = AdminStatGrid as React.ComponentType<GridProbeProps>;
+    const SectionProbe = AdminFormSection as React.ComponentType<SectionProbeProps>;
     const cases: Array<[string, React.ReactElement]> = [
       [
         "AdminStatGrid",
-        createElement(AdminStatGrid, {
-          "data-testid": "grid-probe",
-          children: createElement("span", null, "x"),
-        }),
+        createElement(GridProbe, { "data-testid": "grid-probe" }, createElement("span", null, "x")),
       ],
       [
         "AdminFormSection",
-        createElement(AdminFormSection, {
-          "data-testid": "section-probe",
-          "data-source": "env",
-          title: "T",
-          children: createElement("span", null, "x"),
-        }),
+        createElement(
+          SectionProbe,
+          { "data-testid": "section-probe", "data-source": "env", title: "T" },
+          createElement("span", null, "x"),
+        ),
       ],
     ];
 
@@ -343,11 +343,11 @@ describe("e2e selector contract (ISS-203 migration guard)", () => {
     // `data-source` specifically: the settings surface reports where a value came
     // from, and `admin-configuration.spec.ts` asserts on it.
     const section = renderToStaticMarkup(
-      createElement(AdminFormSection, {
-        "data-source": "database",
-        title: "T",
-        children: createElement("span", null, "x"),
-      }),
+      createElement(
+        SectionProbe,
+        { "data-source": "database", title: "T" },
+        createElement("span", null, "x"),
+      ),
     );
     expect(section).toContain('data-source="database"');
   });

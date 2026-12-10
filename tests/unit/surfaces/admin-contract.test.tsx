@@ -52,29 +52,31 @@ const navigation: AdminNavigationItem[] = [
 
 const breadcrumbs = [{ label: "Products", href: "/en/admin/products" }, { label: "Edit product" }];
 
-const templateProps: AdminTemplateProps = {
+const Template = AdminTemplate as React.ComponentType<Omit<AdminTemplateProps, "children">>;
+const templateProps: Omit<AdminTemplateProps, "children"> = {
   title: "Orders",
   description: "Every order, newest first.",
   breadcrumbs,
   actions: React.createElement("button", { type: "button" }, "Export"),
   toolbar: React.createElement("div", { "data-testid": "fixture-toolbar" }, "filters"),
-  children: React.createElement("p", { "data-testid": "fixture-body" }, "body"),
 };
+const templateBody = React.createElement("p", { "data-testid": "fixture-body" }, "body");
 
 /** Renders the shell with a single nav item carrying `badge`, if given. */
 function renderShellWithBadge(badge?: AdminNavigationBadge): string {
   return render(
-    React.createElement(AdminShell, {
-      locale: "en",
-      brand: "Commerce Starter",
-      navigation: [
+    <AdminShell
+      locale="en"
+      brand="Commerce Starter"
+      navigation={[
         { href: "/en/admin/setup", label: "Setup", testId: "nav-setup", badge },
         { href: "/en/admin", label: "Dashboard" },
-      ],
-      roleLabel: React.createElement(AdminStatusBadge, { status: "owner" }),
-      skipLinkLabel: "Skip to content",
-      children: React.createElement("p", null, "page"),
-    }),
+      ]}
+      roleLabel={React.createElement(AdminStatusBadge, { status: "owner" })}
+      skipLinkLabel="Skip to content"
+    >
+      <p>page</p>
+    </AdminShell>,
   );
 }
 
@@ -269,16 +271,17 @@ describe("AdminState (terminal states need a way out)", () => {
 
 describe("AdminShell (AC-01: one chrome, nav from props)", () => {
   const html = render(
-    React.createElement(AdminShell, {
-      locale: "en",
-      navigation,
-      brand: "Commerce Starter",
-      roleLabel: React.createElement(AdminStatusBadge, { status: "owner" }),
-      sessionControl: React.createElement("button", { type: "submit" }, "Sign out"),
-      utilities: React.createElement("span", { "data-testid": "fixture-utility" }, "density"),
-      skipLinkLabel: "Skip to content",
-      children: React.createElement("p", { "data-testid": "fixture-child" }, "page"),
-    }),
+    <AdminShell
+      locale="en"
+      navigation={navigation}
+      brand="Commerce Starter"
+      roleLabel={React.createElement(AdminStatusBadge, { status: "owner" })}
+      sessionControl={React.createElement("button", { type: "submit" }, "Sign out")}
+      utilities={React.createElement("span", { "data-testid": "fixture-utility" }, "density")}
+      skipLinkLabel="Skip to content"
+    >
+      <p data-testid="fixture-child">page</p>
+    </AdminShell>,
   );
 
   it("renders the four shell regions", () => {
@@ -321,7 +324,7 @@ describe("AdminShell (AC-01: one chrome, nav from props)", () => {
 
 describe("AdminTemplate (states + regions + slots)", () => {
   it("renders page-header, toolbar, and content in the documented order", () => {
-    const html = render(React.createElement(AdminTemplate, templateProps));
+    const html = render(React.createElement(Template, templateProps, templateBody));
     const headerAt = html.indexOf('data-region="page-header"');
     const toolbarAt = html.indexOf('data-region="toolbar"');
     const bodyAt = html.indexOf('data-testid="fixture-body"');
@@ -334,13 +337,13 @@ describe("AdminTemplate (states + regions + slots)", () => {
   it.each(["ready", "loading", "empty", "error", "unauthorized"] as const)(
     "declares data-state=%s",
     (state) => {
-      const html = render(React.createElement(AdminTemplate, { ...templateProps, state }));
+      const html = render(React.createElement(Template, { ...templateProps, state }, templateBody));
       expect(html).toContain(`data-state="${state}"`);
     },
   );
 
   it("keeps the header but replaces the body in a non-ready state", () => {
-    const html = render(React.createElement(AdminTemplate, { ...templateProps, state: "error" }));
+    const html = render(React.createElement(Template, { ...templateProps, state: "error" }, templateBody));
     expect(html).toContain("Orders");
     expect(html).not.toContain('data-testid="fixture-body"');
     expect(html).toContain('data-slot="admin-state"');
@@ -349,20 +352,20 @@ describe("AdminTemplate (states + regions + slots)", () => {
 
   it("honours a whole-state override via stateContent", () => {
     const html = render(
-      React.createElement(AdminTemplate, {
+      React.createElement(Template, {
         ...templateProps,
         state: "empty",
         stateContent: {
           empty: React.createElement("p", { "data-testid": "custom-empty" }, "No orders yet"),
         },
-      }),
+      }, templateBody),
     );
     expect(html).toContain('data-testid="custom-empty"');
     expect(html).toContain('data-slot="admin-state-content"');
   });
 
   it("renders breadcrumbs with a current crumb and no href on the last item", () => {
-    const html = render(React.createElement(AdminTemplate, templateProps));
+    const html = render(React.createElement(Template, templateProps, templateBody));
     expect(html).toContain('aria-label="Breadcrumb"');
     expect(html).toContain('href="/en/admin/products"');
     expect(html).toContain('aria-current="page"');
