@@ -11,6 +11,7 @@ import {
   index,
   uniqueIndex,
   check,
+  primaryKey,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
@@ -828,6 +829,11 @@ export const contactMessages = pgTable(
     // notified | failed | skipped (spam / honeypot never notify).
     notificationStatus: varchar("notification_status", { length: 20 }).notNull().default("pending"),
     notificationError: text("notification_error"),
+    // Retry claim stays set when delivery is uncertain; an operator must reconcile it.
+    notificationAttemptId: uuid("notification_attempt_id"),
+    notificationAttemptStartedAt: timestamp("notification_attempt_started_at", {
+      withTimezone: true,
+    }),
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
     // ISS-127 Phase D: which legal privacy version the visitor accepted and
     // when. Nullable only for rows stored before consent was required; the
@@ -840,10 +846,20 @@ export const contactMessages = pgTable(
     acknowledgmentStatus: varchar("acknowledgment_status", { length: 20 })
       .notNull()
       .default("pending"),
+    acknowledgmentAttemptId: uuid("acknowledgment_attempt_id"),
+    acknowledgmentAttemptStartedAt: timestamp("acknowledgment_attempt_started_at", {
+      withTimezone: true,
+    }),
     acknowledgmentSentAt: timestamp("acknowledgment_sent_at", { withTimezone: true }),
     handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
+    // ISS-175: staff assignment is separate from the last actor who changed
+    // status. Both are nullable; an unassigned message has no owner.
+    assignedToUserId: uuid("assigned_to_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    firstRepliedAt: timestamp("first_replied_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -865,6 +881,48 @@ export const contactMessages = pgTable(
     // ADR-039.
     index("idx_contact_messages_status_created_id").on(table.status, table.createdAt, table.id),
     index("idx_contact_messages_email").on(table.email),
+    index("idx_contact_messages_assigned").on(table.assignedToUserId, table.createdAt),
+  ],
+);
+
+/**
+ * Staff replies and internal notes (ISS-175). A reply is emailed and carries the
+ * provider message id; an internal note is never emailed and has no `sent_at`.
+ * Rows cascade with the message so deletion remains a single hard delete.
+ */
+export const contactMessageReplies = pgTable(
+  "contact_message_replies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => contactMessages.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    isInternalNote: boolean("is_internal_note").notNull().default(false),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    providerMessageId: varchar("provider_message_id", { length: 255 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_contact_message_replies_message").on(table.messageId, table.createdAt),
+    index("idx_contact_message_replies_author").on(table.authorUserId),
+  ],
+);
+
+/** Free-form inbox labels (ISS-175). Composite primary key prevents duplicates. */
+export const contactMessageTags = pgTable(
+  "contact_message_tags",
+  {
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => contactMessages.id, { onDelete: "cascade" }),
+    tag: varchar("tag", { length: 50 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.tag] }),
+    index("idx_contact_message_tags_tag").on(table.tag, table.createdAt),
   ],
 );
 

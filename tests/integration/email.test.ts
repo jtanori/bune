@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { emailService } from "../../src/modules/email/service";
-import { getMailpitMessages } from "../../src/modules/email/mailpit";
+import { getMailpitMessage, getMailpitMessages } from "../../src/modules/email/mailpit";
 
 describe("Integration: Transactional Email via Mailpit", () => {
   it("delivers an email to local Mailpit HTTP endpoint and confirms receipt", async () => {
@@ -10,6 +10,7 @@ describe("Integration: Transactional Email via Mailpit", () => {
     const sendResult = await emailService.send({
       to: testRecipient,
       subject: testSubject,
+      replyTo: "reply-to@example.test",
       html: `<h1>Order Confirmed</h1><p>Your order has been placed successfully.</p>`,
       text: "Order Confirmed: Your order has been placed successfully.",
     });
@@ -27,5 +28,7 @@ describe("Integration: Transactional Email via Mailpit", () => {
       throw new Error("Expected received message with at least one recipient");
     }
     expect(received.To[0].Address).toBe(testRecipient);
+    const full = await getMailpitMessage(received.ID);
+    expect(full?.ReplyTo?.[0]?.Address).toBe("reply-to@example.test");
   });
 });

@@ -57,6 +57,7 @@ const server = http.createServer(async (req, res) => {
         Name: from.Name ?? "",
       },
       To: recipients(payload.To),
+      ReplyTo: recipients(payload.ReplyTo),
       Cc: recipients(payload.Cc),
       Bcc: recipients(payload.Bcc),
       Subject: payload.Subject ?? "",

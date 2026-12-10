@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAutoRollback,
   canManualRollback,
+  deliveryClaimRollbackProblem,
   type RollbackContext,
 } from "../../scripts/deploy/rollback-policy";
 
@@ -45,5 +46,10 @@ describe("Unit: rollback eligibility (REL2-AC-09)", () => {
   it("blocks manual rollback for contract releases and DB outages", () => {
     expect(canManualRollback({ ...base, contractApplied: true }).allowed).toBe(false);
     expect(canManualRollback({ ...base, readyOk: false }).allowed).toBe(false);
+  });
+
+  it("blocks rollback while a retained delivery claim exists", () => {
+    expect(deliveryClaimRollbackProblem(0)).toBeNull();
+    expect(deliveryClaimRollbackProblem(2)).toMatch(/2 contact delivery claim/);
   });
 });

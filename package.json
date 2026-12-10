@@ -39,6 +39,8 @@
     "deploy:smoke": "npx tsx scripts/deploy/smoke.ts",
     "deploy:rollback": "npx tsx scripts/deploy/rollback.ts",
     "deploy:evidence": "npx tsx scripts/deploy/evidence.ts",
+    "reconcile:contact-delivery": "NODE_OPTIONS=--conditions=react-server npx tsx scripts/reconcile-contact-delivery.ts",
+    "thaw:contact-delivery": "npx tsx scripts/thaw-contact-delivery.ts",
     "env:check": "npx tsx scripts/deploy/push-env.ts --check",
     "env:push:vercel": "npx tsx scripts/deploy/push-env.ts --target vercel",
     "env:push:github": "npx tsx scripts/deploy/push-env.ts --target github",
@@ -54,7 +56,8 @@
     "theme:check": "tsx scripts/generate-theme-css.ts --check",
     "bench:admin-pagination": "tsx scripts/bench/admin-pagination.ts",
     "audit:design-system": "tsx scripts/audit/design-system.ts",
-    "test:e2e:theme:screens": "bash scripts/theming/e2e-packs.sh"
+    "test:e2e:theme:screens": "bash scripts/theming/e2e-packs.sh",
+    "smoke:resend": "tsx scripts/smoke-resend.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",
@@ -71,7 +74,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.4",
     "@types/react-dom": "^19.0.2",
@@ -80,7 +83,7 @@
     "eslint": "^8.57.1",
     "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.1",
-    "prettier": "^3.4.2",
+    "prettier": "^3.10.2",
     "server-only": "^0.0.1",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",

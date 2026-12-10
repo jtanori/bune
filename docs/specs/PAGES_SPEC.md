@@ -195,6 +195,17 @@ Every public and customer-facing route is wrapped in the localized root shell:
 `contact:manage`), defaults to the `open` status, excludes spam, and exposes
 audited transitions `open → read → replied` plus `spam ↔ open` (ISS-167).
 
+Rows expose the notification and acknowledgment delivery state. A terminal
+notification failure offers **Retry**; a retained notification or acknowledgment
+claim shows pending/unknown, suppresses Retry, and blocks delete until it is
+reconciled. Delete requires explicit confirmation and is audited without the
+message content. Retained claims are resolved per delivery through the
+documented reconciliation command, never by retrying an uncertain send. During a
+guarded rollback, submissions are stored as pending/unknown with the
+acknowledgment disabled and no Retry until the delivery freeze is cleared; after
+clearing it, reconcile each frozen row to `failed` before Retry becomes
+available.
+
 **Inbox empty states (state 1 — inbox zero):** the empty region resolves through
 `classifyContactInboxEmpty` (`src/app/[locale]/admin/contact/contact-inbox-empty.tsx`):
 

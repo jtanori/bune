@@ -41,3 +41,13 @@ export function canManualRollback(context: RollbackContext): RollbackDecision {
   }
   return { allowed: true };
 }
+
+/**
+ * A pre-claim build ignores `notification_attempt_id` and
+ * `acknowledgment_attempt_id`. Do not roll back while any retained claim
+ * exists, or older retry/delete handlers can bypass the fence.
+ */
+export function deliveryClaimRollbackProblem(activeClaims: number): string | null {
+  if (!Number.isFinite(activeClaims) || activeClaims <= 0) return null;
+  return `${activeClaims} contact delivery claim(s) are still active; reconcile them before rolling back to a build that does not enforce the claim fence`;
+}

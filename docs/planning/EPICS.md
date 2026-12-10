@@ -63,7 +63,7 @@
 - **Verification Strategy:** Real PostgreSQL integration for legal/owner/contact flows, Mailpit
   integration for email, Neon branch smoke for runtime/migrations, release-audit fixtures, and
   CI six-gate runs.
-- **Tracker:** [EPIC-012](epics/EPIC-012-legal-compliance-and-communications.md)
+- **Tracker:** EPIC-012 (tracked here; no separate epic file)
 - **ADR:** [ADR-032](../adr/ADR-032-legal-data-model-owner-governance.md) (Proposed)
 
 - **ISS-125 status:** Closed — DB-backed legal reads, `base` pack and public
@@ -71,13 +71,12 @@
   [`reports/ISS-125-VERIFICATION.md`](../../reports/ISS-125-VERIFICATION.md).
 - **ISS-126 status:** Closed — owner legal editor, Mexico pack, consent capture and
   compliance release gate merged in [PR #72](https://github.com/jtanori/com/pull/72).
-- **ISS-127 status:** Open (Verification) — Resend/Mailpit provider contract,
-  newsletter lifecycle (migration `0012` expand + backfill), signed stateless
-  unsubscribe links, contact consent + acknowledgment, the DB-backed rate limiter,
-  and the contact-before-email inbox shipped in [PR #166](https://github.com/jtanori/com/pull/166);
+- **ISS-127 status:** In progress — Resend/Mailpit provider contract, newsletter
+  lifecycle (migration `0012` expand + backfill), signed stateless unsubscribe
+  links, contact consent, the DB-backed rate limiter, and the persist-first inbox
+  core with delivery-claim/reconciliation controls ship in [PR #177](https://github.com/jtanori/com/pull/177);
   the release gate blocks a non-delivering transport and requires `CONTACT_EMAIL`
-  and `UNSUBSCRIBE_SECRET` in production. The full helpdesk remainder (reply,
-  notes, tags, assignment, search, export) is [#175](https://github.com/jtanori/com/issues/175).
+  and `UNSUBSCRIBE_SECRET` in production. The full helpdesk remainder is [#175](https://github.com/jtanori/com/issues/175).
   A live Resend send is **BLOCKED** in the sandbox (no production key); everything
   else is verified locally. Evidence:
   [`reports/ISS-127-LOCAL-EVIDENCE.md`](../../reports/ISS-127-LOCAL-EVIDENCE.md).

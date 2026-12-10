@@ -3,6 +3,8 @@
 Sources: `modules/payments/{stripe,conekta,service,checkout}.ts`, `app/actions/commerce.ts`,
 `app/api/webhooks/{stripe,conekta}/route.ts`, `processed_webhook_events`, `payments` tables.
 
+Payment-triggered emails use the shared email service: production selects Resend and local/CI uses Mailpit. See [EMAIL-PROVIDERS](../guides/EMAIL-PROVIDERS.md) for selection and fail-closed configuration.
+
 ## What is implemented
 
 - HMAC-SHA256 signature generation/verification for Stripe and Conekta (webhook secrets from env;

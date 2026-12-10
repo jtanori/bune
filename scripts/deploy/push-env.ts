@@ -623,6 +623,29 @@ function ghPreconditions(): { secrets: Set<string>; variables: Set<string> } {
   };
 }
 
+/** Apply-time safety checks. Names alone cannot verify remote encrypted values. */
+export function promotionSafetyProblems(
+  values: Record<string, string>,
+  options: PlanOptions,
+  plan: PushPlan,
+): string[] {
+  const problems: string[] = [];
+  const overrideSelected =
+    (!options.only || options.only.has("EMAIL_ALLOW_MAILPIT_IN_PRODUCTION")) &&
+    !options.skip?.has("EMAIL_ALLOW_MAILPIT_IN_PRODUCTION");
+  if (overrideSelected && !values.EMAIL_ALLOW_MAILPIT_IN_PRODUCTION?.trim()) {
+    problems.push(
+      "Set EMAIL_ALLOW_MAILPIT_IN_PRODUCTION explicitly to false or true before applying; blank would leave a stale remote override.",
+    );
+  }
+  if (options.target === "all" && plan.entries.some((entry) => entry.reason === "no-force")) {
+    problems.push(
+      "Existing destinations would be skipped, so cross-store promotion cannot establish consistency. Review the plan and explicitly use --force.",
+    );
+  }
+  return problems;
+}
+
 async function ingest(
   options: CliOptions,
   values: Record<string, string>,
@@ -633,8 +656,11 @@ async function ingest(
     throw new Error("validation failed; no writes were attempted");
   }
 
-  // Only require credentials for targets that actually have a selected write.
+  // Refuse a blank safety override before any remote reads or writes.
   const preliminary = planPush(values, options);
+  const initialProblems = promotionSafetyProblems(values, options, preliminary);
+  if (initialProblems.length) throw new Error(initialProblems.join(" "));
+  // Only require credentials for targets that actually have a selected write.
   const needsVercel = preliminary.entries.some(
     (entry) => entry.target === "vercel" && entry.action !== "skip",
   );
@@ -659,6 +685,8 @@ async function ingest(
   }
 
   const plan = planPush(values, { ...options, existing });
+  const safetyProblems = promotionSafetyProblems(values, options, plan);
+  if (safetyProblems.length) throw new Error(safetyProblems.join(" ") + " No writes attempted.");
   const writes = plan.entries.filter(
     (entry) =>
       entry.reason !== "empty" && entry.reason !== "temporary" && entry.reason !== "not-selected",
@@ -685,20 +713,28 @@ async function ingest(
       } else if (entry.target === "github-variable") {
         gh(["variable", "set", entry.remoteName, "--body", entry.value]);
       } else {
+        // The value goes over stdin (`input`), never argv, so a local process
+        // listing cannot read the secret while the write runs.
         gh(["secret", "set", entry.remoteName, "--env", GITHUB_ENVIRONMENT], entry.value);
       }
       console.log(
         `${entry.source} → ${targetLabel(entry.target)}:${entry.remoteName} (${entry.action === "update" ? "updated" : "created"})`,
       );
-    } catch (error) {
+    } catch {
       failures += 1;
       console.error(
-        `${entry.source} → ${targetLabel(entry.target)}:${entry.remoteName} (failed: ${
-          error instanceof Error ? error.message : "unknown error"
-        })`,
+        `${entry.source} → ${targetLabel(entry.target)}:${entry.remoteName} (failed: ${"remote write failed; inspect provider-side diagnostics without exposing values"})`,
       );
     }
   }
+  if (failures)
+    console.error(
+      "Promotion incomplete: remote stores may differ. Review each destination and explicitly rerun with --force after correcting the failure.",
+    );
+  else
+    console.log(
+      "Writes completed; encrypted values cannot be independently compared. Verify configuration before release.",
+    );
   return { writes, failures };
 }
 

@@ -1,9 +1,15 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/infrastructure/db/client";
 import { newsletterSubscribers, rateLimitBuckets } from "@/infrastructure/db/schema";
 import { subscribeNewsletterAction } from "@/app/actions/newsletter";
 import { and, eq, like } from "drizzle-orm";
 import { unsubscribeNewsletter } from "@/modules/marketing/newsletter-service";
+
+// Calls below invoke the server action without Next's request store.
+vi.mock("next/headers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/headers")>()),
+  headers: async () => new Headers(),
+}));
 
 /**
  * ISS-114 Phase 2 (SEO-AC-04) built newsletter lead capture; ISS-127 Phase B
@@ -46,9 +52,7 @@ describe("Integration: Newsletter subscription (ISS-114, ISS-127)", () => {
   }
 
   afterAll(async () => {
-    await db
-      .delete(newsletterSubscribers)
-      .where(like(newsletterSubscribers.email, `%@${domain}`));
+    await db.delete(newsletterSubscribers).where(like(newsletterSubscribers.email, `%@${domain}`));
     await db.delete(rateLimitBuckets).where(like(rateLimitBuckets.key, "newsletter:%"));
   });
 

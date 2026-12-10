@@ -329,11 +329,38 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
           : `production email transport: ${transport.reason}`,
     ),
   );
+  // A staging Mailpit exception must not become a public release. The release
+  // workflow sets PUBLIC_LAUNCH=true for a published (non-prerelease) release or
+  // a manual production dispatch. Matching Vercel's configuration cannot make
+  // captured mail a delivering transport, so this is a separate hard gate.
+  const publicLaunch = value(env, "PUBLIC_LAUNCH").trim().toLowerCase() === "true";
+  checks.push(
+    check(
+      "email-public-launch",
+      "block",
+      publicLaunch && transportIsException ? "fail" : "pass",
+      publicLaunch && transportIsException
+        ? "PUBLIC_LAUNCH=true requires a delivering transport; unset EMAIL_ALLOW_MAILPIT_IN_PRODUCTION"
+        : publicLaunch
+          ? "public launch requires a delivering transport"
+          : "not a public launch",
+    ),
+  );
   // ISS-127: production email also needs a verified sender and a destination
   // for contact enquiries. These are blocks, not warnings: a production deploy
   // whose contact form has nowhere to send (or whose sender is unverified) is
   // exactly the silent failure this issue exists to remove. `EMAIL_FROM` is
-  // checked by `REQUIRED_VARS` above; the other two are new here.
+  // checked here alongside the contact destination.
+  checks.push(
+    check(
+      "email-from",
+      "block",
+      present(env, "EMAIL_FROM") ? "pass" : "fail",
+      present(env, "EMAIL_FROM")
+        ? "EMAIL_FROM is set (sender verification must be checked separately)"
+        : "EMAIL_FROM is required in production",
+    ),
+  );
   if (!present(env, "CONTACT_EMAIL")) {
     checks.push(
       check(

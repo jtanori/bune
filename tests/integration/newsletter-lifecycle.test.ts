@@ -47,9 +47,7 @@ async function findDelivered(email: string) {
   const { getMailpitMessages } = await import("@/modules/email/mailpit");
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const inbox = await getMailpitMessages(200);
-    const hit = inbox.messages.find((message) =>
-      message.To?.some((to) => to.Address === email),
-    );
+    const hit = inbox.messages.find((message) => message.To?.some((to) => to.Address === email));
     if (hit) return hit;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -126,7 +124,8 @@ describe("Integration: newsletter lifecycle (ISS-127 AC-04/AC-05)", () => {
   it("treats a repeat signup as duplicate and re-sends no greeting", async () => {
     const email = emailFor("repeat");
     expect(
-      (await subscribeToNewsletter({ email, consentVersion: "v1", enforceRateLimit: false })).status,
+      (await subscribeToNewsletter({ email, consentVersion: "v1", enforceRateLimit: false }))
+        .status,
     ).toBe("subscribed");
 
     const second = await subscribeToNewsletter({
@@ -230,9 +229,9 @@ describe("Integration: unsubscribe flow (ISS-127 AC-06)", () => {
     expect((await confirmUnsubscribe({ token: `${forgedPayload}.${signature}` })).outcome).toBe(
       "invalid",
     );
-    expect((await confirmUnsubscribe({ token: `${payload}.AAAA${signature!.slice(4)}` })).outcome).toBe(
-      "invalid",
-    );
+    expect(
+      (await confirmUnsubscribe({ token: `${payload}.AAAA${signature!.slice(4)}` })).outcome,
+    ).toBe("invalid");
 
     const expired = issueUnsubscribeToken(
       { email, consentVersion: "v1", issuedAt: Math.floor(Date.now() / 1000) - 181 * 24 * 60 * 60 },
@@ -261,9 +260,8 @@ describe("Integration: welcome email (ISS-127 AC-06/AC-08)", () => {
 
     // Rendering is asserted directly (the transport has no body hydration in
     // the mailbox stub), and the delivered message proves the send happened.
-    const { renderNewsletterWelcomeEmail } = await import(
-      "@/modules/email/templates/newsletter-welcome"
-    );
+    const { renderNewsletterWelcomeEmail } =
+      await import("@/modules/email/templates/newsletter-welcome");
     const { buildUnsubscribeUrl } = await import("@/modules/marketing/unsubscribe-token");
     const url = buildUnsubscribeUrl({
       baseUrl: "https://shop.example.test",
@@ -308,9 +306,8 @@ describe("Integration: welcome email (ISS-127 AC-06/AC-08)", () => {
     });
     expect(outcome).toBe("sent");
 
-    const { renderNewsletterWelcomeEmail } = await import(
-      "@/modules/email/templates/newsletter-welcome"
-    );
+    const { renderNewsletterWelcomeEmail } =
+      await import("@/modules/email/templates/newsletter-welcome");
     const { buildUnsubscribeUrl } = await import("@/modules/marketing/unsubscribe-token");
     const rendered = renderNewsletterWelcomeEmail({
       locale: "es-MX",
@@ -350,7 +347,11 @@ describe("Integration: admin list and export read the lifecycle (ISS-127 AC-07)"
   it("lists both statuses with timestamps and consent versions", async () => {
     const subscribed = emailFor("list-sub");
     const unsubscribed = emailFor("list-unsub");
-    await subscribeToNewsletter({ email: subscribed, consentVersion: "v1", enforceRateLimit: false });
+    await subscribeToNewsletter({
+      email: subscribed,
+      consentVersion: "v1",
+      enforceRateLimit: false,
+    });
     await subscribeToNewsletter({
       email: unsubscribed,
       consentVersion: "v1",
@@ -421,6 +422,49 @@ describe("Integration: admin list and export read the lifecycle (ISS-127 AC-07)"
 });
 
 describe("Integration: the limiter applies to the newsletter too (ISS-127 AC-12)", () => {
+  it("limits independently by IP and normalized email", async () => {
+    const sharedEmail = emailFor("independent");
+    for (let n = 0; n < 5; n++) {
+      const result = await subscribeToNewsletter({
+        email: sharedEmail,
+        consentVersion: "v1",
+        fingerprint: `198.51.100.${n + 30}`,
+        sendWelcomeEmail: false,
+      });
+      expect(["subscribed", "duplicate", "resubscribed"]).toContain(result.status);
+    }
+    expect(
+      (
+        await subscribeToNewsletter({
+          email: sharedEmail.toUpperCase(),
+          consentVersion: "v1",
+          fingerprint: "198.51.100.99",
+          sendWelcomeEmail: false,
+        })
+      ).status,
+    ).toBe("rate_limited");
+    const ip = `203.0.113.${Math.floor(Math.random() * 200)}`;
+    for (let n = 0; n < 5; n++) {
+      const result = await subscribeToNewsletter({
+        email: `unique-${n}-${sharedEmail}`,
+        consentVersion: "v1",
+        fingerprint: ip,
+        sendWelcomeEmail: false,
+      });
+      expect(["subscribed", "duplicate", "resubscribed"]).toContain(result.status);
+    }
+    expect(
+      (
+        await subscribeToNewsletter({
+          email: `extra-${sharedEmail}`,
+          consentVersion: "v1",
+          fingerprint: ip,
+          sendWelcomeEmail: false,
+        })
+      ).status,
+    ).toBe("rate_limited");
+  });
+
   it("rate limits repeated signups sharing a fingerprint", async () => {
     const fingerprint = `ip:198.51.100.${Math.floor(Math.random() * 200)}`;
     const statuses: string[] = [];

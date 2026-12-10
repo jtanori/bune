@@ -1,4 +1,5 @@
 import { EmailSendResult, SendEmailOptions } from "./types";
+import { EmailDeliveryError } from "./errors";
 
 /**
  * Email transport selection (ISS-211 / audit finding G-S04).
@@ -211,16 +212,18 @@ export async function deliver(
 ): Promise<EmailSendResult> {
   if (transport === "resend") {
     if (!present(deps.resendApiKey)) {
-      throw new Error(
+      throw new EmailDeliveryError(
         "Email transport 'resend' selected but RESEND_API_KEY is empty; refusing to fall back to Mailpit in production (G-S04).",
+        { confirmed: true },
       );
     }
     return deps.sendResend(options, deps.resendApiKey!);
   }
 
   if (transport === "smtp") {
-    throw new Error(
+    throw new EmailDeliveryError(
       "Email transport 'smtp' is not implemented (G-S04); no dependency is installed for it. Use 'resend'.",
+      { confirmed: true },
     );
   }
 

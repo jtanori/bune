@@ -110,23 +110,12 @@ async function main(): Promise<void> {
   }
 
   if (rollbackTarget) {
-    const state = (await import("./state")).readState(tag);
-    const targetId = rollbackTarget === "previous" ? state?.deployment?.previousId : rollbackTarget;
-    if (!targetId) {
-      console.error("[release:vercel] no previous READY deployment recorded");
-      process.exit(1);
-    }
-    const request = buildRollbackRequest(projectId, targetId, teamId);
-    if (dryRun) {
-      console.log(`[release:vercel] dry-run rollback ${projectId} -> ${targetId}`);
-      return;
-    }
-    await vercel(request.url, token, { method: request.method });
-    updateState(tag, sha, {
-      rollback: { attempted: true, status: "promoted", target: targetId },
-    });
-    console.log(`[release:vercel] rolled back to ${targetId}`);
-    return;
+    // A direct Vercel rollback would bypass the delivery-claim fence and the
+    // schema-compatibility checks. The guarded path is scripts/deploy/rollback.ts.
+    console.error(
+      "[release:vercel] --rollback is disabled; use scripts/deploy/rollback.ts so the delivery-claim fence and compatibility checks run",
+    );
+    process.exit(1);
   }
 
   const project = await vercel<VercelProject>(
