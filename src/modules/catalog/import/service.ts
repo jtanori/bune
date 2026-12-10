@@ -6,7 +6,11 @@ import { catalogService } from "../service";
 import { isUniqueViolation } from "../errors";
 import { parseImportFile } from "./parser";
 import { validateParsedCatalog } from "./validation";
-import type { ImportCommitResult, ImportPreview } from "./types";
+import type {
+  ImportCommitResult,
+  ImportFormat,
+  ImportPreview,
+} from "./types";
 
 export function hashImportFile(text: string): string {
   return createHash("sha256").update(text).digest("hex");
@@ -37,10 +41,43 @@ export async function previewCatalogImport(input: {
   };
 }
 
+async function findCommittedImport(input: {
+  actorId: string;
+  fileHash: string;
+  format: ImportFormat | null;
+}): Promise<ImportCommitResult | null> {
+  const [prior] = await db
+    .select({ after: adminAuditLog.after })
+    .from(adminAuditLog)
+    .where(
+      and(
+        eq(adminAuditLog.action, "catalog.import.commit"),
+        eq(adminAuditLog.actorUserId, input.actorId),
+        sql`${adminAuditLog.after}->>'fileHash' = ${input.fileHash}`,
+        sql`coalesce(${adminAuditLog.after}->>'format', '') = ${input.format ?? ""}`,
+      ),
+    )
+    .limit(1);
+  if (!prior?.after || typeof prior.after !== "object") return null;
+  const after = prior.after as { products?: unknown; variants?: unknown };
+  return {
+    ok: true,
+    createdProducts: Number(after.products ?? 0),
+    createdVariants: Number(after.variants ?? 0),
+    replayed: true,
+    issues: [],
+  };
+}
+
 /**
  * Create-only v1: all products are written in one transaction; an existing
  * slug/SKU is a validation error. Update/upsert and the presigned upload path
  * remain tracked on #213.
+ *
+ * Same-operation commits serialize on an advisory lock keyed by actor, file
+ * hash, and detected format, then re-check the durable audit row. A concurrent
+ * or lost-response retry therefore returns the committed counts instead of a
+ * duplicate-key error; different files/formats are independent.
  */
 export async function commitCatalogImport(input: {
   text: string;
@@ -49,47 +86,49 @@ export async function commitCatalogImport(input: {
   actorId: string;
 }): Promise<ImportCommitResult> {
   const fileHash = hashImportFile(input.text);
-
-  // Recover a committed run whose HTTP response was lost. The audit row is the
-  // durable replay record; a failed/rolled-back run has no row and can retry.
-  const [prior] = await db
-    .select({ after: adminAuditLog.after })
-    .from(adminAuditLog)
-    .where(
-      and(
-        eq(adminAuditLog.action, "catalog.import.commit"),
-        eq(adminAuditLog.actorUserId, input.actorId),
-        sql`${adminAuditLog.after}->>'fileHash' = ${fileHash}`,
-      ),
-    )
-    .limit(1);
-  if (prior?.after && typeof prior.after === "object") {
-    const after = prior.after as { products?: unknown; variants?: unknown };
-    return {
-      ok: true,
-      createdProducts: Number(after.products ?? 0),
-      createdVariants: Number(after.variants ?? 0),
-      replayed: true,
-      issues: [],
-    };
-  }
-
   const parsed = parseImportFile(input);
-  const validated = await validateParsedCatalog(parsed);
-  if (validated.issues.length > 0 || validated.valid.length === 0) {
-    return {
-      ok: false,
-      createdProducts: 0,
-      createdVariants: 0,
-      issues: validated.issues.length > 0 ? validated.issues : [{ row: null, message: "No products to import" }],
-    };
-  }
+  const format = parsed.format;
 
-  let createdProducts = 0;
-  let createdVariants = 0;
+  const alreadyCommitted = await findCommittedImport({
+    actorId: input.actorId,
+    fileHash,
+    format,
+  });
+  if (alreadyCommitted) return alreadyCommitted;
+
+  const validated = await validateParsedCatalog(parsed);
+  let result: ImportCommitResult | undefined;
 
   try {
     await db.transaction(async (tx) => {
+      const lockKey = `catalog-import:${input.actorId}:${fileHash}:${format ?? "none"}`;
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`);
+
+      const committed = await findCommittedImport({
+        actorId: input.actorId,
+        fileHash,
+        format,
+      });
+      if (committed) {
+        result = committed;
+        return;
+      }
+
+      if (validated.issues.length > 0 || validated.valid.length === 0) {
+        result = {
+          ok: false,
+          createdProducts: 0,
+          createdVariants: 0,
+          issues:
+            validated.issues.length > 0
+              ? validated.issues
+              : [{ row: null, message: "No products to import" }],
+        };
+        return;
+      }
+
+      let createdProducts = 0;
+      let createdVariants = 0;
       for (const entry of validated.valid) {
         await catalogService.createProduct(entry.input, tx);
         createdProducts += 1;
@@ -101,10 +140,22 @@ export async function commitCatalogImport(input: {
         entityType: "catalog_import",
         entityId: null,
         before: null,
-        after: { fileHash, products: createdProducts, variants: createdVariants },
+        after: { fileHash, format, products: createdProducts, variants: createdVariants },
       });
+      result = {
+        ok: true,
+        createdProducts,
+        createdVariants,
+        issues: [],
+      };
     });
   } catch (error) {
+    const committed = await findCommittedImport({
+      actorId: input.actorId,
+      fileHash,
+      format,
+    });
+    if (committed) return committed;
     return {
       ok: false,
       createdProducts: 0,
@@ -120,5 +171,13 @@ export async function commitCatalogImport(input: {
     };
   }
 
-  return { ok: true, createdProducts, createdVariants, issues: [] };
+  if (!result) {
+    return {
+      ok: false,
+      createdProducts: 0,
+      createdVariants: 0,
+      issues: [{ row: null, message: "The import did not produce a result" }],
+    };
+  }
+  return result;
 }

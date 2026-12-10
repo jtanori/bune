@@ -131,6 +131,28 @@ describe("catalog import service (ISS-213)", () => {
     expect(sameProduct).toHaveLength(1);
   });
 
+  it("serializes concurrent same-file commits and returns one replay", async () => {
+    const stamp = Date.now();
+    const slug = `import-concurrent-${stamp}`;
+    const sku = `IMP-CONCURRENT-${stamp}`;
+    const input = {
+      text: jsonCatalog(slug, sku),
+      filename: "catalog.json",
+      actorId: adminId,
+    };
+
+    const [first, second] = await Promise.all([
+      commitCatalogImport(input),
+      commitCatalogImport(input),
+    ]);
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    expect([first, second].filter((result) => result.replayed)).toHaveLength(1);
+    const rows = await db.select().from(products).where(eq(products.slug, slug));
+    expect(rows).toHaveLength(1);
+  });
+
   it("blocks a duplicate slug or SKU with a row-level issue", async () => {
     const stamp = Date.now();
     const slug = `import-duplicate-${stamp}`;
