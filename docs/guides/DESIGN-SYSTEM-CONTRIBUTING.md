@@ -163,11 +163,15 @@ Answer these before writing code. Paste the answers into the issue/PR.
 
 ### 5.5 Add or import a theme pack
 
-Follow [`THEME_EXTRACTION_PROMPT.md`](../prompts/THEME_EXTRACTION_PROMPT.md) and
+**Reference-to-pack rule:** supplied pages are approved visual targets. Inventory every capture, group related pages into design families, and build a pack to recreate as much of their visual composition as current stack contracts allow. A filename is not an instruction to create a route or feature. Map all families to existing surfaces first; document unsupported regions and accepted deviations. Custom compositions (for example, an approved landing screen) may use supported slot/screen contracts. Bespoke flows such as onboarding are exceptions only when explicitly scoped by the product brief. The stack wins: keep route, domain behavior, authz, data boundaries and governed legal content stack-owned. Feature gaps are evaluation candidates; upstream decides shared support, and downstream-only work carries downstream risk.
+
+For a visual reference, first follow the reusable [`THEME-REFERENCE-WORKFLOW.md`](THEME-REFERENCE-WORKFLOW.md)
+and copy [`THEME-VISUAL-SPEC-TEMPLATE.md`](../templates/THEME-VISUAL-SPEC-TEMPLATE.md) to a per-theme
+planning spec. Then follow [`THEME_EXTRACTION_PROMPT.md`](../prompts/THEME_EXTRACTION_PROMPT.md) and
 [`THEME_IMPORT_PROMPT.md`](../prompts/THEME_IMPORT_PROMPT.md) (screens:
 [`STEP_1`](../prompts/STEP_1_GENERATE_COMMERCE_SCREENS_PROMPT.md) →
 [`STEP_2`](../prompts/STEP_2_INTEGRATE_WITH_COMMERCE_STARTER_PROMPT.md)). Tokens + light/dark +
-contrast are mandatory. The pack shape is the shipped one in `src/themes/pack-loader.ts`
+contrast are mandatory; a valid pack alone is not visual-fidelity evidence. The pack shape is the shipped one in `src/themes/pack-loader.ts`
 (`name`, `version`, `description?`, `author?`, `preset?`, `slots?`); there is no `schemaVersion`,
 `compatibility`, or `fonts` field yet. `theme:import` validates only — the pack is visible only after it
 is added to `BUNDLED_THEME_PACKS`/`BUNDLED_THEME_PRESETS`/`BUNDLED_THEME_OPTIONS` and CSS is regenerated.
