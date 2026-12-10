@@ -202,8 +202,9 @@ Do **not** change:
 - **No migration** when reusing `is_accepting_bookings`; the column already
   exists with default true.
 - No global setting, env var, or public API change.
-- Rollback is removing the conditional nav/route checks; the per-user values
-  remain.
+- Rollback removes the conditional nav/route checks, the My Profile checkbox,
+  and the Phase 2b service-level rejection of explicit `collaboratorId`
+  reservations. The per-user values remain.
 - Existing bookings are untouched; turning the preference back on restores the
   personal surfaces.
 
