@@ -63,13 +63,13 @@ issue. Do not overload the global settings system.
 
 ## 4. Semantics
 
-| Actor          | Preference off                                                                                                                                                                                                 | Preference on    |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Collaborator   | My Sessions/My Calendar hidden; routes redirect; collaborator dashboard cards hidden; removed from the availability query, so new bookings are not assigned to them; admin Sessions never visible (capability) | Current behavior |
-| Admin          | Personal My Sessions/My Calendar hidden; routes redirect; **admin Sessions remains**; admin dashboard KPIs remain. If the admin is in the availability pool, they are excluded like any collaborator.          | Current behavior |
-| Owner          | Same as admin; owner governance links unchanged                                                                                                                                                                | Current behavior |
-| Another user   | Unaffected                                                                                                                                                                                                     | Unaffected       |
-| Public visitor | Slots reflect the remaining available collaborators; `/api/v1/booking/slots` returns none when nobody is available. The public flow otherwise is unchanged.                                                    | Unchanged        |
+| Actor          | Preference off                                                                                                                                                                                                                                                 | Preference on    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Collaborator   | My Sessions/My Calendar hidden; routes redirect; collaborator dashboard cards hidden; removed from the availability query and from explicit `collaboratorId` reservations, so new bookings are not assigned to them; admin Sessions never visible (capability) | Current behavior |
+| Admin          | Personal My Sessions/My Calendar hidden; routes redirect; **admin Sessions remains**; admin dashboard KPIs remain. If the admin is in the availability pool, they are excluded like any collaborator.                                                          | Current behavior |
+| Owner          | Same as admin; owner governance links unchanged                                                                                                                                                                                                                | Current behavior |
+| Another user   | Unaffected                                                                                                                                                                                                                                                     | Unaffected       |
+| Public visitor | Slots reflect the remaining available collaborators; `/api/v1/booking/slots` returns none when nobody is available. An explicit `collaboratorId` for an off collaborator is rejected, never silently reassigned.                                               | Unchanged        |
 
 The admin Sessions screen and `/admin/bookings` alias are **not** gated by this
 preference. They remain capability-gated (`bookings:manage_all`).
@@ -106,6 +106,17 @@ export async function isBookingEnabledForUser(userId: string): Promise<boolean> 
   - This integrates with the #215 group builder; if #215 ships first, filter the
     items inside the Sales & Bookings group rather than concatenating arrays.
 
+### Phase 2b — explicit collaborator reservations
+
+- `reserveSlotForCheckout` can receive an explicit `collaboratorId`
+  (`src/modules/booking/service.ts`; `src/app/api/v1/booking/reserve/route.ts`).
+  The availability query filters by `isAcceptingBookings`, but an explicit id can
+  bypass that list.
+- When `collaboratorId` is supplied, load the profile and reject the reservation
+  with `collaborator_unavailable`/`not_found` if the user is inactive or
+  `isAcceptingBookings=false`. Do not fall back to another collaborator.
+- Add an integration test: explicit `collaboratorId` off → rejected; on → accepted.
+
 ### Phase 3 — routes
 
 When false, redirect to `/${locale}/admin` at the top of the server component,
@@ -136,6 +147,10 @@ Do **not** change:
 - Add a visible `isAcceptingBookings` checkbox to My Profile (always reachable at
   `/admin/my-profile`) with label/help stating that off hides My Sessions/My
   Calendar and stops new bookings from being assigned to the user.
+- Remove the existing hidden `isAcceptingBookings` input from My Profile when
+  adding the visible checkbox. If both remain, an unchecked box still submits
+  the hidden `on` value and the preference cannot be turned off. The presence
+  marker is the only hidden field for this control.
 - Every form that renders the control must include a hidden
   `isAcceptingBookingsPresent=1` marker. Update
   `saveCollaboratorProfileAction` (`src/app/actions/portal.ts` 149–164) so:
@@ -173,14 +188,14 @@ Do **not** change:
 
 ## 6. Test matrix
 
-| Layer       | Test                                                | Asserts                                                                                            |
-| ----------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Unit        | `tests/unit/booking-preference.test.ts`             | On/off/missing profile; per-user id; no global setting dependency.                                 |
-| Unit        | settings/i18n tests                                 | New copy keys exist in en/es-MX; no `SETTINGS-MATRIX` change because this is not an admin setting. |
-| Integration | `tests/integration/booking-preference.test.ts`      | Save one user's flag; another user unchanged; route guard uses the session user.                   |
-| E2E         | `tests/e2e/admin-booking-preference.spec.ts`        | Collaborator/admin off/on nav + routes + dashboard; admin Sessions exception; per-user isolation.  |
-| E2E         | existing admin/legal/owner specs                    | No regression in nav visibility or owner secondary groups.                                         |
-| Static      | typecheck, lint, design-system audit, catalog check | If the shell/component contract changes.                                                           |
+| Layer       | Test                                                | Asserts                                                                                                                    |
+| ----------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | `tests/unit/booking-preference.test.ts`             | On/off/missing profile; per-user id; no global setting dependency.                                                         |
+| Unit        | settings/i18n tests                                 | New copy keys exist in en/es-MX; no `SETTINGS-MATRIX` change because this is not an admin setting.                         |
+| Integration | `tests/integration/booking-preference.test.ts`      | Save one user's flag; another user unchanged; route guard uses the session user; explicit `collaboratorId` off → rejected. |
+| E2E         | `tests/e2e/admin-booking-preference.spec.ts`        | Collaborator/admin off/on nav + routes + dashboard; admin Sessions exception; per-user isolation.                          |
+| E2E         | existing admin/legal/owner specs                    | No regression in nav visibility or owner secondary groups.                                                                 |
+| Static      | typecheck, lint, design-system audit, catalog check | If the shell/component contract changes.                                                                                   |
 
 ## 7. Rollout and rollback
 
