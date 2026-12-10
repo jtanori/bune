@@ -173,7 +173,11 @@ describe("surface import boundary (§5.2 rule 5)", () => {
     const clientFiles = [...walk(SURFACES_ADMIN), ...walk(SURFACES_ACCOUNT)]
       .filter((file) => /^["']use client["'];?/m.test(fs.readFileSync(file, "utf8")))
       .map(rel);
-    expect(clientFiles).toEqual(["src/components/surfaces/admin/density-switch.tsx"]);
+    expect(clientFiles.sort()).toEqual([
+      // Both own browser state: the density control and the nav's usePathname.
+      "src/components/surfaces/admin/admin-nav.tsx",
+      "src/components/surfaces/admin/density-switch.tsx",
+    ]);
   });
 });
 

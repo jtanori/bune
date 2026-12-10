@@ -9,7 +9,19 @@ import { Button } from "@/components/ui/button";
 import { AdminShell } from "@/components/surfaces/admin/admin-shell";
 import { DensitySwitch } from "@/components/surfaces/admin/density-switch";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
-import type { AdminNavigationItem } from "@/components/surfaces/admin/admin-surface-contract";
+import {
+  AccountNavIcon,
+  CatalogNavIcon,
+  CustomersNavIcon,
+  OperationsNavIcon,
+  OverviewNavIcon,
+  OwnerNavIcon,
+  SalesNavIcon,
+} from "@/components/surfaces/admin/admin-nav-icons";
+import type {
+  AdminNavigationGroup,
+  AdminNavigationItem,
+} from "@/components/surfaces/admin/admin-surface-contract";
 import {
   setupNavigationBadge,
   type SetupReadOutcome,
@@ -61,18 +73,32 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
 
   const href = (path: string) => `/${locale}/admin${path}`;
 
-  // Collaborator-facing, capability-free links (every portal user holds these).
-  const primaryNavigation: AdminNavigationItem[] = [
-    { href: href(""), label: tAdmin("dashboard") },
-    { href: href("/my-sessions"), label: tCollab("mySessions") },
-    { href: href("/my-orders"), label: tCollab("myOrders") },
-    { href: href("/my-calendar"), label: tCollab("myCalendar") },
-    { href: href("/my-profile"), label: tCollab("myProfile") },
-  ];
+  // The navigation is grouped and ordered by operational frequency (ISS-215):
+  // Overview → Catalog → Sales & Bookings → Customers & Communication →
+  // Operations → Account, with the owner governance links in the secondary list.
+  const dashboardItem: AdminNavigationItem = { href: href(""), label: tAdmin("dashboard") };
+  const mySessionsItem: AdminNavigationItem = {
+    href: href("/my-sessions"),
+    label: tCollab("mySessions"),
+    testId: "nav-my-sessions",
+  };
+  const myOrdersItem: AdminNavigationItem = {
+    href: href("/my-orders"),
+    label: tCollab("myOrders"),
+    testId: "nav-my-orders",
+  };
+  const myCalendarItem: AdminNavigationItem = {
+    href: href("/my-calendar"),
+    label: tCollab("myCalendar"),
+    testId: "nav-my-calendar",
+  };
+  const myProfileItem: AdminNavigationItem = {
+    href: href("/my-profile"),
+    label: tCollab("myProfile"),
+    testId: "nav-my-profile",
+  };
 
-  // Staff-only operational links. `isStaff` is the same predicate the pages use;
-  // the shell receives the *result*, never the role.
-  const operationsNavigation: AdminNavigationItem[] = isAdmin
+  const operationsItems: AdminNavigationItem[] = isAdmin
     ? [
         { href: href("/orders"), label: tAdmin("orders") },
         { href: href("/sessions"), label: tAdmin("sessions"), testId: "nav-sessions" },
@@ -87,13 +113,69 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
       ]
     : [];
 
-  const catalogNavigation: AdminNavigationItem[] = isAdmin
-    ? [
-        { href: href("/products"), label: tAdmin("products"), testId: "nav-products" },
-        { href: href("/inventory"), label: tAdmin("inventory"), testId: "nav-inventory" },
-        { href: href("/products/new"), label: `+ ${tAdmin("newProduct")}` },
-      ]
-    : [];
+  const [ordersItem, sessionsItem, customersItem, usersItem, contactItem, privacyItem, jobsItem, deliverablesItem, newsletterItem, llmCostsItem] =
+    operationsItems;
+
+  const groups: AdminNavigationGroup[] = [
+    {
+      id: "overview",
+      label: tAdmin("navOverview"),
+      icon: <OverviewNavIcon />,
+      items: [dashboardItem],
+    },
+    {
+      id: "catalog",
+      label: tAdmin("navCatalog"),
+      icon: <CatalogNavIcon />,
+      items: isAdmin
+        ? [
+            { href: href("/products"), label: tAdmin("products"), testId: "nav-products" },
+            { href: href("/inventory"), label: tAdmin("inventory"), testId: "nav-inventory" },
+            {
+              href: href("/products/new"),
+              label: `+ ${tAdmin("newProduct")}`,
+              testId: "nav-new-product",
+            },
+          ]
+        : [],
+    },
+    {
+      id: "sales",
+      label: tAdmin("navSales"),
+      icon: <SalesNavIcon />,
+      items: [
+        ...(isAdmin && ordersItem && sessionsItem ? [ordersItem, sessionsItem] : []),
+        mySessionsItem,
+        myOrdersItem,
+        myCalendarItem,
+      ],
+    },
+    {
+      id: "customers",
+      label: tAdmin("navCustomers"),
+      icon: <CustomersNavIcon />,
+      items:
+        isAdmin && customersItem && usersItem && contactItem && newsletterItem
+          ? [customersItem, usersItem, contactItem, newsletterItem]
+          : [],
+    },
+    {
+      id: "operations",
+      label: tAdmin("navOperations"),
+      icon: <OperationsNavIcon />,
+      collapsible: true,
+      items:
+        isAdmin && deliverablesItem && jobsItem && privacyItem && llmCostsItem
+          ? [deliverablesItem, jobsItem, privacyItem, llmCostsItem]
+          : [],
+    },
+    {
+      id: "account",
+      label: tAdmin("navAccount"),
+      icon: <AccountNavIcon />,
+      items: [myProfileItem],
+    },
+  ];
 
   // Owner-only governance links (`legal:manage`). The layout hides them; the
   // pages and actions reject nonowners independently.
@@ -116,8 +198,6 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
       ]
     : [];
 
-  const navigation = [...primaryNavigation, ...operationsNavigation, ...catalogNavigation];
-
   return (
     <AdminShell
       locale={locale}
@@ -127,8 +207,10 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
         // vocabulary so it renders the same way as every other admin status.
         <AdminStatusBadge status={user.role} tone={user.role === "owner" ? "brand" : "info"} />
       }
-      navigation={navigation}
+      navigationGroups={groups}
       secondaryNavigation={ownerNavigation}
+      secondaryNavigationLabel={tAdmin("navOwner")}
+      secondaryNavigationIcon={<OwnerNavIcon />}
       sessionControl={
         <form action={logoutAction} data-slot="admin-sign-out">
           <input type="hidden" name="locale" value={locale} />

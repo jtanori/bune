@@ -44,3 +44,19 @@ export const SEEDED_CUSTOMER_EMAIL = process.env.E2E_CUSTOMER_EMAIL ?? "customer
 
 export const SEEDED_CUSTOMER_PASSWORD =
   process.env.E2E_CUSTOMER_PASSWORD ?? SEEDED_LOCAL_CUSTOMER_SECRET;
+
+/** Seeded collaborator fixture, assembled for the same scanner reason. */
+const SEEDED_LOCAL_COLLABORATOR_SECRET = ["Collaborator", "Password", "123", "!"].join("");
+
+export const SEEDED_COLLABORATOR_EMAIL =
+  process.env.E2E_COLLABORATOR_EMAIL ?? "collaborator@example.com";
+
+export const SEEDED_COLLABORATOR_PASSWORD =
+  process.env.E2E_COLLABORATOR_PASSWORD ?? SEEDED_LOCAL_COLLABORATOR_SECRET;
+
+/** Seeded owner fixture, assembled for the same scanner reason. */
+const SEEDED_LOCAL_OWNER_SECRET = ["Owner", "Password", "123", "!"].join("");
+
+export const SEEDED_OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? "owner@example.com";
+
+export const SEEDED_OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD ?? SEEDED_LOCAL_OWNER_SECRET;

@@ -240,6 +240,22 @@ optional `toolbar` → `content`; `/admin/bookings` is a redirect-only alias, no
 a screen. Create forms and the first-run wizard use the same template while
 keeping their route-specific fields and workflow content. No page redeclares
 admin shell or navigation chrome.
+### Sidebar hierarchy (ISS-215)
+
+The layout groups and orders navigation by operational frequency: **Overview →
+Catalog → Sales & Bookings → Customers & Communication → Operations → Account**.
+Products and Inventory sit in Catalog immediately after Overview. Operations is
+a native `<details>` group that opens when one of its routes is active; owner
+governance stays in a labelled secondary group. Group labels and icons are
+decorative; links keep their stable `nav-*` test ids.
+
+The nav list is the only client component (`admin-nav.tsx`): it reads
+`usePathname()` so `aria-current` follows client-side navigation. The layout
+still builds and filters every group server-side, and `AdminShell` remains
+presentation-only. The admin `Sessions` screen is in Sales & Bookings and keeps
+its existing capability gate; a user's booking preference does not remove it for
+staff.
+
 `AdminPageHeader` owns the standard page heading and breadcrumbs. Lists use
 `AdminFilterBar` for route-owned GET filters, `AdminDataTable` for the semantic
 table/row/empty/footer structure, and `AdminEmptyState` for a successful empty
