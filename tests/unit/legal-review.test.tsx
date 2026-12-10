@@ -145,6 +145,22 @@ describe("PR72 operability and consent presentation", () => {
     base.jurisdictionPacks = ["mx"];
     expect(statutoryIdentityState(base)).toMatchObject({ visible: true, unavailable: false });
   });
+  it("does not present demo brand fallbacks as statutory identity", () => {
+    const bundle = buildLegalBundle({
+      locale: "en",
+      settings: { complianceMode: "demo", jurisdictionPacks: ["mx"] },
+      fallbackIdentity: {
+        legalName: "Bune.mx",
+        addressLine1: "México",
+        contactEmail: "contacto@bune.mx",
+        phone: "+526381281004",
+      },
+      databaseAvailable: true,
+    });
+    const state = statutoryIdentityState(bundle);
+    expect(state).toMatchObject({ visible: true, unavailable: true });
+    expect(Object.values(state.identity).every((value) => value === "")).toBe(true);
+  });
   it("renders policy links outside labels with associated checkbox descriptions", () => {
     const html = renderToStaticMarkup(
       <LegalConsent

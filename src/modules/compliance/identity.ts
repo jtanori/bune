@@ -59,7 +59,9 @@ export function statutoryIdentityState(bundle: LegalBundle) {
   const unavailable =
     !bundle.databaseAvailable ||
     !bundle.settingsAvailable ||
-    (bundle.mode !== "demo" && bundle.mode !== "live");
+    (bundle.mode !== "demo" && bundle.mode !== "live") ||
+    // Display-only brand fallbacks must never look like configured disclosures.
+    (bundle.fallbackIdentityFields?.length ?? 0) > 0;
   return {
     visible: bundle.jurisdictionPacks.includes("mx") || unavailable,
     unavailable,
