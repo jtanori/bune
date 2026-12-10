@@ -12,6 +12,9 @@ import type {
   ImportPreview,
 } from "./types";
 
+type CatalogDb = typeof db;
+type CatalogTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export function hashImportFile(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
@@ -41,12 +44,15 @@ export async function previewCatalogImport(input: {
   };
 }
 
-async function findCommittedImport(input: {
-  actorId: string;
-  fileHash: string;
-  format: ImportFormat | null;
-}): Promise<ImportCommitResult | null> {
-  const [prior] = await db
+async function findCommittedImport(
+  database: CatalogDb | CatalogTx,
+  input: {
+    actorId: string;
+    fileHash: string;
+    format: ImportFormat | null;
+  },
+): Promise<ImportCommitResult | null> {
+  const [prior] = await database
     .select({ after: adminAuditLog.after })
     .from(adminAuditLog)
     .where(
@@ -89,7 +95,7 @@ export async function commitCatalogImport(input: {
   const parsed = parseImportFile(input);
   const format = parsed.format;
 
-  const alreadyCommitted = await findCommittedImport({
+  const alreadyCommitted = await findCommittedImport(db, {
     actorId: input.actorId,
     fileHash,
     format,
@@ -104,7 +110,7 @@ export async function commitCatalogImport(input: {
       const lockKey = `catalog-import:${input.actorId}:${fileHash}:${format ?? "none"}`;
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`);
 
-      const committed = await findCommittedImport({
+      const committed = await findCommittedImport(tx, {
         actorId: input.actorId,
         fileHash,
         format,
@@ -150,7 +156,7 @@ export async function commitCatalogImport(input: {
       };
     });
   } catch (error) {
-    const committed = await findCommittedImport({
+    const committed = await findCommittedImport(db, {
       actorId: input.actorId,
       fileHash,
       format,
