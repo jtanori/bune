@@ -892,6 +892,7 @@
     "weeklyHours": "Weekly Hours",
     "timezone": "Timezone",
     "acceptingBookings": "Accepting bookings",
+    "acceptingBookingsHelp": "Turning this off hides My Sessions and My Calendar and stops new bookings from being assigned to you.",
     "addException": "Add Exception",
     "blockDate": "Block Date",
     "exceptionsTitle": "Exceptions",

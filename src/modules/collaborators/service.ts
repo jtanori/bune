@@ -103,17 +103,17 @@ export class CollaboratorService {
       displayName: string;
       bio?: string;
       timezone: string;
-      isAcceptingBookings: boolean;
+      isAcceptingBookings?: boolean;
     },
   ) {
-    await this.ensureCollaboratorProfile(userId, input.displayName);
+    const existing = await this.ensureCollaboratorProfile(userId, input.displayName);
     const [updated] = await db
       .update(collaboratorProfiles)
       .set({
         displayName: input.displayName,
         bio: input.bio ?? null,
         timezone: input.timezone,
-        isAcceptingBookings: input.isAcceptingBookings,
+        isAcceptingBookings: input.isAcceptingBookings ?? existing.isAcceptingBookings,
         updatedAt: new Date(),
       })
       .where(eq(collaboratorProfiles.userId, userId))

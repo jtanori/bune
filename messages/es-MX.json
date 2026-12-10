@@ -892,6 +892,7 @@
     "weeklyHours": "Horario Semanal",
     "timezone": "Zona Horaria",
     "acceptingBookings": "Aceptando reservas",
+    "acceptingBookingsHelp": "Al desactivarlo se ocultan Mis Sesiones y Mi Calendario, y no se te asignan nuevas reservas.",
     "addException": "Agregar Excepción",
     "blockDate": "Bloquear Fecha",
     "exceptionsTitle": "Excepciones",
