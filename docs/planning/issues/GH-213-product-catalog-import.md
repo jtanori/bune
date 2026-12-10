@@ -184,12 +184,21 @@ NDJSON is one product object per line, with the same shape.
 - The preview route records one `catalog.import.preview` audit row and one
   `catalog_import_commits` preview row (status `preview`, plan hash, counts)
   after the service returns; those are the only writes performed by a preview.
-- Preview-key creation is atomic: a partial unique index on
-  `(actor_id, file_hash)` for rows with `status IN ('preview','committing')`
-  plus `INSERT … ON CONFLICT … DO NOTHING` then select. Concurrent previews of
-  the same file return one server-issued key. A **committed** row is outside the
-  partial index, so a deliberate re-import of identical bytes creates a new
-  preview/key; a lost-response retry uses the old committed key.
+- Preview is **resumable by default**: for `(actor_id, file_hash)` it looks up
+  the latest run. An active `preview` returns its key and plan; a `committing`
+  run is locked and the preview waits or returns `import_in_progress`; a
+  `committed` run returns its key and stored counts. This recovers a lost commit
+  response even after the tab closes.
+- An explicit `newRun: true` (the UI's “Start a new import” action) creates a new
+  preview row/key for identical bytes. Without it, preview never creates a
+  second key for the same `(actor, file_hash)`.
+- Preview-key creation is atomic and serialized with commit: a partial unique
+  index on `(actor_id, file_hash)` for rows with
+  `status IN ('preview','committing')`, plus `INSERT … ON CONFLICT … DO NOTHING`
+  then `SELECT … FOR UPDATE` the run. An overlapping preview blocks on the
+  commit row lock; when the commit finishes it sees `committed` and returns that
+  run’s key/result instead of creating a new key. Concurrent previews return one
+  key. Only the explicit `newRun` path can insert a new row after commit.
 - New `src/modules/catalog/import/mapping.ts` maps rows to
   `CreateProductSchema`/`UpdateProductSchema` inputs.
 - New `POST /api/v1/admin/products/import/upload` route:
@@ -267,10 +276,10 @@ NDJSON is one product object per line, with the same shape.
   - Idempotency/replay: add an expand migration `0021_catalog_import_commits`
     with a unique server-issued `idempotency_key`, `file_hash`, `actor_id`,
     `status` (`preview`/`committing`/`committed`), `plan_hash`, `counts`,
-    `created_at`, and the partial unique index above. The preview inserts the
-    preview row and returns its key; the key is bound to `(actor, file_hash)`,
-    not to a browser tab. The commit locks the row by key in the **same
-    transaction** as the stock adjustments. Retry rules:
+    `created_at`, and the partial unique index above. The preview inserts or
+    resumes the row and returns its key; the key is bound to
+    `(actor, file_hash)`, not to a browser tab. The commit locks the row by key
+    in the **same transaction** as the stock adjustments. Retry rules:
     - `committed` + same `file_hash` → return the stored counts, no writes;
     - `committed` + different `file_hash` → reject with `idempotency_key_reused`;
     - `preview` → transition to `committing`, then perform the writes;
@@ -314,7 +323,9 @@ NDJSON is one product object per line, with the same shape.
   - File input, format hint, template download link.
   - On file select: request the presigned upload policy, `POST` the multipart
     form to object storage, then call `POST …/import?mode=preview` with
-    `{objectKey}`.
+    `{objectKey}`. Preview resumes the latest run by default; if it returns
+    `committed`, the wizard shows the stored result. A separate “Start a new
+    import” action sets `newRun: true` for an intentional identical re-import.
   - Summary cards, a preview table grouped by product, per-row errors, and a
     prominent **deactivation list** (every omitted variant is shown).
   - The wizard uses the **server-issued** `idempotencyKey` returned by preview,
@@ -361,15 +372,15 @@ NDJSON is one product object per line, with the same shape.
 
 ## 7. Test matrix
 
-| Layer       | Test                                                     | Asserts                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unit        | `tests/unit/catalog-import-parser.test.ts`               | CSV quotes/BOM/CRLF/delimiter, JSON/NDJSON, format detection, invalid JSON.                                                                                                                                                                                                                                                                                                                                                                                        |
-| Unit        | `tests/unit/catalog-import-validation.test.ts`           | Required fields, slug/SKU rules, currency/cents, image URL, duplicate rows, group conflicts.                                                                                                                                                                                                                                                                                                                                                                       |
-| Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Integration | `tests/integration/catalog-import.test.ts`               | Preview writes only its audit/preview rows; concurrent previews of one file return one key; deliberate identical re-import after commit gets a new key; old-key retry returns counts; concurrent commits do not double-apply; upload POST policy rejects >10 MB; create/update; omitted variant deactivation; stale preview token; conflict → zero writes; stock set/delta and below-reserved rejection; cart/checkout rejects a deactivated variant; audit; RBAC. |
-| Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Presigned browser upload (CORS preflight) → preview errors → fix → commit → product visible; idempotent retry; denied for collaborator.                                                                                                                                                                                                                                                                                                                            |
-| Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Layer       | Test                                                     | Asserts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | `tests/unit/catalog-import-parser.test.ts`               | CSV quotes/BOM/CRLF/delimiter, JSON/NDJSON, format detection, invalid JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Unit        | `tests/unit/catalog-import-validation.test.ts`           | Required fields, slug/SKU rules, currency/cents, image URL, duplicate rows, group conflicts.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Integration | `tests/integration/catalog-import.test.ts`               | Preview writes only its audit/preview rows; concurrent previews of one file return one key; a preview overlapping a commit returns that run, not a new key; tab-close resume returns the committed counts; explicit `newRun` gets a new key; concurrent commits do not double-apply; upload POST policy rejects >10 MB; create/update; omitted variant deactivation; stale preview token; conflict → zero writes; stock set/delta and below-reserved rejection; cart/checkout rejects a deactivated variant; audit; RBAC. |
+| Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Presigned browser upload (CORS preflight) → preview errors → fix → commit → product visible; idempotent retry; denied for collaborator.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## 8. Rollout and rollback
 
