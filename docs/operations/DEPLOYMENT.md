@@ -9,6 +9,16 @@ guide covers the setup that happens **before** a release.
 > release, and a push to `main` never deploys. Use this guide to configure the
 > target, then publish a `v*` GitHub Release or dispatch a tag/SHA from `main`.
 
+### Release verification fixtures
+
+The **Six Verification Gates** step runs the production build and the full
+Playwright suite against the ephemeral stack. It intentionally defines CI-only
+`BETTER_AUTH_SECRET`, `ORDER_PROOF_SECRET`, `EMAIL_PROVIDER=mailpit`, and
+`EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true`. These are not production values and
+must not be confused with the `PROD_*` release contract; removing them makes
+session/order-proof issuance and the Mailpit E2E fail closed. The step has a
+20-minute bound so a wedged E2E run fails instead of holding the release.
+
 > **Creating a separate site?** Start with
 > [`../guides/FORK-TO-PRODUCTION.md`](../guides/FORK-TO-PRODUCTION.md). It covers
 > the fork, the new Vercel project and domain, the fresh-database bootstrap, the

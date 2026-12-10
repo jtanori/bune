@@ -55,8 +55,9 @@ jobs:
       # this issue, and naming Mailpit would silently change it.
       CONTACT_EMAIL: support@commerce.test
       UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-not-a-production-value
-      # CI fixtures for the production-build E2E stack. These must never match a
-      # deployed environment; the release gate certifies the real values.
+      # CI-only fixtures for the production-build E2E stack. Gate 6 fails closed
+      # without them; they must never match a deployed environment. The release
+      # gate still certifies the real PROD_* values.
       BETTER_AUTH_SECRET: ci-only-session-signing-secret-not-a-production-value
       ORDER_PROOF_SECRET: ci-only-order-proof-secret-not-a-production-value
       STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret
@@ -170,6 +171,8 @@ jobs:
         # Gate 6 runs the production build against the ephemeral Mailpit. Select
         # it only for this verification step; the production preflight below
         # still reads the real PROD_* values and must require Resend.
+        # Bounded so a wedged E2E run cannot hold the release indefinitely.
+        timeout-minutes: 20
         env:
           EMAIL_PROVIDER: mailpit
           EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true"
