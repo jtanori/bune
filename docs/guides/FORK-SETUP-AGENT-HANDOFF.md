@@ -465,8 +465,9 @@ git tag --sort=-v:refname | head
 npx tsx scripts/deploy/preflight.ts --tag <next-tag> --sha "$(git rev-parse HEAD)" --dry-run
 ```
 
-A genuinely empty production database is accepted by the fresh-bootstrap path.
-Do not pre-run `db:migrate` or `db:seed` against it.
+A genuinely empty production database is accepted by the fresh-bootstrap path,
+including contract-phase migrations such as `0013_audit_immutability`. Do not
+pre-run `db:migrate` or `db:seed` against it.
 
 Open the gate and publish:
 

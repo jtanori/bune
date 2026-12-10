@@ -4,6 +4,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { migrationDatabaseUrl, postgresJsConnectionString } from "./urls";
+import { inspectFreshDatabase, isFreshEmptyState } from "./fresh-database";
 
 // Migrations use the direct/unpooled endpoint (ADR-029). A pooled runtime URL
 // must never be used for schema changes.
@@ -41,6 +42,20 @@ export function pendingContractMigrations(root: string = process.cwd(), applied 
     .map((entry) => entry.tag);
 }
 
+/**
+ * Contract migrations are a safety boundary for existing databases. A fresh
+ * install has no prior data or running code to protect, so the whole chain —
+ * including contract entries — is the initial schema.
+ */
+export function shouldBlockContractMigration(args: {
+  pending: readonly string[];
+  isLocal: boolean;
+  freshEmpty: boolean;
+  allowContract: boolean;
+}): boolean {
+  return args.pending.length > 0 && !args.isLocal && !args.freshEmpty && !args.allowContract;
+}
+
 export async function runMigrations(): Promise<void> {
   console.log("[db:migrate] connecting to database...");
   const sql = postgres(postgresJsConnectionString(DATABASE_URL), {
@@ -70,13 +85,22 @@ export async function runMigrations(): Promise<void> {
       if ((error as { code?: string } | null)?.code !== "42P01") throw error;
     }
     const contractPending = pendingContractMigrations(process.cwd(), applied);
+    const freshEmpty = applied === 0 ? isFreshEmptyState(await inspectFreshDatabase(sql)) : false;
     if (
-      contractPending.length > 0 &&
-      !isLocalDatabaseUrl(DATABASE_URL) &&
-      process.env[CONTRACT_MIGRATION_OPT_IN] !== "true"
+      shouldBlockContractMigration({
+        pending: contractPending,
+        isLocal: isLocalDatabaseUrl(DATABASE_URL),
+        freshEmpty,
+        allowContract: process.env[CONTRACT_MIGRATION_OPT_IN] === "true",
+      })
     ) {
       throw new Error(
         `Pending contract migration(s) require the approved contract workflow: ${contractPending.join(", ")}`,
+      );
+    }
+    if (freshEmpty && contractPending.length > 0) {
+      console.log(
+        "[db:migrate] fresh database: applying contract migrations as part of the initial schema",
       );
     }
 

@@ -387,6 +387,11 @@ partial legal schema, a mismatched journal hash/count, or live-unready data.
 Do not bypass or weaken preflight. If the check blocks and the database is not
 completely empty, diagnose the actual schema state before the first release.
 
+The same fresh-empty proof also permits **contract-phase migrations** such as
+`0013_audit_immutability` to run as part of the initial schema. Without it, a new
+fork cannot release `main`. An existing database still uses the separate contract
+workflow.
+
 ### 6.1 Before opening the gate
 
 - The new repository's `main` CI is green.

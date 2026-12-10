@@ -100,6 +100,18 @@ scanning for operations.
 
 See `docs/adr/ADR-021-cicd-deployment.md` and ISS-128 for the full release contract.
 
+### Fresh empty database
+
+A genuinely new database — no `drizzle.__drizzle_migrations` journal and no
+relations in the `public` schema — applies the **entire chain**, including
+contract-phase migrations, as its initial schema. There is no prior data or
+running code to protect. Preflight and `db:migrate` allow this only after
+verifying emptiness; an existing database with a missing, partial, or ambiguous
+journal still blocks.
+
+A contract migration that cannot apply to a fresh database is invalid. Test the
+full chain against a disposable empty database before adding one.
+
 ### N-1 compatibility
 
 Before a release, the previous tag's journal must be an exact prefix of the
