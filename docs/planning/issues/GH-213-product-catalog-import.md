@@ -29,12 +29,12 @@ never bypasses `catalogService` or the inventory service.
 | Upsert keys            | `product.slug` and `variant.sku`                                                                                                  | Both are unique in the schema. SKU is global.                                                           |
 | Duplicate handling     | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                |
 | Commit atomicity       | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                      |
-| Synchronous processing | Up to 5,000 rows / 10 MB in one transaction                                                                                       | Matches IMP-AC-08; one bounded transaction, statement timeout, advisory lock.                           |
+| Synchronous processing | Up to 5,000 records / 10 MB in one transaction                                                                                    | Matches IMP-AC-08; one bounded transaction, statement timeout, advisory lock.                           |
 | Hard cap               | Reject only above 5,000 rows or 10 MB; the background job is a follow-up                                                          | Larger files are rejected, not silently partial; IMP-AC-08 allows this.                                 |
 | Update scope           | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
 | Variant reconciliation | Import updates are **full-replacement** like the edit form: omitted variants are deactivated (never deleted)                      | Matches IMP-AC-07; the dry-run lists every deactivation so adding B without A is explicit, not silent.  |
 | Stock                  | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                       |
-| Transport              | `POST /api/v1/admin/products/import?mode=preview` or `?mode=commit` (multipart)                                                   | Avoids Next server-action body limits; reuses the API auth envelope.                                    |
+| Transport              | Presigned S3/MinIO upload for the file, then JSON `{objectKey}` to `.../import?mode=preview/commit`                               | Vercel's 4.5 MB function request limit is below the 10 MB issue cap; the object store carries the file. |
 | Audit                  | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                               |
 | Feature flag           | None; permission-gated by `catalog:manage` / `inventory:manage`                                                                   | The capability is the gate.                                                                             |
 
@@ -185,13 +185,23 @@ NDJSON is one product object per line, with the same shape.
   write performed by a preview.
 - New `src/modules/catalog/import/mapping.ts` maps rows to
   `CreateProductSchema`/`UpdateProductSchema` inputs.
-- New `POST /api/v1/admin/products/import?mode=preview` route:
+- New `POST /api/v1/admin/products/import/upload` route:
   - `requireCapability(user, "catalog:manage")` (and `inventory:manage` for a
     stock-only file).
-  - Read the multipart body with a bounded reader (reuse the image-route
-    pattern); enforce the hard cap.
+  - Return a short-lived presigned S3/MinIO PUT/POST URL and a namespaced object
+    key (`imports/<actor>/<uuid>/<filename>`), with a content-length-range of
+    0–10 MB and an allowlist of CSV/TSV/JSON/NDJSON content types.
+  - The browser uploads the file directly to object storage, bypassing Vercel's
+    4.5 MB function request limit. The object is private and expires/deletes
+    after commit (or via lifecycle).
+- New `POST /api/v1/admin/products/import?mode=preview` route:
+  - Accept a small JSON body `{objectKey}` (not the file).
+  - Download the object through the storage module with a bounded reader;
+    verify the object's size against the 10 MB cap before parsing.
   - Return the preview JSON; map `ApiError`/`ZodError` through the standard
     envelope.
+- The preview/commit flow never trusts a client-supplied size or content type;
+  the route re-reads the object metadata.
 - Integration test: preview writes no catalog rows (one preview audit row is
   allowed), duplicate/field errors are exact.
 
@@ -216,10 +226,10 @@ NDJSON is one product object per line, with the same shape.
       `src/modules/catalog/service.ts` 285–346). Test: existing A + import only B
       deactivates A; importing A+B keeps A active and adds B.
     - Preview/commit binding: the preview returns a signed `previewToken`
-      containing the file hash and the exact create/update/deactivate plan. The
-      commit revalidates inside the transaction, compares the new deactivation
-      set with the token, and aborts with `preview_stale` if anything differs.
-      The check and reconciliation run in the same transaction, so the list
+      containing the file hash, object key, and the **full create/update/deactivate
+      plan**. The commit revalidates inside the transaction, compares the new
+      plan with the token, and aborts with `preview_stale` if any part differs.
+      The check and reconciliation run in the same transaction, so the plan
       cannot change between them.
     - Deactivated variants must be rejected at checkout: `cartService`,
       `inventoryService.reserveStock`, and order creation reject a line whose
@@ -274,10 +284,14 @@ NDJSON is one product object per line, with the same shape.
 - New `src/app/[locale]/admin/products/import/page.tsx` (server, guard
   `catalog:manage`) and a client `product-import-wizard.tsx`:
   - File input, format hint, template download link.
-  - “Preview” → `fetch('/api/v1/admin/products/import?mode=preview')`.
-  - Summary cards, a preview table grouped by product, and per-row errors.
-  - “Commit” is disabled until preview succeeds; confirmation dialog; result
-    summary with counts and a link back to the list.
+  - On file select: request the presigned upload URL, `PUT` the file to object
+    storage, then call `POST …/import?mode=preview` with `{objectKey}`.
+  - Summary cards, a preview table grouped by product, per-row errors, and a
+    prominent **deactivation list** (every omitted variant is shown).
+  - “Commit” is disabled until preview succeeds. The confirmation dialog repeats
+    the deactivation list and requires an explicit acknowledgement. Commit sends
+    `{objectKey, previewToken, confirmDeactivations: true}`; a stale token forces
+    a new preview. Result summary with counts and a link back to the list.
 - Template download: `src/app/[locale]/admin/products/import/template/route.ts`
   or a static `public/` CSV/JSON sample; use the documented header.
 - Reuse `AdminTemplate`, `AdminPageHeader`, `Alert`, `Button`, `AdminDataTable`,
@@ -286,8 +300,13 @@ NDJSON is one product object per line, with the same shape.
 
 ### Phase 4 — limits and splitting (no separate job path in v1)
 
-- v1 processes up to **5,000 rows / 10 MB** synchronously. Reject only a file
-  that exceeds either limit, before parsing, with no partial processing.
+- v1 enforces the **10 MB byte cap before parsing** (from object metadata) and
+  the **5,000-record cap during format-aware parsing**:
+  - CSV/TSV: count parsed records, not physical lines, so quoted newlines stay
+    one record;
+  - JSON: count product objects, not nested variants;
+  - NDJSON: count product lines.
+    Reject a file that exceeds either limit with no partial processing.
 - The rejection message must say **split by complete products, never split a
   product's variants across files**. A later file is a full replacement for the
   products it contains; splitting variants would deactivate the earlier ones.
