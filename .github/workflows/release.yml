@@ -55,6 +55,10 @@ jobs:
       # this issue, and naming Mailpit would silently change it.
       CONTACT_EMAIL: support@commerce.test
       UNSUBSCRIBE_SECRET: ci-only-unsubscribe-secret-not-a-production-value
+      # CI fixtures for the production-build E2E stack. These must never match a
+      # deployed environment; the release gate certifies the real values.
+      BETTER_AUTH_SECRET: ci-only-session-signing-secret-not-a-production-value
+      ORDER_PROOF_SECRET: ci-only-order-proof-secret-not-a-production-value
       STRIPE_WEBHOOK_SECRET: whsec_test_ci_secret
       CONEKTA_WEBHOOK_SECRET: whsec_conekta_ci_secret
       NEXT_PUBLIC_APP_URL: http://localhost:3000
