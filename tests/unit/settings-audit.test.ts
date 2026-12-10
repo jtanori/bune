@@ -118,6 +118,22 @@ describe("settings audit gate (category 13)", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it("does not treat prose acronyms like CLI and JSON as env declarations", () => {
+    const root = makeTree({
+      ".env.example": [
+        "# CLI reference",
+        "# JSON output",
+        "EMAIL_FROM=orders@commerce.local",
+        "",
+      ].join("\n"),
+      "src/config/index.ts": `export const resolve = (env: any) => env.EMAIL_FROM;\n`,
+    });
+
+    const check = scanSettingsAudit(root).find((c) => c.check === "settings-no-dead-vars");
+    expect(check?.status).toBe("pass");
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
   it('counts a keyed lookup such as envValue(env, "NAME") as a real read', () => {
     const root = makeTree({
       ".env.example": `DIRECT_DATABASE_URL=\n`,
