@@ -12,6 +12,7 @@ import {
   users,
 } from "@/infrastructure/db/schema";
 import { searchPattern } from "@/lib/pagination";
+import { isStaff } from "@/modules/auth/permissions";
 import { emailService } from "@/modules/email/service";
 import { EmailDeliveryError } from "@/modules/email/errors";
 import { brandConfig } from "@/config/brand";
@@ -927,11 +928,7 @@ export async function assignContactMessage(input: {
       .from(users)
       .where(eq(users.id, input.assigneeUserId))
       .limit(1);
-    if (
-      !assignee ||
-      !assignee.isActive ||
-      (assignee.role !== "admin" && assignee.role !== "owner")
-    ) {
+    if (!assignee || !assignee.isActive || !isStaff(assignee.role)) {
       throw new ContactError("invalid_input", "assignee must be an active admin or owner");
     }
   }
