@@ -100,35 +100,35 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   },
   { source: "S3_FORCE_PATH_STYLE", targets: "vercel" },
   { source: "STRIPE_PUBLISHABLE_KEY", targets: "vercel" },
-  { source: "EMAIL_FROM", targets: "vercel", required: true },
+  { source: "EMAIL_FROM", targets: "both", required: true },
   {
     source: "EMAIL_REPLY_TO",
-    targets: "vercel",
+    targets: "both",
     note: "ISS-127: default Reply-To for transactional mail; a per-message replyTo (contact notifications) always wins",
   },
   {
     source: "RESEND_API_KEY",
-    targets: "vercel",
+    targets: "both",
     secret: true,
     required: true,
     note: "ISS-127: required in production. Without it `resolveEmailTransport` reports resend-without-key and the release gate blocks — there is no Mailpit fallback in production",
   },
   {
     source: "CONTACT_EMAIL",
-    targets: "vercel",
+    targets: "both",
     required: true,
     note: "ISS-127: destination for contact-form notifications and the acknowledgement's Reply-To",
   },
   {
     source: "UNSUBSCRIBE_SECRET",
-    targets: "vercel",
+    targets: "both",
     required: true,
     secret: true,
     note: "ISS-127 AC-06: signs stateless unsubscribe links. Rotating it expires every link already sent",
   },
   {
     source: "EMAIL_ALLOW_MAILPIT_IN_PRODUCTION",
-    targets: "vercel",
+    targets: "both",
     note: "ISS-127: staging-only escape hatch; only the literal `true` permits captured mail in production, and the release gate reports it as an exception",
   },
   { source: "MAINTENANCE_MODE", targets: "vercel" },
@@ -219,7 +219,7 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   // Moved out of "never" by ISS-211: the selection is now read by
   // `modules/email/transport.ts` and the release gate, so production must be
   // able to state it rather than infer it from whether a key happens to exist.
-  { source: "EMAIL_PROVIDER", targets: "vercel", required: true },
+  { source: "EMAIL_PROVIDER", targets: "both", required: true },
 ];
 
 export function vercelName(entry: EnvEntry): string {

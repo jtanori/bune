@@ -65,6 +65,17 @@ test.describe("Contact inbox (ISS-167)", () => {
     await expect(page.getByTestId("admin-contact")).toBeVisible();
     await expect(page.getByText(subject)).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(messageBody)).toBeVisible();
+    const row = page.locator("li").filter({ hasText: subject });
+    const retry = row.getByRole("button", { name: "Retry notification" });
+    if (await retry.isVisible()) {
+      await retry.click();
+      await expect(page.getByTestId("contact-result")).toBeVisible();
+    }
+    await row.getByText("Delete", { exact: true }).click();
+    await expect(row.getByText("Permanently delete this message?")).toBeVisible();
+    await row.getByRole("button", { name: "Confirm deletion" }).click();
+    await expect(page.getByTestId("contact-result")).toContainText("Message deleted");
+    await expect(page.getByText(subject)).toHaveCount(0);
   });
 
   test("honeypot submissions are dropped silently and never stored", async ({ page }) => {

@@ -134,6 +134,13 @@
       "when": 1796840000000,
       "tag": "0018_rls_role_and_helpers",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796855288562,
+      "tag": "0019_contact_delivery_claim",
+      "breakpoints": true
     }
   ]
 }

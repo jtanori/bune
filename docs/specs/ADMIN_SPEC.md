@@ -114,12 +114,17 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   Each row exposes the notification state (`pending` / `notified` / `failed` +
   the recorded error), the visitor-acknowledgment state (`pending` / `sent` /
   `failed` / `disabled`), and the consent version with its acceptance timestamp.
-  Actions rendered today: status transitions through the state machine (`open → read → replied`,
-  `spam` reachable and recoverable). The service also exposes **retry** of a failed store
-  notification and **delete** behind confirmation, both audited; the inbox does not render those
-  controls yet — [#175](https://github.com/jtanori/com/issues/175) tracks them and the rest of the
-  helpdesk. Every mutation writes one `admin_audit_log` row; delete is audited without the message
-  content. Capability: `contact:manage`.
+  Actions: status transitions through the state machine (`open → read → replied`,
+  `spam` reachable and recoverable), **retry** of a failed store notification
+  (this is why the row is written before the mail), and **delete** behind an
+  explicit confirmation. Every mutation writes one `admin_audit_log` row; delete
+  is audited without the message content. Capability: `contact:manage`.
+  A retained notification or acknowledgment claim suppresses **Retry** and blocks
+  delete; only a terminal failure offers Retry, and retained claims are resolved
+  through the audited reconciliation command. During a guarded rollback,
+  submissions are stored as pending/unknown with no Retry until the delivery
+  freeze is cleared; clearing the freeze alone does not make them retryable, so
+  reconcile each frozen row to `failed` first.
 - **ARCO inbox** (`/admin/arco`, ISS-163 / ADR-043): records offline/email
   access, rectification, cancellation, and opposition requests; lists the active
   work with status tabs, type filter, per-status counts, and overdue highlighting.

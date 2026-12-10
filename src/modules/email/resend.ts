@@ -1,4 +1,5 @@
 import { EmailSendResult, SendEmailOptions } from "./types";
+import { EmailDeliveryError } from "./errors";
 
 export async function sendResendEmail(
   options: SendEmailOptions,
@@ -9,9 +10,11 @@ export async function sendResendEmail(
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
+      ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from: fromEmail,
@@ -25,8 +28,20 @@ export async function sendResendEmail(
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Resend API error (${response.status}): ${errorText}`);
+    const confirmed = response.status >= 400 && response.status < 500;
+    let errorText = "";
+    let readError: unknown;
+    try {
+      errorText = await response.text();
+    } catch (error) {
+      // A body-read failure must not turn a definite 4xx into an unknown
+      // outcome; keep the status classification and preserve the read error.
+      readError = error;
+    }
+    throw new EmailDeliveryError(
+      `Resend API error (${response.status})${errorText ? `: ${errorText}` : ""}`,
+      { confirmed, cause: readError },
+    );
   }
 
   const data = (await response.json()) as { id: string };

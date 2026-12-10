@@ -1,5 +1,7 @@
 "use server";
 
+import { headers } from "next/headers";
+
 import { subscribeToNewsletter } from "@/modules/marketing/newsletter-service";
 import { consentAccepted } from "@/modules/marketing/newsletter";
 import { resolveCommunicationsConsent } from "@/modules/compliance/communications-consent";
@@ -57,9 +59,15 @@ export async function subscribeNewsletterAction(
   const rawSource = formData.get("source");
   const source = typeof rawSource === "string" ? rawSource : undefined;
 
+  const requestHeaders = await headers();
+  const ip =
+    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    requestHeaders.get("x-real-ip") ||
+    undefined;
   const consent = await resolveCommunicationsConsent(locale);
   return subscribeToNewsletter({
     email: rawEmail,
+    fingerprint: ip,
     source,
     consentVersion: consent.version,
   });

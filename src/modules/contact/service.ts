@@ -1,12 +1,29 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
-import { adminAuditLog, contactMessages } from "@/infrastructure/db/schema";
+import { adminAuditLog, appSettings, contactMessages } from "@/infrastructure/db/schema";
 import { emailService } from "@/modules/email/service";
+import { EmailDeliveryError } from "@/modules/email/errors";
 import { brandConfig } from "@/config/brand";
 import { consumeRateLimit } from "@/modules/rate-limit/service";
+import { CONFIGURATION_KEY } from "@/modules/settings/registry";
 import { contactFingerprint } from "./rate-limit";
+import { CONTACT_DELIVERY_FREEZE_KEY, CONTACT_DELIVERY_LOCK_KEY } from "./delivery-lock";
+
+function deliveryFrozen(configuration: Record<string, unknown> | undefined): boolean {
+  return configuration?.[CONTACT_DELIVERY_FREEZE_KEY] === true;
+}
+
+/** UUIDs compare case-insensitively; null stays distinct from every UUID. */
+function normalizeAttemptId(id: string | null): string | null {
+  return id?.toLowerCase() ?? null;
+}
+
+function isConfirmedPreSend(error: unknown): error is EmailDeliveryError {
+  return error instanceof EmailDeliveryError && error.confirmed;
+}
 
 /**
  * Contact inbox (ISS-167, extended by ISS-127 Phase C/D).
@@ -245,55 +262,117 @@ export async function submitContactMessage(
   // 4. Rate limit before writing so a flood cannot grow the table. The counter
   //    is shared across instances; a limiter outage fails open because a spam
   //    control must not take the contact form down.
-  const limit = await consumeRateLimit(
-    "contact",
-    contactFingerprint({ ip: options.ip, email: input.email }),
-  );
-  if (limit && !limit.allowed) {
-    return { status: "dropped", retryAfterMs: limit.retryAfterMs };
+  const fingerprints: string[] = [];
+  if (options.ip?.trim()) fingerprints.push(contactFingerprint({ ip: options.ip }));
+  fingerprints.push(contactFingerprint({ email: input.email }));
+  for (const fingerprint of fingerprints) {
+    const limit = await consumeRateLimit("contact", fingerprint);
+    if (limit && !limit.allowed) {
+      return { status: "dropped", retryAfterMs: limit.retryAfterMs };
+    }
   }
 
+  // Both claims are durable before either provider call.
+  const notificationAttemptId = randomUUID();
+  const acknowledgmentAttemptId = acknowledgmentEnabled(options) ? randomUUID() : null;
+  const attemptStartedAt = new Date();
   // 5. Persist. This is the point of no return: the enquiry now exists.
-  const [row] = await db
-    .insert(contactMessages)
-    .values({
-      name: input.name,
-      email: input.email,
-      subject: input.subject ?? null,
-      orderNumber: input.orderNumber ?? null,
-      body: input.message,
-      status: "open",
-      notificationStatus: "pending",
-      acknowledgmentStatus: acknowledgmentEnabled(options) ? "pending" : "disabled",
-      consentVersion,
-      privacyAcceptedAt: new Date(),
-    })
-    .returning({ id: contactMessages.id });
+  const inserted = await db.transaction(async (tx) => {
+    // A rollback guard holds this key exclusively across its claim check and
+    // promotion, so a claim cannot appear during that handoff.
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${CONTACT_DELIVERY_LOCK_KEY})`);
+    const [configuration] = await tx
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.key, CONFIGURATION_KEY))
+      .limit(1);
+    const frozen = deliveryFrozen(configuration?.value);
+    const [row] = await tx
+      .insert(contactMessages)
+      .values({
+        name: input.name,
+        email: input.email,
+        subject: input.subject ?? null,
+        orderNumber: input.orderNumber ?? null,
+        body: input.message,
+        status: "open",
+        notificationStatus: "pending",
+        notificationError: frozen ? "delivery frozen during rollback" : null,
+        notificationAttemptId: frozen ? null : notificationAttemptId,
+        notificationAttemptStartedAt: frozen ? null : attemptStartedAt,
+        acknowledgmentAttemptId: frozen ? null : acknowledgmentAttemptId,
+        acknowledgmentAttemptStartedAt:
+          frozen || !acknowledgmentAttemptId ? null : attemptStartedAt,
+        acknowledgmentStatus: frozen
+          ? "disabled"
+          : acknowledgmentEnabled(options)
+            ? "pending"
+            : "disabled",
+        consentVersion,
+        privacyAcceptedAt: new Date(),
+      })
+      .returning({ id: contactMessages.id });
+    return { row, frozen };
+  });
+  const { row, frozen } = inserted;
 
   if (!row) {
     // A missing RETURNING row means the insert did not commit; surfacing the
     // failure is the only honest option.
     throw new Error("contact message insert returned no row");
   }
+  if (frozen) return { status: "stored_notification_failed", id: row.id };
 
   // 6. Notify the store, best-effort, with the outcome recorded on the row.
   let notified = false;
   try {
-    await emailService.send(contactNotificationPayload(input));
-    notified = true;
-    await db
+    await emailService.send({
+      ...contactNotificationPayload(input),
+      idempotencyKey: `contact-notification/${notificationAttemptId}`,
+    });
+    const updated = await db
       .update(contactMessages)
-      .set({ notificationStatus: "notified", notifiedAt: new Date(), notificationError: null })
-      .where(eq(contactMessages.id, row.id));
-  } catch {
-    await db
-      .update(contactMessages)
-      .set({ notificationStatus: "failed", notificationError: "Notification delivery failed" })
-      .where(eq(contactMessages.id, row.id));
+      .set({
+        notificationStatus: "notified",
+        notifiedAt: new Date(),
+        notificationError: null,
+        notificationAttemptId: null,
+        notificationAttemptStartedAt: null,
+      })
+      .where(
+        and(
+          eq(contactMessages.id, row.id),
+          eq(contactMessages.notificationAttemptId, notificationAttemptId),
+        ),
+      )
+      .returning({ id: contactMessages.id });
+    notified = updated.length === 1;
+  } catch (error) {
+    if (isConfirmedPreSend(error)) {
+      // The provider rejected the request before accepting it. Clear only the
+      // matching claim and record a terminal failure so staff can retry.
+      await db
+        .update(contactMessages)
+        .set({
+          notificationStatus: "failed",
+          notificationError: "notification was rejected before delivery",
+          notificationAttemptId: null,
+          notificationAttemptStartedAt: null,
+        })
+        .where(
+          and(
+            eq(contactMessages.id, row.id),
+            eq(contactMessages.notificationAttemptId, notificationAttemptId),
+          ),
+        )
+        .catch(() => {});
+    }
+    // Any other error leaves the claim for explicit reconciliation.
   }
 
   // 7. Acknowledge to the visitor (independent of the store notification).
-  await sendContactAcknowledgment(row.id, input, { enabled: acknowledgmentEnabled(options) });
+  if (acknowledgmentAttemptId)
+    await sendContactAcknowledgment(row.id, input, acknowledgmentAttemptId);
 
   return notified
     ? { status: "stored", id: row.id }
@@ -302,34 +381,45 @@ export async function submitContactMessage(
 
 /**
  * Sends (or re-sends) the visitor acknowledgment and records the outcome.
- * Exported so the admin detail view can retry it after a mail outage; never
- * throws, because the caller's action (the message) is already safe.
+ * Internal to submission: the pending acknowledgment prevents deletion until
+ * this attempt completes.
  */
-export async function sendContactAcknowledgment(
+async function sendContactAcknowledgment(
   id: string,
   input: ContactMessageInput,
-  options: { enabled?: boolean } = {},
-): Promise<"sent" | "failed" | "disabled"> {
-  if (options.enabled === false) {
-    await db
-      .update(contactMessages)
-      .set({ acknowledgmentStatus: "disabled" })
-      .where(eq(contactMessages.id, id));
-    return "disabled";
-  }
+  attemptId: string,
+): Promise<void> {
   try {
-    await emailService.send(contactAcknowledgmentPayload(input));
+    await emailService.send({
+      ...contactAcknowledgmentPayload(input),
+      idempotencyKey: `contact-acknowledgment/${attemptId}`,
+    });
     await db
       .update(contactMessages)
-      .set({ acknowledgmentStatus: "sent", acknowledgmentSentAt: new Date() })
-      .where(eq(contactMessages.id, id));
-    return "sent";
-  } catch {
-    await db
-      .update(contactMessages)
-      .set({ acknowledgmentStatus: "failed" })
-      .where(eq(contactMessages.id, id));
-    return "failed";
+      .set({
+        acknowledgmentStatus: "sent",
+        acknowledgmentSentAt: new Date(),
+        acknowledgmentAttemptId: null,
+        acknowledgmentAttemptStartedAt: null,
+      })
+      .where(
+        and(eq(contactMessages.id, id), eq(contactMessages.acknowledgmentAttemptId, attemptId)),
+      );
+  } catch (error) {
+    if (isConfirmedPreSend(error)) {
+      await db
+        .update(contactMessages)
+        .set({
+          acknowledgmentStatus: "failed",
+          acknowledgmentAttemptId: null,
+          acknowledgmentAttemptStartedAt: null,
+        })
+        .where(
+          and(eq(contactMessages.id, id), eq(contactMessages.acknowledgmentAttemptId, attemptId)),
+        )
+        .catch(() => {});
+    }
+    // An ambiguous provider or database outcome must remain pending for review.
   }
 }
 
@@ -355,7 +445,8 @@ export function canTransitionContactStatus(from: ContactStatus, to: ContactStatu
 }
 
 export class ContactError extends Error {
-  readonly code: "not_found" | "invalid_transition" | "invalid_status" | "forbidden";
+  readonly code:
+    "not_found" | "invalid_transition" | "invalid_status" | "forbidden" | "delivery_pending";
   constructor(code: ContactError["code"], message?: string) {
     super(message ?? code);
     this.name = "ContactError";
@@ -372,8 +463,13 @@ export interface ContactMessageSummary {
   body: string;
   status: string;
   notificationStatus: string;
+  notificationAttemptId: string | null;
+  notificationAttemptStartedAt: Date | null;
   acknowledgmentStatus: string;
+  acknowledgmentAttemptId: string | null;
+  acknowledgmentAttemptStartedAt: Date | null;
   consentVersion: string | null;
+  privacyAcceptedAt: Date | null;
   createdAt: Date;
 }
 
@@ -394,8 +490,13 @@ const summaryColumns = {
   body: contactMessages.body,
   status: contactMessages.status,
   notificationStatus: contactMessages.notificationStatus,
+  notificationAttemptId: contactMessages.notificationAttemptId,
+  notificationAttemptStartedAt: contactMessages.notificationAttemptStartedAt,
   acknowledgmentStatus: contactMessages.acknowledgmentStatus,
+  acknowledgmentAttemptId: contactMessages.acknowledgmentAttemptId,
+  acknowledgmentAttemptStartedAt: contactMessages.acknowledgmentAttemptStartedAt,
   consentVersion: contactMessages.consentVersion,
+  privacyAcceptedAt: contactMessages.privacyAcceptedAt,
   createdAt: contactMessages.createdAt,
 };
 
@@ -431,7 +532,11 @@ export async function getContactMessage(id: string): Promise<ContactMessageDetai
     body: row.body,
     status: row.status,
     notificationStatus: row.notificationStatus,
+    notificationAttemptId: row.notificationAttemptId,
+    notificationAttemptStartedAt: row.notificationAttemptStartedAt,
     acknowledgmentStatus: row.acknowledgmentStatus,
+    acknowledgmentAttemptId: row.acknowledgmentAttemptId,
+    acknowledgmentAttemptStartedAt: row.acknowledgmentAttemptStartedAt,
     consentVersion: row.consentVersion,
     notificationError: row.notificationError,
     notifiedAt: row.notifiedAt,
@@ -529,57 +634,239 @@ export async function updateContactMessageStatus(input: {
 export async function retryContactNotification(input: {
   id: string;
   actorUserId: string;
-}): Promise<"sent" | "already_notified" | "failed"> {
-  const [row] = await db
-    .select()
-    .from(contactMessages)
-    .where(eq(contactMessages.id, input.id))
-    .limit(1);
-  if (!row) throw new ContactError("not_found", "contact message not found");
-
-  if (row.notificationStatus === "notified") {
-    return "already_notified";
-  }
-
-  const messageInput: ContactMessageInput = {
-    name: row.name,
-    email: row.email,
-    subject: row.subject ?? undefined,
-    orderNumber: row.orderNumber ?? undefined,
-    message: row.body,
-  };
-
-  try {
-    await emailService.send(contactNotificationPayload(messageInput));
-  } catch {
-    await db
+}): Promise<"sent" | "already_notified" | "uncertain" | "failed"> {
+  const attemptId = randomUUID();
+  const claim = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${CONTACT_DELIVERY_LOCK_KEY})`);
+    const [configuration] = await tx
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.key, CONFIGURATION_KEY))
+      .limit(1);
+    if (deliveryFrozen(configuration?.value)) {
+      throw new ContactError("delivery_pending", "delivery is frozen during rollback");
+    }
+    const [row] = await tx
+      .select()
+      .from(contactMessages)
+      .where(eq(contactMessages.id, input.id))
+      .for("update")
+      .limit(1);
+    if (!row) throw new ContactError("not_found", "contact message not found");
+    if (row.notificationStatus === "notified") return null;
+    if (
+      row.notificationStatus !== "failed" ||
+      row.notificationAttemptId ||
+      row.acknowledgmentAttemptId
+    ) {
+      throw new ContactError("delivery_pending", "notification is not ready for retry");
+    }
+    await tx
       .update(contactMessages)
-      .set({ notificationStatus: "failed", notificationError: "Notification delivery failed" })
+      .set({ notificationAttemptId: attemptId, notificationAttemptStartedAt: new Date() })
       .where(eq(contactMessages.id, input.id));
-    await db.insert(adminAuditLog).values({
+    await tx.insert(adminAuditLog).values({
       actorUserId: input.actorUserId,
-      action: "contact.message.notification_retry",
+      action: "contact.message.notification_claim",
       entityType: "contact_message",
       entityId: input.id,
       before: { notificationStatus: row.notificationStatus },
-      after: { notificationStatus: "failed" },
+      after: { attemptId },
     });
-    return "failed";
-  }
-
-  await db
-    .update(contactMessages)
-    .set({ notificationStatus: "notified", notifiedAt: new Date(), notificationError: null })
-    .where(eq(contactMessages.id, input.id));
-  await db.insert(adminAuditLog).values({
-    actorUserId: input.actorUserId,
-    action: "contact.message.notification_retry",
-    entityType: "contact_message",
-    entityId: input.id,
-    before: { notificationStatus: row.notificationStatus },
-    after: { notificationStatus: "notified" },
+    return {
+      name: row.name,
+      email: row.email,
+      subject: row.subject ?? undefined,
+      orderNumber: row.orderNumber ?? undefined,
+      message: row.body,
+    };
   });
-  return "sent";
+  if (!claim) return "already_notified";
+  try {
+    await emailService.send({
+      ...contactNotificationPayload(claim),
+      idempotencyKey: `contact-retry/${attemptId}`,
+    });
+  } catch (error) {
+    if (isConfirmedPreSend(error)) {
+      // A definite pre-send rejection is retryable: clear only the matching
+      // claim, record a terminal failure, and audit the manual retry.
+      let finalized = false;
+      try {
+        finalized = await db.transaction(async (tx) => {
+          const [updated] = await tx
+            .update(contactMessages)
+            .set({
+              notificationStatus: "failed",
+              notificationError: "notification was rejected before delivery",
+              notificationAttemptId: null,
+              notificationAttemptStartedAt: null,
+            })
+            .where(
+              and(
+                eq(contactMessages.id, input.id),
+                eq(contactMessages.notificationAttemptId, attemptId),
+              ),
+            )
+            .returning({ id: contactMessages.id });
+          if (!updated) return false;
+          await tx.insert(adminAuditLog).values({
+            actorUserId: input.actorUserId,
+            action: "contact.message.notification_retry_failed",
+            entityType: "contact_message",
+            entityId: input.id,
+            before: { attemptId },
+            after: { notificationStatus: "failed" },
+          });
+          return true;
+        });
+      } catch {
+        return "uncertain";
+      }
+      return finalized ? "failed" : "uncertain";
+    }
+    // The provider may have accepted the request before the error. Keep the
+    // durable claim for explicit operator reconciliation, never auto-retry.
+    return "uncertain";
+  }
+  // The provider accepted the send. A finalization failure is still uncertain:
+  // the claim stays set so no ordinary retry can double-send, and an operator
+  // reconciles it. Zero updated rows (a stale/fenced attempt) is the same shape.
+  let finalized = false;
+  try {
+    finalized = await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(contactMessages)
+        .set({
+          notificationStatus: "notified",
+          notifiedAt: new Date(),
+          notificationError: null,
+          notificationAttemptId: null,
+          notificationAttemptStartedAt: null,
+        })
+        .where(
+          and(
+            eq(contactMessages.id, input.id),
+            eq(contactMessages.notificationAttemptId, attemptId),
+          ),
+        )
+        .returning({ id: contactMessages.id });
+      if (!updated) return false;
+      await tx.insert(adminAuditLog).values({
+        actorUserId: input.actorUserId,
+        action: "contact.message.notification_retry",
+        entityType: "contact_message",
+        entityId: input.id,
+        before: { attemptId },
+        after: { notificationStatus: "notified" },
+      });
+      return true;
+    });
+  } catch {
+    return "uncertain";
+  }
+  return finalized ? "sent" : "uncertain";
+}
+
+/** Manual, audited recovery after verifying the provider and stopping any stale worker. */
+export async function reconcileContactDelivery(input: {
+  id: string;
+  actorUserId: string;
+  attemptId: string | null;
+  acknowledgmentAttemptId: string | null;
+  notification: "delivered" | "not_delivered" | "unchanged";
+  acknowledgment: "sent" | "failed" | "disabled" | "unchanged";
+}): Promise<void> {
+  if (
+    !["delivered", "not_delivered", "unchanged"].includes(input.notification) ||
+    !["sent", "failed", "disabled", "unchanged"].includes(input.acknowledgment)
+  )
+    throw new ContactError("invalid_status");
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(contactMessages)
+      .where(eq(contactMessages.id, input.id))
+      .for("update")
+      .limit(1);
+    if (!row) throw new ContactError("not_found");
+    if (normalizeAttemptId(row.notificationAttemptId) !== normalizeAttemptId(input.attemptId))
+      throw new ContactError("delivery_pending", "attempt changed; reload");
+    if (
+      normalizeAttemptId(row.acknowledgmentAttemptId) !==
+      normalizeAttemptId(input.acknowledgmentAttemptId)
+    )
+      throw new ContactError("delivery_pending", "acknowledgment attempt changed; reload");
+    const notificationPending = !!row.notificationAttemptId || row.notificationStatus === "pending";
+    // Pre-consent rows received the pending acknowledgment default in the
+    // migration but no acknowledgment was ever started, so it is not a retained
+    // delivery claim. Still require an explicit outcome for a real pending one.
+    const legacyAcknowledgment = !row.consentVersion && !row.privacyAcceptedAt;
+    const acknowledgmentPending = row.acknowledgmentStatus === "pending" && !legacyAcknowledgment;
+
+    // Resolve one delivery at a time: `unchanged` leaves that claim fenced.
+    const resolveNotification = input.notification !== "unchanged";
+    const resolveAcknowledgment = input.acknowledgment !== "unchanged";
+    if (!resolveNotification && !resolveAcknowledgment)
+      throw new ContactError("invalid_status", "select at least one outcome");
+    if (resolveNotification && !notificationPending)
+      throw new ContactError("invalid_status", "notification is not pending");
+    if (resolveAcknowledgment && !acknowledgmentPending)
+      throw new ContactError("invalid_status", "acknowledgment is not pending");
+
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    if (
+      (resolveNotification &&
+        (row.notificationAttemptStartedAt ?? row.createdAt).getTime() > cutoff) ||
+      (resolveAcknowledgment &&
+        (row.acknowledgmentAttemptStartedAt ?? row.createdAt).getTime() > cutoff)
+    )
+      throw new ContactError("delivery_pending", "delivery is not stale");
+
+    const notificationStatus = resolveNotification
+      ? input.notification === "delivered"
+        ? "notified"
+        : "failed"
+      : row.notificationStatus;
+    const acknowledgmentStatus = resolveAcknowledgment
+      ? input.acknowledgment
+      : row.acknowledgmentStatus;
+    await tx
+      .update(contactMessages)
+      .set({
+        notificationStatus,
+        acknowledgmentStatus,
+        notificationAttemptId: resolveNotification ? null : row.notificationAttemptId,
+        notificationAttemptStartedAt: resolveNotification ? null : row.notificationAttemptStartedAt,
+        acknowledgmentAttemptId: resolveAcknowledgment ? null : row.acknowledgmentAttemptId,
+        acknowledgmentAttemptStartedAt: resolveAcknowledgment
+          ? null
+          : row.acknowledgmentAttemptStartedAt,
+        notifiedAt: input.notification === "delivered" ? new Date() : row.notifiedAt,
+        acknowledgmentSentAt:
+          input.acknowledgment === "sent" ? new Date() : row.acknowledgmentSentAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(contactMessages.id, input.id));
+    await tx.insert(adminAuditLog).values({
+      actorUserId: input.actorUserId,
+      action: "contact.message.delivery_reconciled",
+      entityType: "contact_message",
+      entityId: input.id,
+      before: {
+        notificationStatus: row.notificationStatus,
+        acknowledgmentStatus: row.acknowledgmentStatus,
+        attemptId: row.notificationAttemptId,
+        acknowledgmentAttemptId: row.acknowledgmentAttemptId,
+      },
+      after: {
+        notificationStatus,
+        acknowledgmentStatus,
+        notificationResolved: resolveNotification,
+        acknowledgmentResolved: resolveAcknowledgment,
+      },
+    });
+  });
 }
 
 /**
@@ -592,20 +879,41 @@ export async function deleteContactMessage(input: {
   id: string;
   actorUserId: string;
 }): Promise<void> {
-  const [row] = await db
-    .select({ id: contactMessages.id, status: contactMessages.status })
-    .from(contactMessages)
-    .where(eq(contactMessages.id, input.id))
-    .limit(1);
-  if (!row) throw new ContactError("not_found", "contact message not found");
-
-  await db.delete(contactMessages).where(eq(contactMessages.id, input.id));
-  await db.insert(adminAuditLog).values({
-    actorUserId: input.actorUserId,
-    action: "contact.message.delete",
-    entityType: "contact_message",
-    entityId: input.id,
-    before: { status: row.status },
-    after: null,
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        id: contactMessages.id,
+        status: contactMessages.status,
+        notificationStatus: contactMessages.notificationStatus,
+        notificationAttemptId: contactMessages.notificationAttemptId,
+        acknowledgmentStatus: contactMessages.acknowledgmentStatus,
+        privacyAcceptedAt: contactMessages.privacyAcceptedAt,
+        consentVersion: contactMessages.consentVersion,
+      })
+      .from(contactMessages)
+      .where(eq(contactMessages.id, input.id))
+      .for("update")
+      .limit(1);
+    if (!row) throw new ContactError("not_found", "contact message not found");
+    // Pre-consent rows received the pending default in migration 0012, but no
+    // acknowledgement was ever started for them. New submissions always carry
+    // both consent fields, so only this legacy shape is exempt from the guard.
+    const legacyAcknowledgment = !row.consentVersion && !row.privacyAcceptedAt;
+    if (
+      row.notificationAttemptId ||
+      row.notificationStatus === "pending" ||
+      (row.acknowledgmentStatus === "pending" && !legacyAcknowledgment)
+    ) {
+      throw new ContactError("delivery_pending", "contact delivery is still pending");
+    }
+    await tx.delete(contactMessages).where(eq(contactMessages.id, input.id));
+    await tx.insert(adminAuditLog).values({
+      actorUserId: input.actorUserId,
+      action: "contact.message.delete",
+      entityType: "contact_message",
+      entityId: input.id,
+      before: { status: row.status },
+      after: null,
+    });
   });
 }

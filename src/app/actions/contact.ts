@@ -1,5 +1,7 @@
 "use server";
 
+import { headers } from "next/headers";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/modules/auth/service";
@@ -31,12 +33,7 @@ import { resolveCommunicationsConsent } from "@/modules/compliance/communication
  * - `unavailable` — the write itself failed; nothing was stored.
  */
 export type ContactFormStatus =
-  | "sent"
-  | "stored"
-  | "invalid"
-  | "consent_required"
-  | "limited"
-  | "unavailable";
+  "sent" | "stored" | "invalid" | "consent_required" | "limited" | "unavailable";
 
 export interface ContactFormResult {
   status: ContactFormStatus;
@@ -78,12 +75,19 @@ export async function submitContactFormAction(
     }
   }
 
+  const requestHeaders = await headers();
+  const ip =
+    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    requestHeaders.get("x-real-ip") ||
+    undefined;
+
   let result;
   try {
     // Shared with POST /api/v1/contact. The honeypot is read here because only
     // the form carries it; a tripped honeypot returns the success shape so a
     // bot learns nothing, and no row is written.
     result = await submitContactMessage(input, {
+      ip,
       honeypot: formData.get(CONTACT_HONEYPOT_FIELD),
       consent,
       consentVersion,

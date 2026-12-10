@@ -39,6 +39,8 @@
     "deploy:smoke": "npx tsx scripts/deploy/smoke.ts",
     "deploy:rollback": "npx tsx scripts/deploy/rollback.ts",
     "deploy:evidence": "npx tsx scripts/deploy/evidence.ts",
+    "reconcile:contact-delivery": "NODE_OPTIONS=--conditions=react-server npx tsx scripts/reconcile-contact-delivery.ts",
+    "thaw:contact-delivery": "npx tsx scripts/thaw-contact-delivery.ts",
     "env:check": "npx tsx scripts/deploy/push-env.ts --check",
     "env:push:vercel": "npx tsx scripts/deploy/push-env.ts --target vercel",
     "env:push:github": "npx tsx scripts/deploy/push-env.ts --target github",

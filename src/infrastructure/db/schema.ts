@@ -828,6 +828,11 @@ export const contactMessages = pgTable(
     // notified | failed | skipped (spam / honeypot never notify).
     notificationStatus: varchar("notification_status", { length: 20 }).notNull().default("pending"),
     notificationError: text("notification_error"),
+    // Retry claim stays set when delivery is uncertain; an operator must reconcile it.
+    notificationAttemptId: uuid("notification_attempt_id"),
+    notificationAttemptStartedAt: timestamp("notification_attempt_started_at", {
+      withTimezone: true,
+    }),
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
     // ISS-127 Phase D: which legal privacy version the visitor accepted and
     // when. Nullable only for rows stored before consent was required; the
@@ -840,6 +845,10 @@ export const contactMessages = pgTable(
     acknowledgmentStatus: varchar("acknowledgment_status", { length: 20 })
       .notNull()
       .default("pending"),
+    acknowledgmentAttemptId: uuid("acknowledgment_attempt_id"),
+    acknowledgmentAttemptStartedAt: timestamp("acknowledgment_attempt_started_at", {
+      withTimezone: true,
+    }),
     acknowledgmentSentAt: timestamp("acknowledgment_sent_at", { withTimezone: true }),
     handledByUserId: uuid("handled_by_user_id").references(() => users.id, {
       onDelete: "set null",

@@ -44,6 +44,7 @@ export async function sendMailpitEmail(options: SendEmailOptions): Promise<Email
 
   const response = await fetch(`${mailpitUrl}/api/v1/send`, {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
@@ -80,6 +81,7 @@ export async function getMailpitMessage(id: string) {
   return (await res.json()) as {
     ID: string;
     Subject: string;
+    ReplyTo?: Array<{ Address: string }>;
     Text?: string;
     HTML?: string;
   };

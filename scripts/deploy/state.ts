@@ -19,7 +19,15 @@ export interface ReleaseState {
   backup?: { method: string; id: string; createdAt: string };
   deployment?: { id: string; url: string; previousId?: string | null };
   smoke?: { passed: boolean; checks: SmokeCheckResult[] };
-  rollback?: { attempted: boolean; status: string; target?: string; reason?: string };
+  rollback?: {
+    attempted: boolean;
+    status: string;
+    target?: string;
+    reason?: string;
+    generation?: string | null;
+    freezeRestored?: boolean;
+    frozenGeneration?: string | null;
+  };
   n1?: {
     previous: string;
     current: string;

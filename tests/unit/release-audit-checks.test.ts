@@ -48,6 +48,13 @@ function blocking(checks: ReturnType<typeof checkEnvContract>, id: string) {
 }
 
 describe("Unit: ISS-127 production email contract", () => {
+  it("blocks a missing or blank EMAIL_FROM", () => {
+    expect(
+      blocking(checkEnvContract({ ...validEnv, EMAIL_FROM: "  " }), "email-from")?.status,
+    ).toBe("fail");
+    expect(blocking(checkEnvContract(validEnv), "email-from")?.status).toBe("pass");
+  });
+
   it("blocks a missing CONTACT_EMAIL and a missing/short UNSUBSCRIBE_SECRET", () => {
     expect(
       blocking(checkEnvContract({ ...validEnv, CONTACT_EMAIL: "" }), "contact-email")?.status,
@@ -75,6 +82,28 @@ describe("Unit: ISS-127 production email contract", () => {
     // Deployable (a staging box needs to boot) but never silent: the detail
     // says no customer email is delivered.
     expect(transport.detail).toContain("delivers no customer email");
+    expect(isBlockingFailure(checks)).toBe(false);
+  });
+
+  it("blocks the mailpit override on a public launch", () => {
+    const checks = checkEnvContract({
+      ...validEnv,
+      EMAIL_PROVIDER: "mailpit",
+      EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true",
+      PUBLIC_LAUNCH: "true",
+    });
+    expect(checks.find((entry) => entry.check === "email-public-launch")?.status).toBe("fail");
+    expect(isBlockingFailure(checks)).toBe(true);
+  });
+
+  it("keeps the staging mailpit exception nonblocking outside a public launch", () => {
+    const checks = checkEnvContract({
+      ...validEnv,
+      EMAIL_PROVIDER: "mailpit",
+      EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true",
+      PUBLIC_LAUNCH: "false",
+    });
+    expect(checks.find((entry) => entry.check === "email-public-launch")?.status).toBe("pass");
     expect(isBlockingFailure(checks)).toBe(false);
   });
 

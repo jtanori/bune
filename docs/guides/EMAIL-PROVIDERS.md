@@ -58,13 +58,21 @@ there is only one implementation.
 | `UNSUBSCRIBE_SECRET` | secret | production | Signs unsubscribe links. Required in production; ≥16 characters. |
 
 The release gate (`scripts/check-env-contract.ts`) blocks a production deploy
-without a delivering transport, `CONTACT_EMAIL`, or `UNSUBSCRIBE_SECRET`.
-`EMAIL_FROM` seeds the admin `email.fromAddress` setting, but the gate does not
-currently validate it independently; confirm the sender is verified on the
-provider domain. The gated variables are carried by
+without a delivering transport, a nonblank `EMAIL_FROM` (presence only, not
+sender verification), `CONTACT_EMAIL`, or `UNSUBSCRIBE_SECRET`. `EMAIL_FROM`
+seeds the admin `email.fromAddress` setting, but the gate does not currently
+validate it independently; confirm the sender is verified on the provider
+domain. The gated variables are carried by
 `scripts/deploy/env-manifest.ts`, `.env.production.example`, the preflight
 `PROD_*` map, and the CI/release fixtures, so a deploy cannot satisfy the gate
 with a value the promotion script never pushes.
+
+`EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true` is a staging-only exception: the gate
+warns instead of passing, but it still permits the deploy. Public launches are
+separate: the release workflow sets `PUBLIC_LAUNCH=true` for a published
+non-prerelease release (or a manual production dispatch), and the
+`email-public-launch` check then fails if the Mailpit override is enabled.
+Matching Vercel configuration is not enough; captured mail never delivers.
 
 ## Reply-To: who gets the answer
 
@@ -140,3 +148,7 @@ Recorded here so the omissions are decisions, not accidents (ISS-127):
 - [Security](../security/SECURITY.md) — PII, rate limits, the unsubscribe
   secret.
 - [Operations](../operations/OPERATIONS.md) — runbooks for a mail outage.
+
+## Submission rate-limit proxy requirement
+
+Contact and newsletter submissions use separate normalized-email and IP buckets when an address is available, including server actions. Like the API routes, the actions read the first `X-Forwarded-For` value, falling back to `X-Real-IP`. The ingress must strip client-supplied forwarding headers and supply trusted values; otherwise IP limits can be spoofed. When neither header is present only the email bucket applies. The limiter fails open on database errors and is not an abuse-prevention guarantee. IP is checked first so an already-limited IP cannot consume email quota; however, an attacker with multiple IPs can still exhaust a victim address's email bucket because the address is unauthenticated.

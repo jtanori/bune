@@ -195,12 +195,11 @@ LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.conf
 ## 2. PostgreSQL via `@embedded-postgres/linux-x64`
 
 No Docker, so the repo's `docker compose` services are unavailable. The npm
-package ships the real binaries. Verified version: **19.0.0-beta.20**
-(PostgreSQL 19.0 on x86_64-pc-linux-gnu).
+package ships the real binaries. Verified versions: **19.0.0-beta.20** (PostgreSQL 19.0) and **16.16.0-beta.19** (PostgreSQL 16.16, matching the CI major). Pin the latter when CI-major parity matters.
 
 ```bash
 mkdir -p /tmp/pgtest && cd /tmp/pgtest && npm init -y \
-  && npm i @embedded-postgres/linux-x64
+  && npm i @embedded-postgres/linux-x64@16.16.0-beta.19
 ```
 
 ### It ships three binaries, and that is all
@@ -218,7 +217,7 @@ Use the `postgres` JS client instead (below).
 ```bash
 export PGBIN=/tmp/pgtest/node_modules/@embedded-postgres/linux-x64/native/bin
 
-$PGBIN/initdb -D /tmp/pgdata -U commerce --auth=trust
+$PGBIN/initdb -D /tmp/pgdata -U commerce --auth=trust --encoding=UTF8
 $PGBIN/pg_ctl -D /tmp/pgdata \
   -o "-p 5433 -k /tmp" -l /tmp/pg.log start
 $PGBIN/pg_ctl -D /tmp/pgdata status     # confirm it is up
@@ -442,7 +441,8 @@ runs. Both processes stop with Ctrl-C.
 The Mailpit stub implements only `POST /api/v1/send`, `GET /api/v1/messages`,
 `GET /api/v1/message/:id`, and a basic health response. It does **not** provide
 SMTP. The app's non-production email service uses the Mailpit HTTP API; setting
-`SMTP_HOST`/`SMTP_PORT` is not needed for these tests.
+`SMTP_HOST`/`SMTP_PORT` is not needed for these tests. The stub preserves `ReplyTo` for the exercised API path, but does not prove
+actual Mailpit header delivery; run that assertion against real Mailpit.
 
 The S3 stub is `s3rver`, not MinIO. Its default test credentials are `S3RVER` /
 `S3RVER`; the storage integration test verified bucket creation, object
@@ -486,8 +486,9 @@ fixed: PostgreSQL 18 changed the SQLSTATE for a violated `ON DELETE RESTRICT`
 foreign key from 23503 (`foreign_key_violation`) to 23001
 (`restrict_violation`), so the test pinned one major's spelling. It now asserts
 the condition via `isReferencedRowViolation` in `tests/helpers/postgres-error.ts`.
-This sandbox uses PostgreSQL 19.0 beta, not CI's PostgreSQL 16, so this is still
-not a claim of full CI parity. `npm run verify` remains a separate required gate.
+That historical run used PostgreSQL 19.0 beta, not CI's PostgreSQL 16, so it is
+not a claim of full CI parity. Even when using the pinned PostgreSQL 16 binary,
+the service stubs remain different from CI. `npm run verify` remains a separate required gate.
 
 These results show the stubs unblock the exercised local test paths; they do
 not emulate all Mailpit/MinIO behavior, SMTP, or cloud-provider semantics.

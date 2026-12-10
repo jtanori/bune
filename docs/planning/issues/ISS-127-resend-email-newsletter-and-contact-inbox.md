@@ -1,7 +1,7 @@
 # ISS-127: Resend production email, newsletter lifecycle, contact inbox, and consent audit
 
 - **Issue**: ISS-127
-- **Status**: Partially implemented — Phase C shipped as **ISS-167** (migration `0010`); Phase A and Phase B remain genuinely unstarted. See the 2026-12-06 re-baseline addendum at the end of this spec.
+- **Status**: In progress — scope narrowed explicitly; Phase A/B and the Phase C persist-first core shipped; outstanding verification and gaps remain. Full helpdesk deferred to #175.
 - **Epic**: `EPIC-012`
 - **Priority**: P1 (High) — `email`, `communications`, `compliance`, `admin`
 - **Subsystem**: `src/modules/email/*`, `src/modules/marketing/*`,
@@ -14,7 +14,7 @@
 
 ## Problem & audit evidence
 
-Communications are functional but not production-complete.
+Historical baseline at issue creation (not current behavior): communications were functional but not production-complete.
 
 | Evidence                                      | Current behavior                                                                          | Consequence                                                                                              |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -32,9 +32,7 @@ Communications are functional but not production-complete.
 
 ## Scope
 
-This issue is intentionally phased. Phase A and B are one reviewable slice; Phase C may
-be split into `ISS-128` if it grows beyond a reviewable PR. Do not weaken the acceptance
-criteria to keep it in one PR.
+Scope decision (2026-12-09): the owner selected the explicit scope split. The original full helpdesk requirements of AC-09/10 are preserved in [#175](https://github.com/jtanori/com/issues/175); this issue retains the persisted inbox core, status transitions, retry and confirmed delete. This is a formal narrowing, not a claim that the helpdesk shipped. #54 remains open until the amended criteria and evidence are satisfied.
 
 ### Phase A — Resend production email
 
@@ -115,50 +113,12 @@ criteria to keep it in one PR.
    - shared fixed-window limiter used by newsletter and contact.
 8. Single opt-in with explicit consent + audit in v1; double opt-in is a later decision.
 
-### Phase C — Contact inbox
+### Phase C — Persist-first contact inbox (narrowed)
 
-1. Tables:
-   - `contact_messages`:
-     `id`, `name`, `email`, `subject`, `order_number`, `message`,
-     `status` (`new | read | archived | spam`), `assigned_to_user_id`,
-     `consent_version`, `privacy_accepted_at`, `notification_sent_at`,
-     `acknowledgment_sent_at`, `first_replied_at`, `closed_at`, `created_at`,
-     `updated_at`.
-   - `contact_message_replies`:
-     `id`, `message_id`, `author_user_id`, `body`, `is_internal_note`, `sent_at`,
-     `provider_message_id`.
-   - `contact_message_tags`: `message_id`, `tag` (unique pair).
-   - `rate_limit_buckets`: shared with Phase B.
-2. Submission flow:
-   - Zod validate → honeypot → rate limit → **persist first** → notify
-     `CONTACT_EMAIL` with `Reply-To` set to the customer → send customer
-     acknowledgment (configurable, default on) → stamp
-     `notification_sent_at`/`acknowledgment_sent_at`.
-   - A mail failure must not lose the persisted request; admin can retry.
-   - Do not return success when persistence fails.
-   - No PII in logs.
-3. Admin `/[locale]/admin/contact` (admin + owner; owner included via `isStaff`):
-   - list newest-first with unread count,
-   - status workflow `new → read → archived`, plus `spam`,
-   - search: name, email, subject, message, order number,
-   - filters: status, date range, tag, assignee; sort newest/oldest,
-   - detail view with full message, consent version, timestamps,
-   - reply by email (logs the reply, sends via the email service, sets
-     `first_replied_at`),
-   - internal notes (never emailed),
-   - tags/labels (`order`, `return`, `privacy`, `spam`, custom),
-   - assignment to an admin/owner,
-   - bulk actions: mark read, archive, spam, delete,
-   - audit trail for status/reply/assignment/tag changes,
-   - CSV export of the filtered list,
-   - delete with confirmation; retention policy documented (hard delete now, retention
-     automation later).
-4. Consent:
-   - contact form requires privacy notice acceptance,
-   - store `consent_version` and `privacy_accepted_at`,
-   - server-side validation; no client-only trust.
-5. Existing `POST /api/v1/contact` and the storefront server action share the same
-   service and persistence path.
+- Persist validated contact requests before notification, with consent, honeypot and shared rate limiting; notify `CONTACT_EMAIL` with customer Reply-To and send or explicitly disable acknowledgment.
+- Staff-only list and counts, status filters and audited transitions using the existing `open | read | replied | spam` vocabulary; retry failed notification and confirmed hard delete, both audited.
+- A send failure leaves the row intact; a persistence failure must not report success.
+- Full helpdesk (search, date/tag/assignee filters, detail, reply, notes, tags, assignment, bulk, CSV, reply/tag tables, provider message ID and expanded authorization/E2E evidence) is deferred to [#175](https://github.com/jtanori/com/issues/175). That issue must reconcile status vocabulary with existing rows.
 
 ### Phase D — Consent audit completion
 
@@ -168,28 +128,9 @@ criteria to keep it in one PR.
    adds the contact/newsletter equivalents.
 3. Admin CSV/DB views expose consent versions for audit; do not expose them publicly.
 
-## Basic helpdesk tool set (v1)
+## Deferred helpdesk scope
 
-Modeled on common shared-inbox/helpdesk behavior:
-
-| Capability                                | v1                                    |
-| ----------------------------------------- | ------------------------------------- |
-| Unified inbox, newest-first, unread count | Yes                                   |
-| Status workflow + spam                    | Yes                                   |
-| Search and filters                        | Yes                                   |
-| Detail view with consent/version          | Yes                                   |
-| Reply by email + log                      | Yes                                   |
-| Internal notes                            | Yes                                   |
-| Tags/labels                               | Yes                                   |
-| Assignment                                | Yes                                   |
-| Bulk actions                              | Yes                                   |
-| Audit trail                               | Yes                                   |
-| CSV export                                | Yes                                   |
-| Delete/retention                          | Yes (hard delete + documented policy) |
-| Canned responses                          | Later                                 |
-| SLA/first-response metrics                | Later                                 |
-| Attachments                               | Later (contact form has none)         |
-| Keyboard shortcuts                        | Later                                 |
+The original AC-09/10 helpdesk requirements are tracked in [#175](https://github.com/jtanori/com/issues/175), including internal-note isolation and provider message IDs. They are not delivered by the inbox core.
 
 ## Out of scope
 
@@ -197,7 +138,7 @@ Modeled on common shared-inbox/helpdesk behavior:
 - `List-Unsubscribe` headers (visible link only).
 - Double opt-in (revisit after production).
 - Inbound email parsing (replies to the contact address do not create threads in v1;
-  admin replies are logged in-app).
+  admin replies are deferred to #175).
 - Attachments, canned responses, SLA metrics, keyboard shortcuts.
 - Marketing broadcast/campaign tooling; this is transactional + newsletter lifecycle.
 - CFDI/SAT.
@@ -210,12 +151,12 @@ Modeled on common shared-inbox/helpdesk behavior:
   idempotent.
 - Every contact request is persisted before email, notifies `CONTACT_EMAIL` with a
   customer `Reply-To`, and is visible in the admin inbox.
-- Admin can reply, note, tag, assign, bulk-act, export, and delete with an audit trail.
+- Staff can list, change status, retry failed notifications and delete with confirmation and audit.
 - Contact/newsletter submissions are rate-limited and require consent.
 
 ## Acceptance criteria
 
-- [ ] **COM-AC-01**: Provider selection matrix: production defaults to `resend`; local/CI
+- [x] **COM-AC-01**: Provider selection matrix: production defaults to `resend`; local/CI
       defaults to `mailpit`; `smtp` is a documented alias; an explicit `resend` without
       `RESEND_API_KEY` throws; Mailpit in production is blocked unless
       `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true`. Unit test.
@@ -224,32 +165,29 @@ Modeled on common shared-inbox/helpdesk behavior:
 - [ ] **COM-AC-03**: `.env.example`, `check-env-contract.ts`, and `release-audit.sh`
       agree on `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`,
       `CONTACT_EMAIL`, `MAILPIT_URL`; stale `SMTP_HOST` production blocking is removed.
-- [ ] **COM-AC-04**: `newsletter_subscribers` has status/consent/timestamps; existing
+- [x] **COM-AC-04**: `newsletter_subscribers` has status/consent/timestamps; existing
       rows backfill to `subscribed`/`legacy`; migration is additive and reversible by
       code rollback.
 - [ ] **COM-AC-05**: Subscribe requires explicit consent; duplicate subscribe is
       idempotent; re-subscribe clears `unsubscribed_at`; honeypot and rate limit work.
-- [ ] **COM-AC-06**: Unsubscribe token is HMAC-SHA256 over email + consent version +
+- [x] **COM-AC-06**: Unsubscribe token is HMAC-SHA256 over email + consent version +
       issue timestamp; tampered tokens are rejected via `timingSafeEqual`; tokens older
       than the max-age constant are rejected as expired; GET does not mutate; POST is
       idempotent; `UNSUBSCRIBE_SECRET` is required in production/live. Integration test.
-- [ ] **COM-AC-07**: Newsletter admin list/CSV include status, consent version,
+- [x] **COM-AC-07**: Newsletter admin list/CSV include status, consent version,
       subscribed/unsubscribed timestamps; status filter works.
 - [ ] **COM-AC-08**: Contact submission persists before email; a simulated mail failure
       leaves the row and allows retry; notification goes to `CONTACT_EMAIL` with the
       customer `Reply-To`; customer acknowledgment is sent or explicitly disabled.
-- [ ] **COM-AC-09**: Admin contact inbox supports list/unread, status, search, filters,
-      detail, reply, internal notes, tags, assignment, bulk actions, audit, CSV, delete;
-      admin-only (`isStaff`), with collaborator/customer rejected server-side.
-- [ ] **COM-AC-10**: Internal notes are never emailed; replies are logged with
-      `provider_message_id` when available.
-- [ ] **COM-AC-11**: Contact and newsletter store `consent_version` and acceptance
+- [ ] **COM-AC-09 (amended)**: Staff-only persisted contact inbox supports list, counts, status filters/transitions, retry and confirmed delete with audit. Server actions enforce `contact:manage`; test rejection for collaborator/customer.
+- [ ] **COM-AC-10 (deferred)**: Original requirements for internal notes never emailed and replies logged with `provider_message_id` moved to [#175](https://github.com/jtanori/com/issues/175); not a closure criterion for #54.
+- [x] **COM-AC-11**: Contact and newsletter store `consent_version` and acceptance
       timestamps from `CURRENT_LEGAL_VERSIONS`; missing consent is rejected server-side.
-- [ ] **COM-AC-12**: Contact/newsletter rate limits use the shared DB-backed
+- [x] **COM-AC-12**: Contact/newsletter rate limits use the shared DB-backed
       `rate_limit_buckets` table and work across instances.
-- [ ] **COM-AC-13**: No PII (email, message body) is logged; the contact form does not
+- [x] **COM-AC-13**: No PII (email, message body) is logged; the contact form does not
       return success when persistence fails.
-- [ ] **COM-AC-14**: No Postmark/provider-contract/console/List-Unsubscribe header code
+- [x] **COM-AC-14**: No Postmark/provider-contract/console/List-Unsubscribe header code
       is introduced; a repo grep proves it.
 - [ ] **COM-AC-15**: ADR-030 Doc-Touch Matrix files are updated; the email/newsletter/
       contact runbooks are complete.
@@ -263,8 +201,7 @@ Modeled on common shared-inbox/helpdesk behavior:
 - Do not log emails, message bodies, tokens, or provider payloads.
 - Rate-limit by IP and normalized email; return a generic success to bots for the
   honeypot path.
-- Contact messages may contain personal data; admin access is staff-only, CSV export is
-  audited, and delete is confirmed.
+- Contact messages may contain personal data; admin access is staff-only, delete is confirmed; CSV export is deferred to #175.
 - Unsubscribe tokens must not be guessable; use HMAC-SHA256 + `timingSafeEqual` and a
   server-side secret.
 - Do not add `List-Unsubscribe` headers in this scope; the visible link is the contract.
@@ -289,7 +226,7 @@ Modeled on common shared-inbox/helpdesk behavior:
 - E2E:
   - contact form submission appears in admin inbox,
   - newsletter unsubscribe link flow,
-  - admin reply/internal note.
+  - retry and confirmed deletion controls. Reply/internal note E2E is deferred to #175.
 - CI: `bash scripts/verify.sh`; release audit fixture.
 
 ## Verification
@@ -297,7 +234,7 @@ Modeled on common shared-inbox/helpdesk behavior:
 ```bash
 npx vitest run tests/unit/email-provider.test.ts tests/unit/unsubscribe-token.test.ts
 npx vitest run tests/integration/newsletter-lifecycle.test.ts \
-  tests/integration/contact-inbox.test.ts tests/integration/contact-rate-limit.test.ts
+  tests/integration/contact-inbox.test.ts tests/integration/contact-rate-limit.test.ts tests/integration/email.test.ts
 npx playwright test tests/e2e/contact-admin.spec.ts tests/e2e/newsletter-unsubscribe.spec.ts
 RELEASE_AUDIT_SKIP_VERIFY=1 bash scripts/release-audit.sh
 bash scripts/verify.sh
@@ -308,7 +245,7 @@ bash scripts/verify.sh
 - Provider matrix output and a Mailpit integration message showing `ReplyTo`.
 - Newsletter row before/after subscribe/unsubscribe/re-subscribe (status/timestamps).
 - Contact row after a forced mail failure, then a successful retry.
-- Admin inbox traces: reply, internal note, tag, assignment, bulk action, CSV, delete.
+- Admin inbox traces: status, retry, confirmed delete; helpdesk traces deferred to #175.
 - Audit rows for contact actions.
 - Consent columns on orders/newsletter/contact.
 - Repo grep showing no Postmark/List-Unsubscribe/console provider.
@@ -360,18 +297,28 @@ The header's dependency on ISS-126 is relaxed for scheduling only:
   branch.
 - Every acceptance criterion, in-phase ordering, and evidence requirement is unchanged.
 
-## Addendum — re-baseline against `main@4f1e543` (2026-12-06)
+## Scope and evidence re-baseline — 2026-12-09
 
-Filed because the `Status: Ready (implementation not started)` line no longer
-described the code. Each phase was re-checked against the tree, not the plan.
+Phase A/B and Phase D contact/newsletter consent are implemented. Phase C shipped only the persist-first inbox core (ISS-167); the full helpdesk is deferred to #175. AC-02/03/05/08/09/15 remain open until the current changes and tests are verified. Historical CI and local evidence predate this scope decision and must not be treated as proof of the new work. A real Resend smoke remains BLOCKED without a key.
 
-| Phase | Claim in this spec | Actual state at `4f1e543` | Verdict |
-|---|---|---|---|
-| A — Resend provider selection | "`EMAIL_PROVIDER=resend\|mailpit`, default `resend` in production, `resend` fails closed without a key, `replyTo` on `SendEmailOptions`, release-audit blocks Mailpit in production" | **Partial.** `SendEmailOptions.replyTo` now exists and is honoured by both transports (added by ISS-167). But there is **no** `EMAIL_PROVIDER` switch: `EmailService.send` chooses Resend only when `NODE_ENV=production && RESEND_API_KEY`, and silently falls back to Mailpit otherwise — the opposite of "fails closed". No `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION`, no `CONTACT_EMAIL` release-audit row. | **Not done** |
-| B — Newsletter lifecycle | `status`, `consent_version`, `subscribed_at`, `unsubscribed_at`, unsubscribe tokens, double opt-in | **Not started.** `newsletter_subscribers` at `0005` has only `id/email/source/created_at/updated_at`, and `schema.ts` matches. Any `status` column seen in PR notes belongs to a later, unmerged plan. | **Not done** |
-| C — Contact inbox | persist-first, real errors, honeypot, rate limit, `From`/`Reply-To`, `/admin/contact` | **Shipped** as ISS-167 → migration `0010_contact_inbox`, `modules/contact/*`, `/admin/contact`, `contact:manage` capability. Evidence: `reports/ISS-167-LOCAL-EVIDENCE.md`. | **Done (Verification)** |
-| D — Consent audit completion | depends on ISS-131 decisions | Not started; still blocked on policy. | **Blocked** |
+## Implementation plan — delivery safety and release parity (2026-12-09)
 
-Consequence for the tracker: #54 must stay open, but its body should carry this
-table so the next agent does not re-implement Phase C. The remaining work in
-this issue is Phases A, B and D.
+This plan applies to the narrowed scope above; the full helpdesk remains #175.
+PR #177's delivery-claim work is incomplete and must not be merged as-is.
+
+1. **Delivery contract and migration:** Persist first; never hold a DB transaction during provider HTTP. Give initial notification, retries, and acknowledgment durable attempt identities and timestamps; fence finalization against the current attempt. Distinguish known-not-sent from unknown outcomes. Preserve legacy rows and plan expand migration and mixed-version rollout explicitly; additive schema alone does not make old writers safe.
+2. **Sending and inbox:** Use short claim/finalize transactions, bounded provider calls, and provider idempotency where supported. Never automatically retry unknown outcomes or claim exactly-once delivery. Handle crash and finalization failures conservatively. Show pending/uncertain state and safe retry/delete behavior, including permissions and both locales.
+3. **Audited reconciliation:** After verification, enable a staff-only operational workflow that locks/rechecks the expected attempt and state and atomically records an audit. Require explicit outcomes, provider investigation and quiescence of old workers. Staleness is not proof of non-delivery; unresolved cases remain unknown. Cover legacy acknowledgments and prevent stale workers overwriting reconciled states. Document procedure, evidence and residual risk without logging PII.
+4. **Promotion safety:** Report created/updated/skipped/failed targets without values; never infer encrypted secret parity from names. Fail closed where release readiness cannot establish configuration consistency, make partial-write recovery and overwrite explicit, and handle a stale production Mailpit override when local input is blank. Verify effective DB-backed sender separately from environment seeding.
+5. **Verification:** Test concurrent attempts, provider delays/errors, crash boundaries, DB finalization failure, stale-worker fencing, authorization/audit/reconciliation and legacy states; UI permissions and locales; provider headers, timeout and real Mailpit Reply-To; promotion partial writes, skipped keys and secret-safe output. Run migrations on a disposable DB, focused/full unit and integration, E2E, build, lint, typecheck, N-1/release checks. Update ADR-030 docs and `reports/ISS-127-LOCAL-EVIDENCE.md`, separating real services from stubs.
+6. **Release and closure:** Push, await CI and substantive review, fix blocking findings, and merge only when clear. Keep #54 open until its amended scope and evidence are synchronized. Real Resend smoke remains BLOCKED without a key; #175 owns deferred helpdesk work.
+
+### Remaining blockers and local handoff
+
+- [x] Complete and test authorized, audited reconciliation. `scripts/reconcile-contact-delivery.ts` is enabled with explicit outcomes, both attempt IDs, required `--confirm-provider-checked` and `--confirm-workers-stopped`, an active `contact:manage` actor check, and an atomic locked-row update plus `admin_audit_log` row. It resolves one delivery at a time (`unchanged` keeps the other claim fenced), compares attempt IDs case-insensitively, and refuses Retry while either claim remains. Confirmed pre-send rejections are recorded as terminal failures and are retryable; unknown outcomes keep the claim. Integration tests cover attempt fencing, post-send finalization failure, confirmed rejection, and the legacy shapes. Claim creation takes a shared advisory lock; guarded rollback verifies a nonce witness through the serving database, takes the same key exclusively, persists the target and a freeze generation/status before the request, refuses a repeat while the previous outcome is unknown, and is the only rollback path. The thaw is generation-guarded, reports the stored target/status, accepts a verified no-promotion or promoted-and-restored attestation, and takes the same lock. Retention excludes and rechecks claimed rows. `OPERATIONS.md` documents the Node env-file procedure, the read-only attempt lookup, the freeze/thaw, the Vercel verification, and the rule that staleness is not proof of non-delivery.
+- [ ] Finish the mixed-version rollout strategy and release-parity gate. A `PUBLIC_LAUNCH` control now fails the release contract if the Mailpit override is enabled on a published non-prerelease release (or manual production dispatch). Encrypted-value parity, targeted/partial-write drift, and independent verification of the effective DB-backed sender remain open. Verify the sender separately from `EMAIL_FROM`.
+- [ ] Run focused and full integration with real PostgreSQL, real Mailpit (including Reply-To), and MinIO; E2E, production build, N-1/migration rehearsal, release audit and evidence hygiene. The focused real-service run below passed; E2E, build, N-1 and release audit remain CI gates. Sandbox HTTP stubs are not provider evidence.
+- [ ] Push remaining fixes, wait for all CI and substantive review, and resolve blocking findings. PR #177 must not merge while WIP or review findings remain.
+- [x] Synchronize this plan and the agreed scope/evidence to GitHub issue #54. Comment posted: https://github.com/jtanori/com/issues/54#issuecomment-7565025093. Keep #54 open until its criteria and evidence are satisfied.
+- [ ] **Real Resend smoke BLOCKED by production configuration:** the authorized key in `/Users/dev/Projects/com/.env.production` is valid (domain list HTTP 200; verified domains `bune.mx`, `dharmakadabra.com`, `thanatos.mx`), but `EMAIL_FROM` is on `bretu.dev`, which is not verified for this key, and the file has no `CONTACT_EMAIL` or `UNSUBSCRIBE_SECRET`. No message was sent. Fix the sender domain and the two missing contract values, then run the smoke to a controlled recipient from a machine with outbound access. Never put the key in chat, Git, logs, or issue comments.
+- [ ] Have an authorized production operator verify the actual GitHub and Vercel configuration and effective database sender; do not assume equal names imply equal secret values. Do not promote or alter production settings without authorization.

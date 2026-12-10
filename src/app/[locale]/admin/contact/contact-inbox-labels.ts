@@ -61,6 +61,20 @@ export function contactTransitions(
 export function contactErrorMessage(error: string | undefined, t: Translate): string | null {
   if (!error) return null;
   if (error === "invalid_transition") return t("contactErrorInvalidTransition");
+  if (error === "delivery_pending") return t("contactDeliveryPending");
   if (error === "not_found") return t("contactErrorNotFound");
   return t("contactErrorGeneric");
+}
+
+/** Result copy after a contact recovery action. */
+export function contactResultMessage(
+  deleted: string | undefined,
+  retried: string | undefined,
+  t: Translate,
+): string {
+  if (deleted) return t("contactDeleted");
+  if (retried === "uncertain") return t("contactRetryUncertain");
+  if (retried === "failed") return t("contactRetryFailed");
+  if (retried === "sent") return t("contactRetrySent");
+  return t("contactAlreadyNotified");
 }

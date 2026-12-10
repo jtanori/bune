@@ -38,6 +38,7 @@ let heldOrderId: string;
 let bookingId: string;
 let contactId: string;
 let heldContactId: string;
+let claimedContactId: string;
 let deliverableId: string;
 let requestId: string;
 let deletionRequestId: string;
@@ -180,10 +181,22 @@ beforeAll(async () => {
         createdAt: OLD_3Y,
         updatedAt: OLD_3Y,
       },
+      {
+        name: "Claimed Visitor",
+        email,
+        body: "claimed message",
+        status: "replied",
+        notificationStatus: "pending",
+        notificationAttemptId: "66666666-6666-4666-8666-666666666666",
+        notificationAttemptStartedAt: OLD_3Y,
+        createdAt: OLD_3Y,
+        updatedAt: OLD_3Y,
+      },
     ])
     .returning({ id: contactMessages.id });
   contactId = contacts[0]!.id;
   heldContactId = contacts[1]!.id;
+  claimedContactId = contacts[2]!.id;
 
   const [deliverable] = await db
     .insert(deliverables)
@@ -301,7 +314,9 @@ afterAll(async () => {
   await db.delete(privacyLegalHolds).where(inArray(privacyLegalHolds.id, holdIds));
   await db.delete(adminAuditLog).where(eq(adminAuditLog.id, oldAuditId));
   await db.delete(deliverables).where(eq(deliverables.id, deliverableId));
-  await db.delete(contactMessages).where(inArray(contactMessages.id, [contactId, heldContactId]));
+  await db
+    .delete(contactMessages)
+    .where(inArray(contactMessages.id, [contactId, heldContactId, claimedContactId]));
   await db.delete(bookings).where(eq(bookings.id, bookingId));
   await db.delete(payments).where(inArray(payments.orderId, [oldOrderId, heldOrderId]));
   await db.delete(orderAddresses).where(inArray(orderAddresses.orderId, [oldOrderId, heldOrderId]));
@@ -329,7 +344,7 @@ describe("Integration: retention dry-run and enforcement", () => {
     expect(result.tables.sessions?.due).toBeGreaterThanOrEqual(1);
     expect(result.tables.orders?.due).toBeGreaterThanOrEqual(2);
     expect(result.tables.bookings?.due).toBeGreaterThanOrEqual(1);
-    expect(result.tables.contactMessages?.due).toBeGreaterThanOrEqual(2);
+    expect(result.tables.contactMessages?.due).toBeGreaterThanOrEqual(3);
     expect(result.tables.deliverables?.due).toBeGreaterThanOrEqual(1);
     expect(result.tables.emailTokens?.due).toBeGreaterThanOrEqual(1);
     expect(result.tables.webhookEvents?.due).toBeGreaterThanOrEqual(1);
@@ -353,7 +368,7 @@ describe("Integration: retention dry-run and enforcement", () => {
     expect(result.tables.sessions?.applied).toBeGreaterThanOrEqual(1);
     expect(result.tables.orders?.applied).toBeGreaterThanOrEqual(1);
     expect(result.tables.orders?.skipped).toBeGreaterThanOrEqual(1);
-    expect(result.tables.contactMessages?.skipped).toBeGreaterThanOrEqual(1);
+    expect(result.tables.contactMessages?.skipped).toBeGreaterThanOrEqual(2);
     expect(result.tables.deliverables?.applied).toBeGreaterThanOrEqual(1);
     expect(deletedFiles).toContain(`retention/${suffix}/old.pdf`);
 
@@ -380,6 +395,12 @@ describe("Integration: retention dry-run and enforcement", () => {
       .where(eq(contactMessages.id, heldContactId))
       .limit(1);
     expect(heldContact?.body).toBe("held message");
+    const [claimedContact] = await db
+      .select()
+      .from(contactMessages)
+      .where(eq(contactMessages.id, claimedContactId))
+      .limit(1);
+    expect(claimedContact?.notificationAttemptId).toBe("66666666-6666-4666-8666-666666666666");
 
     const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
     expect(booking).toMatchObject({ customerEmail: null, customerName: null, status: "completed" });

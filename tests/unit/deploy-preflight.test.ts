@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  emailTransportWarning,
   evaluatePendingContract,
   isMissingMigrationsTable,
   mappedProductionEnv,
@@ -27,6 +28,31 @@ describe("Unit: release preflight environment mapping (REL2-AC-03)", () => {
   it("leaves non-production values untouched", () => {
     const mapped = mappedProductionEnv({ DATABASE_URL: "postgres://local/app" });
     expect(mapped.DATABASE_URL).toBe("postgres://local/app");
+  });
+});
+
+describe("email transport warning", () => {
+  it("preserves the staging Mailpit warning but not ordinary passes", () => {
+    expect(
+      emailTransportWarning([
+        {
+          check: "email-transport",
+          severity: "block",
+          status: "warn",
+          detail: "captured, not delivered",
+        },
+      ]),
+    ).toMatchObject({
+      name: "email-transport",
+      severity: "warn",
+      status: "warn",
+      detail: "captured, not delivered",
+    });
+    expect(
+      emailTransportWarning([
+        { check: "email-transport", severity: "block", status: "pass", detail: "resend" },
+      ]),
+    ).toBeNull();
   });
 });
 

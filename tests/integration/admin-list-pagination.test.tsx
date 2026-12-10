@@ -51,7 +51,11 @@ vi.mock("@/app/actions/portal", () => ({
   deleteAvailabilityExceptionAction: vi.fn(),
 }));
 vi.mock("@/app/actions/commerce", () => ({ adjustInventoryAction: vi.fn() }));
-vi.mock("@/app/actions/contact", () => ({ updateContactStatusAction: vi.fn() }));
+vi.mock("@/app/actions/contact", () => ({
+  updateContactStatusAction: vi.fn(),
+  retryContactNotificationAction: vi.fn(),
+  deleteContactMessageAction: vi.fn(),
+}));
 
 import Products from "@/app/[locale]/admin/products/page";
 import Orders from "@/app/[locale]/admin/orders/page";
