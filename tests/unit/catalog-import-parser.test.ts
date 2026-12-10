@@ -19,7 +19,7 @@ describe("catalog import parser (ISS-213)", () => {
     const csv = [
       "\uFEFFslug,title,sku,variantName,price,currency,description",
       'linen-shirt,"Linen, shirt",SHIRT-S,Small,49.00,USD,"A ""soft"" shirt"',
-      'linen-shirt,"Linen, shirt",SHIRT-M,Medium,49.00,USD,A soft shirt',
+      'linen-shirt,"Linen, shirt",SHIRT-M,Medium,49.00,USD,"A ""soft"" shirt"',
     ].join("\r\n");
 
     const parsed = parseImportFile({ text: csv, filename: "catalog.csv" });
@@ -46,12 +46,16 @@ describe("catalog import parser (ISS-213)", () => {
       {
         slug: "b",
         title: "B",
-        variants: [{ sku: "B-1", name: "One", priceInCents: 1200 }],
+        variants: [
+          { sku: "B-1", name: "One", priceInCents: 1200 },
+          { sku: "B-2", name: "Two", priceInCents: 1300 },
+        ],
       },
     ]);
     const parsedJson = parseImportFile({ text: json, filename: "catalog.json" });
     expect(parsedJson.products[0]?.slug).toBe("b");
     expect(parsedJson.products[0]?.variants[0]?.priceInCents).toBe(1200);
+    expect(parsedJson.records).toBe(1);
 
     const ndjson = [
       JSON.stringify({ slug: "c", title: "C", variants: [{ sku: "C-1", name: "One", price: 12 }] }),
@@ -60,6 +64,7 @@ describe("catalog import parser (ISS-213)", () => {
     const parsedNdjson = parseImportFile({ text: ndjson, filename: "catalog.ndjson" });
     expect(parsedNdjson.products.map((product) => product.slug)).toEqual(["c", "d"]);
     expect(parsedNdjson.products[0]?.variants[0]?.priceInCents).toBe(1200);
+    expect(parsedNdjson.records).toBe(2);
   });
 
   it("reports invalid JSON columns and unsupported formats", () => {
@@ -72,6 +77,34 @@ describe("catalog import parser (ISS-213)", () => {
     const unsupported = parseImportFile({ text: "x", filename: "catalog.xlsx" });
     expect(unsupported.format).toBeNull();
     expect(unsupported.issues[0]?.message).toMatch(/Unsupported format/);
+  });
+
+  it("rejects invalid price text and unclosed quotes", () => {
+    const invalidPrice = parseImportFile({
+      text: "slug,title,sku,variantName,price\nx,X,x-1,One,abc",
+      filename: "catalog.csv",
+    });
+    expect(invalidPrice.issues.some((issue) => issue.field === "price")).toBe(true);
+
+    const unclosed = parseImportFile({
+      text: 'slug,title,sku,variantName,price\n"x,X,x-1,One,10',
+      filename: "catalog.csv",
+    });
+    expect(unclosed.issues.some((issue) => /Unclosed/.test(issue.message))).toBe(true);
+  });
+
+  it("rejects invalid stock and conflicting repeated product fields", () => {
+    const invalidStock = parseImportFile({
+      text: "slug,title,sku,variantName,price,stock\nx,X,x-1,One,10,abc",
+      filename: "catalog.csv",
+    });
+    expect(invalidStock.issues.some((issue) => issue.field === "stock")).toBe(true);
+
+    const conflict = parseImportFile({
+      text: "slug,title,sku,variantName,price\nx,X,x-1,One,10\nx,Y,x-2,Two,10",
+      filename: "catalog.csv",
+    });
+    expect(conflict.issues.some((issue) => issue.field === "title")).toBe(true);
   });
 
   it("handles quoted newlines without splitting the record", () => {

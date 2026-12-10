@@ -2,17 +2,35 @@ import { ApiError, handleApi, json } from "@/app/api/v1/_lib/http";
 import { requireApiUser, requireCapability } from "@/app/api/v1/_lib/auth";
 import { recordAuditEvent } from "@/modules/authorization/owner-governance";
 import { commitCatalogImport, previewCatalogImport } from "@/modules/catalog/import/service";
+import { readBoundedRequestBytes } from "@/modules/catalog/image-upload";
 
 export const runtime = "nodejs";
 
 /** Hard cap for the v1 multipart transport; the presigned path is #213 follow-up. */
 const MAX_IMPORT_BYTES = 10_000_000;
+/** Bound the whole multipart body (file + boundaries) before parsing it. */
+const MAX_IMPORT_REQUEST_BYTES = MAX_IMPORT_BYTES + 1_000_000;
 
 export const POST = handleApi(async (request) => {
   const user = await requireApiUser(request);
   requireCapability(user, "catalog:manage");
 
-  const form = await request.formData();
+  let bytes: Uint8Array;
+  try {
+    bytes = await readBoundedRequestBytes(request, MAX_IMPORT_REQUEST_BYTES);
+  } catch {
+    throw new ApiError(413, "file_too_large", "The import request must be 10 MB or smaller");
+  }
+  if (bytes.byteLength === 0) {
+    throw new ApiError(400, "file_required", "A CSV, TSV, JSON, or NDJSON file is required");
+  }
+  const body = new Uint8Array(bytes.byteLength);
+  body.set(bytes);
+  const form = await new Request(request.url, {
+    method: "POST",
+    headers: request.headers,
+    body,
+  }).formData();
   const file = form.get("file");
   if (!(file instanceof File)) {
     throw new ApiError(400, "file_required", "A CSV, TSV, JSON, or NDJSON file is required");

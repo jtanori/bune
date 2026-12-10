@@ -70,6 +70,9 @@ export function parseDelimited(text: string, delimiter: string): string[][] {
     }
   }
 
+  if (quoted) {
+    throw new Error("Unclosed quoted field");
+  }
   if (field.length > 0 || row.length > 0) {
     row.push(field);
     rows.push(row);
@@ -116,26 +119,49 @@ function parseInteger(value: string): number | null {
   return Number.isInteger(parsed) ? parsed : null;
 }
 
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
 function parsePriceCents(row: string[], header: string[], issues: ImportIssue[], rowNumber: number) {
   const centsIndex = headerIndex(header, ["priceInCents", "priceincents"]);
   const priceIndex = headerIndex(header, ["price"]);
   const cents = valueAt(row, centsIndex);
   if (cents) {
-    const parsed = parseInteger(cents);
-    if (parsed === null || parsed < 0) {
-      issues.push({ row: rowNumber, field: "priceInCents", message: "priceInCents must be a non-negative integer" });
+    const normalized = cents.replace(/,/g, "");
+    if (!/^\d+$/.test(normalized)) {
+      issues.push({
+        row: rowNumber,
+        field: "priceInCents",
+        message: "priceInCents must be a non-negative integer",
+      });
       return undefined;
     }
-    return parsed;
+    return Number(normalized);
   }
   const price = valueAt(row, priceIndex);
-  if (!price) return undefined;
-  const parsed = Number(price.replace(/[^0-9.-]/g, ""));
-  if (!Number.isFinite(parsed) || parsed < 0) {
+  if (!price) {
+    issues.push({
+      row: rowNumber,
+      field: "price",
+      message: "price or priceInCents is required",
+    });
+    return undefined;
+  }
+  const normalized = price.replace(/[$,\s]/g, "");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
     issues.push({ row: rowNumber, field: "price", message: "price must be a non-negative number" });
     return undefined;
   }
-  return Math.round(parsed * 100);
+  return Math.round(Number(normalized) * 100);
 }
 
 function required(
@@ -153,7 +179,17 @@ function required(
 
 function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFormat): ParsedCatalog {
   const issues: ImportIssue[] = [];
-  const rows = parseDelimited(text, delimiter);
+  let rows: string[][];
+  try {
+    rows = parseDelimited(text, delimiter);
+  } catch {
+    return {
+      format,
+      products: [],
+      issues: [{ row: null, message: "Unclosed quoted field in the file" }],
+      records: 0,
+    };
+  }
   if (rows.length === 0) {
     return { format, products: [], issues: [{ row: null, message: "The file is empty" }], records: 0 };
   }
@@ -189,6 +225,21 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
     if (!slug || !title || !sku || !variantName || priceInCents === undefined) continue;
 
     const rowIssuesBefore = issues.length;
+    const stockText = valueAt(row, headerIndex(header, ["stock", "initialStock", "quantity"]));
+    let initialStock = 0;
+    if (stockText) {
+      const parsedStock = parseInteger(stockText);
+      if (parsedStock === null || parsedStock < 0) {
+        issues.push({
+          row: rowNumber,
+          field: "stock",
+          message: "stock must be a non-negative integer",
+        });
+      } else {
+        initialStock = parsedStock;
+      }
+    }
+
     const variant: RawVariant = {
       row: rowNumber,
       sku,
@@ -202,14 +253,35 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
         rowNumber,
         "variantOptions",
       ),
-      initialStock:
-        parseInteger(valueAt(row, headerIndex(header, ["stock", "initialStock", "quantity"]))) ?? 0,
+      initialStock,
     };
 
     const compareAt = valueAt(row, headerIndex(header, ["compareAtPriceInCents", "compareatpriceincents"]));
-    if (compareAt) variant.compareAtPriceInCents = parseInteger(compareAt);
+    if (compareAt) {
+      const parsed = parseInteger(compareAt);
+      if (parsed === null || parsed < 0) {
+        issues.push({
+          row: rowNumber,
+          field: "compareAtPriceInCents",
+          message: "compareAtPriceInCents must be a non-negative integer",
+        });
+      } else {
+        variant.compareAtPriceInCents = parsed;
+      }
+    }
     const weight = valueAt(row, headerIndex(header, ["weightGrams", "weightgrams"]));
-    if (weight) variant.weightGrams = parseInteger(weight);
+    if (weight) {
+      const parsed = parseInteger(weight);
+      if (parsed === null || parsed < 0) {
+        issues.push({
+          row: rowNumber,
+          field: "weightGrams",
+          message: "weightGrams must be a non-negative integer",
+        });
+      } else {
+        variant.weightGrams = parsed;
+      }
+    }
     const dimensions = valueAt(row, headerIndex(header, ["dimensions", "dimensionsJson", "dimensionsjson"]));
     if (dimensions) {
       variant.dimensionsJson = parseJson<Record<string, number> | null>(
@@ -221,23 +293,66 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
       );
     }
 
+    const description = valueAt(row, headerIndex(header, ["description"])) || undefined;
+    const categorySlug =
+      valueAt(row, headerIndex(header, ["categorySlug", "categoryslug", "category"])) || undefined;
+    const productType =
+      valueAt(row, headerIndex(header, ["productType", "producttype", "type"])) || undefined;
+    const attributes = parseJson<Record<string, string>>(
+      valueAt(row, headerIndex(header, ["attributes"])),
+      {},
+      issues,
+      rowNumber,
+      "attributes",
+    );
+    const metadata = parseJson<Record<string, unknown>>(
+      valueAt(row, headerIndex(header, ["metadata"])),
+      {},
+      issues,
+      rowNumber,
+      "metadata",
+    );
+    const images = parseJson<unknown[]>(
+      valueAt(row, headerIndex(header, ["images"])),
+      [],
+      issues,
+      rowNumber,
+      "images",
+    );
+    const options = parseJson<unknown[]>(
+      valueAt(row, headerIndex(header, ["optionDefinitions", "optiondefinitions"])),
+      [],
+      issues,
+      rowNumber,
+      "optionDefinitions",
+    );
+
     if (issues.length > rowIssuesBefore) continue;
 
     const existing = bySlug.get(slug);
     if (existing) {
-      const productFields: Array<[string, string, string]> = [
+      const productFields: Array<[string, unknown, unknown]> = [
         ["title", existing.title, title],
+        ["description", existing.description ?? "", description ?? ""],
+        ["categorySlug", existing.categorySlug ?? "", categorySlug ?? ""],
+        ["productType", existing.productType ?? "", productType ?? ""],
+        ["attributes", stableStringify(existing.attributes), stableStringify(attributes)],
+        ["metadata", stableStringify(existing.metadata), stableStringify(metadata)],
+        ["images", stableStringify(existing.images), stableStringify(images)],
+        ["options", stableStringify(existing.options), stableStringify(options)],
       ];
+      let conflict = false;
       for (const [field, left, right] of productFields) {
-        if (left !== right) {
+        if (String(left) !== String(right)) {
           issues.push({
             row: rowNumber,
             field,
             message: `${field} conflicts with the product on row ${existing.row}`,
           });
+          conflict = true;
         }
       }
-      existing.variants.push(variant);
+      if (!conflict) existing.variants.push(variant);
       continue;
     }
 
@@ -245,37 +360,13 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
       row: rowNumber,
       slug,
       title,
-      description: valueAt(row, headerIndex(header, ["description"])) || undefined,
-      categorySlug: valueAt(row, headerIndex(header, ["categorySlug", "categoryslug", "category"])) || undefined,
-      productType: valueAt(row, headerIndex(header, ["productType", "producttype", "type"])) || undefined,
-      attributes: parseJson<Record<string, string>>(
-        valueAt(row, headerIndex(header, ["attributes"])),
-        {},
-        issues,
-        rowNumber,
-        "attributes",
-      ),
-      metadata: parseJson<Record<string, unknown>>(
-        valueAt(row, headerIndex(header, ["metadata"])),
-        {},
-        issues,
-        rowNumber,
-        "metadata",
-      ),
-      images: parseJson<unknown[]>(
-        valueAt(row, headerIndex(header, ["images"])),
-        [],
-        issues,
-        rowNumber,
-        "images",
-      ),
-      options: parseJson<unknown[]>(
-        valueAt(row, headerIndex(header, ["optionDefinitions", "optiondefinitions"])),
-        [],
-        issues,
-        rowNumber,
-        "optionDefinitions",
-      ),
+      description,
+      categorySlug,
+      productType,
+      attributes,
+      metadata,
+      images,
+      options,
       variants: [variant],
     };
     bySlug.set(slug, product);
@@ -389,7 +480,7 @@ function parseJsonCatalog(text: string, format: ImportFormat): ParsedCatalog {
       format,
       products,
       issues,
-      records: products.length + products.reduce((sum, product) => sum + product.variants.length, 0),
+      records: products.length,
     };
   } catch {
     return { format, products: [], issues: [{ row: null, message: "The file is not valid JSON" }], records: 0 };
@@ -415,7 +506,7 @@ function parseNdjsonCatalog(text: string): ParsedCatalog {
     format: "ndjson",
     products,
     issues,
-    records: products.length + products.reduce((sum, product) => sum + product.variants.length, 0),
+    records: products.length,
   };
 }
 

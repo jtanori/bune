@@ -1098,7 +1098,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
               required: ["ok"],
               properties: {
                 ok: { type: "boolean" },
-                format: { type: "string" },
+                format: { type: ["string", "null"] },
                 fileHash: { type: "string" },
                 summary: { type: "object", additionalProperties: true },
                 products: { type: "array", items: { type: "object", additionalProperties: true } },

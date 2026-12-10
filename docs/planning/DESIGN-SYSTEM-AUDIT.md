@@ -16,12 +16,12 @@
 
 **Verdict:** the three-layer theming engine is structurally sound and the registry/pack mechanism is genuinely good. The **contract between the layers is not implemented**: the repository ships four incompatible token vocabularies, 1,240 palette-class occurrences across 68 TSX files, zero `var(--…)` consumption in TSX, no shared atom layer, and six surfaces with no contract at all. The advertised “pure token/config theming, zero component changes” is currently false: changing a preset changes nothing the merchant can see, and some shipped controls already use classes that generate no CSS.
 
-| Severity | Count | Meaning in this audit |
-|---|---:|---|
-| **C** (critical) | 0 | No data loss, wrong money, or access failure **caused by the design system**. (Broken inventory/product flows are owned by the dashboard audit.) |
-| **H** (high) | 3 | Headline product promise broken, or shipped UI is visibly/accessibly broken. |
-| **M** (medium) | 5 | Correctness/operability gap that compounds with every new page. |
-| **L** (low) | 3 | Drift, documentation, or config-boundary debt. |
+| Severity         | Count | Meaning in this audit                                                                                                                            |
+| ---------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **C** (critical) |     0 | No data loss, wrong money, or access failure **caused by the design system**. (Broken inventory/product flows are owned by the dashboard audit.) |
+| **H** (high)     |     3 | Headline product promise broken, or shipped UI is visibly/accessibly broken.                                                                     |
+| **M** (medium)   |     5 | Correctness/operability gap that compounds with every new page.                                                                                  |
+| **L** (low)      |     3 | Drift, documentation, or config-boundary debt.                                                                                                   |
 
 **The one paragraph:** fix the token vocabulary first (one contract, generated CSS, `-rgb` companions, real `data-theme`/`data-mode`), then ship the atom layer and migrate auth/admin forms (they already contain invalid utilities), then give admin and the remaining storefront flows real surface contracts, then expand the token families and turn the rules into gates. Attempting the component migration before the token contract exists would multiply the rework by the number of new components.
 
@@ -31,20 +31,20 @@
 
 These definitions are normative for the audit and for `docs/specs/DESIGN-SYSTEM_SPEC.md`.
 
-| Term | Definition | Decision test |
-|---|---|---|
-| **Token** | A named visual decision (color, type, space, shape, elevation, motion, layout, component geometry) that a component consumes without knowing the underlying value. | Does changing it change appearance without changing markup or logic? |
-| **Primitive token** | A raw scale value (`neutral.900`, `space.4`, `radius.2`). Never consumed by a component. | Is it a value, not a role? |
-| **Semantic token** | A role in the UI (`surface.card`, `fg.muted`, `border.subtle`). Consumed by components. | Does the name describe intent rather than appearance? |
-| **Component token** | A knob owned by one component (`button.primary.bg`, `table.row.height`). Must alias a semantic token. | Would another component misuse it? |
-| **Component** | A reusable UI unit with a typed prop contract, no route/data ownership. Subdivided into **atom**, **molecule**, **organism**. | Is it rendered in more than one composition, or does it encode a reusable interaction? |
-| **Atom** | One element or a trivial composite: Button, Input, Badge, Card surface, Field. | Can it render without any domain type? |
-| **Molecule** | 2–7 atoms forming one interaction: EmptyState, ErrorState, PageHeader, PriceBlock, QuantityStepper, PaginationBar. | Does it have one job and a small prop surface? |
-| **Organism** | A section with a stable, domain-agnostic contract: Header, Footer, ProductCard, CartDrawer, CheckoutSummary, AdminShell, DataTable. | Could a theme replace it without touching the page? |
-| **Surface** | A page-level composition with a named, versioned contract and replaceable regions. Two families: **Storefront screens** and **Portal surfaces** (admin, account, auth, setup, legal, error). | Does it own layout and region order, but not data/auth/business rules? |
-| **Region / slot** | A named, replaceable area inside a surface (Header, Hero, CheckoutSummary). | Can it be replaced independently while the surface keeps its contract? |
-| **Route (page)** | The Next.js `page.tsx`: auth, data fetch, action wiring, redirects, `generateMetadata`. | Does it touch DB, env, session, or redirect? |
-| **Theme pack** | A distributable bundle of semantic tokens + optional slot/screen overrides. | Can it ship without changing `src/components`? |
+| Term                | Definition                                                                                                                                                                                   | Decision test                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Token**           | A named visual decision (color, type, space, shape, elevation, motion, layout, component geometry) that a component consumes without knowing the underlying value.                           | Does changing it change appearance without changing markup or logic?                   |
+| **Primitive token** | A raw scale value (`neutral.900`, `space.4`, `radius.2`). Never consumed by a component.                                                                                                     | Is it a value, not a role?                                                             |
+| **Semantic token**  | A role in the UI (`surface.card`, `fg.muted`, `border.subtle`). Consumed by components.                                                                                                      | Does the name describe intent rather than appearance?                                  |
+| **Component token** | A knob owned by one component (`button.primary.bg`, `table.row.height`). Must alias a semantic token.                                                                                        | Would another component misuse it?                                                     |
+| **Component**       | A reusable UI unit with a typed prop contract, no route/data ownership. Subdivided into **atom**, **molecule**, **organism**.                                                                | Is it rendered in more than one composition, or does it encode a reusable interaction? |
+| **Atom**            | One element or a trivial composite: Button, Input, Badge, Card surface, Field.                                                                                                               | Can it render without any domain type?                                                 |
+| **Molecule**        | 2–7 atoms forming one interaction: EmptyState, ErrorState, PageHeader, PriceBlock, QuantityStepper, PaginationBar.                                                                           | Does it have one job and a small prop surface?                                         |
+| **Organism**        | A section with a stable, domain-agnostic contract: Header, Footer, ProductCard, CartDrawer, CheckoutSummary, AdminShell, DataTable.                                                          | Could a theme replace it without touching the page?                                    |
+| **Surface**         | A page-level composition with a named, versioned contract and replaceable regions. Two families: **Storefront screens** and **Portal surfaces** (admin, account, auth, setup, legal, error). | Does it own layout and region order, but not data/auth/business rules?                 |
+| **Region / slot**   | A named, replaceable area inside a surface (Header, Hero, CheckoutSummary).                                                                                                                  | Can it be replaced independently while the surface keeps its contract?                 |
+| **Route (page)**    | The Next.js `page.tsx`: auth, data fetch, action wiring, redirects, `generateMetadata`.                                                                                                      | Does it touch DB, env, session, or redirect?                                           |
+| **Theme pack**      | A distributable bundle of semantic tokens + optional slot/screen overrides.                                                                                                                  | Can it ship without changing `src/components`?                                         |
 
 **Layer order (must not be inverted):**
 
@@ -70,12 +70,12 @@ Finding IDs are stable (`DS-*`). The GitHub issue is only the tracker handle; qu
 
 **Evidence**
 
-| Layer | What it defines | Where |
-|---|---|---|
-| ADR-016 / Tailwind | `--background`, `--foreground`, `--primary`, `--primary-foreground`, `--muted`, `--muted-foreground`, `--border` as `hsl(var(--…))` | `tailwind.config.ts:10-18`, `docs/adr/ADR-016-design-tokens-theme.md:4` |
-| Global CSS | `--bg-primary`, `--bg-surface`, `--text-primary`, `--text-muted`, `--border-color`, `--focus-ring` (hex) | `src/app/globals.css:5-12` |
-| Theme presets | `--surface-page/card/elevated/muted`, `--fg-default/muted/subtle/inverse`, `--brand-*`, `--border-subtle/default/strong`, `--status-*`, `--radius-*`, `--font-*` | `src/themes/presets.ts:245-283` |
-| Theme packs / live components | `bg-surface`, `text-surface-foreground`, `bg-primary`, `text-primary-foreground`, `text-muted`, `border-border` | `src/components/pdp/booking-slot-picker.tsx:84-126`, `src/components/booking/customer-session-actions.tsx:43,53` |
+| Layer                         | What it defines                                                                                                                                                  | Where                                                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| ADR-016 / Tailwind            | `--background`, `--foreground`, `--primary`, `--primary-foreground`, `--muted`, `--muted-foreground`, `--border` as `hsl(var(--…))`                              | `tailwind.config.ts:10-18`, `docs/adr/ADR-016-design-tokens-theme.md:4`                                          |
+| Global CSS                    | `--bg-primary`, `--bg-surface`, `--text-primary`, `--text-muted`, `--border-color`, `--focus-ring` (hex)                                                         | `src/app/globals.css:5-12`                                                                                       |
+| Theme presets                 | `--surface-page/card/elevated/muted`, `--fg-default/muted/subtle/inverse`, `--brand-*`, `--border-subtle/default/strong`, `--status-*`, `--radius-*`, `--font-*` | `src/themes/presets.ts:245-283`                                                                                  |
+| Theme packs / live components | `bg-surface`, `text-surface-foreground`, `bg-primary`, `text-primary-foreground`, `text-muted`, `border-border`                                                  | `src/components/pdp/booking-slot-picker.tsx:84-126`, `src/components/booking/customer-session-actions.tsx:43,53` |
 
 None of the four sets is a superset of another. `--primary` is **never defined** anywhere, so `bg-primary` compiles to `hsl(var(--primary) / 1)` and is invalid at computed-value time. `bg-primary-600` is not generated at all because `tailwind.config.ts` defines a single `primary` key, not a `primary-600` scale — yet it is used 22 times in auth/admin forms (`login/page.tsx:32,46,61,67,75`, `register/page.tsx:32,47,53,61`, `admin/products/new/page.tsx:42-144`, `admin/products/[id]/edit/product-details-form.tsx:189,416`). `bg-surface` is not in the Tailwind config at all.
 
@@ -253,21 +253,21 @@ None of the four sets is a superset of another. `--primary` is **never defined**
 
 Each row evaluates **only** contract/token/component coverage. Authz, data, and business correctness are out of scope here.
 
-| Surface | Screen contract | Regions/slots | Tokens consumed | Shared components | States | Verdict |
-|---|---|---|---|---|---|---|
-| Landing `/` | `LandingScreen` ✅ | 7 slots ✅ | ❌ palette | ❌ page-local fallback | empty/error partial | **Partial** |
-| Catalog `/catalog` | `CatalogScreen` ✅ | `ProductCard` ✅ | ❌ palette | ❌ page-local fallback | empty ✅ (both no-results and empty-catalog variants, since ISS-217), loading ❌ | **Partial** |
-| PDP `/products/[slug]` | `ProductDetailScreen` ✅ | media + booking ✅ | ❌ palette | ❌ 458-line client | stock ✅, error ❌ | **Partial** |
-| Cart drawer | ❌ none | ❌ props orphaned | ❌ palette (42) | ❌ monolithic | empty ✅ (shared `CartEmptyState` with `/cart`, since ISS-217) | **Missing** |
-| Checkout `/checkout` | `CheckoutScreen` ✅ | ❌ no summary/consent region | ❌ palette (32) | partial (`LegalConsent`) | error ✅ | **Partial** |
-| Order `/orders/[orderNumber]` | `OrderConfirmationScreen` ✅ | ❌ | ❌ palette | ❌ page-local | ❌ | **Partial** |
-| About/Contact/FAQ | `InstitutionalPageScreen` ✅ | ❌ | ❌ palette | partial | ❌ | **Partial** |
-| Legal ×6 | `TermsScreen`/`PrivacyScreen` ✅ + `LegalDocumentPage` | legal boundary ✅ | ❌ palette | `LegalDocumentView` | draft/integrity ✅ | **Partial** |
-| Account `/account` | ❌ none | ❌ | ❌ palette (58) | ❌ 277-line page | tabs ✅ | **Missing** |
-| Auth `/login`, `/register` | ❌ none | ❌ | ❌ **invalid** `primary-600` | ❌ copied inputs | ❌ | **Missing** |
-| Admin `/admin/**` | ❌ none | ❌ | ❌ palette (26/28 files) | ❌ 148-line shell | partial | **Missing** |
-| Owner setup | ❌ none | ❌ | ❌ palette (31) | ❌ | ❌ | **Missing** |
-| 404 / error / loading | ❌ none | ❌ | ❌ broken `text-muted-foreground` | ❌ | not-found only | **Missing** |
+| Surface                       | Screen contract                                        | Regions/slots                | Tokens consumed                   | Shared components        | States                                                                           | Verdict     |
+| ----------------------------- | ------------------------------------------------------ | ---------------------------- | --------------------------------- | ------------------------ | -------------------------------------------------------------------------------- | ----------- |
+| Landing `/`                   | `LandingScreen` ✅                                     | 7 slots ✅                   | ❌ palette                        | ❌ page-local fallback   | empty/error partial                                                              | **Partial** |
+| Catalog `/catalog`            | `CatalogScreen` ✅                                     | `ProductCard` ✅             | ❌ palette                        | ❌ page-local fallback   | empty ✅ (both no-results and empty-catalog variants, since ISS-217), loading ❌ | **Partial** |
+| PDP `/products/[slug]`        | `ProductDetailScreen` ✅                               | media + booking ✅           | ❌ palette                        | ❌ 458-line client       | stock ✅, error ❌                                                               | **Partial** |
+| Cart drawer                   | ❌ none                                                | ❌ props orphaned            | ❌ palette (42)                   | ❌ monolithic            | empty ✅ (shared `CartEmptyState` with `/cart`, since ISS-217)                   | **Missing** |
+| Checkout `/checkout`          | `CheckoutScreen` ✅                                    | ❌ no summary/consent region | ❌ palette (32)                   | partial (`LegalConsent`) | error ✅                                                                         | **Partial** |
+| Order `/orders/[orderNumber]` | `OrderConfirmationScreen` ✅                           | ❌                           | ❌ palette                        | ❌ page-local            | ❌                                                                               | **Partial** |
+| About/Contact/FAQ             | `InstitutionalPageScreen` ✅                           | ❌                           | ❌ palette                        | partial                  | ❌                                                                               | **Partial** |
+| Legal ×6                      | `TermsScreen`/`PrivacyScreen` ✅ + `LegalDocumentPage` | legal boundary ✅            | ❌ palette                        | `LegalDocumentView`      | draft/integrity ✅                                                               | **Partial** |
+| Account `/account`            | ❌ none                                                | ❌                           | ❌ palette (58)                   | ❌ 277-line page         | tabs ✅                                                                          | **Missing** |
+| Auth `/login`, `/register`    | ❌ none                                                | ❌                           | ❌ **invalid** `primary-600`      | ❌ copied inputs         | ❌                                                                               | **Missing** |
+| Admin `/admin/**`             | ❌ none                                                | ❌                           | ❌ palette (26/28 files)          | ❌ 148-line shell        | partial                                                                          | **Missing** |
+| Owner setup                   | ❌ none                                                | ❌                           | ❌ palette (31)                   | ❌                       | ❌                                                                               | **Missing** |
+| 404 / error / loading         | ❌ none                                                | ❌                           | ❌ broken `text-muted-foreground` | ❌                       | not-found only                                                                   | **Missing** |
 
 **Surface-level observations**
 
@@ -279,43 +279,43 @@ Each row evaluates **only** contract/token/component coverage. Authz, data, and 
 
 ## 4. Token inventory — what exists vs. what is missing
 
-| Family | Current | Missing (required by the standard) |
-|---|---|---|
-| **Color — surface** | page, card, elevated, muted | sunken, inverse, overlay, hover, selected, disabled, nav |
-| **Color — foreground** | default, muted, subtle, inverse | on-brand, on-status, link/hover, disabled, nav |
-| **Color — brand/action** | primary, primary-hover, primary-fg, accent | primary-active, accent-fg, secondary action pair |
-| **Color — status** | 4 base colors | bg/border/fg variants for each; selection |
-| **Color — border** | subtle, default, strong | interactive, disabled, inverse |
-| **Color — focus/overlay** | `--focus-ring` only (not wired) | ring-offset, ring-width, backdrop, focus-inverse |
-| **Color — data/skeleton** | none | chart-1…5, skeleton-base/highlight |
-| **Typography** | 3 families, heading tracking/weight | size scale + line heights, body tracking, weight scale, prose, numeric/tabular |
-| **Spacing** | none (Tailwind defaults only) | primitive scale + semantic page/section/stack/inline/card/field/table |
-| **Shape** | 5 radii | border widths, ring width/offset, semantic control/card/overlay radii |
-| **Elevation** | none | shadow-xs…overlay |
-| **Motion** | none | duration fast/base/slow, standard/emphasized/exit easings, reduced-motion |
-| **Layout** | 8 dead flags | container widths, gutter, header height, z-index scale |
-| **Component** | none | control heights/padding, card padding, table row/cell, badge, dialog widths, icon/avatar sizes |
-| **Modes/density** | `.dark` emitted, never applied | light/dark/system, high-contrast, compact/comfortable density |
+| Family                    | Current                                    | Missing (required by the standard)                                                             |
+| ------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| **Color — surface**       | page, card, elevated, muted                | sunken, inverse, overlay, hover, selected, disabled, nav                                       |
+| **Color — foreground**    | default, muted, subtle, inverse            | on-brand, on-status, link/hover, disabled, nav                                                 |
+| **Color — brand/action**  | primary, primary-hover, primary-fg, accent | primary-active, accent-fg, secondary action pair                                               |
+| **Color — status**        | 4 base colors                              | bg/border/fg variants for each; selection                                                      |
+| **Color — border**        | subtle, default, strong                    | interactive, disabled, inverse                                                                 |
+| **Color — focus/overlay** | `--focus-ring` only (not wired)            | ring-offset, ring-width, backdrop, focus-inverse                                               |
+| **Color — data/skeleton** | none                                       | chart-1…5, skeleton-base/highlight                                                             |
+| **Typography**            | 3 families, heading tracking/weight        | size scale + line heights, body tracking, weight scale, prose, numeric/tabular                 |
+| **Spacing**               | none (Tailwind defaults only)              | primitive scale + semantic page/section/stack/inline/card/field/table                          |
+| **Shape**                 | 5 radii                                    | border widths, ring width/offset, semantic control/card/overlay radii                          |
+| **Elevation**             | none                                       | shadow-xs…overlay                                                                              |
+| **Motion**                | none                                       | duration fast/base/slow, standard/emphasized/exit easings, reduced-motion                      |
+| **Layout**                | 8 dead flags                               | container widths, gutter, header height, z-index scale                                         |
+| **Component**             | none                                       | control heights/padding, card padding, table row/cell, badge, dialog widths, icon/avatar sizes |
+| **Modes/density**         | `.dark` emitted, never applied             | light/dark/system, high-contrast, compact/comfortable density                                  |
 
 **Hardcoded → token mapping (representative, used by the migration codemod):**
 
-| Current | Target |
-|---|---|
-| `text-zinc-900`, `text-slate-900` | `text-fg-default` |
-| `text-zinc-500/600`, `text-slate-500/600` | `text-fg-muted` |
-| `text-zinc-300/400`, `text-slate-400` | `text-fg-subtle` |
-| `bg-white`, `bg-zinc-50` | `bg-surface-page`, `bg-surface-muted` |
-| `bg-zinc-100` | `bg-surface-elevated` |
-| `bg-zinc-900 text-white` | `bg-brand-primary text-brand-primary-fg` |
-| `border-zinc-200`, `border-slate-200` | `border-border-subtle` |
-| `border-zinc-300`, `border-slate-300` | `border-border-default` |
-| `bg-emerald-50 text-emerald-700` | `bg-status-success-bg text-status-success-fg` |
-| `bg-red-50 text-red-700` | `bg-status-error-bg text-status-error-fg` |
-| `rounded-md/lg/xl` | `rounded-control/card/overlay` |
-| `shadow-xs/sm/md` | `shadow-elevation-xs/sm/md` |
-| `text-[10px]`, `text-[11px]` | `text-2xs` (11px) or `text-3xs` (10px), from the type scale |
-| `max-w-7xl px-4 sm:px-6 lg:px-8` | `container-page` + `px-gutter` |
-| `h-9/10/11`, `px-4 py-2` | `h-control-sm/md/lg`, `px-control` |
+| Current                                   | Target                                                      |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `text-zinc-900`, `text-slate-900`         | `text-fg-default`                                           |
+| `text-zinc-500/600`, `text-slate-500/600` | `text-fg-muted`                                             |
+| `text-zinc-300/400`, `text-slate-400`     | `text-fg-subtle`                                            |
+| `bg-white`, `bg-zinc-50`                  | `bg-surface-page`, `bg-surface-muted`                       |
+| `bg-zinc-100`                             | `bg-surface-elevated`                                       |
+| `bg-zinc-900 text-white`                  | `bg-brand-primary text-brand-primary-fg`                    |
+| `border-zinc-200`, `border-slate-200`     | `border-border-subtle`                                      |
+| `border-zinc-300`, `border-slate-300`     | `border-border-default`                                     |
+| `bg-emerald-50 text-emerald-700`          | `bg-status-success-bg text-status-success-fg`               |
+| `bg-red-50 text-red-700`                  | `bg-status-error-bg text-status-error-fg`                   |
+| `rounded-md/lg/xl`                        | `rounded-control/card/overlay`                              |
+| `shadow-xs/sm/md`                         | `shadow-elevation-xs/sm/md`                                 |
+| `text-[10px]`, `text-[11px]`              | `text-2xs` (11px) or `text-3xs` (10px), from the type scale |
+| `max-w-7xl px-4 sm:px-6 lg:px-8`          | `container-page` + `px-gutter`                              |
+| `h-9/10/11`, `px-4 py-2`                  | `h-control-sm/md/lg`, `px-control`                          |
 
 ---
 
@@ -366,18 +366,18 @@ The order is chosen so each sprint leaves the repository in a coherent state and
 
 ## 6. Suggested issue specs
 
-| ID | Title | Scope | Acceptance (summary) |
-|---|---|---|---|
-| `ISS-200` | Full §3.3 token foundation + generated CSS | token types/values/validation, generator, Tailwind mappings, server activation, tests | all color and non-color token families; both color modes and densities; CSS freshness/size, contrast, removal of legacy `layout` field |
-| `ISS-201` | Primitive component library (atoms) | `src/components/ui/*`, `cn`/CVA deps, manifest | Button/Input/Textarea/Select/Field/Label/Card/Badge/Alert/Spinner/Skeleton/EmptyState/ErrorState; variants, states, a11y tests |
-| `ISS-202` | Migrate auth, owner setup, and admin forms to atoms | login/register/setup/admin product forms | zero palette classes; labels/errors/focus correct; unit + e2e |
-| `ISS-203` | Admin surface contracts | `AdminTemplate`, `AdminShell`, `AdminPageHeader`, `DataTable`, `FilterBar`, `EmptyState`; 28 pages | one shell; all 28 pages use it; density switch; contract tests |
-| `ISS-204` | Storefront templates, default screens, and slot gaps | screens/slots, templates, PDP organisms | 10 default screens; every declared slot has a usage; PromoBar/CartDrawer resolved |
-| `ISS-205` | Token adoption + density migration: type, space, elevation, motion, layout, component | component consumers / surface CSS | use ISS-200 §3.3 tokens to migrate arbitrary values and apply compact geometry; no duplicate token foundation |
-| `ISS-206` | Theming prompts and docs rewrite | `docs/prompts/*`, `THEMING_SPEC.md`, `README.md`, ADR-030 matrix | prompts match the standard; docs match the code; component catalog |
-| `ISS-207` | Design-system governance gates | `scripts/audit/design-system.ts`, tests, CI | palette lint, raw-element lint, manifest coverage, surface contract tests in `npm run verify` |
-| `ISS-208` | Config boundary split | `store.config.ts`, policy read model | brand/policy/features/navigation separated; free-shipping single source (with F-C03) |
-| `ISS-210` | Component catalog + contributor guide + anti-duplication | `COMPONENT-CATALOG.md` (generated), `DESIGN-SYSTEM-CONTRIBUTING.md`, `AGENTS.md`/`WORKFLOW.md`/issue/PR templates, `manifest.ts` | catalog generated from manifest; agent entry points force it; no-duplicate preflight in review; onboarding dry-run passes |
+| ID        | Title                                                                                 | Scope                                                                                                                            | Acceptance (summary)                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `ISS-200` | Full §3.3 token foundation + generated CSS                                            | token types/values/validation, generator, Tailwind mappings, server activation, tests                                            | all color and non-color token families; both color modes and densities; CSS freshness/size, contrast, removal of legacy `layout` field |
+| `ISS-201` | Primitive component library (atoms)                                                   | `src/components/ui/*`, `cn`/CVA deps, manifest                                                                                   | Button/Input/Textarea/Select/Field/Label/Card/Badge/Alert/Spinner/Skeleton/EmptyState/ErrorState; variants, states, a11y tests         |
+| `ISS-202` | Migrate auth, owner setup, and admin forms to atoms                                   | login/register/setup/admin product forms                                                                                         | zero palette classes; labels/errors/focus correct; unit + e2e                                                                          |
+| `ISS-203` | Admin surface contracts                                                               | `AdminTemplate`, `AdminShell`, `AdminPageHeader`, `DataTable`, `FilterBar`, `EmptyState`; 28 pages                               | one shell; all 28 pages use it; density switch; contract tests                                                                         |
+| `ISS-204` | Storefront templates, default screens, and slot gaps                                  | screens/slots, templates, PDP organisms                                                                                          | 10 default screens; every declared slot has a usage; PromoBar/CartDrawer resolved                                                      |
+| `ISS-205` | Token adoption + density migration: type, space, elevation, motion, layout, component | component consumers / surface CSS                                                                                                | use ISS-200 §3.3 tokens to migrate arbitrary values and apply compact geometry; no duplicate token foundation                          |
+| `ISS-206` | Theming prompts and docs rewrite                                                      | `docs/prompts/*`, `THEMING_SPEC.md`, `README.md`, ADR-030 matrix                                                                 | prompts match the standard; docs match the code; component catalog                                                                     |
+| `ISS-207` | Design-system governance gates                                                        | `scripts/audit/design-system.ts`, tests, CI                                                                                      | palette lint, raw-element lint, manifest coverage, surface contract tests in `npm run verify`                                          |
+| `ISS-208` | Config boundary split                                                                 | `store.config.ts`, policy read model                                                                                             | brand/policy/features/navigation separated; free-shipping single source (with F-C03)                                                   |
+| `ISS-210` | Component catalog + contributor guide + anti-duplication                              | `COMPONENT-CATALOG.md` (generated), `DESIGN-SYSTEM-CONTRIBUTING.md`, `AGENTS.md`/`WORKFLOW.md`/issue/PR templates, `manifest.ts` | catalog generated from manifest; agent entry points force it; no-duplicate preflight in review; onboarding dry-run passes              |
 
 **Numbering:** `ISS-200…ISS-208` and `ISS-210` are allocated by `ISSUES.md` to this audit block
 (`ISS-209` is reserved for visual regression); the next free block is `ISS-211+`.
@@ -386,31 +386,31 @@ The order is chosen so each sprint leaves the repository in a coherent state and
 
 ## 7. Cross-references (do not re-file)
 
-| Finding | Owner | Relationship |
-|---|---|---|
-| Inactive variants still visible on PDP (`F-C02`) | `STOREFRONT-AUDIT.md` | A surface/token fix will touch the PDP; behaviour stays with the storefront audit. |
-| Free shipping `$500` vs `$100` (`F-C03`) | `STOREFRONT-AUDIT.md` | DS-L03 records the config boundary; the bug is F-C03. |
-| Checkout identity `userId` (`U-C01`/`G-C06`) | `ACCOUNT-AUDIT.md` / `GLOBAL-AUDIT.md` | Route/action, not design system. |
-| Dashboard adjust/product-create (`C-01`, `C-02`) | `DASHBOARD-AUDIT.md` | Fixed by `ISS-170`; only the form markup is in scope here. |
-| CSP inline style/script (`ISS-161`) | `GLOBAL-AUDIT.md` §8 | The current `<style>` injection must go; the standard makes it build-time CSS. |
-| ISR/CDN (`ISS-162`) | `GLOBAL-AUDIT.md` §9 | Theme CSS should be static and cacheable; no per-request style. |
-| Next 16 upgrade (`ISS-160`) | `GLOBAL-AUDIT.md` §6 | Tailwind 4 (`@theme`) can follow the Next 16 upgrade; the standard is v3-compatible now. |
-| Observability (`ISS-158`) | `GLOBAL-AUDIT.md` §3 | No design-system dependency; do not couple. |
+| Finding                                          | Owner                                  | Relationship                                                                             |
+| ------------------------------------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Inactive variants still visible on PDP (`F-C02`) | `STOREFRONT-AUDIT.md`                  | A surface/token fix will touch the PDP; behaviour stays with the storefront audit.       |
+| Free shipping `$500` vs `$100` (`F-C03`)         | `STOREFRONT-AUDIT.md`                  | DS-L03 records the config boundary; the bug is F-C03.                                    |
+| Checkout identity `userId` (`U-C01`/`G-C06`)     | `ACCOUNT-AUDIT.md` / `GLOBAL-AUDIT.md` | Route/action, not design system.                                                         |
+| Dashboard adjust/product-create (`C-01`, `C-02`) | `DASHBOARD-AUDIT.md`                   | Fixed by `ISS-170`; only the form markup is in scope here.                               |
+| CSP inline style/script (`ISS-161`)              | `GLOBAL-AUDIT.md` §8                   | The current `<style>` injection must go; the standard makes it build-time CSS.           |
+| ISR/CDN (`ISS-162`)                              | `GLOBAL-AUDIT.md` §9                   | Theme CSS should be static and cacheable; no per-request style.                          |
+| Next 16 upgrade (`ISS-160`)                      | `GLOBAL-AUDIT.md` §6                   | Tailwind 4 (`@theme`) can follow the Next 16 upgrade; the standard is v3-compatible now. |
+| Observability (`ISS-158`)                        | `GLOBAL-AUDIT.md` §3                   | No design-system dependency; do not couple.                                              |
 
 ---
 
 ## 8. Planned / out of scope (honest deferrals)
 
-| Area | Why deferred |
-|---|---|
-| Storybook / component explorer | A `/dev/design` route is cheaper in this stack; decide after Sprint 1. Not required to prove the contract. |
-| Visual regression tooling | Valuable after the token contract stabilizes; automating it now would snapshot the broken state. |
-| Figma / DTCG round-trip | The standard adopts DTCG-compatible naming and aliases, but no Figma pipeline exists. |
-| Multi-tenant per-store branding | The current model is one theme per deployment. Per-store theming needs a data model and a CSP-safe CSS delivery design; out of scope. |
-| Email templates, PDFs, OG images | They are not React surfaces in this repository; a separate token export may be needed later. |
-| Charts / rich text / command palette | Listed in the future capability map; not needed for the commerce flows. |
-| RTL / locale-specific typography | i18n is `en`/`es-MX`; logical properties are required in new components, but a full RTL pass is deferred. |
-| Dependency licence review | Explicitly out of scope for every audit. |
+| Area                                 | Why deferred                                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Storybook / component explorer       | A `/dev/design` route is cheaper in this stack; decide after Sprint 1. Not required to prove the contract.                            |
+| Visual regression tooling            | Valuable after the token contract stabilizes; automating it now would snapshot the broken state.                                      |
+| Figma / DTCG round-trip              | The standard adopts DTCG-compatible naming and aliases, but no Figma pipeline exists.                                                 |
+| Multi-tenant per-store branding      | The current model is one theme per deployment. Per-store theming needs a data model and a CSP-safe CSS delivery design; out of scope. |
+| Email templates, PDFs, OG images     | They are not React surfaces in this repository; a separate token export may be needed later.                                          |
+| Charts / rich text / command palette | Listed in the future capability map; not needed for the commerce flows.                                                               |
+| RTL / locale-specific typography     | i18n is `en`/`es-MX`; logical properties are required in new components, but a full RTL pass is deferred.                             |
+| Dependency licence review            | Explicitly out of scope for every audit.                                                                                              |
 
 ---
 
@@ -501,7 +501,7 @@ This addendum records the current ISS-200 work without rewriting the original au
   `@embedded-postgres/linux-x64@19.0.0-beta.20` on port 5433. Migrations plus the three documented
   seed steps pass. These files/data live under `/tmp`; no production or remote database was used.
 - With a temporary sandbox Playwright config, `npx playwright test --config=playwright.local.config.ts
-  tests/e2e/theme-token-contract.spec.ts --retries=0` passes (2/2). The fixture now measures the
+tests/e2e/theme-token-contract.spec.ts --retries=0` passes (2/2). The fixture now measures the
   emitted `--control-height-md` variable directly; unit coverage separately compiles the Tailwind
   `h-control-md` mapping. The first full E2E run lacked Mailpit and had a contact-notification
   failure. After adding the local service stubs documented in `docs/guides/SANDBOX-TOOLCHAINS.md`,
@@ -597,10 +597,10 @@ what each remaining spec is now.
 
 ### Shipped and closed
 
-| Spec | Issue | Evidence |
-|---|---|---|
-| `ISS-200` — token contract + generated CSS | #106 | PR #122; CI run 47673317562 (`783366e`); post-merge `main` run 47704502344 |
-| `ISS-201` — atoms, manifest, catalog | #107 | PR #123 → `3fd9963` (9/9 checks, run 47703379502); post-merge `main` run 47704502344 |
+| Spec                                       | Issue | Evidence                                                                             |
+| ------------------------------------------ | ----- | ------------------------------------------------------------------------------------ |
+| `ISS-200` — token contract + generated CSS | #106  | PR #122; CI run 47673317562 (`783366e`); post-merge `main` run 47704502344           |
+| `ISS-201` — atoms, manifest, catalog       | #107  | PR #123 → `3fd9963` (9/9 checks, run 47703379502); post-merge `main` run 47704502344 |
 
 ### DS-H01 was already partly fixed before the migration issues started
 
@@ -609,14 +609,14 @@ button background, no input border, and no visible focus ring". **That is no
 longer true, and it was not true when `ISS-202` was written.** Measured on
 `main@3fd9963`, the invalid utilities DS-H01 named are at zero repo-wide:
 
-| Utility | Occurrences |
-|---|---|
-| `bg-primary-600` | 0 |
-| `bg-surface` (bare — not in the Tailwind config) | 0 |
-| `text-primary-foreground` | 0 |
-| `bg-primary` (bare) | 0 |
-| `text-surface-foreground` | 0 |
-| `border-border` (bare) | 0 |
+| Utility                                          | Occurrences |
+| ------------------------------------------------ | ----------- |
+| `bg-primary-600`                                 | 0           |
+| `bg-surface` (bare — not in the Tailwind config) | 0           |
+| `text-primary-foreground`                        | 0           |
+| `bg-primary` (bare)                              | 0           |
+| `text-surface-foreground`                        | 0           |
+| `border-border` (bare)                           | 0           |
 
 ISS-200 removed them. `login/page.tsx` now renders `bg-brand-primary` with
 `focus-visible:outline-focus`, which is valid.
@@ -632,16 +632,16 @@ migrated" as "the UI is themed".
 
 ### Remaining EPIC-014 specs, now statused
 
-| Spec | Issue | Status | Why |
-|---|---|---|---|
-| `ISS-202` | #108 | Ready | Atoms landed in #123; both duplicate string targets present |
-| `ISS-203` | #109 | Ready | Composes the atoms from #123 |
-| `ISS-204` | #110 | Ready | Composes the atoms from #123 |
-| `ISS-205` | #111 | Backlog (blocked) | Consumes token families whose migration sites belong to #203/#204 |
-| `ISS-206` | #112 | Ready | Catalog/manifest/docs from #123 are what it must match |
-| `ISS-207` | #113 | Ready | Gates it wires into `verify` need the manifest and atoms |
-| `ISS-208` | #114 | Backlog (blocked) | Shares `store.config.ts` with the F-C03 free-shipping fix |
-| `ISS-210` | #115 | Ready (partially implemented) | Catalog, guide, and preflight shipped in Phase A; templates and dry-run review remain |
+| Spec      | Issue | Status                        | Why                                                                                   |
+| --------- | ----- | ----------------------------- | ------------------------------------------------------------------------------------- |
+| `ISS-202` | #108  | Ready                         | Atoms landed in #123; both duplicate string targets present                           |
+| `ISS-203` | #109  | Ready                         | Composes the atoms from #123                                                          |
+| `ISS-204` | #110  | Ready                         | Composes the atoms from #123                                                          |
+| `ISS-205` | #111  | Backlog (blocked)             | Consumes token families whose migration sites belong to #203/#204                     |
+| `ISS-206` | #112  | Ready                         | Catalog/manifest/docs from #123 are what it must match                                |
+| `ISS-207` | #113  | Ready                         | Gates it wires into `verify` need the manifest and atoms                              |
+| `ISS-208` | #114  | Backlog (blocked)             | Shares `store.config.ts` with the F-C03 free-shipping fix                             |
+| `ISS-210` | #115  | Ready (partially implemented) | Catalog, guide, and preflight shipped in Phase A; templates and dry-run review remain |
 
 ### The tracker itself was wrong in three ways
 
@@ -751,28 +751,28 @@ was not wired into a verification script. The wider ISS-207/#113 governance work
 
 ### Verification evidence
 
-| Command | Result |
-|---|---|
-| `npm ci` | PASS |
-| Baseline `npm run test` before edits | PASS — 89 files, 1,211 tests |
-| `npm run catalog:build` | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md` |
-| `npm run catalog:check` | PASS — `[catalog] OK` |
-| Unit contract: CI Gate 2c wiring | PASS — the test asserts that the workflow invokes `npm run catalog:check`; this is a wiring assertion, not CI execution |
+| Command                                                                                                          | Result                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci`                                                                                                         | PASS                                                                                                                                                                                    |
+| Baseline `npm run test` before edits                                                                             | PASS — 89 files, 1,211 tests                                                                                                                                                            |
+| `npm run catalog:build`                                                                                          | PASS — regenerated `docs/specs/COMPONENT-CATALOG.md`                                                                                                                                    |
+| `npm run catalog:check`                                                                                          | PASS — `[catalog] OK`                                                                                                                                                                   |
+| Unit contract: CI Gate 2c wiring                                                                                 | PASS — the test asserts that the workflow invokes `npm run catalog:check`; this is a wiring assertion, not CI execution                                                                 |
 | Hosted verification run [47979361420](https://github.com/jtanori/com/actions/runs/47979361420), commit `e55589a` | PASS — Gate 2c plus static, unit, integration, build, Playwright E2E, themed E2E, dependency audit, schema drift, migration, secret-scan, and issue-linkage checks; CodeRabbit approved |
-| `npx vitest run tests/unit/component-catalog.test.ts` | PASS — 1 file, 9 tests |
-| `npm run test` after sync to `origin/main` at `6c67d45` | PASS — 92 files, 1,224 tests |
-| `npm run test:integration` before sync to `origin/main` at `6c67d45` | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub |
-| `npm run build` before sync to `origin/main` at `6c67d45` | PASS — Next.js production build |
-| `npm run typecheck` | PASS |
-| `npm run lint` | PASS — no ESLint warnings or errors |
-| After merging `origin/main` at `0281c42`, `npm run test` | PASS — 93 files, 1,271 tests |
-| After merging `origin/main` at `0281c42`, `npm run test:integration` | PASS — 48 files, 242 tests using local PostgreSQL 19 and S3rver sandbox services; not CI-parity evidence |
-| After merging `origin/main` at `0281c42`, `npm run build` | PASS — Next.js production build |
-| After merging `origin/main` at `0281c42`, `npm run typecheck`, `npm run lint`, and `npm run catalog:check` | PASS |
-| `bash -n scripts/verify.sh` | PASS |
-| `git diff --check` | PASS |
-| `rg -n 'DESIGN-SYSTEM-CONTRIBUTING|COMPONENT-CATALOG' README.md AGENTS.md` | PASS — refs present; no ISS-210 edits to either file |
-| `rg -n 'DESIGN-SYSTEM_SPEC|COMPONENT-CATALOG|DESIGN-SYSTEM-CONTRIBUTING|catalog:build|catalog:check|Closest entry' AGENTS.md docs/agent-workflow/WORKFLOW.md docs/agent-workflow/ISSUE-STANDARD.md .github/PULL_REQUEST_TEMPLATE.md .github/ISSUE_TEMPLATE/*.md` | PASS — references found across guidance and templates |
+| `npx vitest run tests/unit/component-catalog.test.ts`                                                            | PASS — 1 file, 9 tests                                                                                                                                                                  |
+| `npm run test` after sync to `origin/main` at `6c67d45`                                                          | PASS — 92 files, 1,224 tests                                                                                                                                                            |
+| `npm run test:integration` before sync to `origin/main` at `6c67d45`                                             | PASS — 46 files, 215 tests using a fresh embedded PostgreSQL 19 database, S3rver, and an HTTP-only Mailpit stub                                                                         |
+| `npm run build` before sync to `origin/main` at `6c67d45`                                                        | PASS — Next.js production build                                                                                                                                                         |
+| `npm run typecheck`                                                                                              | PASS                                                                                                                                                                                    |
+| `npm run lint`                                                                                                   | PASS — no ESLint warnings or errors                                                                                                                                                     |
+| After merging `origin/main` at `0281c42`, `npm run test`                                                         | PASS — 93 files, 1,271 tests                                                                                                                                                            |
+| After merging `origin/main` at `0281c42`, `npm run test:integration`                                             | PASS — 48 files, 242 tests using local PostgreSQL 19 and S3rver sandbox services; not CI-parity evidence                                                                                |
+| After merging `origin/main` at `0281c42`, `npm run build`                                                        | PASS — Next.js production build                                                                                                                                                         |
+| After merging `origin/main` at `0281c42`, `npm run typecheck`, `npm run lint`, and `npm run catalog:check`       | PASS                                                                                                                                                                                    |
+| `bash -n scripts/verify.sh`                                                                                      | PASS                                                                                                                                                                                    |
+| `git diff --check`                                                                                               | PASS                                                                                                                                                                                    |
+| `rg -n 'DESIGN-SYSTEM-CONTRIBUTING                                                                               | COMPONENT-CATALOG' README.md AGENTS.md`                                                                                                                                                 | PASS — refs present; no ISS-210 edits to either file |
+| `rg -n 'DESIGN-SYSTEM_SPEC                                                                                       | COMPONENT-CATALOG                                                                                                                                                                       | DESIGN-SYSTEM-CONTRIBUTING                           | catalog:build | catalog:check | Closest entry' AGENTS.md docs/agent-workflow/WORKFLOW.md docs/agent-workflow/ISSUE-STANDARD.md .github/PULL_REQUEST_TEMPLATE.md .github/ISSUE_TEMPLATE/*.md` | PASS — references found across guidance and templates |
 
 The full `bash scripts/verify.sh` sequence was not run. Local integration runs used sandbox
 fallbacks (PostgreSQL 19 rather than CI's PostgreSQL 16 and S3rver rather than MinIO; the earlier
@@ -820,15 +820,15 @@ evidence in §3–§11; where a claim was aspirational it is now labelled aspira
 
 ### What changed
 
-| Document | Before | After |
-|---|---|---|
-| `docs/prompts/*` (6 files) | No shared preamble; `THEME_EXTRACTION` asked for `secondary`/`background`/`surface` tokens and a `ThemePackV1` with `schemaVersion`/`compatibility`; `THEME_IMPORT` was 12 lines with no token/contrast/CSS rule; no component-build or audit prompt | All six open with one shared preamble (spec + catalog + tokens-only + honest ISS-204 status + invariants + evidence rules); pack shape is the shipped `src/themes/pack-loader.ts` one; import/registration/CSS/contrast/verification steps match the scripts; `COMPONENT_BUILD` and `DESIGN_SYSTEM_AUDIT` exist |
-| `docs/specs/THEMING_SPEC.md` | Taught inline `style={{ var(--…) }}`; described a flat `ThemePreset`; claimed slot/screen completeness | Rewritten: shipped `ThemePreset` shape, component-colour-tokens-are-aliases rule, utility names that exist, runtime/activation facts, §1.1 shipped-status table, §5.2 honest screen status |
-| `docs/specs/DESIGN-SYSTEM_SPEC.md` | §6.1 described an unimplemented `ThemePackV1`; §8.1 presented a non-existent gate as current; §8.2 cited missing tests | §6.1 separates the shipped interface from the aspirational one and says so; §8.1 is labelled the ISS-207 target; §8.2 lists what exists vs. what does not; §3.7 states 33 pairs; §5.4/§5.5 state `PortalSlotName` is future and `stateContent` is unused |
-| `README.md` | Claimed every storefront screen plus portal surfaces, only the 2-step pipeline, WCAG conformance | Per-layer counts that are true (14 slots, 10 contracts, 2 pack overrides), explicit ISS-204/205/207 status block, non-conformance statement, six prompts + catalog/guide/audit indexed |
-| `docs/adr/README.md`, `ADR-016`, `ADR-030`, `ADR-034` | ADR-016 still taught `globals.css` editing; ADR-034 §6 described a gate as if wired | ADR-016 amended in place; ADR-034 status/gate text states what exists; ADR-030 and `AGENTS.md` name the guide and six prompts in the Doc-Touch row |
-| `docs/planning/AUDIT-PROCEDURE.md` | "the five audits" with no note on what the fifth is; an orphan table row | §7 states the design-system audit is the fifth document and names the four behavioural ones; table repaired |
-| `docs/guides/*` | `INTEGRATION_GUIDE` taught a removed `allowRuntimeThemePreview` flag; `CONTRIBUTING` pointed at `patterns/`/`blocks/` that do not exist and at `PortalSlotName` | Both corrected; both link the runnable prompts |
+| Document                                              | Before                                                                                                                                                                                                                                               | After                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/prompts/*` (6 files)                            | No shared preamble; `THEME_EXTRACTION` asked for `secondary`/`background`/`surface` tokens and a `ThemePackV1` with `schemaVersion`/`compatibility`; `THEME_IMPORT` was 12 lines with no token/contrast/CSS rule; no component-build or audit prompt | All six open with one shared preamble (spec + catalog + tokens-only + honest ISS-204 status + invariants + evidence rules); pack shape is the shipped `src/themes/pack-loader.ts` one; import/registration/CSS/contrast/verification steps match the scripts; `COMPONENT_BUILD` and `DESIGN_SYSTEM_AUDIT` exist |
+| `docs/specs/THEMING_SPEC.md`                          | Taught inline `style={{ var(--…) }}`; described a flat `ThemePreset`; claimed slot/screen completeness                                                                                                                                               | Rewritten: shipped `ThemePreset` shape, component-colour-tokens-are-aliases rule, utility names that exist, runtime/activation facts, §1.1 shipped-status table, §5.2 honest screen status                                                                                                                      |
+| `docs/specs/DESIGN-SYSTEM_SPEC.md`                    | §6.1 described an unimplemented `ThemePackV1`; §8.1 presented a non-existent gate as current; §8.2 cited missing tests                                                                                                                               | §6.1 separates the shipped interface from the aspirational one and says so; §8.1 is labelled the ISS-207 target; §8.2 lists what exists vs. what does not; §3.7 states 33 pairs; §5.4/§5.5 state `PortalSlotName` is future and `stateContent` is unused                                                        |
+| `README.md`                                           | Claimed every storefront screen plus portal surfaces, only the 2-step pipeline, WCAG conformance                                                                                                                                                     | Per-layer counts that are true (14 slots, 10 contracts, 2 pack overrides), explicit ISS-204/205/207 status block, non-conformance statement, six prompts + catalog/guide/audit indexed                                                                                                                          |
+| `docs/adr/README.md`, `ADR-016`, `ADR-030`, `ADR-034` | ADR-016 still taught `globals.css` editing; ADR-034 §6 described a gate as if wired                                                                                                                                                                  | ADR-016 amended in place; ADR-034 status/gate text states what exists; ADR-030 and `AGENTS.md` name the guide and six prompts in the Doc-Touch row                                                                                                                                                              |
+| `docs/planning/AUDIT-PROCEDURE.md`                    | "the five audits" with no note on what the fifth is; an orphan table row                                                                                                                                                                             | §7 states the design-system audit is the fifth document and names the four behavioural ones; table repaired                                                                                                                                                                                                     |
+| `docs/guides/*`                                       | `INTEGRATION_GUIDE` taught a removed `allowRuntimeThemePreview` flag; `CONTRIBUTING` pointed at `patterns/`/`blocks/` that do not exist and at `PortalSlotName`                                                                                      | Both corrected; both link the runnable prompts                                                                                                                                                                                                                                                                  |
 
 ### Checks
 
@@ -997,3 +997,12 @@ controls, 3 inline-style files, 2 over-250-line surfaces), count-bounded and dat
 2027-03-31. New violations fail the gate; growth past an allowed count also fails. `--warn` emits the
 same report without failing, and a deliberately broken fixture is covered by
 `tests/unit/design-system-gate.test.ts`.
+
+## 19. Implementation addendum — 2026-12-10 (ISS-213/ISS-215)
+
+`AdminNavigation` (with its inline icon set) and `CatalogImportWizard` are
+registered in the manifest and generated catalog. The wizard adds one dated
+`raw-element` allowlist entry for its native file input (max 1) because no
+generic file-dropzone atom exists yet. The audit runs in `error` mode with
+`newErrors=0`; the remaining palette/raw-element debt is the previously
+allowlisted surfaces, not these additions.

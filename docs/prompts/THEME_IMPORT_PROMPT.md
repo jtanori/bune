@@ -1,6 +1,6 @@
 # Theme Import Prompt for Commerce Starter
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -105,4 +105,11 @@ run every gate that *can* run individually (`typecheck`, `lint`, `test:unit`, `n
 branch's GitHub Actions run — the `Full System Verification` job covers integration, Playwright, and
 the themed E2E gate. Report `Implemented (unverified)` until that run is linked; never `Verified` on
 the strength of skipped stages alone.
-~~~
+```
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

@@ -97,6 +97,9 @@ Answer these before writing code. Paste the answers into the issue/PR.
 4. **If create, add the manifest entry first** (name, layer, file, purpose, whenToUse,
    whenNotToUse, status, ownerSurface, tokens, a11y, since).
 5. **Add a test and regenerate the catalog:** `npm run catalog:build`.
+   Native file inputs are a dated audit allowlist exception until a generic
+   file-dropzone atom exists; reuse `CatalogImportWizard` for catalog import
+   instead of creating a second import component.
 6. **Do not build a `Later` capability** without an issue that promotes it in the capability map.
 
 ### Worked example
@@ -235,16 +238,16 @@ name the closest catalog entry and state reuse/extend/create. A PR that cannot n
 
 ## 9. Where decisions live
 
-| Question | File |
-|---|---|
-| What are the rules? | `docs/specs/DESIGN-SYSTEM_SPEC.md` |
-| What exists? | `docs/specs/COMPONENT-CATALOG.md` (generated) |
-| Why was this decided? | `docs/adr/ADR-034-component-surface-token-architecture.md` |
-| What is broken / planned? | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`) |
-| What work is queued? | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`) |
-| How do I run the audit? | `docs/planning/AUDIT-PROCEDURE.md` §1.7 |
-| How do I generate a theme/screen? | `docs/prompts/THEME_*`, `STEP_*` |
-| How do I add/change one component? | `docs/prompts/COMPONENT_BUILD_PROMPT.md` |
+| Question                                 | File                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| What are the rules?                      | `docs/specs/DESIGN-SYSTEM_SPEC.md`                                                                |
+| What exists?                             | `docs/specs/COMPONENT-CATALOG.md` (generated)                                                     |
+| Why was this decided?                    | `docs/adr/ADR-034-component-surface-token-architecture.md`                                        |
+| What is broken / planned?                | `docs/planning/DESIGN-SYSTEM-AUDIT.md` (`DS-*`)                                                   |
+| What work is queued?                     | `docs/planning/ISSUES.md`, `EPICS.md` (`EPIC-014`)                                                |
+| How do I run the audit?                  | `docs/planning/AUDIT-PROCEDURE.md` §1.7                                                           |
+| How do I generate a theme/screen?        | `docs/prompts/THEME_*`, `STEP_*`                                                                  |
+| How do I add/change one component?       | `docs/prompts/COMPONENT_BUILD_PROMPT.md`                                                          |
 | What is actually shipped vs. contracted? | `docs/specs/THEMING_SPEC.md` §1.1 (ISS-204 defaults/slots implemented; pack coverage is separate) |
 
 When code and the catalog disagree, regenerate the catalog and fix the manifest. When code and the

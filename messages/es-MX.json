@@ -209,6 +209,7 @@
     "importFileLabel": "Archivo de catálogo",
     "importFileHint": "CSV/TSV: una fila por variante; JSON: arreglo de productos. Máximo 10 MB. Los slugs/SKU existentes se rechazan en esta versión de solo creación.",
     "importPreview": "Vista previa",
+    "importPreviewStale": "El archivo seleccionado cambió; vuelve a previsualizarlo antes de importar.",
     "importCommit": "Importar productos",
     "importSummary": "Vista previa: {products} productos, {variants} variantes, {errors} problemas",
     "importNoIssues": "Sin problemas de validación. Revisa la lista e importa.",

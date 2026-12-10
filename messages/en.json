@@ -209,6 +209,7 @@
     "importFileLabel": "Catalog file",
     "importFileHint": "CSV/TSV use one row per variant; JSON is an array of products. Maximum 10 MB. Existing slugs/SKUs are rejected in this create-only version.",
     "importPreview": "Preview",
+    "importPreviewStale": "The selected file changed; preview it again before importing.",
     "importCommit": "Import products",
     "importSummary": "Preview: {products} products, {variants} variants, {errors} issues",
     "importNoIssues": "No validation issues. Review the list and import.",

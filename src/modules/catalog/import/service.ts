@@ -25,11 +25,11 @@ export async function previewCatalogImport(input: {
     format: parsed.format,
     fileHash,
     summary: validated.summary,
-    products: validated.valid.map((product, index) => ({
-      row: parsed.products[index]?.row ?? index + 1,
-      slug: product.slug,
-      title: product.title,
-      variants: product.variants.length,
+    products: validated.valid.map((entry) => ({
+      row: entry.row,
+      slug: entry.input.slug,
+      title: entry.input.title,
+      variants: entry.input.variants.length,
     })),
     issues: validated.issues,
   };
@@ -63,10 +63,10 @@ export async function commitCatalogImport(input: {
 
   try {
     await db.transaction(async (tx) => {
-      for (const product of validated.valid) {
-        await catalogService.createProduct(product, tx);
+      for (const entry of validated.valid) {
+        await catalogService.createProduct(entry.input, tx);
         createdProducts += 1;
-        createdVariants += product.variants.length;
+        createdVariants += entry.input.variants.length;
       }
       await tx.insert(adminAuditLog).values({
         actorUserId: input.actorId,

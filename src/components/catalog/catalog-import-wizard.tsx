@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert } from "@/components/ui/alert";
@@ -21,15 +21,24 @@ export function CatalogImportWizard() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportCommitResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const requestIdRef = useRef(0);
+  const selectedFileRef = useRef<File | null>(null);
 
   async function send(mode: Mode) {
-    if (!file) {
+    const selected = file;
+    if (!selected) {
       setError(t("importFileRequired"));
       return;
     }
+    if (mode === "commit" && previewFile !== selected) {
+      setError(t("importPreviewStale"));
+      return;
+    }
+    const requestId = ++requestIdRef.current;
     setBusy(true);
     setError(null);
     try {
@@ -43,25 +52,30 @@ export function CatalogImportWizard() {
       const payload = (await response.json().catch(() => null)) as
         | { data?: ImportPreview | ImportCommitResult; error?: { message?: string } }
         | null;
+      if (requestId !== requestIdRef.current || selectedFileRef.current !== selected) {
+        return;
+      }
       if (!response.ok || !payload?.data) {
         setError(payload?.error?.message ?? t("importError"));
         return;
       }
       if (mode === "preview") {
         setPreview(payload.data as ImportPreview);
+        setPreviewFile(selected);
         setResult(null);
       } else {
         const committed = payload.data as ImportCommitResult;
         setResult(committed);
         if (committed.ok) {
           setPreview(null);
+          setPreviewFile(null);
           router.refresh();
         }
       }
     } catch {
-      setError(t("importError"));
+      if (requestId === requestIdRef.current) setError(t("importError"));
     } finally {
-      setBusy(false);
+      if (requestId === requestIdRef.current) setBusy(false);
     }
   }
 
@@ -78,8 +92,12 @@ export function CatalogImportWizard() {
           className="block w-full rounded-control border border-border-default bg-surface-card px-3 py-2 text-sm text-fg-default file:mr-3 file:rounded-control file:border-0 file:bg-surface-muted file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-fg-default"
           data-testid="catalog-import-file"
           onChange={(event) => {
-            setFile(event.target.files?.[0] ?? null);
+            const nextFile = event.target.files?.[0] ?? null;
+            selectedFileRef.current = nextFile;
+            requestIdRef.current += 1;
+            setFile(nextFile);
             setPreview(null);
+            setPreviewFile(null);
             setResult(null);
             setError(null);
           }}
@@ -92,7 +110,8 @@ export function CatalogImportWizard() {
           type="button"
           variant="secondary"
           size="sm"
-          disabled={!file || busy}
+          disabled={!file}
+          loading={busy}
           onClick={() => send("preview")}
         >
           {t("importPreview")}
@@ -101,7 +120,8 @@ export function CatalogImportWizard() {
           type="button"
           variant="primary"
           size="sm"
-          disabled={!preview?.ok || busy}
+          disabled={!preview?.ok || previewFile !== file}
+          loading={busy}
           onClick={() => send("commit")}
         >
           {t("importCommit")}

@@ -6,8 +6,14 @@ import type { ImportIssue, ParsedCatalog } from "./types";
 
 export const MAX_IMPORT_RECORDS = 5_000;
 
+export interface ValidatedProduct {
+  /** Source row/index to preserve when validation filters other products. */
+  row: number;
+  input: CreateProductInput;
+}
+
 export interface ValidatedCatalog {
-  valid: CreateProductInput[];
+  valid: ValidatedProduct[];
   issues: ImportIssue[];
   summary: { products: number; variants: number; errors: number };
 }
@@ -22,10 +28,17 @@ export async function validateParsedCatalog(
 ): Promise<ValidatedCatalog> {
   const issues: ImportIssue[] = [...parsed.issues];
   if (parsed.records > MAX_IMPORT_RECORDS) {
+    // Reject before any duplicate/category lookups so an over-limit batch does
+    // not consume database work beyond the record cap.
     issues.push({
       row: null,
       message: `The file has ${parsed.records} records; the limit is ${MAX_IMPORT_RECORDS}`,
     });
+    return {
+      valid: [],
+      issues,
+      summary: { products: 0, variants: 0, errors: issues.length },
+    };
   }
 
   const slugRows = new Map<string, number>();
@@ -101,7 +114,7 @@ export async function validateParsedCatalog(
       : [];
   const categoryBySlug = new Map(categoryRows.map((row) => [row.slug, row.id]));
 
-  const valid: CreateProductInput[] = [];
+  const valid: ValidatedProduct[] = [];
   for (const product of parsed.products) {
     const categorySlug = product.categorySlug?.trim();
     if (categorySlug && !categoryBySlug.has(categorySlug)) {
@@ -147,10 +160,10 @@ export async function validateParsedCatalog(
       }
       continue;
     }
-    valid.push(parsedProduct.data);
+    valid.push({ row: product.row, input: parsedProduct.data });
   }
 
-  const variants = valid.reduce((sum, product) => sum + product.variants.length, 0);
+  const variants = valid.reduce((sum, entry) => sum + entry.input.variants.length, 0);
   return {
     valid,
     issues,
