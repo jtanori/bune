@@ -194,8 +194,9 @@ NDJSON is one product object per line, with the same shape.
   second key for the same `(actor, file_hash)`.
 - The preview request accepts `{objectKey, refreshKey?, newRun?}`:
   - neither → ordinary resume;
-  - `refreshKey` → refresh a stale run; the key must identify a `preview` or
-    `superseded` row for the same actor/file;
+  - `refreshKey` → refresh a stale run; the key may identify a `preview`,
+    `superseded`, or `committed` row for the same actor/file. A committed row
+    returns its stored counts and creates no new key;
   - `newRun: true` → explicit new import, the only path that can create a key
     after a committed run.
 - Stale refresh: when commit returns `preview_stale`, the UI re-previews with
