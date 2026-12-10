@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import type { getTranslations } from "next-intl/server";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,15 @@ import { ContactRecoveryActions } from "./contact-recovery-actions";
 import { contactStatusLabel, contactTransitions } from "./contact-inbox-labels";
 
 /** Inbox rows, extracted to keep the route under the page-size budget. */
-export async function ContactInboxList({
+export function ContactInboxList({
   locale,
   messages,
+  t,
 }: {
   locale: string;
   messages: ContactMessageSummary[];
+  t: Awaited<ReturnType<typeof getTranslations>>;
 }) {
-  const t = await getTranslations({ locale, namespace: "Admin" });
   const statusLabel = (status: string) => contactStatusLabel(status, t);
   const transitionsFor = (status: string) => contactTransitions(status, t);
 

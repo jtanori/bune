@@ -228,7 +228,7 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
           }}
         />
       ) : (
-        <ContactInboxList locale={locale} messages={messages} />
+        <ContactInboxList locale={locale} messages={messages} t={t} />
       )}
 
       {footer}
