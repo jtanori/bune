@@ -139,6 +139,8 @@ The helpdesk (ISS-175) adds a detail view and thread:
   filter by tag and sort newest/oldest.
 - **Search and filters.** Name, email, subject, body, and order number; plus
   status, assignee, tag, and date range. Pagination preserves every filter.
+- **Bulk actions.** Mark selected read/spam, restore to open, or delete (with the
+  confirmation control); each row writes its own audit entry.
 - **Retry/delete.** Retry is offered for a terminal failure; a retained or
   uncertain delivery claim must be reconciled instead. Delete is audited without
   the message content.

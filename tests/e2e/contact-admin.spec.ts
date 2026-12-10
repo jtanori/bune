@@ -78,6 +78,94 @@ test.describe("Contact inbox (ISS-167)", () => {
     await expect(page.getByText(subject)).toHaveCount(0);
   });
 
+  test("admin can note, reply, assign, tag, filter and export", async ({ page }) => {
+    test.setTimeout(120_000);
+    const stamp = Date.now();
+    const subject = `E2E helpdesk ${stamp}`;
+    const note = `Internal note ${stamp}`;
+    const reply = `Reply body ${stamp}`;
+    const tag = `e2e-${stamp}`;
+
+    await page.goto("/en/contact", { waitUntil: "domcontentloaded" });
+    await waitForStreamedContent(page);
+    await page.fill('input[name="name"]', "Ada Lovelace");
+    await page.fill('input[name="email"]', `helpdesk+${stamp}@example.com`);
+    await page.fill('input[name="subject"]', subject);
+    await page.fill('textarea[name="message"]', `Helpdesk E2E ${stamp}`);
+    await page.getByTestId("contact-consent").check();
+    await page.click('button[type="submit"]');
+    await expect(
+      page.getByTestId("contact-success").or(page.getByTestId("contact-stored")),
+    ).toBeVisible({ timeout: 15000 });
+
+    await page.goto("/en/login", { waitUntil: "domcontentloaded" });
+    await page.fill('input[name="email"]', SEEDED_ADMIN_EMAIL);
+    await page.fill('input[name="password"]', SEEDED_ADMIN_PASSWORD);
+    await page.click('button[type="submit"]');
+    await page.waitForURL(/\/en\/admin/, { timeout: 20000 });
+
+    await page.goto(`/en/admin/contact?status=all&q=${encodeURIComponent(subject)}`, {
+      waitUntil: "domcontentloaded",
+    });
+    const detailHref = await page
+      .getByRole("link", { name: subject })
+      .getAttribute("href");
+    expect(detailHref).toBeTruthy();
+    await page.goto(detailHref!);
+    await expect(page.getByTestId("admin-contact-detail")).toBeVisible();
+    await waitForHydration(page);
+
+    const noteForm = page.getByTestId("contact-note-form");
+    await noteForm.locator('textarea[name="body"]').fill(note);
+    await noteForm.getByRole("button", { name: "Save note" }).click();
+    await expect(page.getByTestId("contact-detail-updated")).toContainText("Internal note saved.");
+    await expect(page.getByTestId("contact-thread")).toContainText(note);
+
+    const replyForm = page.getByTestId("contact-reply-form");
+    await replyForm.locator('textarea[name="body"]').fill(reply);
+    await replyForm.getByRole("button", { name: "Send reply" }).click();
+    await expect(page.getByTestId("contact-detail-updated")).toContainText(
+      "Reply sent and logged.",
+    );
+    await expect(page.getByTestId("contact-thread")).toContainText(reply);
+
+    const assignment = page.getByTestId("contact-assignment-form");
+    await assignment.locator('select[name="assignee"]').selectOption({
+      label: SEEDED_ADMIN_EMAIL,
+    });
+    await assignment.getByRole("button", { name: "Save assignment" }).click();
+    await expect(page.getByTestId("contact-detail-updated")).toContainText(
+      "Assignment updated.",
+    );
+
+    const tags = page.getByTestId("contact-tags-form");
+    await tags.locator('input[name="tags"]').fill(tag);
+    await tags.getByRole("button", { name: "Save tags" }).click();
+    await expect(page.getByTestId("contact-detail-updated")).toContainText("Tags updated.");
+
+    await page.goto(`/en/admin/contact?status=all&tag=${tag}`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("link", { name: subject })).toBeVisible();
+
+    const csv = await page.request.get(
+      `/en/admin/contact/export?status=all&q=${encodeURIComponent(subject)}`,
+    );
+    expect(csv.status()).toBe(200);
+    expect(csv.headers()["content-type"]).toContain("text/csv");
+    expect(await csv.text()).toContain(subject);
+
+    await page.goto(`/en/admin/contact?status=all&q=${encodeURIComponent(subject)}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await waitForHydration(page);
+    await page.getByRole("checkbox", { name: /Select message/ }).first().check();
+    await page.locator('#contact-bulk-form select[name="action"]').selectOption("read");
+    await page.locator('#contact-bulk-form button[type="submit"]').click();
+    await expect(page.getByTestId("contact-updated")).toContainText("Updated 1");
+
+    // The unique subject is left in the inbox; the existing delete test covers
+    // the confirmation flow, and cleanup here races the revalidated list.
+  });
+
   test("honeypot submissions are dropped silently and never stored", async ({ page }) => {
     const stamp = Date.now();
     const subject = `Bot enquiry ${stamp}`;
@@ -112,6 +200,12 @@ test.describe("Contact inbox (ISS-167)", () => {
     await expect(page.getByText(subject)).toHaveCount(0);
   });
 });
+
+async function waitForHydration(page: import("@playwright/test").Page): Promise<void> {
+  // Server actions render a placeholder `javascript:throw` action until React
+  // hydrates. Clicking before that point throws in the page and changes nothing.
+  await page.waitForFunction(() => Boolean((window as { next?: unknown }).next));
+}
 
 async function honeypotFill(page: import("@playwright/test").Page): Promise<void> {
   // `fill` refuses hidden inputs, which is the point of the honeypot; set the

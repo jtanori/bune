@@ -3,6 +3,7 @@ import type { getTranslations } from "next-intl/server";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { NativeHiddenInput } from "@/components/ui/hidden-input";
 import { updateContactStatusAction } from "@/app/actions/contact";
 import type { ContactMessageSummary } from "@/modules/contact/service";
@@ -29,7 +30,15 @@ export function ContactInboxList({
         <li key={message.id} data-testid={`contact-row-${message.id}`}>
           <AdminFormSection>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  form="contact-bulk-form"
+                  name="ids"
+                  value={message.id}
+                  aria-label={`${t("contactSelectMessage")}: ${message.subject ?? message.email}`}
+                  className="mt-1"
+                />
+                <div>
                 <p className="text-sm font-semibold text-fg-default">
                   <Link
                     href={`/${locale}/admin/contact/${message.id}`}
@@ -46,6 +55,7 @@ export function ContactInboxList({
                   </a>{" "}
                   · {new Date(message.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC
                 </p>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <AdminStatusBadge status={message.status} label={statusLabel(message.status)} />

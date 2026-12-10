@@ -14,11 +14,11 @@ import {
   type ContactStatus,
 } from "@/modules/contact/service";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
-import { AdminFilterBar } from "@/components/surfaces/admin/admin-filter-bar";
-import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
 import { ContactInboxList } from "./contact-inbox-list";
+import { ContactBulkActions } from "./contact-bulk-actions";
+import { ContactInboxToolbar } from "./contact-inbox-toolbar";
 import { ContactInboxEmpty } from "./contact-inbox-empty";
-import { contactErrorMessage, contactResultMessage, contactStatusLabel } from "./contact-inbox-labels";
+import { contactErrorMessage, contactResultMessage } from "./contact-inbox-labels";
 import { Alert } from "@/components/ui/alert";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +38,8 @@ interface AdminContactPageProps {
     error?: string;
     retried?: string;
     deleted?: string;
+    count?: string;
+    skipped?: string;
   }>;
 }
 
@@ -89,7 +91,6 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
     result.length > PAGE_SIZE,
   );
 
-  const statusLabel = (status: string) => contactStatusLabel(status, t);
   const errorMessage = contactErrorMessage(error, t);
   const exportParams = new URLSearchParams();
   for (const [name, value] of Object.entries({ ...query, status: filter })) {
@@ -105,97 +106,37 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
       description={t("contactSubtitle")}
       data-testid="admin-contact"
       toolbar={
-        <AdminTabNav
-          label={t("contact")}
-          items={[
-            {
-              id: "open",
-              label: `${t("contactStatusOpen")} (${totals.open})`,
-              href: `/${locale}/admin/contact`,
-              current: filter === "open",
-              testId: "contact-filter-open",
-            },
-            ...CONTACT_STATUSES.filter((status): status is ContactStatus => status !== "open").map(
-              (status) => ({
-                id: status,
-                label: `${statusLabel(status)} (${totals[status]})`,
-                href: `/${locale}/admin/contact?status=${status}`,
-                current: filter === status,
-                testId: `contact-filter-${status}`,
-              }),
-            ),
-            {
-              id: "all",
-              label: `${t("contactFilterAll")} (${totals.total})`,
-              href: `/${locale}/admin/contact?status=all`,
-              current: filter === "all",
-              testId: "contact-filter-all",
-            },
-          ]}
+        <ContactInboxToolbar
+          locale={locale}
+          filter={filter}
+          totals={totals}
+          staff={staff}
+          tags={tags}
+          query={query}
+          sort={sort}
+          t={t}
+          tCommon={tCommon}
         />
       }
     >
-      <AdminFilterBar
-        data-testid="contact-filters"
-        submitLabel={t("filter")}
-        resetLabel={tCommon("resetFilters")}
-        resetHref={`/${locale}/admin/contact?status=${filter}`}
-        hiddenFields={{ status: filter }}
-        controls={[
-          {
-            kind: "search",
-            name: "q",
-            label: t("contactSearchPlaceholder"),
-            placeholder: t("contactSearchPlaceholder"),
-            defaultValue: query.q,
-          },
-          {
-            kind: "select",
-            name: "assignee",
-            label: t("contactFilterAssignee"),
-            options: [
-              { value: "", label: t("contactFilterAll") },
-              ...staff.map((member) => ({ value: member.id, label: member.email })),
-              { value: "unassigned", label: t("contactUnassigned") },
-            ],
-            defaultValue: query.assignee ?? "",
-          },
-          {
-            kind: "select",
-            name: "tag",
-            label: t("contactFilterTag"),
-            options: [
-              { value: "", label: t("contactFilterAll") },
-              ...tags.map((tag) => ({ value: tag, label: tag })),
-            ],
-            defaultValue: query.tag ?? "",
-          },
-          {
-            kind: "select",
-            name: "sort",
-            label: t("contactFilterSort"),
-            options: [
-              { value: "newest", label: t("contactSortNewest") },
-              { value: "oldest", label: t("contactSortOldest") },
-            ],
-            defaultValue: sort,
-          },
-          { kind: "date", name: "from", label: t("contactFromDate"), defaultValue: query.from },
-          { kind: "date", name: "to", label: t("contactToDate"), defaultValue: query.to },
-        ]}
-      />
-
       <p className="text-sm">
         <Link href={exportHref} className="underline underline-offset-2">
           {t("contactExportCsv")}
         </Link>
       </p>
 
-      {updated && (
+      {updated === "bulk" ? (
+        <Alert tone="success" data-testid="contact-updated">
+          {t("contactBulkUpdated", {
+            count: Number(query.count ?? 0),
+            skipped: Number(query.skipped ?? 0),
+          })}
+        </Alert>
+      ) : updated ? (
         <Alert tone="success" data-testid="contact-updated">
           {t("contactUpdated")}
         </Alert>
-      )}
+      ) : null}
       {(retried || deleted) && (
         <Alert
           tone={retried === "failed" || retried === "uncertain" ? "danger" : "success"}
@@ -208,6 +149,22 @@ async function AdminContactPage({ params, searchParams }: AdminContactPageProps)
         <Alert tone="danger" live="assertive" data-testid="contact-error">
           {errorMessage}
         </Alert>
+      )}
+
+      {messages.length > 0 && (
+        <ContactBulkActions
+          locale={locale}
+          returnTo={exportHref.replace("/export", "")}
+          labels={{
+            label: t("contactBulkLabel"),
+            read: t("contactBulkRead"),
+            spam: t("contactBulkSpam"),
+            open: t("contactBulkOpen"),
+            delete: t("contactBulkDelete"),
+            apply: t("contactBulkApply"),
+            confirmDelete: t("contactBulkConfirmDelete"),
+          }}
+        />
       )}
 
       {messages.length === 0 ? (

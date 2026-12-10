@@ -1398,3 +1398,42 @@ export function serializeContactCsv(rows: readonly ContactExportRow[]): string {
   );
   return [header.join(","), ...lines].join("\n") + "\n";
 }
+
+export type ContactBulkAction = "read" | "spam" | "open" | "delete";
+
+/**
+ * Applies one bulk action to the selected messages. Each row uses the same
+ * audited single-row path, so a mixed selection reports how many were skipped
+ * (illegal transition, missing row, or retained delivery claim) rather than
+ * silently pretending every row changed.
+ */
+export async function bulkUpdateContactMessages(input: {
+  ids: readonly string[];
+  action: ContactBulkAction;
+  actorUserId: string;
+}): Promise<{ updated: number; skipped: number }> {
+  const ids = Array.from(new Set(input.ids.map((id) => id.trim()).filter(Boolean))).slice(0, 100);
+  let updated = 0;
+  let skipped = 0;
+  for (const id of ids) {
+    try {
+      if (input.action === "delete") {
+        await deleteContactMessage({ id, actorUserId: input.actorUserId });
+      } else {
+        await updateContactMessageStatus({
+          id,
+          status: input.action,
+          actorUserId: input.actorUserId,
+        });
+      }
+      updated += 1;
+    } catch (error) {
+      if (error instanceof ContactError) {
+        skipped += 1;
+        continue;
+      }
+      throw error;
+    }
+  }
+  return { updated, skipped };
+}
