@@ -349,6 +349,10 @@ owner editor/consent scope.
 **Shared portal composition (ISS-203):** `admin/layout.tsx` builds the role-aware
 navigation once and renders one `AdminShell`; the shell receives already-filtered
 links as props and never queries the database or makes authorization decisions.
+Navigation is grouped **Overview → Catalog → Sales & Bookings → Customers &
+Communication → Operations (collapsible) → Account**, with owner governance in a
+labelled secondary group; the client nav list marks the current route with
+`aria-current` (ISS-215).
 All 24 admin screen pages use `AdminTemplate` (`page-header` → optional
 `toolbar` → `content`); `/admin/bookings` is a redirect-only alias, not a screen.
 Create forms and the first-run wizard keep their route-specific content inside

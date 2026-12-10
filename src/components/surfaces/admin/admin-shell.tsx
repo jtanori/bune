@@ -1,14 +1,9 @@
 import * as React from "react";
 import Link from "next/link";
-import { cn } from "@/lib/cn";
 import { Separator } from "@/components/ui/separator";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
-import { AdminStatusBadge, type AdminStatusTone } from "./admin-status-badge";
-import {
-  type AdminNavigationBadgeState,
-  type AdminNavigationItem,
-  type AdminShellProps,
-} from "./admin-surface-contract";
+import { NavigationGroups, NavigationList } from "./admin-nav";
+import { type AdminShellProps } from "./admin-surface-contract";
 
 /**
  * AdminShell — the single admin chrome for ISS-203.
@@ -43,119 +38,13 @@ export const ADMIN_SHELL_IDS = {
 /** Single source for the rail breakpoint, exported for layout tests. */
 export const ADMIN_SHELL_RAIL_BREAKPOINT = "lg" as const;
 
-function navLinkClass(current: boolean | undefined): string {
-  return cn(
-    "flex h-control-sm items-center gap-inline rounded-control border-control px-control-x text-sm font-medium",
-    "transition-colors duration-fast ease-standard",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus-offset",
-    current
-      ? "border-border-interactive bg-surface-selected text-fg-default"
-      : "border-transparent text-fg-nav hover:bg-surface-hover hover:text-fg-default",
-  );
-}
-
-/**
- * Nav badge tone per status. `complete` renders no badge at all, so it has no
- * entry here; `unknown` is a warning rather than a neutral grey because "the
- * check failed" needs attention exactly like "unfinished" does.
- */
-const NAV_BADGE_TONE: Record<AdminNavigationBadgeState, AdminStatusTone> = {
-  incomplete: "warning",
-  complete: "success",
-  unknown: "neutral",
-};
-
-/** Sidebar keeps the bare id; the rail gets its own so the two never collide. */
-function qualifyTestId(testId: string, surface: "sidebar" | "rail"): string {
-  return surface === "sidebar" ? testId : `${testId}-rail`;
-}
-
-function NavigationList({
-  items,
-  label,
-  orientation,
-  testId,
-  surface,
-}: {
-  items: readonly AdminNavigationItem[];
-  label: string;
-  orientation: "vertical" | "horizontal";
-  testId?: string;
-  /**
-   * Which copy of the nav this is. The shell renders each navigation twice — the
-   * desktop sidebar and the narrow-screen rail — and exactly one is visible at a
-   * time, but *both are in the DOM*, so they must not share a test id:
-   * `getByTestId("nav-legal")` would be a Playwright strict-mode violation
-   * ("resolved to 2 elements") even though one copy is `display:none`.
-   *
-   * The sidebar keeps the canonical `data-testid="nav-<x>"` that every e2e
-   * suite uses (the suite runs at the desktop viewport). The rail appends
-   * `-rail`, so mobile navigation keeps a locator of its own.
-   */
-  surface: "sidebar" | "rail";
-}) {
-  if (items.length === 0) return null;
-  return (
-    <nav aria-label={label} data-slot="admin-nav" data-orientation={orientation}>
-      <ul
-        className={cn("flex gap-1", orientation === "vertical" ? "flex-col" : "flex-row flex-wrap")}
-        data-testid={testId}
-      >
-        {items.map((item) => (
-          <li key={`${item.href}-${item.label}`} className="min-w-0">
-            <Link
-              href={item.href}
-              data-testid={item.testId ? qualifyTestId(item.testId, surface) : undefined}
-              data-nav-surface={surface}
-              data-slot="admin-nav-link"
-              data-current={item.current ? "true" : undefined}
-              // ISS-216 keeps the original machine-readable marker on the link
-              // itself (ISS-131/SETUP-AC-01) so existing assertions and any
-              // operator tooling that reads the attribute keep working.
-              data-incomplete={item.badge?.state === "incomplete" ? "true" : undefined}
-              aria-current={item.current ? "page" : undefined}
-              className={cn(
-                navLinkClass(item.current),
-                orientation === "horizontal" && "whitespace-nowrap",
-              )}
-            >
-              {item.icon ? (
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-icon-sm w-icon-sm shrink-0 items-center"
-                >
-                  {item.icon}
-                </span>
-              ) : null}
-              <span className="truncate">{item.label}</span>
-              {/* Route-supplied status. The shell renders it verbatim and never
-                  computes it; see `AdminNavigationItem.status`. */}
-              {item.badge ? (
-                <span
-                  data-slot="admin-nav-badge"
-                  data-state={item.badge.state}
-                  className="ml-auto shrink-0 pl-2"
-                >
-                  <AdminStatusBadge
-                    status={item.badge.state}
-                    tone={NAV_BADGE_TONE[item.badge.state]}
-                    label={item.badge.label}
-                    size="sm"
-                  />
-                </span>
-              ) : null}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
 export function AdminShell({
   locale,
-  navigation,
+  navigation = [],
+  navigationGroups,
   secondaryNavigation = [],
+  secondaryNavigationLabel,
+  secondaryNavigationIcon,
   brand,
   roleLabel,
   children,
@@ -163,6 +52,10 @@ export function AdminShell({
   utilities,
   skipLinkLabel,
 }: AdminShellProps) {
+  const hasGroups = Boolean(
+    navigationGroups && navigationGroups.some((group) => group.items.length > 0),
+  );
+
   return (
     <div data-surface="admin-shell" className="min-h-screen bg-surface-page text-fg-default">
       {skipLinkLabel ? (
@@ -198,16 +91,42 @@ export function AdminShell({
               <div data-slot="admin-role-label">{roleLabel}</div>
             </div>
             <Separator className="my-2" />
-            <NavigationList
-              items={navigation}
-              label={brand}
-              orientation="vertical"
-              testId="admin-nav-primary"
-              surface="sidebar"
-            />
+            {hasGroups ? (
+              <NavigationGroups
+                groups={navigationGroups!}
+                label={brand}
+                orientation="vertical"
+                testId="admin-nav-primary"
+                surface="sidebar"
+              />
+            ) : (
+              <NavigationList
+                items={navigation}
+                label={brand}
+                orientation="vertical"
+                testId="admin-nav-primary"
+                surface="sidebar"
+              />
+            )}
             {secondaryNavigation.length > 0 ? (
               <>
                 <Separator className="my-2" />
+                {secondaryNavigationLabel ? (
+                  <span
+                    data-slot="admin-nav-group-label"
+                    className="flex items-center gap-inline px-control-x py-1 text-2xs font-semibold uppercase tracking-wide text-fg-muted"
+                  >
+                    {secondaryNavigationIcon ? (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-icon-sm w-icon-sm shrink-0 items-center"
+                      >
+                        {secondaryNavigationIcon}
+                      </span>
+                    ) : null}
+                    <span>{secondaryNavigationLabel}</span>
+                  </span>
+                ) : null}
                 <NavigationList
                   items={secondaryNavigation}
                   label={brand}
@@ -276,15 +195,41 @@ export function AdminShell({
               data-slot="admin-nav-rail"
               className="mt-2 lg:hidden [@media(min-width:64rem)]:hidden supports-[height:100dvh]:lg:hidden"
             >
-              <NavigationList
-                items={navigation}
-                label={brand}
-                orientation="horizontal"
-                testId="admin-nav-primary-compact"
-                surface="rail"
-              />
+              {hasGroups ? (
+                <NavigationGroups
+                  groups={navigationGroups!}
+                  label={brand}
+                  orientation="horizontal"
+                  testId="admin-nav-primary-compact"
+                  surface="rail"
+                />
+              ) : (
+                <NavigationList
+                  items={navigation}
+                  label={brand}
+                  orientation="horizontal"
+                  testId="admin-nav-primary-compact"
+                  surface="rail"
+                />
+              )}
               {secondaryNavigation.length > 0 ? (
                 <div className="mt-1">
+                  {secondaryNavigationLabel ? (
+                    <span
+                      data-slot="admin-nav-group-label"
+                      className="flex items-center gap-inline px-control-x py-1 text-2xs font-semibold uppercase tracking-wide text-fg-muted"
+                    >
+                      {secondaryNavigationIcon ? (
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-icon-sm w-icon-sm shrink-0 items-center"
+                        >
+                          {secondaryNavigationIcon}
+                        </span>
+                      ) : null}
+                      <span>{secondaryNavigationLabel}</span>
+                    </span>
+                  ) : null}
                   <NavigationList
                     items={secondaryNavigation}
                     label={brand}
