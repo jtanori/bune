@@ -20,22 +20,23 @@ never bypasses `catalogService` or the inventory service.
 
 ## 2. Decisions locked for v1
 
-| Decision           | Choice                                                                                                                            | Reason                                                                                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Formats            | CSV, TSV, JSON array, NDJSON                                                                                                      | Practical, no new dependency; XLSX/remote URLs are explicit follow-ups.                                 |
-| Parser             | Hand-written RFC 4180 CSV/TSV parser + `JSON.parse`                                                                               | `package.json` has no CSV parser; AGENTS requires an ADR for a new dependency.                          |
-| CSV shape          | **One row per variant**, product columns repeated, JSON columns for `attributes`, `variantOptions`, `images`, `optionDefinitions` | Keeps the common case flat and deterministic; groups rows by `slug`.                                    |
-| JSON shape         | Array of product objects with nested `variants`, `options`, `images`                                                              | Zero-dependency, natural nesting.                                                                       |
-| Upsert keys        | `product.slug` and `variant.sku`                                                                                                  | Both are unique in the schema. SKU is global.                                                           |
-| Duplicate handling | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                |
-| Commit atomicity   | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                      |
-| Synchronous cap    | 1,000 rows / 5 MB                                                                                                                 | Bounded transaction and memory.                                                                         |
-| Hard cap           | 5,000 rows / 10 MB, then reject with a job-path message                                                                           | Prevents accidental huge uploads.                                                                       |
-| Update scope       | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
-| Stock              | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                       |
-| Transport          | `POST /api/v1/admin/products/import?mode=preview` or `?mode=commit` (multipart)                                                   | Avoids Next server-action body limits; reuses the API auth envelope.                                    |
-| Audit              | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                               |
-| Feature flag       | None; permission-gated by `catalog:manage` / `inventory:manage`                                                                   | The capability is the gate.                                                                             |
+| Decision               | Choice                                                                                                                            | Reason                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Formats                | CSV, TSV, JSON array, NDJSON                                                                                                      | Practical, no new dependency; XLSX/remote URLs are explicit follow-ups.                                 |
+| Parser                 | Hand-written RFC 4180 CSV/TSV parser + `JSON.parse`                                                                               | `package.json` has no CSV parser; AGENTS requires an ADR for a new dependency.                          |
+| CSV shape              | **One row per variant**, product columns repeated, JSON columns for `attributes`, `variantOptions`, `images`, `optionDefinitions` | Keeps the common case flat and deterministic; groups rows by `slug`.                                    |
+| JSON shape             | Array of product objects with nested `variants`, `options`, `images`                                                              | Zero-dependency, natural nesting.                                                                       |
+| Upsert keys            | `product.slug` and `variant.sku`                                                                                                  | Both are unique in the schema. SKU is global.                                                           |
+| Duplicate handling     | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                |
+| Commit atomicity       | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                      |
+| Synchronous cap        | 1,000 rows / 5 MB                                                                                                                 | Bounded transaction and memory.                                                                         |
+| Hard cap               | 5,000 rows / 10 MB, then reject with a job-path message                                                                           | Prevents accidental huge uploads.                                                                       |
+| Update scope           | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
+| Variant reconciliation | Import updates are **additive**: omitted variants stay active; only `isActive=false` deactivates a SKU                            | Adding SKU B must not drop SKU A; the product edit form keeps its full-replacement behavior.            |
+| Stock                  | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                       |
+| Transport              | `POST /api/v1/admin/products/import?mode=preview` or `?mode=commit` (multipart)                                                   | Avoids Next server-action body limits; reuses the API auth envelope.                                    |
+| Audit                  | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                               |
+| Feature flag           | None; permission-gated by `catalog:manage` / `inventory:manage`                                                                   | The capability is the gate.                                                                             |
 
 ## 3. Current code map
 
@@ -142,8 +143,10 @@ NDJSON is one product object per line, with the same shape.
    - `create`: new slug + new SKU.
    - `update`: existing SKU whose product slug matches, **or an existing product
      slug with a new SKU** (adds a variant to that product).
-   - `skip`: explicit `isActive=false` on an existing row (v1 does not support
-     deletes; use `isActive` only).
+   - `skip`: an intentionally unchanged row (optional; no write). `isActive=false`
+     is **not** a skip: an existing row with `isActive=false` is an update that
+     applies the inactive state. Import updates are additive; omitted variants
+     stay active.
    - `conflict`: SKU belongs to a different product, a duplicate SKU within the
      file, or an update that changes images/options (metadata updates are
      implemented, not rejected).
@@ -204,9 +207,13 @@ NDJSON is one product object per line, with the same shape.
     - `createProduct(input, tx?)` / `updateProduct(input, tx?)` accept an
       optional transaction and use it instead of starting a nested one. Errors
       propagate out so a later product failure rolls back earlier writes.
-    - When `updateProduct` inserts a new variant, add the inserted ID to
-      `existingVariantIds` before reconciliation, so the new variant is not
-      deactivated (current code at `src/modules/catalog/service.ts` 285–346).
+    - Import variant reconciliation is **additive**: omitted existing variants
+      stay active; only an explicit `isActive=false` deactivates that SKU. This
+      differs from the product edit form's full-replacement behavior. Add an
+      `updateProduct(..., { reconcileVariants: false })` option (or an
+      import-specific update path) and still add the inserted variant ID to the
+      known set so the new SKU is not deactivated. Test: existing SKU A + import
+      SKU B leaves A active and adds B.
     - Preserve `isArchived` for updates: `mapping.ts` loads the existing product
       and passes its archive state through; `UpdateProductSchema` must not
       default it back to `false`.
@@ -218,9 +225,14 @@ NDJSON is one product object per line, with the same shape.
   - Idempotency/replay: add an expand migration `0021_catalog_import_commits`
     with a unique `idempotency_key`, `file_hash`, `actor_id`, `counts`, and
     `created_at`. The commit checks/inserts the key in the **same transaction**
-    as the stock adjustments; a retry with the same key returns the stored
-    counts and does not apply a delta twice. The audit file hash alone is not
-    replay protection.
+    as the stock adjustments. Retry rules:
+    - same key + same `file_hash` → return the stored counts, no writes;
+    - same key + different `file_hash` → reject with `idempotency_key_reused`
+      before writing;
+    - a concurrent insert hits the unique key → roll back, re-read the row, and
+      return the stored counts. This unique violation is **not** a row error;
+      `23505` on product slug/variant SKU remains a row error.
+      The audit file hash alone is not replay protection.
   - Insert one `admin_audit_log` row (`catalog.import.commit`) with actor, file
     hash, counts, and outcome.
   - Return `{created, updated, skipped, errors}`; revalidate the product and
@@ -282,9 +294,13 @@ NDJSON is one product object per line, with the same shape.
 
 ## 8. Rollout and rollback
 
-- No database migration; no feature flag.
-- Rollback is removing the route/UI; imported rows remain and can be archived
-  with the existing `archiveProduct` action.
+- Adds one **expand** migration, `0021_catalog_import_commits` (the idempotency
+  table). The normal release workflow applies it before the code deploy; it is
+  additive and creates no data loss.
+- No feature flag.
+- Rollback is removing the route/UI; the idempotency table can remain (it is
+  additive), and imported rows can be archived with the existing
+  `archiveProduct` action.
 - The dry-run is the safety gate; the commit is transactional. An operator who
   imports the wrong file can archive the created products by slug/SKU.
 

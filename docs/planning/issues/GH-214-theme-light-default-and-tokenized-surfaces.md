@@ -86,8 +86,9 @@ Files:
 6. `src/components/sections/contact-content.tsx` — outer background, heading,
    subtitle, banners, form card, errors, labels.
 
-Search each file for **color utilities only**: `bg-(white|zinc|gray|slate|emerald|amber|red)-`,
-`text-(white|zinc|gray|slate|emerald|amber|red)-`, and
+Search each file for **color utilities only**: `bg-white` plus
+`bg-(zinc|gray|slate|emerald|amber|red)-`, `text-white` plus
+`text-(zinc|gray|slate|emerald|amber|red)-`, and
 `border-(zinc|gray|slate|emerald|amber|red)-`. Replace all color matches, not
 just the examples. Do **not** replace typography (`text-xs`, `text-4xl`) or
 border geometry (`border-t`, `border-2`) utilities. `bg-brand-*`,
