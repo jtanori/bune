@@ -1,0 +1,276 @@
+# GH-213 — Product catalog import (CSV/JSON) — implementation plan
+
+> **Plan, not a status mirror.** GitHub issue [#213](https://github.com/jtanori/com/issues/213)
+> is the record for scope and acceptance criteria. This file is the step-by-step
+> implementation plan and is updated only while #213 is open (ADR-037).
+
+- **Issue:** #213
+- **Priority:** P1 — catalog onboarding
+- **Subsystem:** `src/app/[locale]/admin/products`, `src/app/actions/admin.ts`,
+  `src/modules/catalog`, `src/app/api/v1/admin`, tests, catalog docs
+- **Depends on:** none. Uses the existing catalog service, RBAC, audit, and storage.
+- **Blocks:** fast catalog onboarding; the dashboard audit's ISS-173 roadmap item.
+
+## 1. Outcome
+
+An admin with `catalog:manage` can upload a product catalog as CSV, TSV, JSON, or
+NDJSON, see a **dry-run** with row-level errors and duplicate classification, then
+commit it. The commit is idempotent, all-or-nothing for the synchronous path, and
+never bypasses `catalogService` or the inventory service.
+
+## 2. Decisions locked for v1
+
+| Decision           | Choice                                                                                                                            | Reason                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Formats            | CSV, TSV, JSON array, NDJSON                                                                                                      | Practical, no new dependency; XLSX/remote URLs are explicit follow-ups.                                 |
+| Parser             | Hand-written RFC 4180 CSV/TSV parser + `JSON.parse`                                                                               | `package.json` has no CSV parser; AGENTS requires an ADR for a new dependency.                          |
+| CSV shape          | **One row per variant**, product columns repeated, JSON columns for `attributes`, `variantOptions`, `images`, `optionDefinitions` | Keeps the common case flat and deterministic; groups rows by `slug`.                                    |
+| JSON shape         | Array of product objects with nested `variants`, `options`, `images`                                                              | Zero-dependency, natural nesting.                                                                       |
+| Upsert keys        | `product.slug` and `variant.sku`                                                                                                  | Both are unique in the schema. SKU is global.                                                           |
+| Duplicate handling | Validate the whole file first; any conflict aborts the commit                                                                     | No half-written catalog.                                                                                |
+| Commit atomicity   | One transaction for synchronous imports                                                                                           | Zero partial writes. Large files use the job path.                                                      |
+| Synchronous cap    | 1,000 rows / 5 MB                                                                                                                 | Bounded transaction and memory.                                                                         |
+| Hard cap           | 5,000 rows / 10 MB, then reject with a job-path message                                                                           | Prevents accidental huge uploads.                                                                       |
+| Update scope       | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
+| Stock              | Explicit `stockMode=set                                                                                                           | delta`; set computes a delta under a row lock                                                           | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`. |
+| Transport          | `POST /api/v1/admin/products/import?mode=preview                                                                                  | commit` (multipart)                                                                                     | Avoids Next server-action body limits; reuses the API auth envelope.              |
+| Audit              | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                               |
+| Feature flag       | None; permission-gated by `catalog:manage` / `inventory:manage`                                                                   | The capability is the gate.                                                                             |
+
+## 3. Current code map
+
+| Concern                  | Path                                                                                                                                                          | Notes                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Product list/entry point | `src/app/[locale]/admin/products/page.tsx`                                                                                                                    | Add the Import CTA next to “New product”.                                                                         |
+| Create/update actions    | `src/app/actions/admin.ts` 47–178                                                                                                                             | Reuse the service; do not add raw inserts.                                                                        |
+| Catalog service          | `src/modules/catalog/service.ts` 168–401                                                                                                                      | `createProduct` / `updateProduct`; transactions.                                                                  |
+| Zod contracts            | `src/modules/catalog/types.ts` 13–190                                                                                                                         | Reuse `CreateProductSchema`/`UpdateProductSchema`; do not fork.                                                   |
+| Schema                   | `src/infrastructure/db/schema.ts` 248–376                                                                                                                     | `products`, `product_variants`, `product_options`, `product_option_values`, `product_images`, `inventory_levels`. |
+| Unique errors            | `src/modules/catalog/errors.ts` 19–36                                                                                                                         | `isUniqueViolation` unwraps Drizzle's cause.                                                                      |
+| Inventory                | `src/modules/inventory/service.ts` 143–156                                                                                                                    | `adjustStock`; add a locked `setStock` helper if needed.                                                          |
+| API envelope             | `src/app/api/v1/_lib/http.ts` 31–158                                                                                                                          | `ApiError`, `handleApi`, `parseJsonBody`; 1 MB JSON cap.                                                          |
+| API auth                 | `src/app/api/v1/_lib/auth.ts`                                                                                                                                 | `requireApiUser`, `requireCapability`.                                                                            |
+| Audit                    | `src/modules/authorization/owner-governance.ts` 27–95                                                                                                         | `recordAuditEvent`.                                                                                               |
+| CSV precedent            | `src/modules/marketing/newsletter-csv.ts`, `src/modules/contact/service.ts` 1324–1400                                                                         | Serializers only; no parser.                                                                                      |
+| Tests                    | `tests/unit/product-create-action.test.ts`, `tests/integration/catalog.test.ts`, `tests/integration/admin-actions.test.ts`, `tests/e2e/iss-202-forms.spec.ts` | Follow their patterns.                                                                                            |
+
+## 4. Data contract
+
+### 4.1 CSV/TSV columns
+
+Required per row: `slug`, `title`, `sku`, `variantName`, `price` **or**
+`priceInCents`, `currency`.
+
+Optional product columns (repeated across rows): `description`, `categorySlug`,
+`productType`, `attributes` (JSON), `metadata` (JSON), `optionDefinitions`
+(JSON array).
+
+Optional variant columns: `compareAtPrice` / `compareAtPriceInCents`,
+`weightGrams`, `dimensions` (JSON), `variantOptions` (JSON),
+`stock`, `stockMode` (`set`/`delta`), `isActive`, `images` (JSON array of
+`{url, altText, sortOrder}`).
+
+CSV rules:
+
+- UTF-8, optional BOM stripped, LF or CRLF.
+- RFC 4180 quoting: doubled quotes, embedded commas/newlines.
+- Header aliases: `sku`/`SKU`, `price`/`priceInCents`, `stock`/`quantity`.
+- Blank rows are skipped with a warning; a row with no `slug`/`sku` fails.
+- JSON columns are parsed with `JSON.parse`; invalid JSON is a field error.
+
+### 4.2 JSON / NDJSON shape
+
+```json
+[
+  {
+    "slug": "linen-shirt",
+    "title": "Linen shirt",
+    "description": "…",
+    "categorySlug": "shirts",
+    "productType": "physical",
+    "attributes": { "material": "linen" },
+    "metadata": { "source": "import" },
+    "variants": [
+      {
+        "sku": "SHIRT-S",
+        "name": "Small",
+        "priceInCents": 4900,
+        "currency": "USD",
+        "stock": 10,
+        "stockMode": "set",
+        "options": { "size": "S" }
+      }
+    ],
+    "options": [{ "name": "Size", "type": "select", "required": true, "values": ["S", "M", "L"] }],
+    "images": [{ "url": "https://…", "altText": "…", "sortOrder": 1 }]
+  }
+]
+```
+
+NDJSON is one product object per line, with the same shape.
+
+### 4.3 Mapping
+
+- `products`: `slug`, `title`, `description`, `categoryId` (resolved from
+  `categorySlug`), `productType`, `attributes`, `metadata`.
+- `product_variants`: `productId`, `sku`, `name`, `priceInCents`, `currency`,
+  `compareAtPriceInCents`, `weightGrams`, `dimensionsJson`, `options`,
+  `isActive`.
+- `product_options` / `product_option_values`: product-level definitions.
+- `product_images`: `url`, `altText`, `sortOrder`.
+- `inventory_levels`: through `createProduct` for new variants; through the
+  inventory service for existing variants.
+
+## 5. Duplicate and validation algorithm
+
+1. Parse the file into `RawRow[]` with `{rowNumber, values, errors[]}`.
+2. Normalize: trim, strip BOM, collapse whitespace in keys; lowercase `slug` and
+   `sku` **only for comparison**, keep the canonical value for storage.
+3. Structural validation per row: required fields, kebab slug, SKU ≤100, ISO
+   currency, integer cents ≥0, `http(s)` image URLs, max 10 images.
+4. Group CSV/TSV rows by slug; repeated product fields must match exactly or the
+   group fails (“product field conflict on rows 4 and 9”).
+5. Within-file uniqueness: `slug` and `sku`; report both row numbers on a clash.
+6. DB lookup in one query per chunk: existing products by slug, existing variants
+   by SKU. Classify:
+   - `create`: new slug + new SKU.
+   - `update`: existing SKU whose product slug matches (or the row has no slug
+     and the SKU is unique).
+   - `skip`: explicit `isActive=false` on an existing row? (v1 does not support
+     deletes; use `isActive` only.)
+   - `conflict`: SKU belongs to another product, slug belongs to another SKU,
+     duplicate within file, or an update touches images/options.
+7. Reuse `CreateProductSchema`/`UpdateProductSchema` for field-level rules after
+   mapping; merge their errors into the row report.
+8. A dry-run returns `{summary, rows:[{rowNumber, action, errors[]}]}` and writes
+   nothing.
+9. Commit runs the same validation, aborts on any error, then writes in one
+   transaction.
+
+## 6. Implementation phases
+
+### Phase 0 — parser + fixtures
+
+- New `src/modules/catalog/import/parser.ts`:
+  - `parseCsv(text, {delimiter})`, `parseJson(text)`, `parseNdjson(text)`.
+  - `detectFormat(filename, contentType)`.
+  - `parseDelimited` handles RFC 4180, BOM, CRLF, quoted newlines.
+- New `src/modules/catalog/import/types.ts` with `ImportRow`, `ImportError`,
+  `ImportPreview`, `ImportCommitResult`.
+- Fixtures under `tests/fixtures/catalog-import/`: valid.csv, valid.json,
+  valid.ndjson, duplicate-sku.csv, bad-price.csv, conflict-slug.csv, bom.csv,
+  quoted-newlines.csv.
+- Unit tests for parser and normalization; no DB.
+
+### Phase 1 — dry-run service
+
+- New `src/modules/catalog/import/preview.ts`:
+  - `previewProductImport({rows, actor})` performs normalization, structural
+    validation, grouping, DB lookups, and classification.
+  - Returns the summary and per-row errors; never writes.
+- New `src/modules/catalog/import/mapping.ts` maps rows to
+  `CreateProductSchema`/`UpdateProductSchema` inputs.
+- New `POST /api/v1/admin/products/import?mode=preview` route:
+  - `requireCapability(user, "catalog:manage")` (and `inventory:manage` for a
+    stock-only file).
+  - Read the multipart body with a bounded reader (reuse the image-route
+    pattern); enforce the hard cap.
+  - Return the preview JSON; map `ApiError`/`ZodError` through the standard
+    envelope.
+- Integration test: preview writes zero rows, duplicate/field errors are exact.
+
+### Phase 2 — commit service
+
+- New `src/modules/catalog/import/commit.ts`:
+  - Re-run `previewProductImport` inside the transaction (validation cannot go
+    stale).
+  - `db.transaction`: for each product, call `catalogService.createProduct` or
+    `updateProduct`; for existing variants, call a locked `setStock`/`adjustStock`;
+    for new variants, pass `initialStock`.
+  - Reject updates that try to change images/options with a row error before any
+    write.
+  - Insert one `admin_audit_log` row (`catalog.import.commit`) with actor, file
+    hash, counts, and outcome.
+  - Return `{created, updated, skipped, errors}`; revalidate the product and
+    inventory paths.
+- Duplicate-safe behavior: a `23505` is classified by `isUniqueViolation` and
+  turned into a row error; the transaction rolls back.
+- Add `setStock` to `src/modules/inventory/service.ts` if the delta computation
+  cannot be made race-safe with `adjustStock` (use `SELECT … FOR UPDATE`).
+- Integration tests: create + update, conflict → zero rows written, stock
+  set/delta, RBAC, audit rows, idempotent retry.
+
+### Phase 3 — UI
+
+- Add an **Import** button/link to
+  `src/app/[locale]/admin/products/page.tsx` next to “New product”.
+- New `src/app/[locale]/admin/products/import/page.tsx` (server, guard
+  `catalog:manage`) and a client `product-import-wizard.tsx`:
+  - File input, format hint, template download link.
+  - “Preview” → `fetch('/api/v1/admin/products/import?mode=preview')`.
+  - Summary cards, a preview table grouped by product, and per-row errors.
+  - “Commit” is disabled until preview succeeds; confirmation dialog; result
+    summary with counts and a link back to the list.
+- Template download: `src/app/[locale]/admin/products/import/template/route.ts`
+  or a static `public/` CSV/JSON sample; use the documented header.
+- Reuse `AdminTemplate`, `AdminPageHeader`, `Alert`, `Button`, `AdminDataTable`,
+  `AdminFormSection`, `EmptyState`. If a new preview component is needed,
+  register it in `src/components/ui/manifest.ts` and regenerate the catalog.
+
+### Phase 4 — large files (follow-up within the issue if time allows)
+
+- If the synchronous cap is exceeded, reject with a clear message and a link to
+  the job path; do not partially process.
+- Optional: `POST …/import?mode=commit` enqueues a `catalog.import` job using
+  `jobService`, writes a report artifact, and exposes status on the import page.
+  This is a separate increment; the issue can close on the synchronous path if
+  the AC's “≤5,000 rows, larger rejected” clause is met.
+
+### Phase 5 — audit, docs, evidence
+
+- Add action names to the audit inventory if one exists; do not log row content.
+- Docs: `docs/domains/catalog-inventory.md` (import format + limits),
+  `docs/specs/ADMIN_SPEC.md` (capability/route), `docs/specs/PAGES_SPEC.md`
+  (import screen), `docs/specs/COMPONENT-CATALOG.md` if a component changes.
+- Evidence: preview JSON with errors, commit log with counts, audit rows,
+  E2E screenshot/assertions.
+
+## 7. Test matrix
+
+| Layer       | Test                                                     | Asserts                                                                                                        |
+| ----------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Unit        | `tests/unit/catalog-import-parser.test.ts`               | CSV quotes/BOM/CRLF/delimiter, JSON/NDJSON, format detection, invalid JSON.                                    |
+| Unit        | `tests/unit/catalog-import-validation.test.ts`           | Required fields, slug/SKU rules, currency/cents, image URL, duplicate rows, group conflicts.                   |
+| Unit        | `tests/unit/product-create-action.test.ts` (extend)      | No regression in the existing create/update action.                                                            |
+| Integration | `tests/integration/catalog-import.test.ts`               | Preview writes nothing; create/update; conflict → zero writes; stock set/delta; audit; idempotent retry; RBAC. |
+| Integration | `tests/integration/admin-actions.test.ts` (extend)       | Collaborator/anonymous denied on preview/commit.                                                               |
+| E2E         | `tests/e2e/admin-product-import.spec.ts`                 | Upload → preview errors → fix → commit → product visible; denied for collaborator.                             |
+| Static      | `npm run typecheck`, `npm run lint`, design-system audit | Types, lint, no palette debt.                                                                                  |
+
+## 8. Rollout and rollback
+
+- No database migration; no feature flag.
+- Rollback is removing the route/UI; imported rows remain and can be archived
+  with the existing `archiveProduct` action.
+- The dry-run is the safety gate; the commit is transactional. An operator who
+  imports the wrong file can archive the created products by slug/SKU.
+
+## 9. Risks
+
+| Risk                                                | Mitigation                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Parser accepts malformed CSV silently               | RFC 4180 fixtures, quoted newline/comma tests, reject NUL/unbalanced quotes.    |
+| Partial writes on a mid-file error                  | One transaction; re-validate inside it; rollback on any error.                  |
+| Duplicate SKU/slug races between preview and commit | Re-validate inside the transaction; `23505` → row error + rollback.             |
+| Large file memory/CPU                               | Hard cap, bounded read, synchronous cap; job path for larger.                   |
+| Image/option updates silently ignored               | Explicit row error; document the limitation; follow-up extends `updateProduct`. |
+| Stock overwritten by a stale set                    | Lock the inventory row and recompute the delta inside the transaction.          |
+| Audit rows leak catalog content                     | Record counts/hash only; no row values or prices.                               |
+| New dependency creep                                | Hand-written parser; no new package.                                            |
+
+## 10. Definition of done
+
+- All `IMP-AC-*` criteria in #213 have evidence.
+- `npm run verify` (or the focused commands plus CI) is green.
+- The plan file is updated with any decisions that changed during implementation.
+- The PR uses `Closes #213` and includes the evidence table.
