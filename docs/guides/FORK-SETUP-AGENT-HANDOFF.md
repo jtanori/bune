@@ -10,6 +10,11 @@ the full theme. See [`FORK-TO-PRODUCTION.md`](FORK-TO-PRODUCTION.md) for the
 complete operator runbook and [`../operations/DEPLOYMENT.md`](../operations/DEPLOYMENT.md)
 for the environment matrix.
 
+**Workspace contract:** this packet is executed from the existing upstream/source
+checkout. The fork is a separate clone at a new path. Do not modify, migrate,
+deploy, or point the source checkout at production; its `.env.production`,
+`.env.local`, and `.vercel/` belong to whatever deployment they already describe.
+
 ## 1. Mission
 
 Take the fork from zero to a healthy, non-public production deployment on the
@@ -63,6 +68,34 @@ repository.
 13. Is email already verified at the provider, and who can add SPF/DKIM records?
 14. Is there anything the agent must **not** touch (existing DNS, an existing
     deployment, a specific Vercel team, a compliance constraint)?
+15. What is the target GitHub plan (Free/Pro/Team/Enterprise), and can the
+    agent's authenticated account create the fork there, configure rulesets, and
+    enable secret scanning? If not, who creates the fork and adds the agent as
+    admin?
+16. What is the source-checkout path (where this packet is being read) and the
+    target path for the fork clone? They must be different directories.
+17. Do the existing `.env.production` and `.vercel/project.json` in the source
+    checkout belong to another deployment and must be left untouched? The agent
+    must not copy or reuse them.
+18. For Neon: which region, is the production database new and empty, are the
+    runtime and migration users distinct, and are `NEON_API_KEY`,
+    `NEON_PROJECT_ID`, and `BACKUP_PASSPHRASE` ready?
+19. For object storage: provider, region, endpoint, path-style setting, and are
+    credentials ready? They must not be the local MinIO defaults.
+20. For Vercel: which team, who creates the project connected to the fork, who
+    issues the project-scoped token, and which function region?
+21. Who approves the `production` environment, and during what window? No
+    approver means no rehearsal release.
+22. May the agent run the full local `npm run verify` (Docker ports
+    `5433`/`9002`/`8026`, local server on `3000`, Playwright browser)? If not,
+    which gates are allowed?
+23. May the agent generate missing random secrets (`CRON_SECRET`,
+    `UNSUBSCRIBE_SECRET`, `BACKUP_PASSPHRASE`) without printing them, or must the
+    owner supply every secret?
+24. Confirm the first rehearsal tag. A fork inherits upstream tags; if
+    `v0.1.0`/`v0.1.1` already exist, use the next available semver.
+25. Should optional `LLM_*`, `SENTRY_DSN`, and `ANALYTICS_ID` stay empty for the
+    rehearsal (warn-only), or be configured now?
 
 After the answers, fill this table. Anything still marked `TBD` is a stop
 condition.
@@ -116,6 +149,9 @@ condition.
   the agent as admin).
 - Permission to create environments, secrets, variables, rulesets, and tags.
 - Actions enabled for the fork (forks often start with workflows disabled).
+- Forking into an org, rulesets, and secret scanning/push protection depend on the
+  org plan and the token scopes. `admin:org` may be required; if the agent lacks
+  it, the owner creates the fork and adds the agent as repository admin.
 
 ### 4.2 Vercel
 
@@ -150,7 +186,8 @@ links it and records the IDs.
 
 ### 4.5 Local tools
 
-- Node.js 20.x (the repo requires `>=20.9.0`).
+- Node.js 20.x (the repo requires `>=20.9.0`). Use 20 for local parity with
+  Vercel; Node 22 is allowed by `engines` but record it and rely on CI.
 - Docker Desktop or an equivalent local Postgres/MinIO/Mailpit stack.
 - `gh`, `vercel`, `openssl`, `git`, and `npm`.
 - A browser for Playwright if the local full gate is expected to run.
@@ -163,11 +200,59 @@ values. The file is gitignored.
 
 If a secret is missing, stop and ask for the key name — never invent a value.
 
+### 4.7 Workspace and paths
+
+The packet is read from the **source checkout** (the existing upstream clone).
+The **fork checkout** is a separate directory. Record both in §2 before running
+`gh repo fork` or `git clone`.
+
+| Path            | Meaning                                        | Rule                                                                                                                |
+| --------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Source checkout | Where the agent reads this packet and the docs | Read-only for this task. Do not create `.env.production`, `.vercel/`, branches, releases, or database changes here. |
+| Fork checkout   | New directory for the site repository          | All setup actions happen here: `.env.local`, `.env.production`, `.vercel/`, tags, releases.                         |
+
+If the source checkout already has `.env.production`, `.env.local`, or `.vercel/`,
+they belong to an existing deployment. Do not open, copy, overwrite, or reuse
+them. If the owner has not confirmed their ownership, stop.
+
+The fork inherits upstream tags. Check the actual tag list before choosing a
+release tag; do not assume `v0.1.0` is free.
+
+### 4.8 Local Docker isolation
+
+Docker is local development tooling, not part of the fork. The checked-in
+compose file hardcodes project `commerce-starter`, containers `commerce-db` /
+`commerce-mailpit` / `commerce-minio`, ports `5433`/`1026`/`8026`/`9002`/`9003`,
+and named volumes. A second clone does **not** get separate containers
+automatically.
+
+Before `docker compose up -d`:
+
+- run `docker compose ps` and `docker ps` from both checkouts;
+- if another copy's stack is running, do not stop, reset, or remove it;
+- prefer logical isolation: create a fork-specific database in the existing
+  Postgres container (`commerce_<fork>`) and point the fork's `DATABASE_URL` at
+  it; use a distinct MinIO bucket; Mailpit can be shared;
+- if parallel stacks are required, use a fork-local compose override with a
+  different project name, container names, host ports, and volumes;
+- never run `docker compose down -v` or delete a database/volume the agent did
+  not create.
+
+If isolation cannot be achieved safely, stop and ask.
+
 ## 5. Stop conditions
 
 Stop immediately and report if any of these is true:
 
 - A required credential or value is missing.
+- The source checkout contains `.env.production`, `.env.local`, or `.vercel/` and
+  the owner has not confirmed they belong to another deployment that must be left
+  alone.
+- Another copy's Docker stack or database is running and cannot be isolated
+  without stopping or resetting it.
+- The agent's GitHub identity cannot create the fork, administer the repository,
+  configure rulesets, or enable the required security settings, and no owner or
+  admin is available.
 - The repository already contains unrelated downstream work or a dirty tree.
 - The production database is not empty when the first release is attempted.
 - Preflight reports a migration, schema, legal, or environment failure.
@@ -202,30 +287,37 @@ Read:
 
 Record the baseline before changing anything.
 
+After reading, restate the filled §2 table and the exact command sequence to the
+owner and wait for explicit approval before executing. If the session is in a
+read-only/plan mode, ask the owner to switch it to execution mode first.
+
 ### 6.2 Create the fork and configure the repo
 
+Run these from the **source checkout** only to read; create the fork and work in
+the **fork checkout**:
+
 ```bash
-gh repo fork jtanori/com --org <org> --clone
-cd <repo>
+gh repo fork jtanori/com --org <org>
+git clone https://github.com/<org>/<repo>.git <fork-checkout>
+cd <fork-checkout>
 git remote -v
+test "$(git remote get-url upstream 2>/dev/null || true)" != "" || \
+  git remote add upstream https://github.com/jtanori/com.git
 git fetch upstream --tags
 ```
 
-If the org fork is not permitted, the owner creates it and the agent clones it,
-then sets `upstream`:
-
-```bash
-git remote add upstream https://github.com/jtanori/com.git
-git fetch upstream --tags
-```
+Do not run `gh repo fork --clone` from the source checkout: it would try to clone
+into the directory that already holds the upstream clone. If the org fork is not
+permitted, the owner creates it and the agent clones it, then sets `upstream`.
 
 Configure:
 
 - default branch `main`;
 - Actions enabled;
 - branch protection/ruleset for `main`: PR required, required checks
-  (`Full System Verification`, `Schema drift`, `Migration phase`,
-  `Migration rehearsal`, `Secret scan`, `Dependency audit`), no force push,
+  (`Full System Verification (Static, Unit, Integration, Build)`,
+  `Schema drift`, `Migration phase`, `Migration rehearsal`,
+  `Secret scan (gitleaks)`, `Dependency audit (npm, production)`), no force push,
   no deletion;
 - tag protection for `v*`;
 - secret scanning and push protection;
@@ -238,20 +330,36 @@ gh variable set RELEASE_GATE_ENABLED --body false
 gh variable set LEGAL_ROUTES_ENABLED --body false
 ```
 
-Do not edit `STARTER_VERSION` outside a deliberate upgrade merge.
+Do not edit `STARTER_VERSION` outside a deliberate upgrade merge. If the
+authenticated GitHub identity cannot create the fork, configure rulesets, or
+enable secret scanning because of org plan/permissions, stop and ask the owner to
+do it or grant admin.
 
 ### 6.3 Local baseline
+
+Use Node 20.x for local parity with Vercel. If only Node 22 is installed, record
+it and rely on CI; do not change `engines`.
+
+Before starting Docker, follow §4.8. From the **fork checkout**:
 
 ```bash
 cp .env.example .env.local
 # Never overwrite an existing .env.local.
+docker compose ps
 docker compose up -d
+# If sharing the existing Postgres container, create a fork-specific database:
+docker compose exec db createdb -U commerce commerce_<fork>
+# Then point DATABASE_URL in .env.local at commerce_<fork>.
 npm ci
 npm run db:migrate
 npm run db:seed
 npm run doctor
 npm run verify
 ```
+
+If another copy's stack is already running, do not stop or reset it. Use the
+fork-specific database and bucket described in §4.8, or a separate compose
+override with distinct project/container names, ports, and volumes.
 
 If Docker or a browser is unavailable, run every gate that can run and record
 the limitation. Do not report `Verified` for a skipped stage.
@@ -268,9 +376,10 @@ Only these supported surfaces:
   parity even when the site launches in one language)
 - `src/app/icon.svg` or the approved logo/favicon
 
-Use the brand, default locale, currency, and navigation/copy from the owner's
-answers in §2. Do **not** create a ThemePack or override `LandingScreen` in this
-phase.
+Use the brand, default locale, and navigation/copy from the owner's answers in §2.
+Currency is not stored in these brand-minimum files; record it for the owner
+setup step and do not hardcode a currency in the theme. Do **not** create a
+ThemePack or override `LandingScreen` in this phase.
 
 Run:
 
@@ -323,7 +432,10 @@ For the rehearsal, `APP_URL` and `NEXT_PUBLIC_APP_URL` point at the
 Manual Vercel-only values:
 
 - `BETTER_AUTH_SECRET` (required; signs sessions);
-- `BETTER_AUTH_URL` (canonical origin).
+- `BETTER_AUTH_URL` (canonical origin);
+- `ORDER_PROOF_SECRET` (optional; falls back to `BETTER_AUTH_SECRET`);
+- `OWNER_SETUP_TOKEN` (temporary; only when the owner is ready to claim, and
+  removed with a follow-up release).
 
 Do not put production values in Preview scope. Do not print values. Verify names
 only:
@@ -341,10 +453,16 @@ Preconditions:
 - CI green on `main`;
 - release workflow checks are required;
 - `RELEASE_GATE_ENABLED=false` until this point;
+- the next available tag is known (a fork inherits upstream tags):
+
+```bash
+git tag --sort=-v:refname | head
+```
+
 - preflight dry-run is sane:
 
 ```bash
-npx tsx scripts/deploy/preflight.ts --tag v0.1.0 --sha "$(git rev-parse HEAD)" --dry-run
+npx tsx scripts/deploy/preflight.ts --tag <next-tag> --sha "$(git rev-parse HEAD)" --dry-run
 ```
 
 A genuinely empty production database is accepted by the fresh-bootstrap path.
@@ -354,9 +472,9 @@ Open the gate and publish:
 
 ```bash
 gh variable set RELEASE_GATE_ENABLED --body true
-git tag -a v0.1.0 -m "First production rehearsal for <site>"
-git push origin v0.1.0
-gh release create v0.1.0 --title "v0.1.0 — <site> rehearsal" --notes "First production rehearsal."
+git tag -a <next-tag> -m "First production rehearsal for <site>"
+git push origin <next-tag>
+gh release create <next-tag> --title "<next-tag> — <site> rehearsal" --notes "First production rehearsal."
 ```
 
 If the environment requires reviewers, the human approver approves. Watch:
@@ -486,14 +604,16 @@ Use `scripts/capture-evidence.ts` for local bundles and follow
 
 ## 12. Phase A acceptance criteria
 
-- [ ] Fork exists with `origin` and `upstream` correct.
-- [ ] `main` branch protection and required checks are configured.
+- [ ] Fork exists with `origin` and `upstream` correct; the source checkout is untouched.
+- [ ] `main` branch protection uses the exact required check names.
 - [ ] `production` environment exists; `RELEASE_GATE_ENABLED` starts `false`.
 - [ ] Local baseline is recorded; `npm run verify` or a documented subset is green.
-- [ ] Brand-minimum config and bilingual copy are in place.
+- [ ] Local Node/Docker isolation is recorded; no other copy's database or stack was reset.
+- [ ] Brand-minimum config and bilingual copy are in place; currency is recorded for owner setup.
 - [ ] Vercel project is linked; Node/region/auto-deploy settings are correct.
 - [ ] `.env.production` passes `env:check`; secrets are in Vercel and GitHub.
-- [ ] `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are set manually in Vercel.
+- [ ] `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` are set manually in Vercel; `ORDER_PROOF_SECRET` is recorded if used.
+- [ ] The release tag is the next available semver, not an inherited upstream tag.
 - [ ] First release workflow succeeds through deploy and smoke.
 - [ ] Health and readiness answer on the rehearsal URL.
 - [ ] No domain cutover, owner claim, legal publish, production products, or theme work has been done.
@@ -511,6 +631,8 @@ approval model.
 
 Run-specific context (fill only from the owner's answers):
 - Upstream: https://github.com/jtanori/com.git
+- Source checkout (read-only): <source-checkout>
+- Fork checkout (all work happens here): <fork-checkout>
 - Fork: <org>/<repo>
 - Brand: <brand>
 - Canonical domain (later, not now): <domain>
@@ -519,6 +641,7 @@ Run-specific context (fill only from the owner's answers):
 - Currency: <currency>
 - Product focus: <focus>
 - Rehearsal URL: https://<project>.vercel.app
+- Next available release tag: <next-tag>
 - Owner/approver: <name>
 - .env.production path: <path>
 
@@ -526,10 +649,19 @@ Read docs/guides/FORK-SETUP-AGENT-HANDOFF.md,
 docs/guides/FORK-TO-PRODUCTION.md, docs/operations/DEPLOYMENT.md,
 docs/operations/OPERATIONS.md, and AGENTS.md before acting.
 
+The source checkout is only for reading. Never create branches, tags, releases,
+.env files, .vercel files, or database changes there. If it already has
+.env.production, .env.local, or .vercel/, they belong to another deployment and
+must be left untouched.
+
 Your scope is Phase A only: fork and repo configuration, local baseline,
 brand-minimum config, Vercel project link, .env.production validation and push,
 and one release to the Vercel default URL. Stop before DNS cutover, owner claim,
 legal publish, production products, and theme work.
+
+Before executing, restate the filled §2 table and the exact command sequence and
+wait for explicit owner approval. If this session is in a read-only/plan mode,
+ask the owner to switch to execution mode first.
 
 Hard rules:
 - Never print, log, commit, or paste a secret.
@@ -537,8 +669,12 @@ Hard rules:
 - Never use vercel deploy --prod.
 - Never merge upstream main; tags only.
 - Never change DNS, domain, owner, legal, or payment settings.
+- Never stop, reset, or remove another copy's Docker stack or database. Isolate
+  with a fork-specific database/bucket or a separate compose project, and never
+  run docker compose down -v.
 - Stop and report if a credential is missing, preflight fails, CI is red,
-  the database is not empty, or an approval is unavailable.
+  the database is not empty, an approver is unavailable, or the GitHub identity
+  lacks the required org permissions.
 
 Deliver a single status report with the fork URL, main SHA, Vercel project and
 rehearsal URL, release run/deployment IDs, health/readiness/smoke output,
