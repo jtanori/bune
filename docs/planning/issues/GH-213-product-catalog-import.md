@@ -32,8 +32,8 @@ never bypasses `catalogService` or the inventory service.
 | Synchronous cap    | 1,000 rows / 5 MB                                                                                                                 | Bounded transaction and memory.                                                                         |
 | Hard cap           | 5,000 rows / 10 MB, then reject with a job-path message                                                                           | Prevents accidental huge uploads.                                                                       |
 | Update scope       | Product/variant scalars + stock; **image/option changes on existing products are row errors**                                     | `updateProduct` does not update media/options today; do not silently ignore. A follow-up can extend it. |
-| Stock              | Explicit `stockMode=set                                                                                                           | delta`; set computes a delta under a row lock                                                           | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`. |
-| Transport          | `POST /api/v1/admin/products/import?mode=preview                                                                                  | commit` (multipart)                                                                                     | Avoids Next server-action body limits; reuses the API auth envelope.              |
+| Stock              | Explicit `stockMode=set` or `stockMode=delta`; `set` computes a delta under a row lock                                            | Reuses `inventoryService.adjustStock` semantics; new variants use `initialStock`.                       |
+| Transport          | `POST /api/v1/admin/products/import?mode=preview` or `?mode=commit` (multipart)                                                   | Avoids Next server-action body limits; reuses the API auth envelope.                                    |
 | Audit              | `catalog.import.preview` and `catalog.import.commit`                                                                              | Product CRUD currently has no audit rows.                                                               |
 | Feature flag       | None; permission-gated by `catalog:manage` / `inventory:manage`                                                                   | The capability is the gate.                                                                             |
 
@@ -113,6 +113,10 @@ NDJSON is one product object per line, with the same shape.
 
 - `products`: `slug`, `title`, `description`, `categoryId` (resolved from
   `categorySlug`), `productType`, `attributes`, `metadata`.
+- `products.isArchived` is not an import field; updates preserve the stored
+  value (never unarchive implicitly).
+- Product `metadata` updates are supported (or rejected as a row error if
+  deferred); they are not silently ignored.
 - `product_variants`: `productId`, `sku`, `name`, `priceInCents`, `currency`,
   `compareAtPriceInCents`, `weightGrams`, `dimensionsJson`, `options`,
   `isActive`.
@@ -130,20 +134,25 @@ NDJSON is one product object per line, with the same shape.
    currency, integer cents ≥0, `http(s)` image URLs, max 10 images.
 4. Group CSV/TSV rows by slug; repeated product fields must match exactly or the
    group fails (“product field conflict on rows 4 and 9”).
-5. Within-file uniqueness: `slug` and `sku`; report both row numbers on a clash.
+5. Within-file uniqueness: `sku` is unique per row; `slug` is unique across
+   **product groups**, not across variant rows (the same slug repeats for each
+   variant). Report both row numbers for an actual clash.
 6. DB lookup in one query per chunk: existing products by slug, existing variants
    by SKU. Classify:
    - `create`: new slug + new SKU.
-   - `update`: existing SKU whose product slug matches (or the row has no slug
-     and the SKU is unique).
-   - `skip`: explicit `isActive=false` on an existing row? (v1 does not support
-     deletes; use `isActive` only.)
-   - `conflict`: SKU belongs to another product, slug belongs to another SKU,
-     duplicate within file, or an update touches images/options.
+   - `update`: existing SKU whose product slug matches, **or an existing product
+     slug with a new SKU** (adds a variant to that product).
+   - `skip`: explicit `isActive=false` on an existing row (v1 does not support
+     deletes; use `isActive` only).
+   - `conflict`: SKU belongs to a different product, a duplicate SKU within the
+     file, or an update that changes images/options (metadata updates are
+     implemented, not rejected).
 7. Reuse `CreateProductSchema`/`UpdateProductSchema` for field-level rules after
    mapping; merge their errors into the row report.
 8. A dry-run returns `{summary, rows:[{rowNumber, action, errors[]}]}` and writes
-   nothing.
+   no catalog rows. The preview **route** records one `catalog.import.preview`
+   audit row (actor, file hash, counts); the zero-write test allows that one
+   audit row and asserts no product/variant/image/option/inventory rows.
 9. Commit runs the same validation, aborts on any error, then writes in one
    transaction.
 
@@ -167,7 +176,10 @@ NDJSON is one product object per line, with the same shape.
 - New `src/modules/catalog/import/preview.ts`:
   - `previewProductImport({rows, actor})` performs normalization, structural
     validation, grouping, DB lookups, and classification.
-  - Returns the summary and per-row errors; never writes.
+  - Returns the summary and per-row errors; it writes no catalog rows.
+- The preview route records one `catalog.import.preview` audit row after the
+  service returns (success or validation failure); the audit row is the only
+  write performed by a preview.
 - New `src/modules/catalog/import/mapping.ts` maps rows to
   `CreateProductSchema`/`UpdateProductSchema` inputs.
 - New `POST /api/v1/admin/products/import?mode=preview` route:
@@ -177,7 +189,8 @@ NDJSON is one product object per line, with the same shape.
     pattern); enforce the hard cap.
   - Return the preview JSON; map `ApiError`/`ZodError` through the standard
     envelope.
-- Integration test: preview writes zero rows, duplicate/field errors are exact.
+- Integration test: preview writes no catalog rows (one preview audit row is
+  allowed), duplicate/field errors are exact.
 
 ### Phase 2 — commit service
 
@@ -185,10 +198,29 @@ NDJSON is one product object per line, with the same shape.
   - Re-run `previewProductImport` inside the transaction (validation cannot go
     stale).
   - `db.transaction`: for each product, call `catalogService.createProduct` or
-    `updateProduct`; for existing variants, call a locked `setStock`/`adjustStock`;
-    for new variants, pass `initialStock`.
+    `updateProduct` **with the outer transaction**; for existing variants, call
+    a locked `setStock`/`adjustStock`; for new variants, pass `initialStock`.
+  - Service changes required for the outer transaction and correct updates:
+    - `createProduct(input, tx?)` / `updateProduct(input, tx?)` accept an
+      optional transaction and use it instead of starting a nested one. Errors
+      propagate out so a later product failure rolls back earlier writes.
+    - When `updateProduct` inserts a new variant, add the inserted ID to
+      `existingVariantIds` before reconciliation, so the new variant is not
+      deactivated (current code at `src/modules/catalog/service.ts` 285–346).
+    - Preserve `isArchived` for updates: `mapping.ts` loads the existing product
+      and passes its archive state through; `UpdateProductSchema` must not
+      default it back to `false`.
+    - Implement `metadata` updates in `UpdateProductSchema`/`updateProduct`
+      (the import contract accepts metadata). If this is deferred, reject a
+      metadata change with a documented row error; do not ignore it.
   - Reject updates that try to change images/options with a row error before any
-    write.
+    write (v1 limitation; document it).
+  - Idempotency/replay: add an expand migration `0021_catalog_import_commits`
+    with a unique `idempotency_key`, `file_hash`, `actor_id`, `counts`, and
+    `created_at`. The commit checks/inserts the key in the **same transaction**
+    as the stock adjustments; a retry with the same key returns the stored
+    counts and does not apply a delta twice. The audit file hash alone is not
+    replay protection.
   - Insert one `admin_audit_log` row (`catalog.import.commit`) with actor, file
     hash, counts, and outcome.
   - Return `{created, updated, skipped, errors}`; revalidate the product and
@@ -197,8 +229,9 @@ NDJSON is one product object per line, with the same shape.
   turned into a row error; the transaction rolls back.
 - Add `setStock` to `src/modules/inventory/service.ts` if the delta computation
   cannot be made race-safe with `adjustStock` (use `SELECT … FOR UPDATE`).
-- Integration tests: create + update, conflict → zero rows written, stock
-  set/delta, RBAC, audit rows, idempotent retry.
+- Integration tests: create + update (including a new variant on an existing
+  product), conflict → zero rows written, stock set/delta, duplicate idempotency
+  key → no double delta, RBAC, audit rows, retry.
 
 ### Phase 3 — UI
 

@@ -65,8 +65,8 @@ Use the tokens defined in `tailwind.config.ts` and
 | `bg-zinc-900` on the hero/brand-story inverse panels | `bg-surface-inverse`                                                               |
 | `text-zinc-900`                                      | `text-fg-default`                                                                  |
 | `text-zinc-600` / `text-zinc-500`                    | `text-fg-muted`                                                                    |
-| `text-zinc-400`                                      | `text-fg-subtle`                                                                   |
-| `text-white` on inverse panels                       | `text-fg-inverse`                                                                  |
+| `text-zinc-400` on light surfaces                    | `text-fg-subtle`                                                                   |
+| `text-zinc-400` / `text-white` on inverse panels     | `text-fg-inverse` (add a contrast assertion for the `surface-inverse` pair)        |
 | `border-zinc-100` / `border-zinc-200`                | `border-border-subtle`                                                             |
 | `hover:border-zinc-900`                              | `hover:border-border-strong`                                                       |
 | `bg-emerald-50 text-emerald-700` stock badge         | `bg-status-success-bg text-status-success-fg`                                      |
@@ -86,8 +86,11 @@ Files:
 6. `src/components/sections/contact-content.tsx` — outer background, heading,
    subtitle, banners, form card, errors, labels.
 
-Search each file for `bg-(white|zinc|gray|slate|emerald|amber|red)-`, `text-*`,
-and `border-*`; replace all of them, not just the examples. `bg-brand-*`,
+Search each file for **color utilities only**: `bg-(white|zinc|gray|slate|emerald|amber|red)-`,
+`text-(white|zinc|gray|slate|emerald|amber|red)-`, and
+`border-(zinc|gray|slate|emerald|amber|red)-`. Replace all color matches, not
+just the examples. Do **not** replace typography (`text-xs`, `text-4xl`) or
+border geometry (`border-t`, `border-2`) utilities. `bg-brand-*`,
 `bg-action-*`, and `bg-status-*` are already semantic and stay.
 
 ## 5. Implementation phases

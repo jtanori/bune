@@ -90,11 +90,14 @@ export interface AdminShellProps {
   `src/components/surfaces/admin/admin-navigation.tsx` (`"use client"`).
   It receives the filtered groups and uses `usePathname()` from
   `next/navigation` to compute `current`.
-- Pure helper `isNavItemActive(pathname: string, href: string): boolean`:
-  - normalize trailing slashes;
+- Pure helper `selectCurrentNavHref(pathname: string, hrefs: readonly string[]): string | null`
+  (or `isNavItemActive` plus a longest-match pass):
+  - normalize trailing slashes; ignore query strings;
   - dashboard `/{locale}/admin` matches only the exact path (not every child);
   - other items match exact or `href + "/"` prefixes;
-  - query strings are ignored.
+  - **select only the longest matching href**, so `/admin/products/new` marks
+    `+ New Product` and not `Products`; `/admin/products` marks Products.
+- Unit tests include the overlapping `products` / `products/new` case.
 - The server layout still builds the groups, filters by role/capability, and
   passes them. The client component never receives hidden items.
 - `AdminShell` renders the client component for the desktop sidebar and the

@@ -65,18 +65,28 @@ Add to `ADMIN_SETTINGS` in `src/modules/settings/registry.ts`:
 - Add `BOOKING_ENABLED` to `.env.example` (commented as an install default) and
   to `docs/operations/SETTINGS-MATRIX.md`.
 - Add the label/help to `messages/en.json` and `messages/es-MX.json`; add the
-  key to `SETTING_COPY_KEYS` in `src/modules/settings/copy.ts`.
-- Add a resolver in `src/modules/settings/policy.ts`:
+  key to `SETTING_COPY_KEYS` **and** to `buildSettingCopyMap` in
+  `src/modules/settings/copy.ts`. The configuration page throws when a
+  business-tier setting has no runtime copy entry.
+- Add a resolver in `src/modules/settings/policy.ts` that distinguishes a
+  missing key from a failed read:
 
 ```ts
 export async function isBookingEnabled(): Promise<boolean> {
-  const settings = await getSettingValues();
-  return settings["booking.enabled"] !== false;
+  try {
+    const settings = await getSettingValuesStrict(); // throws on read failure
+    return settings["booking.enabled"] !== false;
+  } catch {
+    return false; // fail closed: an unknown gate must not enable bookings
+  }
 }
 ```
 
-Use the cached settings read; after a setting change, the existing settings
-action revalidates the configuration path.
+`getSettingValues()` currently degrades to `{}` on a read failure; add a strict
+read (or expose the failure) so an operator who saved `false` is not silently
+re-enabled when the database read fails. A genuinely missing key still uses the
+`true` fallback. After a setting change, the existing settings action
+revalidates the configuration path.
 
 ## 4. Enforcement layers
 
@@ -89,8 +99,9 @@ Hiding a link is not authorization. Gate every layer.
     groups when false.
   - Keep the owner/admin/collaborator role filters intact.
 - `src/app/[locale]/admin/page.tsx`: hide the “Today’s sessions” / “All Bookings”
-  sections and the collaborator “Accepting bookings” card when false. Do not
-  query booking data when the flag is off (avoid unnecessary work/leaks).
+  sections, the collaborator My Sessions count, the My Calendar card, and the
+  “Accepting bookings” card when false. Do not query booking data when the flag
+  is off (avoid unnecessary work/leaks).
 - The sidebar hierarchy itself is #215; this issue only adds the conditional
   filter.
 
@@ -116,9 +127,12 @@ Use the existing `redirect` helper. Do not render a partial page. The
   `src/app/actions/booking.ts`: return a typed `feature_disabled` state if the
   action is invoked anyway; the client shows a disabled message or hides the
   control.
-- Checkout: a reservation can only be attached through the booking action; make
-  sure no stale cart/checkout path accepts a booking reservation when off. Add
-  a guard in the checkout/booking handoff if one exists.
+- Checkout/orders: the ordinary buy button can put a stocked booking variant in
+  the cart and `src/modules/orders/service.ts` creates a pending-payment order
+  without a reservation. Add a server-side check in the order/checkout path that
+  rejects any line whose variant belongs to a `productType === "booking"`
+  product when the flag is off, including items already in carts. Do not rely on
+  a booking handoff guard; that path has none.
 
 ### 4.4 APIs and services
 
@@ -194,15 +208,15 @@ Use the existing `redirect` helper. Do not render a partial page. The
 
 ## 6. Test matrix
 
-| Layer       | Test                                                    | Asserts                                                                                                            |
-| ----------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Unit        | settings registry/copy/policy                           | `booking.enabled` registered, copy present, fallback true, resolver.                                               |
-| Unit        | settings audit                                          | `settings-copy-translated`, classification counts, `.env.example` entry.                                           |
-| Integration | `tests/integration/booking-flag.test.ts`                | Slots/reserve reject when off; cancel/reschedule still work; re-enable works.                                      |
-| Integration | admin/account route handlers                            | Standard error envelope; no booking data leak.                                                                     |
-| E2E         | `tests/e2e/admin-booking-flag.spec.ts`                  | Nav/dashboard hidden for collaborator/admin/owner; routes redirect; PDP picker hidden; settings toggle; re-enable. |
-| E2E         | `tests/e2e/theme-token-contract.spec.ts` (unrelated)    | No regression.                                                                                                     |
-| Static      | `npm run audit:design-system -- --error`, catalog check | UI changes stay in the design system.                                                                              |
+| Layer       | Test                                                    | Asserts                                                                                                                                                   |
+| ----------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | settings registry/copy/policy                           | `booking.enabled` registered, copy present, fallback true, resolver.                                                                                      |
+| Unit        | settings audit                                          | `settings-copy-translated`, classification counts, `.env.example` entry.                                                                                  |
+| Integration | `tests/integration/booking-flag.test.ts`                | Slots/reserve reject when off; checkout/orders reject a booking line (including a pre-existing cart item); cancel/reschedule still work; re-enable works. |
+| Integration | admin/account route handlers                            | Standard error envelope; no booking data leak.                                                                                                            |
+| E2E         | `tests/e2e/admin-booking-flag.spec.ts`                  | Nav/dashboard hidden for collaborator/admin/owner; routes redirect; PDP picker hidden; settings toggle; re-enable.                                        |
+| E2E         | `tests/e2e/theme-token-contract.spec.ts` (unrelated)    | No regression.                                                                                                                                            |
+| Static      | `npm run audit:design-system -- --error`, catalog check | UI changes stay in the design system.                                                                                                                     |
 
 ## 7. Rollout and rollback
 
