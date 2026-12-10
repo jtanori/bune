@@ -94,12 +94,14 @@ describe("catalog import service (ISS-213)", () => {
     const variants = await db
       .select()
       .from(productVariants)
-      .where(eq(productVariants.productId, product!.id));
+      .where(eq(productVariants.productId, product!.id))
+      .orderBy(productVariants.sku);
     expect(variants.map((variant) => variant.sku)).toEqual([sku, `${sku}-M`]);
+    const small = variants.find((variant) => variant.sku === sku)!;
     const stock = await db
       .select()
       .from(inventoryLevels)
-      .where(eq(inventoryLevels.variantId, variants[0]!.id));
+      .where(eq(inventoryLevels.variantId, small.id));
     expect(stock[0]?.availableStock).toBe(7);
 
     const audit = await db
