@@ -129,7 +129,7 @@ afterAll(async () => {
   if (productIds.length) await db.delete(products).where(inArray(products.id, productIds));
   if (userIds.length) await db.delete(users).where(inArray(users.id, userIds));
   vi.unstubAllEnvs();
-  for (const module of ["next/headers", "next/cache", "next-intl/server"]) vi.doUnmock(module);
+  for (const moduleName of ["next/headers", "next/cache", "next-intl/server"]) vi.doUnmock(moduleName);
   vi.resetModules();
 });
 async function cart(variant = variantIds[0]!) {
