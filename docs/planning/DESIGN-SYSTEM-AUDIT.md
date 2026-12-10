@@ -1004,6 +1004,7 @@ same report without failing, and a deliberately broken fixture is covered by
 `AdminNavigation` (with its inline icon set) and `CatalogImportWizard` are
 registered in the manifest and generated catalog. The wizard adds one dated
 `raw-element` allowlist entry for its native file input (max 1) because no
-generic file-dropzone atom exists yet. The audit runs in `error` mode with
-`newErrors=0`; the remaining palette/raw-element debt is the previously
-allowlisted surfaces, not these additions.
+generic file-dropzone atom exists yet. The entry is count-bounded and audited;
+it is not a waiver for another raw element or a second file input. The audit
+runs in `error` mode with `newErrors=0`; the remaining palette/raw-element debt
+is the previously allowlisted surfaces, not these additions.

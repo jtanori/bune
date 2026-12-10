@@ -6,6 +6,11 @@ import type { ImportIssue, ParsedCatalog } from "./types";
 
 export const MAX_IMPORT_RECORDS = 5_000;
 export const MAX_IMPORT_VARIANTS = 5_000;
+export const MAX_IMPORT_IMAGES = 50_000;
+export const MAX_IMPORT_OPTIONS = 5_000;
+export const MAX_IMPORT_OPTION_VALUES = 20_000;
+const MAX_IMAGES_PER_PRODUCT = 10;
+const MAX_OPTIONS_PER_PRODUCT = 50;
 
 export interface ValidatedProduct {
   /** Source row/index to preserve when validation filters other products. */
@@ -29,15 +34,53 @@ export async function validateParsedCatalog(
 ): Promise<ValidatedCatalog> {
   const issues: ImportIssue[] = [...parsed.issues];
   const variantCount = parsed.products.reduce((sum, product) => sum + product.variants.length, 0);
-  if (parsed.records > MAX_IMPORT_RECORDS || variantCount > MAX_IMPORT_VARIANTS) {
+  const imageCount = parsed.products.reduce(
+    (sum, product) => sum + (Array.isArray(product.images) ? product.images.length : 0),
+    0,
+  );
+  const optionCount = parsed.products.reduce(
+    (sum, product) => sum + (Array.isArray(product.options) ? product.options.length : 0),
+    0,
+  );
+  const optionValueCount = parsed.products.reduce((sum, product) => {
+    if (!Array.isArray(product.options)) return sum;
+    return (
+      sum +
+      product.options.reduce<number>((values, option) => {
+        if (!option || typeof option !== "object") return values;
+        const optionValues = (option as { values?: unknown }).values;
+        return values + (Array.isArray(optionValues) ? optionValues.length : 0);
+      }, 0)
+    );
+  }, 0);
+  const oversizedImages = parsed.products.some(
+    (product) => Array.isArray(product.images) && product.images.length > MAX_IMAGES_PER_PRODUCT,
+  );
+  const oversizedOptions = parsed.products.some(
+    (product) => Array.isArray(product.options) && product.options.length > MAX_OPTIONS_PER_PRODUCT,
+  );
+  const nestedLimit =
+    imageCount > MAX_IMPORT_IMAGES
+      ? `The file has ${imageCount} images; the limit is ${MAX_IMPORT_IMAGES}`
+      : optionCount > MAX_IMPORT_OPTIONS
+        ? `The file has ${optionCount} options; the limit is ${MAX_IMPORT_OPTIONS}`
+        : optionValueCount > MAX_IMPORT_OPTION_VALUES
+          ? `The file has ${optionValueCount} option values; the limit is ${MAX_IMPORT_OPTION_VALUES}`
+          : oversizedImages
+            ? `Each product may have at most ${MAX_IMAGES_PER_PRODUCT} images`
+            : oversizedOptions
+              ? `Each product may have at most ${MAX_OPTIONS_PER_PRODUCT} options`
+              : null;
+  if (parsed.records > MAX_IMPORT_RECORDS || variantCount > MAX_IMPORT_VARIANTS || nestedLimit) {
     // Reject before any duplicate/category lookups so an over-limit batch does
     // not consume database work beyond the record cap.
     issues.push({
       row: null,
       message:
-        variantCount > MAX_IMPORT_VARIANTS
+        nestedLimit ??
+        (variantCount > MAX_IMPORT_VARIANTS
           ? `The file has ${variantCount} variants; the limit is ${MAX_IMPORT_VARIANTS}`
-          : `The file has ${parsed.records} records; the limit is ${MAX_IMPORT_RECORDS}`,
+          : `The file has ${parsed.records} records; the limit is ${MAX_IMPORT_RECORDS}`),
     });
     return {
       valid: [],

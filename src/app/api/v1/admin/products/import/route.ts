@@ -10,6 +10,7 @@ import {
   createPreviewToken,
   verifyPreviewToken,
 } from "@/modules/catalog/import/preview-token";
+import { detectFormat } from "@/modules/catalog/import/parser";
 import { readBoundedRequestBytes } from "@/modules/catalog/image-upload";
 
 export const runtime = "nodejs";
@@ -67,7 +68,11 @@ export const POST = handleApi(async (request) => {
     return json({
       data: {
         ...preview,
-        previewToken: createPreviewToken({ actorId: user.id, fileHash: preview.fileHash }),
+        previewToken: createPreviewToken({
+          actorId: user.id,
+          fileHash: preview.fileHash,
+          format: preview.format,
+        }),
       },
     });
   }
@@ -82,6 +87,7 @@ export const POST = handleApi(async (request) => {
       !verifyPreviewToken(previewToken, {
         actorId: user.id,
         fileHash: hashImportFile(text),
+        format: detectFormat(file.name, file.type),
       })
     ) {
       throw new ApiError(

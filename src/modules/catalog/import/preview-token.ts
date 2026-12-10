@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { ImportFormat } from "./types";
 
 /**
  * Signed, short-lived preview token (ISS-213).
@@ -13,6 +14,7 @@ const TTL_MS = 30 * 60 * 1000;
 interface PreviewPayload {
   actorId: string;
   fileHash: string;
+  format: ImportFormat | null;
   exp: number;
 }
 
@@ -31,11 +33,13 @@ function sign(payload: string): string {
 export function createPreviewToken(input: {
   actorId: string;
   fileHash: string;
+  format: ImportFormat | null;
   now?: number;
 }): string {
   const payload: PreviewPayload = {
     actorId: input.actorId,
     fileHash: input.fileHash,
+    format: input.format,
     exp: (input.now ?? Date.now()) + TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -44,7 +48,7 @@ export function createPreviewToken(input: {
 
 export function verifyPreviewToken(
   token: string,
-  input: { actorId: string; fileHash: string; now?: number },
+  input: { actorId: string; fileHash: string; format: ImportFormat | null; now?: number },
 ): boolean {
   const [encoded, signature] = token.split(".");
   if (!encoded || !signature) return false;
@@ -64,6 +68,7 @@ export function verifyPreviewToken(
     return (
       payload.actorId === input.actorId &&
       payload.fileHash === input.fileHash &&
+      payload.format === input.format &&
       payload.exp > (input.now ?? Date.now())
     );
   } catch {

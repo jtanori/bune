@@ -827,7 +827,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           tags: ["Admin"],
           summary: "Preview or commit a product catalog import",
           description:
-            "Create-only v1. Send multipart/form-data with `file`; use `?mode=preview` for the read-only preview or `?mode=commit` with `confirm=1` to commit. CSV/TSV/JSON/NDJSON; existing slugs/SKUs are rejected.",
+            "Create-only v1. Send multipart/form-data with `file`; call `?mode=preview` first, then `?mode=commit` with `confirm=1` and the returned `previewToken`. The token is bound to the actor, file hash, and detected format and expires after 30 minutes. CSV/TSV/JSON/NDJSON; existing slugs/SKUs are rejected.",
           security: bearerSecurity,
           parameters: [
             {
@@ -846,6 +846,11 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                   properties: {
                     file: { type: "string", format: "binary" },
                     confirm: { type: "string", enum: ["1"] },
+                    previewToken: {
+                      type: "string",
+                      description:
+                        "Required for mode=commit; the token returned by the preview for this exact file.",
+                    },
                   },
                 },
               },

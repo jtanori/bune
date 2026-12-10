@@ -119,8 +119,10 @@ function parseInteger(value: string): number | null {
   return Number.isInteger(parsed) ? parsed : null;
 }
 
+class ImportDepthError extends Error {}
+
 function stableStringify(value: unknown, depth = 0): string {
-  if (depth > 20) return '"[max-depth]"';
+  if (depth > 20) throw new ImportDepthError("product fields are nested too deeply");
   if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item, depth + 1)).join(",")}]`;
   if (value && typeof value === "object") {
     const record = value as Record<string, unknown>;
@@ -332,16 +334,29 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
 
     const existing = bySlug.get(slug);
     if (existing) {
-      const productFields: Array<[string, unknown, unknown]> = [
-        ["title", existing.title, title],
-        ["description", existing.description ?? "", description ?? ""],
-        ["categorySlug", existing.categorySlug ?? "", categorySlug ?? ""],
-        ["productType", existing.productType ?? "", productType ?? ""],
-        ["attributes", stableStringify(existing.attributes), stableStringify(attributes)],
-        ["metadata", stableStringify(existing.metadata), stableStringify(metadata)],
-        ["images", stableStringify(existing.images), stableStringify(images)],
-        ["options", stableStringify(existing.options), stableStringify(options)],
-      ];
+      let productFields: Array<[string, unknown, unknown]>;
+      try {
+        productFields = [
+          ["title", existing.title, title],
+          ["description", existing.description ?? "", description ?? ""],
+          ["categorySlug", existing.categorySlug ?? "", categorySlug ?? ""],
+          ["productType", existing.productType ?? "", productType ?? ""],
+          ["attributes", stableStringify(existing.attributes), stableStringify(attributes)],
+          ["metadata", stableStringify(existing.metadata), stableStringify(metadata)],
+          ["images", stableStringify(existing.images), stableStringify(images)],
+          ["options", stableStringify(existing.options), stableStringify(options)],
+        ];
+      } catch (error) {
+        if (error instanceof ImportDepthError) {
+          issues.push({
+            row: rowNumber,
+            field: "attributes",
+            message: "Nested product fields exceed the supported comparison depth",
+          });
+          continue;
+        }
+        throw error;
+      }
       let conflict = false;
       for (const [field, left, right] of productFields) {
         if (String(left) !== String(right)) {
