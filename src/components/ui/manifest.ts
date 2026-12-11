@@ -1445,6 +1445,37 @@ export const componentManifest: ComponentManifestEntry[] = [
   // branch rather than edited concurrently by two streams.
   // ---------------------------------------------------------------------------
   {
+    name: "CatalogImportWizard",
+    layer: "organism",
+    file: "src/components/catalog/catalog-import-wizard.tsx",
+    purpose:
+      "Admin catalog import: file input, read-only create/update preview with row-level issues, a deactivation confirmation, and a transactional commit with stock/media changes.",
+    whenToUse: "The /admin/products/import route.",
+    whenNotToUse: "Storefront catalog browsing or single-product forms.",
+    status: "stable",
+    ownerSurface: ["admin", "catalog"],
+    tokens: [
+      "surface-card",
+      "surface-muted",
+      "fg-default",
+      "fg-muted",
+      "border-default",
+      "border-subtle",
+      "status-success-bg",
+      "status-success-fg",
+      "status-warning-bg",
+      "status-warning-fg",
+      "status-error-bg",
+      "status-error-fg",
+    ],
+    a11y: [
+      "the file input has a visible label",
+      "preview and commit results use status/alert live regions",
+      "row-level issues name the row and field",
+    ],
+    since: "ISS-213",
+  },
+  {
     name: "AdminNavigation",
     layer: "molecule",
     file: "src/components/surfaces/admin/admin-nav.tsx",

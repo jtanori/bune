@@ -1,6 +1,6 @@
 # Theme Extraction Prompt for AI Coding Agents
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -153,4 +153,11 @@ DO NOT
   visual composition (including region order) only when it is explicitly approved by the design spec;
   that does not create a new route or override route/domain behavior.
 - Do not claim success without pasting the command results.
-~~~
+```
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

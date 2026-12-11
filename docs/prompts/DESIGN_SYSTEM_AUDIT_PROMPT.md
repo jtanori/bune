@@ -1,6 +1,6 @@
 # Design System Audit Prompt
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -105,4 +105,11 @@ history. (The 2026-12-07 Stream C addendum was renumbered from a duplicate §14 
 §16 was added the same day, which is exactly why the number must be read rather than guessed.) Cite
 headings, not line numbers.
 Do not mark remediation Done; this is an audit.
-~~~
+```
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

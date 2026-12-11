@@ -88,6 +88,32 @@ The checker flags:
 An expand migration with any of these fails the audit. Comments are ignored when
 scanning for operations.
 
+### Unique-index preflight
+
+A unique index can be an expand migration but still fail on existing data.
+Migration `0021_product_variant_sku_lower_unique.sql` adds the functional unique
+index used by the case-insensitive import SKU match. Before a release that
+applies it, run:
+
+```sql
+select lower(sku) as sku, count(*)
+from product_variants
+group by 1
+having count(*) > 1;
+
+select sku
+from product_variants
+where sku <> btrim(sku);
+```
+
+Any first-query row is a case-only SKU collision; any second-query row has
+leading/trailing whitespace that the import lookup would not match. Resolve both
+before applying the migration; do not drop the index or weaken the constraint.
+The migration repeats the check and fails closed if new rows slip in, then builds
+the unique index. The build takes a short write lock on `product_variants`; run
+it in the normal expand window for a catalog-sized table. The seed and admin
+writers trim SKUs, so new rows stay compatible.
+
 ## Release sequencing
 
 1. Preflight and audit run before any migration.
@@ -102,13 +128,9 @@ See `docs/adr/ADR-021-cicd-deployment.md` and ISS-128 for the full release contr
 
 ### Booking 0021 application-first cutover
 
-Migration `0021_booking_valid_time_range` is an intentionally journaled contract migration.
-For an existing database where 0021 is the **only** pending journal entry, the protected
-Production Release workflow has a manual application-first mode: it verifies the exact
-pending plan, backs up, skips all migrations, deploys the exact compatible tag, and requires
-the normal post-deploy smoke to pass. It remains fail-closed if the database is fresh, if
-any expand or other migration is pending, or if 0021 is already applied. The ordinary release
-path still blocks on a pending contract migration, and `db:migrate` is not bypassed.
+Migration `0021_booking_valid_time_range` remains an intentionally journaled contract migration. Main also contains the separate expand migration `0021_product_variant_sku_lower_unique` at journal index 21; the booking migration retains its tag and is journal entry 22. The numeric prefix in these migration tags is not the journal index. First complete an ordinary release from a product-only tag that applies the SKU expand migration, then use that successful release tag as `--previous-tag` for the booking cutover. The booking release must be based on a journal containing both entries, with the product migration already applied so booking 0021 is the **only** pending entry.
+
+For an existing database where `0021_booking_valid_time_range` is the **only** pending journal entry, the protected Production Release workflow has a manual application-first mode: it verifies the exact pending plan, backs up, skips all migrations, deploys the exact compatible tag, and requires the normal post-deploy smoke to pass. It remains fail-closed if the database is fresh, if the product expand or any other migration is still pending, or if booking 0021 is already applied. The ordinary release path still blocks on a pending contract migration, and `db:migrate` is not bypassed. Do not use contract catch-up as a shortcut for this sequence.
 
 After that first release succeeds, the same workflow calls the protected contract workflow.
 It waits for a second production-environment approval, verifies maintenance mode before and

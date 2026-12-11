@@ -77,9 +77,14 @@ async function AdminProductsPage({ params, searchParams }: AdminProductsPageProp
     <AdminTemplate
       title={t("products")}
       actions={
-        <Button asChild variant="primary" size="sm">
-          <Link href={`/${locale}/admin/products/new`}>+ {t("newProduct")}</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="secondary" size="sm">
+            <Link href={`/${locale}/admin/products/import`}>{t("importProducts")}</Link>
+          </Button>
+          <Button asChild variant="primary" size="sm">
+            <Link href={`/${locale}/admin/products/new`}>+ {t("newProduct")}</Link>
+          </Button>
+        </div>
       }
       toolbar={
         <AdminFilterBar

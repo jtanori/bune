@@ -21,15 +21,18 @@ It applies to AI agents and human engineers equally.
 4. Baseline - Run setup, verify, and doctor. Record existing failures in
    docs/planning/BASELINE.md so new failures are attributable. Setup and doctor
    assess Docker; a failure there is not proof that sandbox alternatives cannot
-   run. Follow the service guide, and report Docker failures honestly.
+   run. Follow `docs/guides/SANDBOX-TOOLCHAINS.md` (service map + fallback
+   recipes) and report Docker/service failures honestly.
 5. Implement - Work through approved issues in dependency order. Keep
    changes scoped. Preserve architectural boundaries.
-6. Verify - Run required tests and real integration checks. Capture
-   evidence for each acceptance criterion.
+6. Verify - Run required tests and real integration checks for the batch
+   (cheapest sufficient gate during iteration; full suite once at completion -
+   see §7 and `VERIFICATION-STANDARD.md` §4). Capture evidence for each
+   acceptance criterion.
 7. Document - Apply the ADR-030 Doc-Touch Matrix: update every mandatory
    document for the subsystems touched, in the same commit.
-8. Review - Inspect diff, security impact, migrations, error handling,
-   docs, and regression risk.
+8. Review - Self-review the full diff before pushing (see §7). Inspect
+   security impact, migrations, error handling, docs, and regression risk.
 9. Report - Update issue status. Report completed, failed, blocked, and
    unverified work separately and honestly.
 
@@ -99,10 +102,64 @@ git worktree remove ../com-issue-104   # after merge
 ```
 
 Rules:
+
 - One worktree/branch per issue; branch from `main`; do not edit the primary tree while another agent runs.
 - Do not assign the same files to two parallel agents (e.g. ISS-111 and ISS-112 both edit `AGENTS.md` and this
   file, so they must run sequentially).
-- **Shared infrastructure:** all worktrees on one machine share Docker ports 5433/9002/1026 and Playwright port
-  3000. Concurrent edits, `typecheck`, `lint`, and `test:unit` are safe. `bash scripts/verify.sh` (integration +
+- **Shared infrastructure:** all worktrees on one machine share Docker ports 5433/9002/1026 and Playwright port 3000. Concurrent edits, `typecheck`, `lint`, and `test:unit` are safe. `bash scripts/verify.sh` (integration +
   E2E) and any `npm run start`/dev server must be serialized: one worktree at a time.
 - Clean up stale worktrees with `git worktree prune` and `git worktree remove`.
+
+## 7. Batching and Pre-Push Review
+
+Local review mistakes are cheaper than CI cycles. Batch work so one push carries
+one review-clean change. This section names the required **batching**,
+**pre-push claim verification**, **cheapest-gate selection**, **one push**, and
+**one final check** discipline.
+
+1. **Rebase first.** Before editing, branch from or rebase onto current `main`
+   (or the declared base). A stale branch wastes the first review and hides
+   conflicts.
+2. **Batch the work.** Finish implementation, tests, docs, and self-review
+   locally. Do not push or force-push after each small fix; accumulate fixes
+   into the same local batch.
+3. **Verify claims against the code (pre-push).** For docs/comments, every
+   behavioral claim must name the code path that proves it: defaults,
+   precedence, fallbacks, auth paths, and failure modes. Check blank, invalid,
+   overridden, and unauthenticated cases. For code, list the edge cases and add
+   or update tests before pushing.
+4. **Run the cheapest gate that catches the mistake (local iteration).** Pick
+   the smallest sufficient set; when a change spans categories, use the union
+   (default to the stricter/larger path). **This table is the canonical
+   gate-selection reference; other docs summarize and point here.**
+
+   | Change kind (default = stricter when unsure)  | Minimum local iteration gate(s)                                                                                                                                                                                               | Notes                                                                                                     |
+   | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+   | Docs/comments only                            | Relevant audit/check for the surface touched (for example `npm run audit:settings`, `npm run catalog:check`, `npm run theme:check`, `npm run format:check` when formatting applies); no full E2E                              | Every behavioral claim must be verified against the code path (rule 3).                                   |
+   | Code (no runtime/integration behavior change) | `npm run typecheck`, `npm run lint`, and the affected unit tests                                                                                                                                                              | Add surface audits when the code touches an audited surface.                                              |
+   | Runtime/integration behavior                  | The code gates above + `npm run test:integration` and the affected E2E                                                                                                                                                        | Real services/instances per `VERIFICATION-STANDARD.md`; no mock substitution for real-integration claims. |
+   | Env/config or design-system / audited surface | Relevant audit/doctor/catalog/design-system/theme checks per AGENTS and the Doc-Touch Matrix (for example `npm run audit:settings`, `npm run catalog:check`, `npm run theme:check`, `npm run audit:design-system -- --error`) | Union with other rows as needed.                                                                          |
+   | Mixed/unclear                                 | Union of applicable rows; default to the stricter/larger gate                                                                                                                                                                 | Never down-scope to “docs only” when code or behavior changed.                                            |
+
+   In a **resource-capable environment** (cloud/agent runner, CI, devcontainer,
+   or a machine with sufficient CPU/RAM/disk/network), install missing
+   dependencies and run the required gates — do not skip because deps/tools are
+   not preinstalled (see `docs/guides/SANDBOX-TOOLCHAINS.md`). Use the
+   local/resource-depleted fallback only when the environment is actually
+   constrained and the documented fallback cannot provide the required service.
+
+5. **Self-review the commit.** Review `git diff main...HEAD` (or
+   `<base>...HEAD`) as the reviewer: stale claims, missing edge cases, secrets,
+   generated files, doc drift, and acceptance-criteria gaps. Fix everything in
+   the same review-clean batch before pushing (prefer a single commit; do not
+   push per fix).
+6. **Push once when review-clean.** If CI or review finds something, fix the
+   whole batch locally and push once more (one follow-up batch), not one push
+   per finding.
+7. **Check once at the end.** After the push, check CI/review status once when
+   it completes; do not watch/poll in a push-fix-push loop per finding.
+
+Never weaken or skip a gate to shorten the loop. Local iteration chooses the
+_cheapest sufficient_ gate; completion still requires the full verification
+suite once per review-clean batch (see `VERIFICATION-STANDARD.md`, §4 “Local
+Iteration vs Completion”).

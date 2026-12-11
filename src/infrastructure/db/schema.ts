@@ -299,6 +299,9 @@ export const productVariants = pgTable(
   (table) => [
     index("idx_product_variants_product").on(table.productId),
     index("idx_product_variants_sku").on(table.sku),
+    // SKUs are matched case-insensitively by the import upsert classifier, so
+    // the database must enforce the same uniqueness under concurrency.
+    uniqueIndex("idx_product_variants_sku_lower").on(sql`lower(${table.sku})`),
     // Inventory browse orders by (sku asc, id asc); measured for #144, ADR-039.
     index("idx_product_variants_sku_id").on(table.sku, table.id),
   ],

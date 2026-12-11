@@ -124,17 +124,19 @@ describe("ISS-170 C-01: dashboard inventory adjust", () => {
     expect(level!.availableStock).toBe(15);
   });
 
-  it("adjusts downwards and floors at zero rather than going negative", async () => {
+  it("rejects a downward adjustment below zero instead of clamping", async () => {
     getCurrentUserMock.mockResolvedValue(ADMIN);
-    await adjustInventoryAction(formData({ variantId, locale: "en", adjustment: "-1000" }));
+    await expect(
+      adjustInventoryAction(formData({ variantId, locale: "en", adjustment: "-1000" })),
+    ).rejects.toThrow(/stock_below_reserved/);
 
     const [level] = await db
       .select()
       .from(inventoryLevels)
       .where(eq(inventoryLevels.variantId, variantId));
 
-    expect(level!.totalStock).toBe(0);
-    expect(level!.availableStock).toBe(0);
+    expect(level!.totalStock).toBe(15);
+    expect(level!.availableStock).toBe(15);
   });
 
   it("redirects instead of throwing when the adjustment is not a number", async () => {

@@ -23,12 +23,12 @@ Sources: `modules/catalog/*`, `modules/inventory/*`, `modules/pricing/*`, table 
 
 ## JSON boundaries (authoritative 4-way distinction)
 
-| Field / table | Scope | Purpose | Examples |
-|---|---|---|---|
-| `products.metadata` (existing) | Internal / system | Operational or integration data; never rendered as storefront filters | `{"erpId": "...", "taxCategory": "..."}` |
-| `products.attributes` (ISS-113) | Public product specs | Customer-facing, filterable specifications | `{"material": "Merino Wool", "fit": "Regular"}` |
-| `product_variants.options` (existing) | SKU-defining axes | Variant dimensions that map to a SKU and inventory row | `{"size": "M", "color": "Black"}` |
-| `product_options` + `product_option_values` (ISS-115) | Purchase-time customizations | Per-item personalization/add-ons, no separate inventory SKU | "Engraving Text", "Gift Wrap (+$5.00)" |
+| Field / table                                         | Scope                        | Purpose                                                               | Examples                                        |
+| ----------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
+| `products.metadata` (existing)                        | Internal / system            | Operational or integration data; never rendered as storefront filters | `{"erpId": "...", "taxCategory": "..."}`        |
+| `products.attributes` (ISS-113)                       | Public product specs         | Customer-facing, filterable specifications                            | `{"material": "Merino Wool", "fit": "Regular"}` |
+| `product_variants.options` (existing)                 | SKU-defining axes            | Variant dimensions that map to a SKU and inventory row                | `{"size": "M", "color": "Black"}`               |
+| `product_options` + `product_option_values` (ISS-115) | Purchase-time customizations | Per-item personalization/add-ons, no separate inventory SKU           | "Engraving Text", "Gift Wrap (+$5.00)"          |
 
 ISS-115 semantics (implemented):
 
@@ -87,6 +87,65 @@ JSON fields are:
 [{"name":"Size","type":"select","required":true,"values":[{"value":"Small","priceDeltaInCents":0}]}]
 ```
 
+## Admin catalog import (ISS-213)
+
+`/admin/products/import` accepts **CSV, TSV, JSON, and NDJSON** under
+`catalog:manage` (plus `inventory:manage` when the file creates inventory or
+changes stock). CSV/TSV use one row per variant with the product columns
+repeated and JSON columns for `attributes`, `metadata`, `variantOptions`,
+`optionDefinitions`, and `images`; JSON is an array of product objects; NDJSON is
+one product object per line.
+
+The wizard previews the file without writing catalog rows, reports row/field
+issues, and commits only after confirmation. A commit is one transaction and
+requires a short-lived signed token for the same actor, file hash, format, and
+**plan hash**; a new preview starts a new import, while retrying the same
+preview recovers the committed result from the audit record instead of
+duplicating rows.
+
+**Upsert rules (ISS-213a):**
+
+- Product `slug` is the product key; variant `SKU` is matched
+  case-insensitively. The stored SKU stays canonical. A SKU owned by a different
+  product is a conflict.
+- A file is a complete document for every product it contains. Existing products
+  are updated; products not in the file are untouched.
+- Variant reconciliation is full replacement per updated product: omitted
+  existing variants are **deactivated, never deleted**, and the preview lists
+  every deactivation. The commit requires an explicit acknowledgement.
+- JSON: an absent key preserves the stored value; `null`/`""`/`{}`/`[]` clears
+  the field where the field supports clearing. CSV: an absent column preserves;
+  a present blank cell clears optional scalar/JSON fields. A blank `stock` cell
+  means “no stock change”; use `0` to set zero. `options: []` does not delete
+  stored options; omitted options/values are retained because cart selections
+  reference their IDs.
+- Images present in the file replace the product's image rows; `[]` clears them.
+  URLs must be HTTP(S), `altText` is capped at 255, and a product is capped at
+  ten images. Storage objects are not deleted by import.
+- Stock uses `stockMode=set` (absolute target) or `stockMode=delta` (signed
+  adjustment). A supplied stock without a mode means `set`. A blank/absent stock
+  leaves existing stock unchanged; an explicit `0` sets zero. A new variant uses
+  `initialStock`; `delta` is rejected on a new variant. Both modes lock the
+  inventory row, reject a result below `reservedStock`, and reject a total
+  outside the PostgreSQL integer range. An explicit `set` is applied even when
+  it matches the current total.
+- `isArchived` is preserved and cannot be changed by import; a file that supplies
+  it is rejected. Variant `isActive` is supported; a new variant defaults
+  active. Omitting an already-inactive variant does not re-list or rewrite it.
+- Product metadata, public attributes, images, and purchase-time option
+  definitions/values update through the same catalog service as the edit form.
+- A delta applies once per preview. A fresh preview is a new import and may
+  apply the delta again.
+
+The limit is 5,000 records / 10 MB; the API route enforces the byte cap. A
+case-insensitive unique index on `lower(sku)` enforces the SKU matching rule
+under concurrent creates; writers trim SKUs. The release preflight must reject
+existing case-only duplicates and untrimmed SKUs before applying migration
+`0021`, and the migration repeats the check before building the index.
+
+Remaining #213 scope: the presigned upload path needed above Vercel's request
+limit (GH-213b) and the background-job path for very large files (GH-213c).
+
 ## Concurrency-safe reservations
 
 `modules/inventory/service.ts` locks rows with `SELECT ... FOR UPDATE`, sorting variant IDs deterministically
@@ -95,13 +154,15 @@ to avoid deadlocks, then moves `available_stock -> reserved_stock`. Commit reduc
 
 ## Public operations
 
-`catalogService.listCategories/listProducts/getProductBySlug/getProductById/createProduct/archiveProduct/loadOptionDefinitions`;
-`inventoryService.getStock/reserveStock/releaseReservation/commitStock/adjustStock`;
+`catalogService.listCategories/listProducts/getProductBySlug/getProductById/createProduct/updateProduct/archiveProduct/loadOptionDefinitions`;
+`inventoryService.getStock/reserveStock/releaseReservation/commitStock/adjustStock/setStock`;
 `catalog/customizations` pure helpers (`normalizeSelections/resolveSelections/computeOptionsDeltaInCents/stableSelectionsKey`);
 `pricing` pure helpers (`calculateOrderTotals`, `formatMoney`).
 
 ## Tests
 
-`tests/integration/catalog.test.ts` (3), `tests/integration/inventory.test.ts` (3),
+`tests/integration/catalog.test.ts` (6), `tests/integration/catalog-import.test.ts` (15),
+`tests/integration/inventory-stock-safety.test.ts` (1), `tests/integration/inventory.test.ts` (3),
 `tests/integration/admin-product.test.ts` (1), `tests/integration/product-customizations.test.ts` (5),
+`tests/unit/catalog-import-parser.test.ts` (14), `tests/unit/catalog-import-token.test.ts` (3),
 `tests/unit/pricing.test.ts` (5), `tests/unit/product-customizations.test.ts` (10).

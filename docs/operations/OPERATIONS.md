@@ -346,10 +346,17 @@ npm run deploy:booking-0021-cutover -- \
 The launcher refuses concurrent release/cutover runs, dispatches the application-first
 release on `main`, and waits for the protected release and contract jobs in order. The
 release preflight allows this mode only when an existing database has
-`0021_booking_valid_time_range` as its **sole** pending journal entry. That release backs
-up, skips migrations, deploys the exact tag, and must pass normal smoke checks before the
-contract job can start. Any pending expand/other migration, fresh database, or already-applied
-0021 blocks the app-first path. Ordinary releases still fail closed on pending contracts;
+`0021_booking_valid_time_range` as its **sole** pending journal entry. Main also contains
+`0021_product_variant_sku_lower_unique` (expand) at journal index 21; booking retains its
+contract tag at journal index 22. First complete an ordinary product-only release that applies
+the SKU expand migration, then pass that successful release tag as `--previous-tag`. The
+booking release must include both journal entries and see only booking 0021 pending. If the
+SKU migration or any other migration is still pending, the app-first preflight blocks; do not
+use contract catch-up to bypass this order.
+
+That release backs up, skips migrations, deploys the exact tag, and must pass normal smoke
+checks before the contract job can start. A fresh database or already-applied booking 0021
+also blocks the app-first path. Ordinary releases still fail closed on pending contracts;
 `npm run db:migrate` retains its contract guard.
 
 The contract job requires a second protected-environment approval. Before approving it,

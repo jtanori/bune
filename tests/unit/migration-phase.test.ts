@@ -56,6 +56,36 @@ describe("Unit: migration phase plan (REL2-AC-04)", () => {
     expect(plan.missingPhase).toEqual(["0008_m8"]);
   });
 
+  it("keeps same-prefix migration tags ordered by journal index and blocks app-first until expand is applied", () => {
+    const collisionJournal = {
+      entries: [
+        { idx: 21, tag: "0021_product_variant_sku_lower_unique" },
+        { idx: 22, tag: "0021_booking_valid_time_range" },
+      ],
+    };
+    const collisionFiles = [
+      {
+        name: "0021_product_variant_sku_lower_unique.sql",
+        content: "-- migration-phase: expand\\nselect 1;",
+      },
+      {
+        name: "0021_booking_valid_time_range.sql",
+        content: "-- migration-phase: contract\\nselect 1;",
+      },
+    ];
+
+    expect(buildMigrationPlan(collisionJournal, collisionFiles, 21, new Set())).toMatchObject({
+      pending: ["0021_product_variant_sku_lower_unique", "0021_booking_valid_time_range"],
+      expand: ["0021_product_variant_sku_lower_unique"],
+      contract: ["0021_booking_valid_time_range"],
+    });
+    expect(buildMigrationPlan(collisionJournal, collisionFiles, 22, new Set())).toMatchObject({
+      pending: ["0021_booking_valid_time_range"],
+      expand: [],
+      contract: ["0021_booking_valid_time_range"],
+    });
+  });
+
   it("returns an empty plan when everything is applied and annotated", () => {
     const cleanJournal = {
       entries: [

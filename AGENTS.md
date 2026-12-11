@@ -13,6 +13,13 @@ services, ports, startup method, and verification in the issue or handoff. Run
 `npm run doctor` when establishing the baseline; it diagnoses the normal local
 Docker stack, not the sandbox substitutes.
 
+**When blocked by missing services (any time):** if Docker, Postgres, a browser,
+Mailpit, MinIO, or another required service is missing, consult the
+[SANDBOX-TOOLCHAINS service map](docs/guides/SANDBOX-TOOLCHAINS.md#service-map)
+and the matching fallback recipe before declaring `Blocked`. In resource-capable
+environments install/set up the needed toolchain; use stubs only as the guide
+allows and record their limits.
+
 **Prefer the existing local/Docker or real provider test environment.** Use the
 sandbox binary/stub recipes only when those methods are unavailable. A stub is
 not evidence of Mailpit SMTP, MinIO, or provider behavior; do not weaken tests or
@@ -42,6 +49,7 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
   `plan` for an analysis you want broken into issues). The issue body **is** the record — a file
   under `docs/planning/issues/` is optional scratch, not a second copy to keep in sync
   (ADR-037).
+- **Batch locally; push once.** Rebase onto current `main` (or the declared base) before editing. Finish the change, tests, docs, and self-review as one review-clean batch. For docs/comments, verify every behavioral claim against the code path (defaults, precedence, fallbacks, auth paths, failure modes; blank/invalid/overridden/unauthenticated cases). During iteration run the cheapest sufficient gate (canonical table: `docs/agent-workflow/WORKFLOW.md` §7 rule 4). In resource-capable environments, install missing deps/tools and run required gates; reserve hosted-CI fallback for local/resource-depleted environments and state it explicitly. Do not push or force-push after each small fix. After pushing, check CI/review status once at the end.
 - **Never mark an issue Done without evidence.** See `docs/agent-workflow/VERIFICATION-STANDARD.md` and `docs/agent-workflow/EVIDENCE-STANDARD.md`.
 
 ## Non-negotiable rules
@@ -68,7 +76,7 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
 - Run `npm run audit:design-system -- --error` for design-system changes; do not add to the count-bounded allowlist without a dated reason.
 - Report status as one of: `Verified` / `Implemented (unverified)` / `Failed` / `Blocked` - explicitly and separately.
 - Keep documentation, tests, and implementation synchronized.
-- Run `npm run verify` (or `bash scripts/verify.sh`) before reporting any work complete.
+- Run `npm run verify` (or `bash scripts/verify.sh`) once per review-clean batch before reporting any work complete (not after every small edit). In resource-capable environments (cloud/agent runners, CI, devcontainers), run it locally; do not skip because dependencies/tools are not preinstalled—install or set them up (see `docs/guides/SANDBOX-TOOLCHAINS.md`). In a local/resource-depleted environment (limited CPU/RAM/disk/time, or missing Docker/browser/services that cannot be provided after using the documented fallback), run the cheapest sufficient gates, record the exact constraint, and rely on hosted CI for the same full gate suite—state that explicitly with the run link/evidence. During iteration use the cheapest sufficient gate (canonical: `docs/agent-workflow/WORKFLOW.md` §7 rule 4); never weaken or skip a gate. See `docs/agent-workflow/VERIFICATION-STANDARD.md` §4.
 - Update the ADR-030 Doc-Touch Matrix files for every subsystem touched.
 - When multiple agents run concurrently, use isolated `git worktree` directories per `docs/agent-workflow/WORKFLOW.md` section 6; serialize `bash scripts/verify.sh` because Docker ports and Playwright's server are shared.
 
@@ -77,16 +85,16 @@ Documentation can lag the code. Inspect the actual implementation, dependencies,
 Documentation is part of the Definition of Done. Update the mandatory files for every subsystem you touch
 **in the same commit**; a code-only change is incomplete.
 
-| Subsystem touched                                                                                              | Mandatory documentation                                                                                                                                                                   |
-| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database / migrations (`schema.ts`, `drizzle/*`)                                                               | `README.md`, `docs/architecture/DOMAIN-MAP.md`, schema comments                                                                                                                           |
-| Auth / RBAC (`modules/auth`, `modules/identity`)                                                               | `docs/domains/identity-auth.md`, `docs/security/SECURITY.md`, `README.md`                                                                                                                 |
-| Booking / collaborators (`modules/booking`, `modules/collaborators`)                                           | `docs/domains/booking.md`, `docs/domains/collaborators.md`, `docs/specs/PAGES_SPEC.md`                                                                                                    |
+| Subsystem touched                                                                                              | Mandatory documentation                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database / migrations (`schema.ts`, `drizzle/*`)                                                               | `README.md`, `docs/architecture/DOMAIN-MAP.md`, schema comments                                                                                                                                                                                   |
+| Auth / RBAC (`modules/auth`, `modules/identity`)                                                               | `docs/domains/identity-auth.md`, `docs/security/SECURITY.md`, `README.md`                                                                                                                                                                         |
+| Booking / collaborators (`modules/booking`, `modules/collaborators`)                                           | `docs/domains/booking.md`, `docs/domains/collaborators.md`, `docs/specs/PAGES_SPEC.md`                                                                                                                                                            |
 | Theming / slots / screens / design system (`themes`, `components`, `app`, `tailwind.config.ts`, `globals.css`) | `docs/specs/DESIGN-SYSTEM_SPEC.md`, `docs/specs/COMPONENT-CATALOG.md`, `docs/specs/THEMING_SPEC.md`, `docs/specs/PAGES_SPEC.md`, `docs/planning/DESIGN-SYSTEM-AUDIT.md`, `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`, the six `docs/prompts/*.md` |
-| Payments / checkout (`modules/payments`, `actions/commerce.ts`)                                                | `docs/domains/payments.md`, `docs/architecture/INTEGRATIONS.md`                                                                                                                           |
-| LLM / AI deliverables (`modules/ai-deliverables`)                                                              | `docs/guides/LLM-PROVIDERS.md`, `.env.example`, `docs/domains/ai-deliverables.md`                                                                                                         |
-| Jobs / queue / cron (`modules/jobs`, `app/api/jobs`)                                                           | `docs/guides/BACKGROUND-JOBS.md`, `docs/architecture/ARCHITECTURE.md`                                                                                                                     |
-| Env / config (`config/`, `.env.*`)                                                                             | `.env.example`, `README.md`, `scripts/doctor.sh`                                                                                                                                          |
+| Payments / checkout (`modules/payments`, `actions/commerce.ts`)                                                | `docs/domains/payments.md`, `docs/architecture/INTEGRATIONS.md`                                                                                                                                                                                   |
+| LLM / AI deliverables (`modules/ai-deliverables`)                                                              | `docs/guides/LLM-PROVIDERS.md`, `.env.example`, `docs/domains/ai-deliverables.md`                                                                                                                                                                 |
+| Jobs / queue / cron (`modules/jobs`, `app/api/jobs`)                                                           | `docs/guides/BACKGROUND-JOBS.md`, `docs/architecture/ARCHITECTURE.md`                                                                                                                                                                             |
+| Env / config (`config/`, `.env.*`)                                                                             | `.env.example`, `README.md`, `scripts/doctor.sh`                                                                                                                                                                                                  |
 
 ## Tooling: RTK output filtering
 

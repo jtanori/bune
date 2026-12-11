@@ -9,6 +9,10 @@ shipped status of screens and slots. Where the two disagree, `DESIGN-SYSTEM_SPEC
 
 ---
 
+Admin feature components (for example `CatalogImportWizard`, ISS-213) use the
+same semantic surface/text/border/status tokens; their native file input is a
+dated audit allowlist exception, not a theme override.
+
 The admin users-page session revocation form (ISS-213) uses the existing Button
 and native confirmation; it introduces no theme token, slot, or screen override.
 Its authorization and session behavior remain server-owned.
@@ -37,18 +41,18 @@ registries for region/surface replacements.
 
 ### 1.1 What is shipped (measured 2026-12-09, ISS-204 working tree)
 
-| Piece | State |
-|---|---|
-| Token presets | 3 core presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) + the bundled `atelier-sample` token preset |
-| Semantic colors | 64 required tokens per mode, light **and** dark; every one emits a raw variable and an `-rgb` companion |
-| Generated CSS | `src/themes/generated/themes.css`, deterministic, 75,439 bytes / 8,106 bytes gzip; `theme:check` green |
-| Contrast | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts` |
-| Storefront slots | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>` |
-| Screen contracts | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template and integration contract coverage |
+| Piece                             | State                                                                                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Token presets                     | 3 core presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) + the bundled `atelier-sample` token preset                                               |
+| Semantic colors                   | 64 required tokens per mode, light **and** dark; every one emits a raw variable and an `-rgb` companion                                                     |
+| Generated CSS                     | `src/themes/generated/themes.css`, deterministic, 75,439 bytes / 8,106 bytes gzip; `theme:check` green                                                      |
+| Contrast                          | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts`                                                                       |
+| Storefront slots                  | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>`                                                                                       |
+| Screen contracts                  | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template and integration contract coverage                                    |
 | Bundled **screen pack** overrides | **2 of 10** (`LandingScreen`, `CatalogScreen` in `editorial-reference`); additional pack coverage is optional and separate from default-screen completeness |
-| Surface states | `ready`/`loading`/`empty`/`error`/`unauthorized` supported by the shared boundary; catalog loading and empty routes are wired |
-| Admin/account/auth surfaces | `AdminShell` + `AdminTemplate` (22 admin TSX files), `AccountSurface`, `AuthTemplate`, `ErrorTemplate` |
-| Palette-class debt | 350 palette utilities in 27 files (comment-stripped census) |
+| Surface states                    | `ready`/`loading`/`empty`/`error`/`unauthorized` supported by the shared boundary; catalog loading and empty routes are wired                               |
+| Admin/account/auth surfaces       | `AdminShell` + `AdminTemplate` (22 admin TSX files), `AccountSurface`, `AuthTemplate`, `ErrorTemplate`                                                      |
+| Palette-class debt                | 350 palette utilities in 27 files (comment-stripped census)                                                                                                 |
 
 Two things are deliberately not claimed: the UI is not "fully themed" (ISS-205 owns adoption and
 density migration), and two bundled screen-pack overrides are not ten bundled pack implementations.
@@ -66,15 +70,15 @@ interface ThemePreset {
   description: string;
   tokens: {
     semantic: { colors: { light: ThemeColorTokens; dark: ThemeColorTokens } };
-    primitive?: ThemePrimitiveTokens;   // --ref-* hex values, preset-only
-    component?: ThemeComponentTokens;   // aliases to required semantic COLOURS only
+    primitive?: ThemePrimitiveTokens; // --ref-* hex values, preset-only
+    component?: ThemeComponentTokens; // aliases to required semantic COLOURS only
   };
   typography: ThemeTypographyTokens; // families, 12-step size/leading scale, weights, tracking, prose width
-  spacing: ThemeSpacingTokens;       // primitive steps + semantic rhythm
-  shape: ThemeShapeTokens;           // radii, border widths, ring width/offset
-  elevation: ThemeElevationTokens;   // shadow-xs..xl + overlay
-  motion: ThemeMotionTokens;         // durations + easings
-  layoutTokens: ThemeLayoutTokens;   // containers, gutter, header height, z-index
+  spacing: ThemeSpacingTokens; // primitive steps + semantic rhythm
+  shape: ThemeShapeTokens; // radii, border widths, ring width/offset
+  elevation: ThemeElevationTokens; // shadow-xs..xl + overlay
+  motion: ThemeMotionTokens; // durations + easings
+  layoutTokens: ThemeLayoutTokens; // containers, gutter, header height, z-index
   density: {
     comfortable: ThemeComponentGeometryTokens;
     compact: ThemeComponentGeometryTokens;
@@ -93,7 +97,7 @@ selects the compact geometry values; `comfortable` is the default.
 must be kebab-case with at least one hyphen (`^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$`) and the value must be
 `var(--<required-color>)`, e.g. `"card-border": "var(--border-subtle)"`. A hex value, a non-colour
 token, or a geometry value is rejected. Control heights, card padding, table row height, dialog widths,
-icon and avatar sizes, and skeleton radius live in `density.comfortable` / `density.compact`
+icon and avatar sizes, and skeleton radius live in `density.comfortable`/`density.compact`
 (`ThemeComponentGeometryTokens`), *not* in `tokens.component`.
 
 The legacy root `ThemePreset.layout` field and its page-composition values were removed by ISS-200;
@@ -143,6 +147,7 @@ actually changes.
 - **Geometry:** softer, more generous radii than `minimal-mono`.
 
 ### 3.3 `cyber-modern` (Cyber Technical)
+
 - **Aesthetic:** High-contrast technical precision for developer tools, AI deliverables, and engineering
   consultancies.
 - **Palette (light):** page `#f8fafc`, card `#ffffff`, inverse `#0f172a`, primary `#047857` (emerald
@@ -153,6 +158,7 @@ actually changes.
 - **Geometry:** sharp, engineered corners (`0.125rem`–`0.375rem`).
 
 ### 3.4 `atelier-sample` (bundled pack preset)
+
 - Ships inside `src/themes/packs/atelier-sample/index.ts` as `preset`, alongside two slot overrides
   (`HeroSection`, `ProductCard`). It exists to prove the pack path end to end, and it is the only pack
   `THEME_PACKS=atelier-sample` can activate.
@@ -171,14 +177,14 @@ allowlist. Adding a preset therefore requires all of the following in one change
    to `BUNDLED_THEME_PRESETS` (`src/themes/preset-catalog.ts`), and if it is a pack with slots,
    add it to `BUNDLED_THEME_PACKS` (`src/themes/activate.ts`). The generator fails when the first two
    lists drift; a pack absent from the third is never activated, because `THEME_PACKS` selects a
-   *bundled* name and does not load from disk.
+   _bundled_ name and does not load from disk.
 3. **A standalone preset must also be reachable at runtime.** `getThemePreset()` reads only
    `THEME_PRESETS` (`src/themes/presets.ts`) plus presets registered by an activated pack — it does
-   *not* read `BUNDLED_THEME_PRESETS`. A preset that exists only in the catalog therefore generates CSS
+   _not_ read `BUNDLED_THEME_PRESETS`. A preset that exists only in the catalog therefore generates CSS
    and appears in the switcher while `activeTheme` silently resolves to `minimal-mono`. Keep standalone
    presets in `THEME_PRESETS` and update `tests/unit/theming.test.ts:19`, which pins the core registry
    keys. (A pack preset is different: it is reachable when the pack is named in `BUNDLED_THEME_PACKS`
-   *and* selected via `themePacks`/`THEME_PACKS`.)
+   _and_ selected via `themePacks`/`THEME_PACKS`.)
 4. Run `npm run theme:css`, then `npm run theme:check`; both preset validation and the gzip budget
    must pass.
 5. `theme:import` validates a pack module; it does not write files, register it, or emit CSS. Do not
@@ -196,7 +202,9 @@ inline `style={{}}` for themeable values.
 import { Button } from "@/components/ui/button";
 
 <section className="mx-auto max-w-page rounded-card border border-border-subtle bg-surface-card p-card-padding text-fg-default">
-  <h2 className="font-display text-2xl font-semibold tracking-heading text-fg-default">A themed heading</h2>
+  <h2 className="font-display text-2xl font-semibold tracking-heading text-fg-default">
+    A themed heading
+  </h2>
   <Button>Primary Action</Button>
 </section>;
 ```
@@ -388,19 +396,19 @@ other capability denials: admin), data queries, scoped pagination and frozen pro
 
 ## Verification map
 
-| Claim | Where it is enforced |
-|---|---|
-| Token completeness (all 64 colors, all families) | `tests/unit/design-tokens.test.ts` |
-| Contrast (33 pairs × preset × mode) | `tests/unit/design-tokens.test.ts` via `src/themes/color-contrast.ts` |
-| Generated CSS freshness + gzip budget | `npm run theme:check` |
-| Slot usage or reservation | `tests/unit/storefront-slot-usage.test.ts` |
-| Screen default for every key | `tests/unit/commerce-screen-defaults.test.tsx` |
-| All 10 screen contracts, states, slot overrides, invariants | `tests/integration/surfaces/storefront-contract.test.tsx` |
-| PDP controller split and region regression | `tests/unit/pdp-split.test.tsx` |
-| Palette-free admin/account/auth files | `tests/unit/surfaces/palette-gate.test.ts` |
-| Component manifest completeness | `tests/unit/component-catalog.test.ts`, `tests/unit/components/atom-contract.test.ts`, `npm run catalog:check` |
-| Runtime attributes / no injected style | `tests/e2e/theme-token-contract.spec.ts` (needs a browser) |
-| Full gate sweep | `npm run verify` (needs Docker + a browser) |
+| Claim                                                       | Where it is enforced                                                                                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Token completeness (all 64 colors, all families)            | `tests/unit/design-tokens.test.ts`                                                                             |
+| Contrast (33 pairs × preset × mode)                         | `tests/unit/design-tokens.test.ts` via `src/themes/color-contrast.ts`                                          |
+| Generated CSS freshness + gzip budget                       | `npm run theme:check`                                                                                          |
+| Slot usage or reservation                                   | `tests/unit/storefront-slot-usage.test.ts`                                                                     |
+| Screen default for every key                                | `tests/unit/commerce-screen-defaults.test.tsx`                                                                 |
+| All 10 screen contracts, states, slot overrides, invariants | `tests/integration/surfaces/storefront-contract.test.tsx`                                                      |
+| PDP controller split and region regression                  | `tests/unit/pdp-split.test.tsx`                                                                                |
+| Palette-free admin/account/auth files                       | `tests/unit/surfaces/palette-gate.test.ts`                                                                     |
+| Component manifest completeness                             | `tests/unit/component-catalog.test.ts`, `tests/unit/components/atom-contract.test.ts`, `npm run catalog:check` |
+| Runtime attributes / no injected style                      | `tests/e2e/theme-token-contract.spec.ts` (needs a browser)                                                     |
+| Full gate sweep                                             | `npm run verify` (needs Docker + a browser)                                                                    |
 
 `catalog:check` is Gate 2b in `scripts/verify.sh` and Gate 2c in CI. `theme:check` remains a local
 freshness check; the broader static gates and warn→error rollout remain ISS-207/#113 work. A green
