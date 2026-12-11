@@ -6,6 +6,7 @@ import {
   validateBookingStatusTransition,
   type BookingStatus,
 } from "@/modules/booking/state-machine";
+import { rethrowBookingOverlap } from "@/modules/booking/errors";
 
 export const SessionStatusSchema = z.enum([
   "pending",
@@ -86,24 +87,28 @@ export async function updateSessionStatus(
     return { error: "not_found" };
   }
 
-  const transition = validateBookingStatusTransition(
-    booking.status as BookingStatus,
-    status,
-    { role: actor.role, scheduledStartAt: booking.scheduledStartAt },
-  );
+  const transition = validateBookingStatusTransition(booking.status as BookingStatus, status, {
+    role: actor.role,
+    scheduledStartAt: booking.scheduledStartAt,
+  });
   if (!transition.allowed) {
     return { error: "transition_denied", reason: transition.reason ?? "Transition not allowed" };
   }
 
-  const [updated] = await db
-    .update(bookings)
-    .set({
-      status,
-      ...(collaboratorNotes === undefined ? {} : { collaboratorNotes }),
-      updatedAt: new Date(),
-    })
-    .where(eq(bookings.bookingNumber, bookingNumber))
-    .returning();
+  let updated: typeof bookings.$inferSelect | undefined;
+  try {
+    [updated] = await db
+      .update(bookings)
+      .set({
+        status,
+        ...(collaboratorNotes === undefined ? {} : { collaboratorNotes }),
+        updatedAt: new Date(),
+      })
+      .where(eq(bookings.bookingNumber, bookingNumber))
+      .returning();
+  } catch (error) {
+    rethrowBookingOverlap(error);
+  }
   return updated ? { booking: updated } : { error: "not_found" };
 }
 
@@ -125,11 +130,16 @@ export async function reassignSession(bookingNumber: string, collaboratorId: str
     return { error: "invalid_collaborator" as const };
   }
 
-  const [updated] = await db
-    .update(bookings)
-    .set({ collaboratorId, updatedAt: new Date() })
-    .where(eq(bookings.bookingNumber, bookingNumber))
-    .returning();
+  let updated: typeof bookings.$inferSelect | undefined;
+  try {
+    [updated] = await db
+      .update(bookings)
+      .set({ collaboratorId, updatedAt: new Date() })
+      .where(eq(bookings.bookingNumber, bookingNumber))
+      .returning();
+  } catch (error) {
+    rethrowBookingOverlap(error);
+  }
 
   return updated ? { booking: updated } : { error: "session_not_found" as const };
 }

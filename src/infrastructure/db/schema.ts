@@ -299,6 +299,9 @@ export const productVariants = pgTable(
   (table) => [
     index("idx_product_variants_product").on(table.productId),
     index("idx_product_variants_sku").on(table.sku),
+    // SKUs are matched case-insensitively by the import upsert classifier, so
+    // the database must enforce the same uniqueness under concurrency.
+    uniqueIndex("idx_product_variants_sku_lower").on(sql`lower(${table.sku})`),
     // Inventory browse orders by (sku asc, id asc); measured for #144, ADR-039.
     index("idx_product_variants_sku_id").on(table.sku, table.id),
   ],
@@ -794,6 +797,9 @@ export const bookings = pgTable(
     ...timestamps,
   },
   (table) => [
+    check("bookings_valid_time_range", sql`${table.scheduledEndAt} > ${table.scheduledStartAt}`),
+    // PostgreSQL exclusion constraint is maintained in 0021 because Drizzle
+    // does not currently model EXCLUDE constraints.
     index("idx_bookings_user").on(table.userId),
     index("idx_bookings_customer_email").on(table.customerEmail),
     index("idx_bookings_collaborator_start").on(table.collaboratorId, table.scheduledStartAt),

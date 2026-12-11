@@ -4,6 +4,7 @@
   committed and tested; the application is not wired to them, so enforcement is
   **not active**. Not evidence of a production deployment or launch approval.
 - **Date:** 2026-12-09
+- **Implementation access-path review:** [`ISS-156-RLS-ACCESS-MATRIX.md`](../planning/issues/ISS-156-RLS-ACCESS-MATRIX.md) (accepted call-site baseline; exact system-role grants and enforcement transition remain subject to implementation evidence).
 
 ## Decision
 
@@ -16,14 +17,18 @@ that can switch to a privileged role also defeats this boundary.
 `withUserRlsContext` is preliminary plumbing, not an authorization entry point.
 It requires a verified session-derived UUID, a non-elevated non-owner runtime
 identity and forced RLS on all seven target tables. It uses parameterized
-transaction-local context, and checks for stale context. Every operation inside
-its callback must use the transaction object. It is not yet called by application
-paths; forced RLS without compatible policies and a separately verified role
-would break guest carts, session bootstrap, workers and old versions. The helper
-checks flags and role properties, not the correctness of policies or all
-privileges. It does not solve nested transaction propagation or prevent a caller
-from using the global database connection. Do not enable enforcement on that
-basis alone.
+transaction-local context, and checks for stale context. A separate
+`withUserRlsContextBridge` now permits only the all-seven-tables RLS-disabled
+state and rejects partial or enforced states; bridge mode provides no row
+isolation, so all existing application predicates remain mandatory. Both helpers
+are covered by local integration tests but neither is called by application
+paths. Transaction variants accept a caller-owned transaction through a
+savepoint, but each service must still propagate and use the scoped transaction.
+Forced RLS without compatible policies and a separately verified role would
+break guest carts, session bootstrap, workers and old versions. The helpers check
+flags and role properties, not the correctness of policies or all privileges,
+and cannot prevent a caller from using the global database connection. Do not
+enable enforcement on that basis alone.
 
 Contract migration `0013_audit_immutability` adds database triggers blocking
 ordinary non-superuser UPDATE, DELETE and TRUNCATE on `admin_audit_log` while

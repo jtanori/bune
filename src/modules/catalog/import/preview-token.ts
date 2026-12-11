@@ -12,9 +12,15 @@ import type { ImportFormat } from "./types";
 const TTL_MS = 30 * 60 * 1000;
 
 export interface PreviewPayload {
+  /** Token shape version; version 2 adds the plan hash. */
+  v: 2;
   actorId: string;
   fileHash: string;
   format: ImportFormat | null;
+  /** The create/update/deactivate plan the operator confirmed. */
+  planHash: string;
+  /** True when the plan creates inventory rows or changes stock. */
+  requiresInventory: boolean;
   /** One per preview; a fresh preview starts a new import rather than a replay. */
   jti: string;
   exp: number;
@@ -36,12 +42,17 @@ export function createPreviewToken(input: {
   actorId: string;
   fileHash: string;
   format: ImportFormat | null;
+  planHash?: string;
+  requiresInventory?: boolean;
   now?: number;
 }): string {
   const payload: PreviewPayload = {
+    v: 2,
     actorId: input.actorId,
     fileHash: input.fileHash,
     format: input.format,
+    planHash: input.planHash ?? "",
+    requiresInventory: input.requiresInventory ?? false,
     jti: randomUUID(),
     exp: (input.now ?? Date.now()) + TTL_MS,
   };
@@ -56,16 +67,23 @@ export function decodePreviewToken(token: string, now: number = Date.now()): Pre
   const expected = sign(encoded);
   const received = Buffer.from(signature);
   const expectedBuffer = Buffer.from(expected);
-  if (
-    received.length !== expectedBuffer.length ||
-    !timingSafeEqual(received, expectedBuffer)
-  ) {
+  if (received.length !== expectedBuffer.length || !timingSafeEqual(received, expectedBuffer)) {
     return null;
   }
 
   try {
-    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as PreviewPayload;
-    if (!payload.jti || typeof payload.jti !== "string") return null;
+    const payload = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf8"),
+    ) as PreviewPayload;
+    if (
+      payload.v !== 2 ||
+      !payload.jti ||
+      typeof payload.jti !== "string" ||
+      typeof payload.planHash !== "string" ||
+      typeof payload.requiresInventory !== "boolean"
+    ) {
+      return null;
+    }
     return payload.exp > now ? payload : null;
   } catch {
     return null;
@@ -74,13 +92,20 @@ export function decodePreviewToken(token: string, now: number = Date.now()): Pre
 
 export function verifyPreviewToken(
   token: string,
-  input: { actorId: string; fileHash: string; format: ImportFormat | null; now?: number },
+  input: {
+    actorId: string;
+    fileHash: string;
+    format: ImportFormat | null;
+    planHash?: string;
+    now?: number;
+  },
 ): boolean {
   const payload = decodePreviewToken(token, input.now);
   return Boolean(
     payload &&
-      payload.actorId === input.actorId &&
-      payload.fileHash === input.fileHash &&
-      payload.format === input.format,
+    payload.actorId === input.actorId &&
+    payload.fileHash === input.fileHash &&
+    payload.format === input.format &&
+    (input.planHash === undefined || payload.planHash === input.planHash),
   );
 }

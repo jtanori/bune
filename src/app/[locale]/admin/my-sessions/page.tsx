@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { isBookingEnabledForUser } from "@/modules/booking/preference";
 import { isStaff } from "@/modules/auth/permissions";
 import { collaboratorService } from "@/modules/collaborators/service";
-import { updateBookingSessionStatusAction } from "@/app/actions/portal";
+import { updateCollaboratorBookingSessionStatusAction } from "@/app/actions/portal";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminStatusBadge } from "@/components/surfaces/admin/admin-status-badge";
@@ -92,7 +92,7 @@ async function CollaboratorSessionsPage({
               </div>
 
               <form
-                action={updateBookingSessionStatusAction}
+                action={updateCollaboratorBookingSessionStatusAction}
                 className="flex flex-wrap items-center gap-2 border-t-control border-border-subtle pt-3"
               >
                 <input type="hidden" name="bookingId" value={s.id} />

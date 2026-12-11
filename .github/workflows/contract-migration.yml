@@ -1,9 +1,9 @@
 name: Contract Migration
 
-# Separate, manual-only contract migration workflow (ISS-128 §I).
-# Binds the protected `production` environment for secrets and approvals but
-# never deploys code and never auto-rolls back. Recovery is a restore from the
-# backup recorded by the pre-migration step.
+# Protected contract migration (ISS-128 §I). Manual dispatch remains available;
+# the booking 0021 app-first release calls this workflow only after its exact-SHA
+# deployment and smoke test succeed. This workflow never deploys code or auto-rolls
+# back. Recovery is a restore from the recorded pre-migration backup.
 
 on:
   workflow_dispatch:
@@ -31,9 +31,39 @@ on:
         required: true
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag containing the contract migration (v*)"
+        required: true
+        type: string
+      previous_tag:
+        description: "Previous v* release tag for the contract N-1 compatibility check"
+        required: true
+        type: string
+      confirm_contract:
+        description: "Caller confirms the compatible release completed successfully"
+        required: true
+        type: boolean
+      n1_verified:
+        description: "Caller confirms exact-SHA CI and N-1 checks passed"
+        required: true
+        type: boolean
+      allow_expand_catchup:
+        description: "Catch-up only; disabled for the booking 0021 sequence"
+        required: true
+        type: boolean
+      nested_release:
+        description: "Internal: called by the production release workflow, which owns the production lock"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-  group: production-contract-migration
+  # The caller release owns the shared production-release lock for the full
+  # app-first sequence. A per-run child group avoids self-deadlock; standalone
+  # contract dispatches share the same lock as ordinary releases/rollbacks.
+  group: ${{ inputs.nested_release && format('production-contract-nested-{0}', github.run_id) || 'production-release' }}
   cancel-in-progress: false
 
 permissions:
@@ -73,12 +103,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.tag }}
+          CALLED_BY_RELEASE: ${{ inputs.nested_release }}
         run: |
           case "${INPUT_TAG}" in
             v*) ;;
             *) echo "tag must be a v* release" >&2; exit 1 ;;
           esac
-          gh release view "${INPUT_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null
+          if [ "${CALLED_BY_RELEASE}" != "true" ]; then
+            gh release view "${INPUT_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null
+          fi
           git fetch --no-tags origin main
           git merge-base --is-ancestor "${RELEASE_SHA}" origin/main
 
@@ -161,6 +194,15 @@ jobs:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: npx tsx scripts/deploy/backup.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
 
+      - name: Re-verify maintenance immediately before migration
+        env:
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+        run: npx tsx scripts/deploy/maintenance-check.ts --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+
+      - name: Record contract migration start
+        run: npx tsx scripts/deploy/begin-contract-migration.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
       - name: Apply contract migrations
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
@@ -195,6 +237,17 @@ jobs:
           unset DATABASE_URL
           npx tsx scripts/check-migration-safety.ts
 
+      - name: Verify booking 0021 constraints
+        if: hashFiles('drizzle/0021_booking_valid_time_range.sql') != ''
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          unset DATABASE_URL
+          npx tsx scripts/deploy/verify-booking-0021.ts
+
+      - name: Record contract migration applied
+        run: npx tsx scripts/deploy/mark-contract-applied.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
       - name: Legal compliance gate (catch-up)
         if: inputs.allow_expand_catchup
         env:
@@ -210,6 +263,16 @@ jobs:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
           LEGAL_ROUTES_ENABLED: ${{ vars.LEGAL_ROUTES_ENABLED }}
         run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}" --contract
+
+      - name: Cutover completion note
+        if: success()
+        run: |
+          {
+            echo "## Booking 0021 contract applied"
+            echo ""
+            echo "The protected contract workflow and post-contract smoke succeeded. The storefront remains in maintenance mode until an operator sets MAINTENANCE_MODE=false and redeploys the compatible release."
+            echo "Use the booking 0021 cutover launcher to verify the storefront and readiness endpoints return to service."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Write evidence
         if: always()
