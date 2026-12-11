@@ -126,6 +126,33 @@ A non-expand migration fails the check; ship it through the separate contract
 workflow after the expand release has soaked. The release workflow records the
 result in the release state/evidence.
 
+### Catch-up contract window (existing database far behind)
+
+The normal order is an expand release first, then the separate contract workflow. An
+existing database that missed several releases can have a contract in the middle of the
+pending journal, with expand migrations on both sides. There the normal release blocks on
+the pending contract and the contract preflight blocks on the pending expand migrations —
+a deadlock, not a reason to bypass either gate.
+
+The explicit catch-up exception is the `allow_expand_catchup` input on
+`contract-migration.yml` (or `ALLOW_CONTRACT_EXPAND_CATCHUP=true` for a dry run):
+
+1. Confirm maintenance mode is active, and review old-code compatibility with the contract.
+2. Take the pre-contract backup.
+3. Dispatch the contract workflow with `allow_expand_catchup=true` plus the normal
+   `confirm_contract` and `n1_verified` approvals.
+4. The workflow applies the **full pending chain** in journal order — expand, contract,
+   expand — inside the same maintenance window. It then runs the insert-only legal seed and
+   the strict legal compliance gate, because the expand release that normally does that is
+   folded into this window. The post-contract applied-count and smoke checks require the
+   whole journal, so catch-up is a single jump rather than a partial prefix.
+5. Disable maintenance, then run the normal release to deploy the code at that tag.
+
+The default stays fail-closed: without the explicit input, `pending-expand` still blocks.
+Use catch-up only after confirming that the deployed older code tolerates the contract
+change; maintenance mode hides the storefront but admin and readiness endpoints stay
+reachable.
+
 ### Restore drill
 
 `scripts/deploy/restore.ts` restores a recorded Neon branch or encrypted dump

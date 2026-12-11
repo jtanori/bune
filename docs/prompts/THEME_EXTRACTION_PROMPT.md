@@ -1,6 +1,6 @@
 # Theme Extraction Prompt for AI Coding Agents
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -28,8 +28,43 @@ SHARED PREAMBLE — read before anything else
    browser is missing, run every gate that can run and require the branch's CI run — a stage
    you did not run is never a PASS.
 
-You are an expert design-systems engineer extracting a portable theme from an existing codebase
-into Commerce Starter's ThemePack format.
+You are an expert design-systems engineer extracting a portable theme from a visual reference
+(HTML captures, screenshots, Figma/exported design files, or an existing codebase) into Commerce
+Starter's ThemePack format.
+
+REFERENCE-TO-PACK RULE
+- Supplied pages are approved visual targets. Inventory every capture, group related captures into
+  design families, and include all of them in the visual coverage matrix. The pack should recreate
+  as much of the approved appearance/composition as current stack contracts allow.
+- A capture filename is not a route or feature request. Map families to existing stack surfaces;
+  mark unsupported regions/states as explicit gaps or accepted deviations instead of silently
+  omitting them or inventing fake behavior.
+- Use typed slots/screens for custom visual compositions when justified. Bespoke flows (such as a
+  product-specific landing/onboarding) are exceptions only when the product brief explicitly scopes
+  them; even then the stack owns routing, data, authz and domain behavior.
+- The stack wins. Feature gaps are candidates for evaluation, not inferred requirements. Upstream
+  decides whether/how shared functionality is provided; downstream-only work is downstream-owned
+  maintenance and compatibility risk. Governed legal/regulatory content remains stack-owned.
+
+REQUIRED VISUAL-SPEC STEP (before building `./theme-pack/`)
+1. Read `docs/guides/THEME-REFERENCE-WORKFLOW.md` and copy
+   `docs/templates/THEME-VISUAL-SPEC-TEMPLATE.md` to
+   `docs/planning/<theme-id>-VISUAL-SPEC.md`.
+2. Complete the full-reference coverage inventory, responsive reference captures, computed-style/token
+   mapping, component/state matrix, asset/font register, current-stack fit table and visual comparison
+   plan. Map every capture to a design family and nearest stack surface; record gaps/deviations.
+   Mark facts `Observed`, `Inferred`, `Decision` or `Unknown`. Never claim a source value or state
+   that was not inspected.
+3. Treat the pages as approved visual targets, not as implementation instructions. Do not create a
+   route per filename or infer functionality from static controls. Do not copy their CSS framework, utility classes, scripts,
+   components, tenant copy, or unapproved assets. If only static HTML is supplied, render it at
+   desktop/tablet/mobile viewports when possible; flag unavailable client-only states and missing
+   font files. Do not infer responsive behavior from a desktop capture alone.
+4. Get approval for unresolved design decisions (especially dark mode, fonts/assets/rights, unsupported
+   token scales, and responsive behavior) before labeling the visual spec approved.
+5. Only after the visual-spec gate, produce `./theme-pack/` as described below. The spec and pack are
+   separate deliverables: the spec records visual evidence/decisions; the pack is the validated,
+   code-supported implementation.
 
 READ FIRST
 - docs/specs/DESIGN-SYSTEM_SPEC.md (§3 tokens, §3.7 contrast, §6 packs)
@@ -113,7 +148,16 @@ DO NOT
 - Do not copy the source's utility classes into screens or slots.
 - Do not ship a component that needs the source's CSS/JS runtime.
 - Do not add an inline <style>, a theme script, a `dark:` toggle, or a runtime CSS request.
-- Do not change routes, IA, business rules, authz, pricing, inventory, booking, legal content,
-  consent, or statutory identity. A theme changes appearance, not behaviour.
+- Do not change routes or stack-owned behavior: business rules, authz, data, pricing, inventory,
+  booking, legal content, consent, or statutory identity. A supported slot/screen pack may change
+  visual composition (including region order) only when it is explicitly approved by the design spec;
+  that does not create a new route or override route/domain behavior.
 - Do not claim success without pasting the command results.
-~~~
+```
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

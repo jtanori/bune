@@ -1,7 +1,9 @@
 import { withListBoundary } from "../_list-boundary";
 import { PAGE_SIZE, pageNumber, paginationFooter, type ListQuery } from "../_pagination";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
+import { isBookingEnabledForUser } from "@/modules/booking/preference";
 import { isStaff } from "@/modules/auth/permissions";
 import { collaboratorService } from "@/modules/collaborators/service";
 import { updateBookingSessionStatusAction } from "@/app/actions/portal";
@@ -26,6 +28,9 @@ async function CollaboratorSessionsPage({
   const tBooking = await getTranslations({ locale, namespace: "Booking" });
 
   if (!user) return null;
+  if (!(await isBookingEnabledForUser(user.id))) {
+    redirect(`/${locale}/admin`);
+  }
   const query = await searchParams;
   const page = pageNumber(query.page);
   const result = await collaboratorService.getCollaboratorSessions(user.id, {

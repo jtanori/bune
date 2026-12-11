@@ -242,6 +242,12 @@ it in the upgrade PR.
 
 ## 8. Verify after the upgrade
 
+> **Release verification fixtures:** keep `release.yml`'s CI-only
+> `BETTER_AUTH_SECRET`, `ORDER_PROOF_SECRET`, `EMAIL_PROVIDER=mailpit`, and
+> `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION=true` when merging upstream. They run the
+> production-build E2E only; the production release contract still uses the
+> real `PROD_*` values. A fork without them will hang or fail at Gate 6.
+
 Run the preflight first, then install, migrate, and run the full gate:
 
 ```bash

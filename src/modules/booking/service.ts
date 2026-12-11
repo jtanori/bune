@@ -158,6 +158,23 @@ export async function reserveSlotForCheckout(params: {
 
   let assignedCollaboratorId = params.collaboratorId;
 
+  // An explicit collaboratorId bypasses the availability list, so it must not
+  // bypass the per-user preference.
+  if (assignedCollaboratorId) {
+    const [explicit] = await db
+      .select({
+        isAcceptingBookings: collaboratorProfiles.isAcceptingBookings,
+        isActive: users.isActive,
+      })
+      .from(collaboratorProfiles)
+      .innerJoin(users, eq(users.id, collaboratorProfiles.userId))
+      .where(eq(collaboratorProfiles.userId, assignedCollaboratorId))
+      .limit(1);
+    if (!explicit?.isActive || !explicit.isAcceptingBookings) {
+      throw new DomainError("not_found", "Collaborator is not available.");
+    }
+  }
+
   // Auto-assign collaborator if in 'any' mode
   if (!assignedCollaboratorId) {
     const availableSlots = await getAvailableSlotsForVariant({

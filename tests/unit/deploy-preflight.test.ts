@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   emailTransportWarning,
   evaluatePendingContract,
+  evaluatePendingExpand,
   isMissingMigrationsTable,
   mappedProductionEnv,
 } from "../../scripts/deploy/preflight";
@@ -127,5 +128,38 @@ describe("Unit: pending contract decisions on a fresh database", () => {
         freshEmpty: false,
       }),
     ).toMatchObject({ status: "pass" });
+  });
+});
+
+
+describe("Unit: contract catch-up expand gate", () => {
+  const pendingExpand = { expand: ["0007_legal_documents", "0014_privacy_foundation"] };
+
+  it("is not evaluated outside a contract-only run", () => {
+    expect(
+      evaluatePendingExpand(pendingExpand, { contractOnly: false, allowExpandCatchup: false }),
+    ).toBeNull();
+  });
+
+  it("passes when the expand release is already applied", () => {
+    expect(
+      evaluatePendingExpand({ expand: [] }, { contractOnly: true, allowExpandCatchup: false }),
+    ).toMatchObject({ status: "pass" });
+  });
+
+  it("blocks pending expand by default", () => {
+    expect(
+      evaluatePendingExpand(pendingExpand, { contractOnly: true, allowExpandCatchup: false }),
+    ).toMatchObject({ status: "fail" });
+  });
+
+  it("allows pending expand only with explicit catch-up approval", () => {
+    expect(
+      evaluatePendingExpand(pendingExpand, { contractOnly: true, allowExpandCatchup: true }),
+    ).toMatchObject({ status: "pass" });
+    expect(
+      evaluatePendingExpand(pendingExpand, { contractOnly: true, allowExpandCatchup: true })
+        ?.detail,
+    ).toContain("catch-up approved");
   });
 });

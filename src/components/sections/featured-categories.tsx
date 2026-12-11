@@ -25,12 +25,12 @@ export function FeaturedCategories() {
   ];
 
   return (
-    <section className="py-16 bg-white">
+    <section className="py-16 bg-surface-page">
       <div className="mx-auto max-w-page px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-zinc-900">{t("categoriesTitle")}</h2>
-            <p className="mt-1 text-sm text-zinc-600">{t("categoriesSubtitle")}</p>
+            <h2 className="text-2xl font-bold tracking-tight text-fg-default">{t("categoriesTitle")}</h2>
+            <p className="mt-1 text-sm text-fg-muted">{t("categoriesSubtitle")}</p>
           </div>
         </div>
 
@@ -39,16 +39,16 @@ export function FeaturedCategories() {
             <Link
               key={card.title}
               href={card.href}
-              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 p-8 transition hover:border-zinc-900 hover:shadow-md"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border-subtle bg-surface-muted p-8 transition hover:border-border-strong hover:shadow-md"
             >
               <div>
-                <span className="inline-block rounded-md bg-zinc-900 px-2.5 py-1 text-3xs font-bold uppercase tracking-wider text-white">
+                <span className="inline-block rounded-md bg-brand-primary px-2.5 py-1 text-3xs font-bold uppercase tracking-wider text-brand-primary-fg">
                   {card.tag}
                 </span>
-                <h3 className="mt-4 text-xl font-bold text-zinc-900">{card.title}</h3>
-                <p className="mt-2 text-sm text-zinc-600">{card.desc}</p>
+                <h3 className="mt-4 text-xl font-bold text-fg-default">{card.title}</h3>
+                <p className="mt-2 text-sm text-fg-muted">{card.desc}</p>
               </div>
-              <span className="mt-6 inline-flex items-center text-sm font-semibold text-zinc-900 group-hover:translate-x-1 transition-transform">
+              <span className="mt-6 inline-flex items-center text-sm font-semibold text-fg-link group-hover:translate-x-1 transition-transform">
                 {t("exploreCategory")} →
               </span>
             </Link>

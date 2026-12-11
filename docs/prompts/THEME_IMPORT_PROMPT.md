@@ -1,6 +1,6 @@
 # Theme Import Prompt for Commerce Starter
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -30,6 +30,17 @@ SHARED PREAMBLE — read before anything else
 
 You are integrating a ThemePack into Commerce Starter.
 
+REFERENCE-TO-PACK RULE
+- The approved visual spec must include every supplied reference in its coverage matrix. Integrate a
+  pack that recreates as much of the approved visual composition as current stack surfaces/contracts
+  allow; a capture filename is not a route request.
+- Keep custom composition in supported theme slots/screens. Do not create routes, feature workflows,
+  or fake data/actions merely to match a static page. Bespoke flows require explicit product scope and
+  still use stack-owned services, authorization, data contracts and safety rules.
+- The stack wins. Feature gaps are evaluation candidates: upstream decides whether/how shared support
+  is added; downstream-only extensions carry downstream maintenance/compatibility risk. Legal and
+  regulatory content remains governed by the stack and approved content.
+
 READ FIRST
 - docs/specs/DESIGN-SYSTEM_SPEC.md (§3.5 mode/runtime, §3.6 pipeline, §6 packs)
 - docs/specs/COMPONENT-CATALOG.md (a slot override must not re-implement an existing component)
@@ -37,6 +48,13 @@ READ FIRST
 - src/themes/pack-loader.ts, src/themes/activate.ts, src/themes/preset-catalog.ts,
   src/themes/types.ts (BUNDLED_THEME_OPTIONS is the closed allowlist), src/config/store.config.ts
 - src/themes/packs/atelier-sample/index.ts (the only bundled pack; it ships `preset` + 2 slots)
+- docs/guides/THEME-REFERENCE-WORKFLOW.md and the approved
+  `docs/planning/<theme-id>-VISUAL-SPEC.md` created from
+  `docs/templates/THEME-VISUAL-SPEC-TEMPLATE.md`
+
+Do not claim visual fidelity from a valid pack import alone. If the approved visual spec is missing,
+complete that handoff first. If a value or asset differs from the spec, record the deviation and get
+approval rather than silently approximating it.
 
 STEPS
 1. Place the pack at src/themes/packs/<id>/index.ts. Keep the id kebab-case and unique
@@ -68,7 +86,12 @@ STEPS
    The server renders `data-theme="<id>"` on <html>. Do not add an inline <style>, a client script, or
    a `dark:` class toggle.
 6. Confirm the switch is visible on a preset-driven surface (buttons, inputs, cards, body text).
-   A pack that validates but changes no pixel is not integrated. Capture what you saw.
+   A pack that validates but changes no pixel is not integrated.
+7. Capture the implementation at the same browser/viewports as the visual spec (desktop/tablet/mobile).
+   Compare reference and app screenshots side-by-side/overlay, log mismatches and resolutions in the
+   visual spec, and obtain design approval for remaining deviations. If a source state/font/asset is
+   unavailable, mark it non-comparable instead of asserting a match. Preserve the screenshot evidence
+   at the approved persistent path.
 
 RUNTIME CONTRACT
 - <html data-theme data-mode data-density> is the single source of truth, rendered from cookies
@@ -105,4 +128,11 @@ run every gate that *can* run individually (`typecheck`, `lint`, `test:unit`, `n
 branch's GitHub Actions run — the `Full System Verification` job covers integration, Playwright, and
 the themed E2E gate. Report `Implemented (unverified)` until that run is linked; never `Verified` on
 the strength of skipped stages alone.
-~~~
+```
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

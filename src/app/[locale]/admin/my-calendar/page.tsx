@@ -1,7 +1,9 @@
 import { withListBoundary } from "../_list-boundary";
 import { PAGE_SIZE, pageNumber, paginationFooter, type ListQuery } from "../_pagination";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/modules/auth/service";
+import { isBookingEnabledForUser } from "@/modules/booking/preference";
 import { collaboratorService } from "@/modules/collaborators/service";
 import {
   saveCollaboratorProfileAction,
@@ -63,6 +65,9 @@ async function CollaboratorCalendarPage({
   const t = await getTranslations({ locale, namespace: "Collaborator" });
 
   if (!user) return null;
+  if (!(await isBookingEnabledForUser(user.id))) {
+    redirect(`/${locale}/admin`);
+  }
 
   const profile = await collaboratorService.ensureCollaboratorProfile(user.id);
   const windows = await collaboratorService.getWeeklyAvailability(user.id);
@@ -103,18 +108,27 @@ async function CollaboratorCalendarPage({
                 <option value="UTC">UTC</option>
               </Select>
             </Field>
-            <div className="flex items-center gap-2 pt-5">
-              <Checkbox
-                id="is-accepting-bookings"
-                name="isAcceptingBookings"
-                defaultChecked={profile.isAcceptingBookings}
-              />
-              <Label htmlFor="is-accepting-bookings">{t("acceptingBookings")}</Label>
+            <div className="flex flex-col gap-1 pt-5">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="is-accepting-bookings"
+                  name="isAcceptingBookings"
+                  defaultChecked={profile.isAcceptingBookings}
+                />
+                <Label htmlFor="is-accepting-bookings">{t("acceptingBookings")}</Label>
+              </div>
+              <p className="text-xs text-fg-muted">{t("acceptingBookingsHelp")}</p>
             </div>
           </div>
 
           <div>
-            <Button type="submit" variant="primary" size="sm">
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              name="isAcceptingBookingsPresent"
+              value="1"
+            >
               {t("saveSchedule")}
             </Button>
           </div>
@@ -159,7 +173,13 @@ async function CollaboratorCalendarPage({
           })}
 
           <div>
-            <Button type="submit" variant="primary" size="sm">
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              name="isAcceptingBookingsPresent"
+              value="1"
+            >
               {t("saveSchedule")}
             </Button>
           </div>

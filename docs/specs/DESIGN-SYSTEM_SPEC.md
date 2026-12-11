@@ -33,14 +33,14 @@ It exists because the 2026-12-06 audit found the engine is sound but the contrac
 
 ### 1.2 Relationship to existing documents
 
-| Document | Relationship |
-|---|---|
-| ADR-016 | Accepted; its token *idea* stands. Its consequence (“edit CSS variables in `globals.css`”) is superseded by §3. |
-| `THEMING_SPEC.md` | Layer model and slot/screen registries stand. Its inline-style examples (§5) and token names are replaced by §3–§5. |
-| `PAGES_SPEC.md` | Page/route behavior stands. Region maps in §5 are the component-level complement. |
-| `ADMIN_SPEC.md` | Access rules stand. §5.6 defines the admin surface contract. |
-| `ADR-030` | Doc-Touch Matrix is extended to require this spec and the audit for theming/component changes. |
-| `DESIGN-SYSTEM-AUDIT.md` | Findings `DS-*` are the evidence and roadmap for this spec. |
+| Document                 | Relationship                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| ADR-016                  | Accepted; its token _idea_ stands. Its consequence (“edit CSS variables in `globals.css`”) is superseded by §3.     |
+| `THEMING_SPEC.md`        | Layer model and slot/screen registries stand. Its inline-style examples (§5) and token names are replaced by §3–§5. |
+| `PAGES_SPEC.md`          | Page/route behavior stands. Region maps in §5 are the component-level complement.                                   |
+| `ADMIN_SPEC.md`          | Access rules stand. §5.6 defines the admin surface contract.                                                        |
+| `ADR-030`                | Doc-Touch Matrix is extended to require this spec and the audit for theming/component changes.                      |
+| `DESIGN-SYSTEM-AUDIT.md` | Findings `DS-*` are the evidence and roadmap for this spec.                                                         |
 
 ---
 
@@ -67,15 +67,15 @@ Route (page.tsx)                 data · auth · actions · redirects · metadat
 
 ### 2.1 Decision tests
 
-| Question | If yes | If no |
-|---|---|---|
-| Is it a value (color, size, space, shadow, duration, width) that changes appearance without changing markup? | **Token** (§3) | continue |
-| Does it render one element/trivial composite with no domain type? | **Atom** (§4.2) | continue |
-| Does it combine atoms into one interaction with a small prop surface? | **Molecule** (§4.3) | continue |
-| Is it a section with a stable, replaceable contract? | **Organism** (§4.4) | continue |
-| Does it own page layout, region order, and states, without data/auth? | **Surface** (§5) | **Route** |
-| Does it fetch, authorize, mutate, or redirect? | **Route/service**, never a component/surface | — |
-| Is it copy, navigation, policy, or merchant content? | **Config/i18n/CMS**, never a token | — |
+| Question                                                                                                     | If yes                                       | If no     |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | --------- |
+| Is it a value (color, size, space, shadow, duration, width) that changes appearance without changing markup? | **Token** (§3)                               | continue  |
+| Does it render one element/trivial composite with no domain type?                                            | **Atom** (§4.2)                              | continue  |
+| Does it combine atoms into one interaction with a small prop surface?                                        | **Molecule** (§4.3)                          | continue  |
+| Is it a section with a stable, replaceable contract?                                                         | **Organism** (§4.4)                          | continue  |
+| Does it own page layout, region order, and states, without data/auth?                                        | **Surface** (§5)                             | **Route** |
+| Does it fetch, authorize, mutate, or redirect?                                                               | **Route/service**, never a component/surface | —         |
+| Is it copy, navigation, policy, or merchant content?                                                         | **Config/i18n/CMS**, never a token           | —         |
 
 ### 2.2 Promotion and demotion
 
@@ -90,11 +90,11 @@ Route (page.tsx)                 data · auth · actions · redirects · metadat
 
 ### 3.1 Three tiers
 
-| Tier | Prefix | Who consumes it | Example |
-|---|---|---|---|
-| **Primitive** | `--ref-*` | Theme presets only | `--ref-neutral-900: #171717` |
-| **Semantic** | `--{family}-*` | Components (via Tailwind) | `--surface-card`, `--fg-muted`, `--border-subtle` |
-| **Component** | `--{component}-*` | One component only | `--button-primary-bg`, `--table-row-height` |
+| Tier          | Prefix            | Who consumes it           | Example                                           |
+| ------------- | ----------------- | ------------------------- | ------------------------------------------------- |
+| **Primitive** | `--ref-*`         | Theme presets only        | `--ref-neutral-900: #171717`                      |
+| **Semantic**  | `--{family}-*`    | Components (via Tailwind) | `--surface-card`, `--fg-muted`, `--border-subtle` |
+| **Component** | `--{component}-*` | One component only        | `--button-primary-bg`, `--table-row-height`       |
 
 **Alias rule:** component → semantic → primitive. A component token must resolve to a semantic token; a semantic token may resolve to a primitive or a literal. A component must never consume a primitive directly.
 
@@ -114,105 +114,105 @@ Route (page.tsx)                 data · auth · actions · redirects · metadat
 
 #### Surface
 
-| Token | Role |
-|---|---|
-| `surface-page` | Page background |
-| `surface-card` | Card/panel background |
-| `surface-elevated` | Raised panel/menu background |
-| `surface-sunken` | Inset/well background |
-| `surface-muted` | Subtle section background |
-| `surface-inverse` | High-contrast inverse section |
-| `surface-overlay` | Modal/drawer background |
-| `surface-hover` | Hover overlay on a surface |
-| `surface-selected` | Selected row/item overlay |
-| `surface-disabled` | Disabled control/surface |
-| `surface-nav` | Navigation/sidebar surface |
+| Token              | Role                          |
+| ------------------ | ----------------------------- |
+| `surface-page`     | Page background               |
+| `surface-card`     | Card/panel background         |
+| `surface-elevated` | Raised panel/menu background  |
+| `surface-sunken`   | Inset/well background         |
+| `surface-muted`    | Subtle section background     |
+| `surface-inverse`  | High-contrast inverse section |
+| `surface-overlay`  | Modal/drawer background       |
+| `surface-hover`    | Hover overlay on a surface    |
+| `surface-selected` | Selected row/item overlay     |
+| `surface-disabled` | Disabled control/surface      |
+| `surface-nav`      | Navigation/sidebar surface    |
 
 #### Foreground
 
-| Token | Role |
-|---|---|
-| `fg-default` | Primary text |
-| `fg-muted` | Secondary text |
-| `fg-subtle` | Tertiary text/placeholder |
-| `fg-inverse` | Text on inverse surfaces |
-| `fg-on-brand` | Text/icons on brand color |
-| `fg-on-status` | Text/icons on a status color |
-| `fg-link` / `fg-link-hover` | Links |
-| `fg-disabled` | Disabled text |
-| `fg-nav` | Default navigation text |
+| Token                       | Role                         |
+| --------------------------- | ---------------------------- |
+| `fg-default`                | Primary text                 |
+| `fg-muted`                  | Secondary text               |
+| `fg-subtle`                 | Tertiary text/placeholder    |
+| `fg-inverse`                | Text on inverse surfaces     |
+| `fg-on-brand`               | Text/icons on brand color    |
+| `fg-on-status`              | Text/icons on a status color |
+| `fg-link` / `fg-link-hover` | Links                        |
+| `fg-disabled`               | Disabled text                |
+| `fg-nav`                    | Default navigation text      |
 
 #### Brand / action
 
-| Token | Role |
-|---|---|
-| `brand-primary` / `brand-primary-hover` / `brand-primary-active` | Primary action states |
-| `brand-primary-fg` | Foreground on primary |
-| `brand-accent` / `brand-accent-fg` | Accent action/highlight |
-| `action-secondary` / `action-secondary-fg` | Lower-emphasis filled action |
-| `action-ghost-hover` | Ghost hover surface |
+| Token                                                            | Role                         |
+| ---------------------------------------------------------------- | ---------------------------- |
+| `brand-primary` / `brand-primary-hover` / `brand-primary-active` | Primary action states        |
+| `brand-primary-fg`                                               | Foreground on primary        |
+| `brand-accent` / `brand-accent-fg`                               | Accent action/highlight      |
+| `action-secondary` / `action-secondary-fg`                       | Lower-emphasis filled action |
+| `action-ghost-hover`                                             | Ghost hover surface          |
 
 #### Status
 
 For each of `success`, `warning`, `error`, `info`:
 
-| Token | Role |
-|---|---|
-| `status-{x}` | Base color (icon/border/text on neutral) |
-| `status-{x}-bg` | Tinted background |
-| `status-{x}-border` | Tinted border |
-| `status-{x}-fg` | Text/icon on `status-{x}-bg` |
+| Token               | Role                                     |
+| ------------------- | ---------------------------------------- |
+| `status-{x}`        | Base color (icon/border/text on neutral) |
+| `status-{x}-bg`     | Tinted background                        |
+| `status-{x}-border` | Tinted border                            |
+| `status-{x}-fg`     | Text/icon on `status-{x}-bg`             |
 
 Plus `selection-bg`, `selection-fg`.
 
 #### Border / focus / overlay
 
-| Token | Role |
-|---|---|
-| `border-subtle` | Dividers, card borders |
-| `border-default` | Default control border |
-| `border-strong` | Emphasized border |
-| `border-interactive` | Hover/active/focus border |
-| `border-disabled` | Disabled border |
-| `border-inverse` | Border on inverse surfaces |
-| `focus-ring` | Focus ring color |
-| `focus-ring-offset` | Ring offset color |
-| `overlay-backdrop` | Modal backdrop |
+| Token                | Role                       |
+| -------------------- | -------------------------- |
+| `border-subtle`      | Dividers, card borders     |
+| `border-default`     | Default control border     |
+| `border-strong`      | Emphasized border          |
+| `border-interactive` | Hover/active/focus border  |
+| `border-disabled`    | Disabled border            |
+| `border-inverse`     | Border on inverse surfaces |
+| `focus-ring`         | Focus ring color           |
+| `focus-ring-offset`  | Ring offset color          |
+| `overlay-backdrop`   | Modal backdrop             |
 
 #### Data / skeleton / chart
 
-| Token | Role |
-|---|---|
-| `skeleton-base` / `skeleton-highlight` | Loading placeholders |
-| `chart-1` … `chart-5` | Data visualization series |
+| Token                                  | Role                      |
+| -------------------------------------- | ------------------------- |
+| `skeleton-base` / `skeleton-highlight` | Loading placeholders      |
+| `chart-1` … `chart-5`                  | Data visualization series |
 
 #### Typography
 
-| Family | Tokens |
-|---|---|
-| Families | `font-sans`, `font-display`, `font-mono` |
-| Size scale | `text-3xs` (10px), `text-2xs` (11px), `text-xs` (12px), `text-sm` (14px), `text-base` (16px), `text-lg` (18px), `text-xl` (20px), `text-2xl` (24px), `text-3xl` (30px), `text-4xl` (36px), `text-5xl` (48px), `text-6xl` (60px) |
-| Line heights | `text-{size}-leading` for every size |
-| Weights | `weight-regular` (400), `weight-medium` (500), `weight-semibold` (600), `weight-bold` (700) |
-| Tracking | `tracking-tight`, `tracking-normal`, `tracking-wide`, `tracking-wider` |
-| Leading | `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed` |
-| Prose | `prose-max-width` |
+| Family       | Tokens                                                                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Families     | `font-sans`, `font-display`, `font-mono`                                                                                                                                                                                        |
+| Size scale   | `text-3xs` (10px), `text-2xs` (11px), `text-xs` (12px), `text-sm` (14px), `text-base` (16px), `text-lg` (18px), `text-xl` (20px), `text-2xl` (24px), `text-3xl` (30px), `text-4xl` (36px), `text-5xl` (48px), `text-6xl` (60px) |
+| Line heights | `text-{size}-leading` for every size                                                                                                                                                                                            |
+| Weights      | `weight-regular` (400), `weight-medium` (500), `weight-semibold` (600), `weight-bold` (700)                                                                                                                                     |
+| Tracking     | `tracking-tight`, `tracking-normal`, `tracking-wide`, `tracking-wider`                                                                                                                                                          |
+| Leading      | `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed`                                                                                                                                                            |
+| Prose        | `prose-max-width`                                                                                                                                                                                                               |
 
 #### Spacing
 
-| Group | Tokens |
-|---|---|
-| Primitive | `space-0,1,2,3,4,5,6,8,10,12,16,20,24` |
-| Semantic | `space-page-x`, `space-page-y`, `space-section`, `space-stack`, `space-inline`, `space-card`, `space-field`, `space-control-x`, `space-table-x`, `space-table-y` |
+| Group     | Tokens                                                                                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primitive | `space-0,1,2,3,4,5,6,8,10,12,16,20,24`                                                                                                                           |
+| Semantic  | `space-page-x`, `space-page-y`, `space-section`, `space-stack`, `space-inline`, `space-card`, `space-field`, `space-control-x`, `space-table-x`, `space-table-y` |
 
 #### Shape
 
-| Group | Tokens |
-|---|---|
-| Radii | `radius-none`, `radius-xs`, `radius-sm`, `radius-md`, `radius-lg`, `radius-xl`, `radius-2xl`, `radius-full` |
-| Semantic radii | `radius-control`, `radius-card`, `radius-overlay`, `radius-pill` |
-| Widths | `border-width-0`, `border-width-1`, `border-width-2`, `border-width-control` |
-| Focus | `ring-width`, `ring-offset` |
+| Group          | Tokens                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| Radii          | `radius-none`, `radius-xs`, `radius-sm`, `radius-md`, `radius-lg`, `radius-xl`, `radius-2xl`, `radius-full` |
+| Semantic radii | `radius-control`, `radius-card`, `radius-overlay`, `radius-pill`                                            |
+| Widths         | `border-width-0`, `border-width-1`, `border-width-2`, `border-width-control`                                |
+| Focus          | `ring-width`, `ring-offset`                                                                                 |
 
 #### Elevation
 
@@ -220,37 +220,37 @@ Plus `selection-bg`, `selection-fg`.
 
 #### Motion
 
-| Group | Tokens |
-|---|---|
+| Group    | Tokens                                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------- |
 | Duration | `duration-instant` (0ms), `duration-fast` (120ms), `duration-base` (180ms), `duration-slow` (280ms) |
-| Easing | `ease-standard`, `ease-emphasized`, `ease-exit` |
+| Easing   | `ease-standard`, `ease-emphasized`, `ease-exit`                                                     |
 
 `prefers-reduced-motion: reduce` must collapse all non-essential transitions/animations to `duration-instant` in the base layer.
 
 #### Layout
 
-| Token | Role |
-|---|---|
-| `container-narrow` (48rem), `container-default` (64rem), `container-wide` (80rem), `container-full` (100%) | Page widths |
-| `gutter-x` | Page horizontal gutter |
-| `header-height` | Sticky header offset |
-| `z-sticky` (10), `z-overlay` (40), `z-modal` (50), `z-toast` (60) | Stacking scale |
+| Token                                                                                                      | Role                   |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `container-narrow` (48rem), `container-default` (64rem), `container-wide` (80rem), `container-full` (100%) | Page widths            |
+| `gutter-x`                                                                                                 | Page horizontal gutter |
+| `header-height`                                                                                            | Sticky header offset   |
+| `z-sticky` (10), `z-overlay` (40), `z-modal` (50), `z-toast` (60)                                          | Stacking scale         |
 
 Breakpoints remain in `tailwind.config.ts` (Tailwind v3 has no CSS-variable breakpoints). They are the only non-token geometry allowed.
 
 #### Component geometry
 
-| Token | Role |
-|---|---|
+| Token                     | Role                        |
+| ------------------------- | --------------------------- |
 | `control-height-sm/md/lg` | Button/input/select heights |
-| `control-padding-x` | Horizontal control padding |
-| `card-padding` | Card content padding |
-| `table-row-height` | Table row height |
-| `badge-height` | Badge/pill height |
-| `dialog-width-sm/md/lg` | Dialog/sheet widths |
-| `icon-sm/md/lg` | Icon sizes |
-| `avatar-sm/md/lg` | Avatar sizes |
-| `skeleton-radius` | Skeleton corner radius |
+| `control-padding-x`       | Horizontal control padding  |
+| `card-padding`            | Card content padding        |
+| `table-row-height`        | Table row height            |
+| `badge-height`            | Badge/pill height           |
+| `dialog-width-sm/md/lg`   | Dialog/sheet widths         |
+| `icon-sm/md/lg`           | Icon sizes                  |
+| `avatar-sm/md/lg`         | Avatar sizes                |
+| `skeleton-radius`         | Skeleton corner radius      |
 
 #### Density
 
@@ -311,10 +311,30 @@ export default {
           ghost: { hover: rgb("action-ghost-hover") },
         },
         status: {
-          success: { DEFAULT: rgb("status-success"), bg: rgb("status-success-bg"), border: rgb("status-success-border"), fg: rgb("status-success-fg") },
-          warning: { DEFAULT: rgb("status-warning"), bg: rgb("status-warning-bg"), border: rgb("status-warning-border"), fg: rgb("status-warning-fg") },
-          error:   { DEFAULT: rgb("status-error"),   bg: rgb("status-error-bg"),   border: rgb("status-error-border"),   fg: rgb("status-error-fg") },
-          info:    { DEFAULT: rgb("status-info"),    bg: rgb("status-info-bg"),    border: rgb("status-info-border"),    fg: rgb("status-info-fg") },
+          success: {
+            DEFAULT: rgb("status-success"),
+            bg: rgb("status-success-bg"),
+            border: rgb("status-success-border"),
+            fg: rgb("status-success-fg"),
+          },
+          warning: {
+            DEFAULT: rgb("status-warning"),
+            bg: rgb("status-warning-bg"),
+            border: rgb("status-warning-border"),
+            fg: rgb("status-warning-fg"),
+          },
+          error: {
+            DEFAULT: rgb("status-error"),
+            bg: rgb("status-error-bg"),
+            border: rgb("status-error-border"),
+            fg: rgb("status-error-fg"),
+          },
+          info: {
+            DEFAULT: rgb("status-info"),
+            bg: rgb("status-info-bg"),
+            border: rgb("status-info-border"),
+            fg: rgb("status-info-fg"),
+          },
         },
         border: {
           DEFAULT: rgb("border-default"),
@@ -324,10 +344,20 @@ export default {
           disabled: rgb("border-disabled"),
           inverse: rgb("border-inverse"),
         },
-        focus: { DEFAULT: rgb("focus-ring"), ring: rgb("focus-ring"), offset: rgb("focus-ring-offset") },
+        focus: {
+          DEFAULT: rgb("focus-ring"),
+          ring: rgb("focus-ring"),
+          offset: rgb("focus-ring-offset"),
+        },
         overlay: { backdrop: rgb("overlay-backdrop") },
         skeleton: { base: rgb("skeleton-base"), highlight: rgb("skeleton-highlight") },
-        chart: { 1: rgb("chart-1"), 2: rgb("chart-2"), 3: rgb("chart-3"), 4: rgb("chart-4"), 5: rgb("chart-5") },
+        chart: {
+          1: rgb("chart-1"),
+          2: rgb("chart-2"),
+          3: rgb("chart-3"),
+          4: rgb("chart-4"),
+          5: rgb("chart-5"),
+        },
         selection: { bg: rgb("selection-bg"), fg: rgb("selection-fg") },
       },
       borderRadius: {
@@ -354,12 +384,16 @@ export default {
         control: "var(--border-width-control)",
       },
       ringWidth: {
-        DEFAULT: "var(--ring-width)", 0: "var(--border-width-0)",
-        1: "var(--border-width-1)", 2: "var(--ring-width)",
+        DEFAULT: "var(--ring-width)",
+        0: "var(--border-width-0)",
+        1: "var(--border-width-1)",
+        2: "var(--ring-width)",
       },
       ringOffsetWidth: {
-        DEFAULT: "var(--ring-offset)", 0: "var(--border-width-0)",
-        1: "var(--border-width-1)", 2: "var(--ring-offset)",
+        DEFAULT: "var(--ring-offset)",
+        0: "var(--border-width-0)",
+        1: "var(--border-width-1)",
+        2: "var(--ring-offset)",
       },
       boxShadow: {
         DEFAULT: "var(--shadow-sm)",
@@ -454,23 +488,43 @@ export default {
         "dialog-lg": "var(--dialog-width-lg)",
       },
       width: {
-        "icon-sm": "var(--icon-sm)", "icon-md": "var(--icon-md)", "icon-lg": "var(--icon-lg)",
-        "avatar-sm": "var(--avatar-sm)", "avatar-md": "var(--avatar-md)", "avatar-lg": "var(--avatar-lg)",
+        "icon-sm": "var(--icon-sm)",
+        "icon-md": "var(--icon-md)",
+        "icon-lg": "var(--icon-lg)",
+        "avatar-sm": "var(--avatar-sm)",
+        "avatar-md": "var(--avatar-md)",
+        "avatar-lg": "var(--avatar-lg)",
       },
       height: {
         header: "var(--header-height)",
-        "control-sm": "var(--control-height-sm)", "control-md": "var(--control-height-md)", "control-lg": "var(--control-height-lg)",
-        "table-row": "var(--table-row-height)", badge: "var(--badge-height)",
-        "icon-sm": "var(--icon-sm)", "icon-md": "var(--icon-md)", "icon-lg": "var(--icon-lg)",
-        "avatar-sm": "var(--avatar-sm)", "avatar-md": "var(--avatar-md)", "avatar-lg": "var(--avatar-lg)",
+        "control-sm": "var(--control-height-sm)",
+        "control-md": "var(--control-height-md)",
+        "control-lg": "var(--control-height-lg)",
+        "table-row": "var(--table-row-height)",
+        badge: "var(--badge-height)",
+        "icon-sm": "var(--icon-sm)",
+        "icon-md": "var(--icon-md)",
+        "icon-lg": "var(--icon-lg)",
+        "avatar-sm": "var(--avatar-sm)",
+        "avatar-md": "var(--avatar-md)",
+        "avatar-lg": "var(--avatar-lg)",
       },
-      zIndex: { sticky: "var(--z-sticky)", overlay: "var(--z-overlay)", modal: "var(--z-modal)", toast: "var(--z-toast)" },
+      zIndex: {
+        sticky: "var(--z-sticky)",
+        overlay: "var(--z-overlay)",
+        modal: "var(--z-modal)",
+        toast: "var(--z-toast)",
+      },
       transitionDuration: {
-        instant: "var(--duration-instant)", fast: "var(--duration-fast)",
-        base: "var(--duration-base)", slow: "var(--duration-slow)",
+        instant: "var(--duration-instant)",
+        fast: "var(--duration-fast)",
+        base: "var(--duration-base)",
+        slow: "var(--duration-slow)",
       },
       transitionTimingFunction: {
-        standard: "var(--ease-standard)", emphasized: "var(--ease-emphasized)", exit: "var(--ease-exit)",
+        standard: "var(--ease-standard)",
+        emphasized: "var(--ease-emphasized)",
+        exit: "var(--ease-exit)",
       },
     },
   },
@@ -490,14 +544,14 @@ export default {
 `<html>` carries three attributes, rendered by the server from cookies:
 
 ```html
-<html lang="en" data-theme="minimal-mono" data-mode="system" data-density="comfortable">
+<html lang="en" data-theme="minimal-mono" data-mode="light" data-density="comfortable"></html>
 ```
 
-| Attribute | Values | Resolution |
-|---|---|---|
-| `data-theme` | a known preset/pack id | Server reads `theme` cookie; falls back to `activeThemeConfig.activeTheme`; unknown → default + warning. |
-| `data-mode` | `light`, `dark`, `system` | Server reads `mode` cookie; default `system`. CSS resolves `system` via `prefers-color-scheme`. |
-| `data-density` | `comfortable`, `compact` | Server reads `density` cookie; default `comfortable`; admin surfaces may set compact. |
+| Attribute      | Values                    | Resolution                                                                                                                  |
+| -------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `data-theme`   | a known preset/pack id    | Server reads `theme` cookie; falls back to `activeThemeConfig.activeTheme`; unknown → default + warning.                    |
+| `data-mode`    | `light`, `dark`, `system` | Server reads `mode` cookie; **default `light`**. `system` is an explicit value; CSS resolves it via `prefers-color-scheme`. |
+| `data-density` | `comfortable`, `compact`  | Server reads `density` cookie; default `comfortable`; admin surfaces may set compact.                                       |
 
 **No inline `<style>` and no inline theme script.** The generated CSS contains all presets, and `color-scheme` is declared per block. This is CSP-safe (ISS-161) and flash-free (no FOUC), because the server renders the correct attributes in the first HTML byte.
 
@@ -539,7 +593,7 @@ interface ThemeContextValue {
   mode: "light" | "dark" | "system";
   density: "comfortable" | "compact";
   availableThemes: Array<{ id: string; name: string }>;
-  setTheme(id: string): void;   // writes data-theme + cookie
+  setTheme(id: string): void; // writes data-theme + cookie
   setMode(mode: "light" | "dark" | "system"): void;
   setDensity(density: "comfortable" | "compact"): void;
 }
@@ -568,21 +622,21 @@ Every preset/pack must satisfy:
 - UI/large-text pairs ≥ 3:1 (`border-default`/`surface-page`, `focus-ring`/`surface-page`, `border-interactive`/`surface-page`);
 - status pairs validated for each status;
 - automated in `tests/unit/design-tokens.test.ts` (`REQUIRED_THEME_CONTRAST_PAIRS`, **33 pairs**) for
-  every bundled preset in both modes; a failing pair fails the unit suite. A *pack* is checked when it
+  every bundled preset in both modes; a failing pair fails the unit suite. A _pack_ is checked when it
   is validated (`validateThemePreset` / `theme:import`), not by the bundled-preset test.
 
 **What must become a token**
 
-| Candidate | Token |
-|---|---|
-| A color that appears in two components | semantic color token |
-| A spacing value used for a recurring layout rhythm | semantic spacing token |
-| A radius/shadow used by a component family | semantic shape/elevation token |
-| A duration/easing used by more than one transition | motion token |
-| A page width/gutter repeated across surfaces | layout token |
-| A control/table/card geometry repeated across components | geometry token in `density.comfortable`/`density.compact` (component *colour* tokens may only alias a semantic colour) |
-| A one-off decorative value used once | not a token; keep it local or delete it |
-| Copy, labels, URLs, nav items, policy values | not a token (config/i18n) |
+| Candidate                                                | Token                                                                                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| A color that appears in two components                   | semantic color token                                                                                                   |
+| A spacing value used for a recurring layout rhythm       | semantic spacing token                                                                                                 |
+| A radius/shadow used by a component family               | semantic shape/elevation token                                                                                         |
+| A duration/easing used by more than one transition       | motion token                                                                                                           |
+| A page width/gutter repeated across surfaces             | layout token                                                                                                           |
+| A control/table/card geometry repeated across components | geometry token in `density.comfortable`/`density.compact` (component _colour_ tokens may only alias a semantic colour) |
+| A one-off decorative value used once                     | not a token; keep it local or delete it                                                                                |
+| Copy, labels, URLs, nav items, policy values             | not a token (config/i18n)                                                                                              |
 
 ---
 
@@ -615,8 +669,7 @@ mirror the molecule/organism layer names.
 **Required API shape**
 
 ```ts
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "ghost" | "destructive" | "link";
   size?: "sm" | "md" | "lg" | "icon";
   loading?: boolean;
@@ -641,28 +694,28 @@ export interface ButtonProps
 
 **Atom inventory (v1)**
 
-| Atom | Variants / notes |
-|---|---|
-| `Button` | primary/secondary/outline/ghost/destructive/link; sm/md/lg/icon; loading |
-| `IconButton` | `aria-label` required; size icon-sm/md/lg |
-| `Input` | text/email/password/number/search; invalid; start/end adornment |
-| `Textarea` | rows, invalid, resize |
-| `Select` | native select first; custom listbox later |
-| `Checkbox` / `Radio` / `Switch` | label association, invalid, disabled |
-| `Label` | required indicator, `htmlFor` |
-| `Field` | label + control + hint + error; owns `id`/`aria-describedby` |
-| `FieldError` / `HelpText` | live region for errors |
-| `Card` | surface, padding, interactive/selected |
-| `Badge` / `StatusBadge` / `StockBadge` / `SaleBadge` | tone + size |
-| `Alert` | tone, title, action, dismissible |
-| `Spinner` / `Skeleton` | size, label for screen readers |
-| `Separator` / `AspectRatio` / `VisuallyHidden` | utilities |
-| `Money` / `Price` | formatted integer minor units; locale + currency |
-| `Kbd` / `Avatar` / `Progress` | future-ready |
-| `Table` primitives | `Table`, `THead`, `TBody`, `TR`, `TH`, `TD`, `Caption` |
-| `Dialog` / `Sheet` / `Popover` / `Tooltip` / `Tabs` / `Accordion` | behavior-heavy; adopt a headless primitive (see §10) |
-| `EmptyState` / `ErrorState` | icon, title, description, action |
-| `PageHeader` | title, description, actions, breadcrumbs |
+| Atom                                                              | Variants / notes                                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `Button`                                                          | primary/secondary/outline/ghost/destructive/link; sm/md/lg/icon; loading |
+| `IconButton`                                                      | `aria-label` required; size icon-sm/md/lg                                |
+| `Input`                                                           | text/email/password/number/search; invalid; start/end adornment          |
+| `Textarea`                                                        | rows, invalid, resize                                                    |
+| `Select`                                                          | native select first; custom listbox later                                |
+| `Checkbox` / `Radio` / `Switch`                                   | label association, invalid, disabled                                     |
+| `Label`                                                           | required indicator, `htmlFor`                                            |
+| `Field`                                                           | label + control + hint + error; owns `id`/`aria-describedby`             |
+| `FieldError` / `HelpText`                                         | live region for errors                                                   |
+| `Card`                                                            | surface, padding, interactive/selected                                   |
+| `Badge` / `StatusBadge` / `StockBadge` / `SaleBadge`              | tone + size                                                              |
+| `Alert`                                                           | tone, title, action, dismissible                                         |
+| `Spinner` / `Skeleton`                                            | size, label for screen readers                                           |
+| `Separator` / `AspectRatio` / `VisuallyHidden`                    | utilities                                                                |
+| `Money` / `Price`                                                 | formatted integer minor units; locale + currency                         |
+| `Kbd` / `Avatar` / `Progress`                                     | future-ready                                                             |
+| `Table` primitives                                                | `Table`, `THead`, `TBody`, `TR`, `TH`, `TD`, `Caption`                   |
+| `Dialog` / `Sheet` / `Popover` / `Tooltip` / `Tabs` / `Accordion` | behavior-heavy; adopt a headless primitive (see §10)                     |
+| `EmptyState` / `ErrorState`                                       | icon, title, description, action                                         |
+| `PageHeader`                                                      | title, description, actions, breadcrumbs                                 |
 
 **Implemented inventory (ISS-201).** Every row above that is not behaviour-heavy is built under
 `src/components/ui/` with a manifest entry and unit tests; the catalog is the record. Where the
@@ -678,31 +731,31 @@ implementation makes a decision this section left open, it is recorded here:
 | `Table` naming             | `caption` or `aria-label`/`aria-labelledby` is required in practice: the primitive reports `data-labelled="false"` when neither is present so a test can catch an unnamed table.                                                                                                                                                                 |
 | `Money` and §4.8           | The formatter lives in `src/lib/money.ts` because an atom may not import `@/modules/*`; `@/modules/pricing/calculator` re-exports it so there is still exactly one implementation.                                                                                                                                                               |
 | `cn()` and token utilities | `cn()` extends tailwind-merge with the §3.4 value families; stock tailwind-merge does not know `shadow-overlay`, `max-w-prose`, or `h-control-md`, and would emit both sides of a conflict.                                                                                                                                                      |
-| Molecule placement         | `EmptyState`, `ErrorState`, and `PageHeader` are molecules by §2.1, so the manifest records `layer: "molecule"` even though their files are in `ui/`. The layer is metadata, not a directory; molecules and organisms use the existing domain or surface folder that owns the role.                                                                                                                        |
+| Molecule placement         | `EmptyState`, `ErrorState`, and `PageHeader` are molecules by §2.1, so the manifest records `layer: "molecule"` even though their files are in `ui/`. The layer is metadata, not a directory; molecules and organisms use the existing domain or surface folder that owns the role.                                                              |
 
 ### 4.3 Molecules
 
 **Definition:** 2–7 atoms forming one interaction/unit. May use domain-agnostic types; must not fetch.
 
-| Molecule | Composition |
-|---|---|
-| `PriceBlock` | Money + compare-at + discount badge |
-| `QuantityStepper` | IconButton + Input + IconButton |
-| `CartLine` | image + title + variant + PriceBlock + stepper + remove |
-| `OrderSummary` | line items + totals + shipping + tax + discount |
-| `AddressBlock` | name + lines + country + edit action |
-| `ConsentGroup` | Checkbox + PolicyLink + error |
-| `PolicyLink` | link + external icon + locale-aware href |
-| `StatusBanner` | Alert + action + dismiss |
-| `PaginationBar` | prev/next + page numbers + page size |
-| `DataTableToolbar` | search + filters + bulk actions + column visibility |
-| `EmptyState` / `ErrorState` | icon + title + description + action |
-| `LocaleSwitcher` / `ThemeSwitcher` | select/toggle + persistence |
-| `Stepper` | steps + current + completed |
-| `Breadcrumbs` | trail + current |
-| `FileUpload` | dropzone + file list + errors — implemented as `ImageDropzone` (§5.4.1, state 10) |
-| `CartEmptyState` | empty cart: explanation + continue shopping + browse catalog |
-| `DatePicker` / `Combobox` | future-ready; headless primitive |
+| Molecule                           | Composition                                                                       |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `PriceBlock`                       | Money + compare-at + discount badge                                               |
+| `QuantityStepper`                  | IconButton + Input + IconButton                                                   |
+| `CartLine`                         | image + title + variant + PriceBlock + stepper + remove                           |
+| `OrderSummary`                     | line items + totals + shipping + tax + discount                                   |
+| `AddressBlock`                     | name + lines + country + edit action                                              |
+| `ConsentGroup`                     | Checkbox + PolicyLink + error                                                     |
+| `PolicyLink`                       | link + external icon + locale-aware href                                          |
+| `StatusBanner`                     | Alert + action + dismiss                                                          |
+| `PaginationBar`                    | prev/next + page numbers + page size                                              |
+| `DataTableToolbar`                 | search + filters + bulk actions + column visibility                               |
+| `EmptyState` / `ErrorState`        | icon + title + description + action                                               |
+| `LocaleSwitcher` / `ThemeSwitcher` | select/toggle + persistence                                                       |
+| `Stepper`                          | steps + current + completed                                                       |
+| `Breadcrumbs`                      | trail + current                                                                   |
+| `FileUpload`                       | dropzone + file list + errors — implemented as `ImageDropzone` (§5.4.1, state 10) |
+| `CartEmptyState`                   | empty cart: explanation + continue shopping + browse catalog                      |
+| `DatePicker` / `Combobox`          | future-ready; headless primitive                                                  |
 
 > The built `Field` atom owns label/control/hint/error composition; do not create a separate
 > `FormField`. `SearchField` remains an inline-only composition in `AdminFilterBar`, not a standalone
@@ -712,38 +765,38 @@ implementation makes a decision this section left open, it is recorded here:
 
 **Definition:** a section with a stable, replaceable contract. May receive server actions as props; must not import route actions/services directly.
 
-| Organism | Notes |
-|---|---|
-| `Header` | brand, nav, locale, account, cart; reads no DB |
-| `Footer` | nav groups, legal identity, policy links |
-| `PromoBar` | message + CTA + dismiss |
-| `ProductCard` / `ProductGrid` | catalog presentation; serializable product data |
-| `CartDrawer` | lines, summary, checkout CTA, empty state |
-| `PdpMediaGallery` / `PdpBuyBox` | media and purchase controls, separate organisms |
-| `BookingSlotPicker` | slot grid + selection + timezone |
-| `CheckoutForm` / `CheckoutSummary` | form regions and totals/consent |
-| `OrderTimeline` | status history |
-| `AdminShell` / `AdminSidebar` / `AdminTopbar` | admin chrome |
-| `AdminDataTable` | toolbar + table + empty + pagination |
-| `LegalEditor` / `ReadinessPanel` | owner-only compliance UI |
-| `CookieBanner` / `PreferencesModal` | consent |
-| `ContactForm` / `NewsletterForm` | marketing surfaces |
-| `CommandMenu` / `NotificationCenter` | future-ready |
+| Organism                                      | Notes                                           |
+| --------------------------------------------- | ----------------------------------------------- |
+| `Header`                                      | brand, nav, locale, account, cart; reads no DB  |
+| `Footer`                                      | nav groups, legal identity, policy links        |
+| `PromoBar`                                    | message + CTA + dismiss                         |
+| `ProductCard` / `ProductGrid`                 | catalog presentation; serializable product data |
+| `CartDrawer`                                  | lines, summary, checkout CTA, empty state       |
+| `PdpMediaGallery` / `PdpBuyBox`               | media and purchase controls, separate organisms |
+| `BookingSlotPicker`                           | slot grid + selection + timezone                |
+| `CheckoutForm` / `CheckoutSummary`            | form regions and totals/consent                 |
+| `OrderTimeline`                               | status history                                  |
+| `AdminShell` / `AdminSidebar` / `AdminTopbar` | admin chrome                                    |
+| `AdminDataTable`                              | toolbar + table + empty + pagination            |
+| `LegalEditor` / `ReadinessPanel`              | owner-only compliance UI                        |
+| `CookieBanner` / `PreferencesModal`           | consent                                         |
+| `ContactForm` / `NewsletterForm`              | marketing surfaces                              |
+| `CommandMenu` / `NotificationCenter`          | future-ready                                    |
 
 ### 4.5 API conventions (all components)
 
-| Concern | Convention |
-|---|---|
-| Visual emphasis | `variant` (mutually exclusive) |
-| Size | `size` (`sm \| md \| lg`, plus `icon` where applicable) |
-| Semantic color | `tone` (`neutral \| brand \| success \| warning \| danger \| info`) |
-| State | boolean props (`loading`, `disabled`, `invalid`, `selected`, `open`) mapped to ARIA/data attributes |
-| Polymorphism | `asChild` (single child) |
-| Composition | explicit subcomponents (`Card.Header`) or compound exports; no `children`-sniffing |
-| Ref | React 19 `ref` prop for new atoms; `forwardRef` only when wrapping a third-party component |
-| Class merge | `cn()` from `@/lib/cn` (clsx + tailwind-merge) |
-| Test hook | `data-slot`, `data-testid` only when behavior needs it |
-| IDs | generated with `useId` in molecules; never random per render |
+| Concern         | Convention                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| Visual emphasis | `variant` (mutually exclusive)                                                                      |
+| Size            | `size` (`sm \| md \| lg`, plus `icon` where applicable)                                             |
+| Semantic color  | `tone` (`neutral \| brand \| success \| warning \| danger \| info`)                                 |
+| State           | boolean props (`loading`, `disabled`, `invalid`, `selected`, `open`) mapped to ARIA/data attributes |
+| Polymorphism    | `asChild` (single child)                                                                            |
+| Composition     | explicit subcomponents (`Card.Header`) or compound exports; no `children`-sniffing                  |
+| Ref             | React 19 `ref` prop for new atoms; `forwardRef` only when wrapping a third-party component          |
+| Class merge     | `cn()` from `@/lib/cn` (clsx + tailwind-merge)                                                      |
+| Test hook       | `data-slot`, `data-testid` only when behavior needs it                                              |
+| IDs             | generated with `useId` in molecules; never random per render                                        |
 
 **Forbidden API patterns**
 
@@ -756,19 +809,19 @@ implementation makes a decision this section left open, it is recorded here:
 
 ### 4.6 Accessibility requirements
 
-| Requirement | Rule |
-|---|---|
-| Labels | Every control has a programmatic label; `Field` owns `htmlFor`/`id`. |
-| Errors | `aria-invalid`, `aria-describedby`, `role="alert"` or `aria-live`; error text is adjacent and localized. |
-| Focus | Visible `focus-visible` ring using `focus-ring`; never `outline: none` alone. |
-| Keyboard | All interactive elements reachable and operable; dialogs trap focus and restore it. |
-| Semantics | Native element first (`button`, `input`, `table`, `dialog`); ARIA only to fill gaps. |
-| Icons | Decorative icons `aria-hidden`; icon-only buttons require `aria-label`. |
-| Targets | ≥24×24 CSS px minimum; 44×44 preferred for touch. |
-| Motion | Respect `prefers-reduced-motion`; no essential information in animation. |
-| Contrast | AA 4.5:1 text, 3:1 UI/large; enforced by token tests. |
-| Tables | `scope="col"`, caption/`aria-label`, `aria-sort` on sortable headers. |
-| Toasts | `role="status"` (polite) or `role="alert"` (assertive) with a dismiss control. |
+| Requirement | Rule                                                                                                     |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| Labels      | Every control has a programmatic label; `Field` owns `htmlFor`/`id`.                                     |
+| Errors      | `aria-invalid`, `aria-describedby`, `role="alert"` or `aria-live`; error text is adjacent and localized. |
+| Focus       | Visible `focus-visible` ring using `focus-ring`; never `outline: none` alone.                            |
+| Keyboard    | All interactive elements reachable and operable; dialogs trap focus and restore it.                      |
+| Semantics   | Native element first (`button`, `input`, `table`, `dialog`); ARIA only to fill gaps.                     |
+| Icons       | Decorative icons `aria-hidden`; icon-only buttons require `aria-label`.                                  |
+| Targets     | ≥24×24 CSS px minimum; 44×44 preferred for touch.                                                        |
+| Motion      | Respect `prefers-reduced-motion`; no essential information in animation.                                 |
+| Contrast    | AA 4.5:1 text, 3:1 UI/large; enforced by token tests.                                                    |
+| Tables      | `scope="col"`, caption/`aria-label`, `aria-sort` on sortable headers.                                    |
+| Toasts      | `role="status"` (polite) or `role="alert"` (assertive) with a dismiss control.                           |
 
 ### 4.7 Server/client boundaries
 
@@ -788,14 +841,14 @@ implementation makes a decision this section left open, it is recorded here:
 
 ### 4.9 Testing requirements
 
-| Layer | Minimum |
-|---|---|
-| Atom | render, variants, disabled/loading, ref/className merge, ARIA/data attributes |
-| Molecule | interaction (typing, selection, error), label/error association, keyboard |
-| Organism | empty/loading/error, action wiring (mocked action), no server imports |
-| Surface | all regions render, all states, serializable props, slot overrides |
-| Token | completeness, contrast, generated CSS freshness |
-| Visual (optional) | theme × mode × density snapshots for top surfaces |
+| Layer             | Minimum                                                                       |
+| ----------------- | ----------------------------------------------------------------------------- |
+| Atom              | render, variants, disabled/loading, ref/className merge, ARIA/data attributes |
+| Molecule          | interaction (typing, selection, error), label/error association, keyboard     |
+| Organism          | empty/loading/error, action wiring (mocked action), no server imports         |
+| Surface           | all regions render, all states, serializable props, slot overrides            |
+| Token             | completeness, contrast, generated CSS freshness                               |
+| Visual (optional) | theme × mode × density snapshots for top surfaces                             |
 
 ### 4.10 Discovery, catalog, and anti-duplication
 
@@ -805,11 +858,16 @@ defines the inventory of record and the mandatory preflight.
 
 #### Three registries, one workflow
 
-| Registry | File | Answers | Mutability |
-|---|---|---|---|
-| **Rules** | `docs/specs/DESIGN-SYSTEM_SPEC.md` | How do tokens/components/surfaces work? | versioned, reviewed |
-| **Inventory** | `docs/specs/COMPONENT-CATALOG.md` | What already exists, at which layer, for which role? | **generated** from the manifest |
-| **Manifest** | `src/components/ui/manifest.ts` | Machine-readable source for the catalog and gates | edited in the same PR as the component |
+| Registry      | File                               | Answers                                              | Mutability                             |
+| ------------- | ---------------------------------- | ---------------------------------------------------- | -------------------------------------- |
+| **Rules**     | `docs/specs/DESIGN-SYSTEM_SPEC.md` | How do tokens/components/surfaces work?              | versioned, reviewed                    |
+| **Inventory** | `docs/specs/COMPONENT-CATALOG.md`  | What already exists, at which layer, for which role? | **generated** from the manifest        |
+| **Manifest**  | `src/components/ui/manifest.ts`    | Machine-readable source for the catalog and gates    | edited in the same PR as the component |
+
+Admin feature components added after ISS-213 (for example `CatalogImportWizard`)
+are registered in the manifest and catalog like every other component. The
+native file input is a dated audit allowlist exception until a generic
+file-dropzone atom exists; do not add a second import component.
 
 `COMPONENT-CATALOG.md` is generated; never hand-edit it. It is regenerated by
 `npm run catalog:build`; `npm run catalog:check` is Gate 2b in `scripts/verify.sh` and an explicit
@@ -822,20 +880,20 @@ Manifest entry (required fields):
 
 ```ts
 export interface ComponentManifestEntry {
-  name: string;                 // PascalCase export
+  name: string; // PascalCase export
   layer: "atom" | "molecule" | "organism" | "surface";
-  file: string;                 // repo-relative path
-  purpose: string;              // one sentence: the job it does
-  whenToUse: string;            // role/conditions
-  whenNotToUse: string;         // the nearest alternative or "compose with X"
+  file: string; // repo-relative path
+  purpose: string; // one sentence: the job it does
+  whenToUse: string; // role/conditions
+  whenNotToUse: string; // the nearest alternative or "compose with X"
   status: "stable" | "beta" | "deprecated";
-  ownerSurface: string[];       // e.g. ["catalog", "admin-products"]
-  tokens: string[];             // semantic token families consumed by the component
+  ownerSurface: string[]; // e.g. ["catalog", "admin-products"]
+  tokens: string[]; // semantic token families consumed by the component
   /** Required when tokens is empty; never inferred from `since`. */
   tokenMode?: "migration-pending" | "utility-only" | "composition-only";
-  a11y: string[];               // e.g. ["labelled", "aria-invalid", "focus-visible"]
-  since: string;                // version/PR
-  replacedBy?: string;          // for deprecated entries
+  a11y: string[]; // e.g. ["labelled", "aria-invalid", "focus-visible"]
+  since: string; // version/PR
+  replacedBy?: string; // for deprecated entries
 }
 ```
 
@@ -872,13 +930,13 @@ not a request to extract a standalone component.
 
 #### What counts as a duplicate
 
-| Situation | Verdict |
-|---|---|
-| Same role, same layer, different name (`PrimaryButton` vs `Button`) | **Duplicate** — delete one |
-| Same role, different layer (`Button` atom vs `CheckoutSubmit` organism) | Allowed if the organism composes the atom; forbidden if it re-implements it |
-| Same role, one is page-local and has one consumer | Temporary; must be promoted or deleted on second use |
-| Two components that differ only by spacing/color | **Duplicate** — use `variant`/`size`/`tone` |
-| Two components that differ by behavior/contract (native select vs combobox) | Allowed; cross-link `whenNotToUse` |
+| Situation                                                                   | Verdict                                                                     |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Same role, same layer, different name (`PrimaryButton` vs `Button`)         | **Duplicate** — delete one                                                  |
+| Same role, different layer (`Button` atom vs `CheckoutSubmit` organism)     | Allowed if the organism composes the atom; forbidden if it re-implements it |
+| Same role, one is page-local and has one consumer                           | Temporary; must be promoted or deleted on second use                        |
+| Two components that differ only by spacing/color                            | **Duplicate** — use `variant`/`size`/`tone`                                 |
+| Two components that differ by behavior/contract (native select vs combobox) | Allowed; cross-link `whenNotToUse`                                          |
 
 #### Drift and deprecation
 
@@ -899,11 +957,11 @@ not a request to extract a standalone component.
 
 A **surface** is a page-level composition with a named, versioned contract. It owns layout and region order; it does **not** fetch, authorize, or mutate directly.
 
-| Family | Examples |
-|---|---|
+| Family                | Examples                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
 | **Storefront screen** | Landing, Catalog, ProductDetail, Checkout, OrderConfirmation, About, Contact, Faq, Terms, Privacy |
-| **Portal surface** | AdminShell/Dashboard/List/Detail/Form/Settings, Account, Auth, OwnerSetup |
-| **System surface** | NotFound, Error, Loading, Unauthorized |
+| **Portal surface**    | AdminShell/Dashboard/List/Detail/Form/Settings, Account, Auth, OwnerSetup                         |
+| **System surface**    | NotFound, Error, Loading, Unauthorized                                                            |
 
 ### 5.2 Contract shape
 
@@ -939,38 +997,38 @@ The localized root layout owns shared chrome and overlays (`PromoBar`, `Header`,
 statutory identity, and `CartDrawer`). It also wraps account/admin routes, so `StorefrontTemplate` is a
 page-content surface and must not duplicate that global shell.
 
-Regions marked *(pack)* are rendered only by a screen-pack implementation; the built-in default
+Regions marked _(pack)_ are rendered only by a screen-pack implementation; the built-in default
 template renders the route's own markup inside one page-content region. All ten keys have a built-in
 default surface. `LandingScreen` and `CatalogScreen` also have bundled pack implementations; the
 remaining region lists below are the **contracted target for pack authors**, not missing defaults.
 
-| Surface | Regions (in order) |
-|---|---|
-| Storefront template | `main` page-content region; route-owned state/content |
-| Landing | `hero`, `featured`, `categories`, `trust`, `story`, `faq`, `newsletter` |
-| Catalog | `header`, `toolbar`, `filters`, `grid`, `pagination`, `empty` |
-| Product detail | `media`, `buybox`, `details`, `booking`, `related` |
-| Cart | `lines`, `summary`, `empty`, `checkout-cta` |
-| Checkout | `form`, `summary`, `consent`, `submit`, `error` |
-| Order | `status`, `items`, `totals`, `delivery`, `actions` |
-| Account | `nav`, `overview`, `sessions`, `orders`, `deliverables`, `security` |
-| Auth | `card`, `form`, `footer` |
-| Admin shell | `sidebar`, `topbar`, `page-header`, `content` |
-| Admin list | `filters`, `table`, `empty`, `pagination` |
-| Admin detail | `header`, `summary`, `sections`, `actions` |
-| Admin form | `header`, `sections`, `errors`, `actions` |
-| Legal | `toc`, `body`, `meta`, `warnings` |
-| Error/NotFound | `code`, `message`, `actions` |
+| Surface             | Regions (in order)                                                      |
+| ------------------- | ----------------------------------------------------------------------- |
+| Storefront template | `main` page-content region; route-owned state/content                   |
+| Landing             | `hero`, `featured`, `categories`, `trust`, `story`, `faq`, `newsletter` |
+| Catalog             | `header`, `toolbar`, `filters`, `grid`, `pagination`, `empty`           |
+| Product detail      | `media`, `buybox`, `details`, `booking`, `related`                      |
+| Cart                | `lines`, `summary`, `empty`, `checkout-cta`                             |
+| Checkout            | `form`, `summary`, `consent`, `submit`, `error`                         |
+| Order               | `status`, `items`, `totals`, `delivery`, `actions`                      |
+| Account             | `nav`, `overview`, `sessions`, `orders`, `deliverables`, `security`     |
+| Auth                | `card`, `form`, `footer`                                                |
+| Admin shell         | `sidebar`, `topbar`, `page-header`, `content`                           |
+| Admin list          | `filters`, `table`, `empty`, `pagination`                               |
+| Admin detail        | `header`, `summary`, `sections`, `actions`                              |
+| Admin form          | `header`, `sections`, `errors`, `actions`                               |
+| Legal               | `toc`, `body`, `meta`, `warnings`                                       |
+| Error/NotFound      | `code`, `message`, `actions`                                            |
 
 ### 5.4 States
 
-| State | Required content |
-|---|---|
-| `loading` | Skeleton or spinner, `aria-busy`, no layout shift |
-| `empty` | Explanation + primary action; never a blank region |
-| `error` | Human message + retry/support action; no raw stack/DB text |
-| `unauthorized` | Login/return action; no data leak |
-| `ready` | Normal content |
+| State          | Required content                                           |
+| -------------- | ---------------------------------------------------------- |
+| `loading`      | Skeleton or spinner, `aria-busy`, no layout shift          |
+| `empty`        | Explanation + primary action; never a blank region         |
+| `error`        | Human message + retry/support action; no raw stack/DB text |
+| `unauthorized` | Login/return action; no data leak                          |
+| `ready`        | Normal content                                             |
 
 Route-level errors continue to use `error.tsx`/`not-found.tsx` (both render `ErrorTemplate`); the surface
 state is for section-level failures (e.g., a failed list query). `SurfaceStateBoundary` implements the
@@ -986,25 +1044,25 @@ often wrong. A region can be empty for reasons that need **different words and d
 and telling them apart is the contract. Every route that can render `empty` must decide which of these
 it is:
 
-| Variant | When | Required content | Must not say |
-|---|---|---|---|
-| **first run** | The store has never had this data (no products, no messages, no orders). | What this region is for, and the action that creates the first item. | "Reset filters", "inbox zero" |
-| **filtered / no results** | Data exists; the current query excluded it. | The active filter acknowledged, plus a clear/reset action and the unfiltered path. | "You have no orders" |
-| **inbox zero / all caught up** | The work queue is clear and the history is not empty. | An affirmative statement that nothing is waiting. | Anything that reads as a failure |
-| **no tasks** | An assigned queue (a collaborator's sessions or orders) is empty. | Who fills it and how it arrives. | A create action the viewer cannot perform |
-| **no files** | A record has no attached files. | That attachments will appear here once added. | A download action |
-| **no alerts** | A monitoring list has nothing to report. | That an all-clear is a real result, and what would appear here. | A blank panel or a zero-row table with no copy |
+| Variant                        | When                                                                     | Required content                                                                   | Must not say                                   |
+| ------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------- |
+| **first run**                  | The store has never had this data (no products, no messages, no orders). | What this region is for, and the action that creates the first item.               | "Reset filters", "inbox zero"                  |
+| **filtered / no results**      | Data exists; the current query excluded it.                              | The active filter acknowledged, plus a clear/reset action and the unfiltered path. | "You have no orders"                           |
+| **inbox zero / all caught up** | The work queue is clear and the history is not empty.                    | An affirmative statement that nothing is waiting.                                  | Anything that reads as a failure               |
+| **no tasks**                   | An assigned queue (a collaborator's sessions or orders) is empty.        | Who fills it and how it arrives.                                                   | A create action the viewer cannot perform      |
+| **no files**                   | A record has no attached files.                                          | That attachments will appear here once added.                                      | A download action                              |
+| **no alerts**                  | A monitoring list has nothing to report.                                 | That an all-clear is a real result, and what would appear here.                    | A blank panel or a zero-row table with no copy |
 
 Rules:
 
 1. **Never collapse two variants into one string.** "No products match the filter" and "this store has
    no products" are both `empty` and are not the same sentence.
-2. **Every variant keeps the region's heading.** An `empty` region replaces the *content*, not the
+2. **Every variant keeps the region's heading.** An `empty` region replaces the _content_, not the
    section title — a heading followed by nothing is the defect this replaces.
 3. **`EmptyState` carries at most two actions** (`action` + `secondaryAction`). A third means the
    region is doing two jobs; split it. Both are caller-supplied real controls.
 4. **`empty` is not an error and must not be announced as one.** No `role="alert"`; use the atom's
-   default (silent) region, or `role="status"` via `Alert` for a *change* into an empty state.
+   default (silent) region, or `role="status"` via `Alert` for a _change_ into an empty state.
 5. **An empty region is never a dead end**: at minimum it links one level up.
 
 State 5 (**offline**) is a shell state, not a surface state: `OfflineNotice` mounts once in the
@@ -1037,18 +1095,18 @@ A **slot** is a named replaceable region with a typed props contract and a defau
 
 Admin gets the same rigor as the storefront:
 
-| Surface | Contract |
-|---|---|
-| `AdminShell` | `sidebar`, `topbar`, `page-header`, `content`; role-aware nav via props, never DB |
-| `AdminDashboard` | stat cards, recent orders, low stock, jobs health; `loading`/`empty`/`error` |
-| `AdminList` | `filters`, `table`, `empty`, `pagination`; server-side pagination/search |
-| `AdminDetail` | `header`, `summary`, `sections`, `actions` |
-| `AdminForm` | `header`, `sections`, `errors`, `actions`; unsaved-changes guard |
-| `AdminSettings` | sectioned forms (legal, compliance, shipping, tax) |
-| `AdminDataTable` | column defs, sorting, selection, bulk actions, empty, pagination |
-| `AdminPageHeader` | title, description, breadcrumbs, primary/secondary actions |
-| `AdminFilterBar` | search, filters, active-filter chips, reset |
-| `AdminEmptyState` | message + create/import action |
+| Surface           | Contract                                                                          |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `AdminShell`      | `sidebar`, `topbar`, `page-header`, `content`; role-aware nav via props, never DB |
+| `AdminDashboard`  | stat cards, recent orders, low stock, jobs health; `loading`/`empty`/`error`      |
+| `AdminList`       | `filters`, `table`, `empty`, `pagination`; server-side pagination/search          |
+| `AdminDetail`     | `header`, `summary`, `sections`, `actions`                                        |
+| `AdminForm`       | `header`, `sections`, `errors`, `actions`; unsaved-changes guard                  |
+| `AdminSettings`   | sectioned forms (legal, compliance, shipping, tax)                                |
+| `AdminDataTable`  | column defs, sorting, selection, bulk actions, empty, pagination                  |
+| `AdminPageHeader` | title, description, breadcrumbs, primary/secondary actions                        |
+| `AdminFilterBar`  | search, filters, active-filter chips, reset                                       |
+| `AdminEmptyState` | message + create/import action                                                    |
 
 The admin shell is density-aware through the root `<html data-density>` contract. `DensitySwitch`
 lives in the shell's utilities slot; it toggles the root attribute and persists the shared cookie,
@@ -1078,12 +1136,13 @@ A refactor must not move these into a surface or component.
 The **shipped** validator (`src/themes/pack-loader.ts`) accepts exactly this:
 
 ```ts
-export interface ThemePack {          // implemented
-  name: string;                       // required, non-empty
-  version: string;                    // required, non-empty
+export interface ThemePack {
+  // implemented
+  name: string; // required, non-empty
+  version: string; // required, non-empty
   description?: string;
   author?: string;
-  preset?: ThemePreset;               // full §2 token contract; validated by validateThemePreset
+  preset?: ThemePreset; // full §2 token contract; validated by validateThemePreset
   slots?: Partial<{ [K in StorefrontSlotName]: ComponentType<SlotPropsMap[K]> }>;
 }
 ```
@@ -1105,13 +1164,13 @@ portal slot keys are future work; adding them is a spec change plus a validator 
 
 ### 6.2 What a theme can and cannot change
 
-| Can change | Cannot change |
-|---|---|
-| Colors, typography, radii, elevation, motion, spacing rhythm, containers, density defaults | Information architecture, region order, page routes |
-| Component variants via token values (e.g., control radius/height) | Business rules, authz, pricing, inventory, booking |
-| Slot/screen implementations through the registry | Legal content, consent requirements, statutory identity |
-| Fonts declared in the pack manifest | Arbitrary remote CSS/JS, inline scripts, CSP bypasses |
-| Copy only through the app’s i18n/config layer | Hardcoded policy text in a component |
+| Can change                                                                                 | Cannot change                                           |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Colors, typography, radii, elevation, motion, spacing rhythm, containers, density defaults | Information architecture, region order, page routes     |
+| Component variants via token values (e.g., control radius/height)                          | Business rules, authz, pricing, inventory, booking      |
+| Slot/screen implementations through the registry                                           | Legal content, consent requirements, statutory identity |
+| Fonts declared in the pack manifest                                                        | Arbitrary remote CSS/JS, inline scripts, CSP bypasses   |
+| Copy only through the app’s i18n/config layer                                              | Hardcoded policy text in a component                    |
 
 ### 6.3 Validation and activation
 
@@ -1154,38 +1213,38 @@ This map anticipates components the repository does not need yet but will likely
 
 **Legend:** `Now` = Sprint 0/1, `Next` = Sprint 2/3, `Later` = post-release, `Wrap` = adopt a headless primitive and style it, `Native` = use the platform element, `Inline only` = existing composition and not a standalone build request.
 
-| Capability | Layer | Horizon | Approach |
-|---|---|---|---|
-| Button / IconButton / ButtonGroup | Atom | Now | Own + CVA |
-| Input / Textarea / Select / Checkbox / Radio / Switch | Atom | Now | Own; native first |
-| Field / Label / FieldError / HelpText | Atom | Now | Own; `useId` |
-| Card / Badge / StatusBadge / Alert / Spinner / Skeleton | Atom | Now | Own |
-| Money / Price / Kbd / Avatar / Progress / Separator / AspectRatio / VisuallyHidden | Atom | Now/Next | Own |
-| Table primitives | Atom | Now | Own; semantic table |
-| EmptyState / ErrorState / PageHeader / Breadcrumbs | Molecule | Now | Own |
-| PriceBlock / QuantityStepper | Molecule | Next (ISS-204) | Own; currently inline in `PdpBuyBox` |
-| SearchField (inline-only note) | Molecule | Inline only | Keep the existing AdminFilterBar composition; do not build standalone without a distinct multi-consumer contract |
-| Tabs / Accordion / Tooltip / Popover / DropdownMenu / Dialog / Sheet / AlertDialog | Atom/Molecule | Next | `Wrap` Radix/Headless UI |
-| Command palette (`⌘K`) | Organism | Later | `Wrap` cmdk/Radix |
-| Combobox / Autocomplete | Molecule | Later | `Wrap` Radix |
-| DatePicker / Calendar | Molecule | Later | `Wrap` react-day-picker |
-| FileUpload / Dropzone | Molecule | Later | Own + native input |
-| Carousel / Gallery | Organism | Later | `Wrap` embla |
-| Charts / Sparkline / KPI card | Molecule | Later | `Wrap` Recharts/visx; chart tokens |
-| Rich text / Markdown renderer | Organism | Later | Own sanitizer + prose tokens |
-| Toast / Notification center | Organism | Next | Own provider + `role=status` |
-| DataTable (sort/filter/paginate/select) | Organism | Next | Own; TanStack Table if needed |
-| Sidebar / NavigationMenu / Menubar | Organism | Next | Own + Radix |
-| Resizable / ScrollArea | Atom | Later | `Wrap` Radix |
-| Slider / Rating / ToggleGroup | Atom | Later | Own/Radix |
-| Stepper / Timeline | Molecule | Later | Own |
-| OTP input | Atom | Later | Own |
-| Code block / Copy button | Molecule | Later | Own + `Kbd` |
-| Chat / AI message / prompt input | Organism | Later | Only if AI deliverables get a UI |
-| ThemeSwitcher / LocaleSwitcher / DensitySwitcher | Molecule | Next | Own |
-| Cookie banner / preferences | Organism | Now (exists) | Migrate to atoms |
-| Legal editor / readiness panel | Organism | Now (exists) | Migrate to atoms |
-| Command/notification/permission empty states | Molecule | Next | Own |
+| Capability                                                                         | Layer         | Horizon        | Approach                                                                                                         |
+| ---------------------------------------------------------------------------------- | ------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Button / IconButton / ButtonGroup                                                  | Atom          | Now            | Own + CVA                                                                                                        |
+| Input / Textarea / Select / Checkbox / Radio / Switch                              | Atom          | Now            | Own; native first                                                                                                |
+| Field / Label / FieldError / HelpText                                              | Atom          | Now            | Own; `useId`                                                                                                     |
+| Card / Badge / StatusBadge / Alert / Spinner / Skeleton                            | Atom          | Now            | Own                                                                                                              |
+| Money / Price / Kbd / Avatar / Progress / Separator / AspectRatio / VisuallyHidden | Atom          | Now/Next       | Own                                                                                                              |
+| Table primitives                                                                   | Atom          | Now            | Own; semantic table                                                                                              |
+| EmptyState / ErrorState / PageHeader / Breadcrumbs                                 | Molecule      | Now            | Own                                                                                                              |
+| PriceBlock / QuantityStepper                                                       | Molecule      | Next (ISS-204) | Own; currently inline in `PdpBuyBox`                                                                             |
+| SearchField (inline-only note)                                                     | Molecule      | Inline only    | Keep the existing AdminFilterBar composition; do not build standalone without a distinct multi-consumer contract |
+| Tabs / Accordion / Tooltip / Popover / DropdownMenu / Dialog / Sheet / AlertDialog | Atom/Molecule | Next           | `Wrap` Radix/Headless UI                                                                                         |
+| Command palette (`⌘K`)                                                             | Organism      | Later          | `Wrap` cmdk/Radix                                                                                                |
+| Combobox / Autocomplete                                                            | Molecule      | Later          | `Wrap` Radix                                                                                                     |
+| DatePicker / Calendar                                                              | Molecule      | Later          | `Wrap` react-day-picker                                                                                          |
+| FileUpload / Dropzone                                                              | Molecule      | Later          | Own + native input                                                                                               |
+| Carousel / Gallery                                                                 | Organism      | Later          | `Wrap` embla                                                                                                     |
+| Charts / Sparkline / KPI card                                                      | Molecule      | Later          | `Wrap` Recharts/visx; chart tokens                                                                               |
+| Rich text / Markdown renderer                                                      | Organism      | Later          | Own sanitizer + prose tokens                                                                                     |
+| Toast / Notification center                                                        | Organism      | Next           | Own provider + `role=status`                                                                                     |
+| DataTable (sort/filter/paginate/select)                                            | Organism      | Next           | Own; TanStack Table if needed                                                                                    |
+| Sidebar / NavigationMenu / Menubar                                                 | Organism      | Next           | Own + Radix                                                                                                      |
+| Resizable / ScrollArea                                                             | Atom          | Later          | `Wrap` Radix                                                                                                     |
+| Slider / Rating / ToggleGroup                                                      | Atom          | Later          | Own/Radix                                                                                                        |
+| Stepper / Timeline                                                                 | Molecule      | Later          | Own                                                                                                              |
+| OTP input                                                                          | Atom          | Later          | Own                                                                                                              |
+| Code block / Copy button                                                           | Molecule      | Later          | Own + `Kbd`                                                                                                      |
+| Chat / AI message / prompt input                                                   | Organism      | Later          | Only if AI deliverables get a UI                                                                                 |
+| ThemeSwitcher / LocaleSwitcher / DensitySwitcher                                   | Molecule      | Next           | Own                                                                                                              |
+| Cookie banner / preferences                                                        | Organism      | Now (exists)   | Migrate to atoms                                                                                                 |
+| Legal editor / readiness panel                                                     | Organism      | Now (exists)   | Migrate to atoms                                                                                                 |
+| Command/notification/permission empty states                                       | Molecule      | Next           | Own                                                                                                              |
 
 **Rule:** do not adopt a library’s visual layer. Adopt a headless primitive, wrap it in `src/components/ui`, map its states to our tokens, and expose our API. A dependency that ships its own CSS is not allowed.
 
@@ -1204,19 +1263,19 @@ and slot usage remain enforced by their unit tests and the catalog gate.
 
 Target: run in `scripts/verify.sh` (static phase, no Docker):
 
-| Gate | Rule | Initial mode |
-|---|---|---|
-| Palette classes | No `(bg|text|border|ring|…)-{palette}-{shade}` in `src/components/**`, `src/app/**` | warn → error |
-| Raw elements | No `<button|input|select|textarea|table|dialog>` in `src/app/**` (allowlist during migration) | warn → error |
-| Dark variants | No `dark:` utilities | error |
-| Inline theme styles | No `style={{ color|background|border|padding|… }}`; allow documented geometry | warn → error |
-| Token completeness | Every preset/pack has all required tokens in both modes | error |
-| Contrast | Required pairs meet AA | error |
-| Generated CSS | `themes.css` matches presets (`--check`) | error |
-| Manifest | Every `src/components/**/*.tsx` file has an entry with purpose/whenToUse/whenNotToUse/ownerSurface; every path exists; deprecated entries name `replacedBy` | error |
-| Catalog drift | `COMPONENT-CATALOG.md` matches the manifest (`catalog:build --check`) | error |
-| Slot usage | Every declared slot has a usage or `reserved` annotation | error |
-| Surface budget | Warn >250 lines; error >400 without an allowlist | warn |
+| Gate                | Rule                                                                                                                                                        | Initial mode |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Palette classes     | No `(bg                                                                                                                                                     | text         | border | ring     | …)-{palette}-{shade}`in`src/components/**`, `src/app/**` | warn → error                                        |
+| Raw elements        | No `<button                                                                                                                                                 | input        | select | textarea | table                                                    | dialog>`in`src/app/**` (allowlist during migration) | warn → error |
+| Dark variants       | No `dark:` utilities                                                                                                                                        | error        |
+| Inline theme styles | No `style={{ color                                                                                                                                          | background   | border | padding  | … }}`; allow documented geometry                         | warn → error                                        |
+| Token completeness  | Every preset/pack has all required tokens in both modes                                                                                                     | error        |
+| Contrast            | Required pairs meet AA                                                                                                                                      | error        |
+| Generated CSS       | `themes.css` matches presets (`--check`)                                                                                                                    | error        |
+| Manifest            | Every `src/components/**/*.tsx` file has an entry with purpose/whenToUse/whenNotToUse/ownerSurface; every path exists; deprecated entries name `replacedBy` | error        |
+| Catalog drift       | `COMPONENT-CATALOG.md` matches the manifest (`catalog:build --check`)                                                                                       | error        |
+| Slot usage          | Every declared slot has a usage or `reserved` annotation                                                                                                    | error        |
+| Surface budget      | Warn >250 lines; error >400 without an allowlist                                                                                                            | warn         |
 
 ### 8.2 Unit/integration tests
 
@@ -1283,14 +1342,14 @@ Planned, **not present** (do not cite it as passing):
 A new agent (or human) must be able to join a UI task without rediscovering the system. The
 onboarding chain is mandatory and short:
 
-| Order | Read | Why |
-|---|---|---|
-| 1 | `AGENTS.md` | operating rules; its UI row must point here |
-| 2 | `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` | the "start here" walkthrough: architecture in one page, catalog, recipes, no-duplicate protocol |
-| 3 | `DESIGN-SYSTEM-SPEC.md` §2–§5 | the rules |
-| 4 | `COMPONENT-CATALOG.md` | what already exists |
-| 5 | `THEMING_SPEC.md` / `PAGES_SPEC.md` | the surface being changed |
-| 6 | the nearest component + its test | the local pattern to follow |
+| Order | Read                                        | Why                                                                                             |
+| ----- | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1     | `AGENTS.md`                                 | operating rules; its UI row must point here                                                     |
+| 2     | `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md` | the "start here" walkthrough: architecture in one page, catalog, recipes, no-duplicate protocol |
+| 3     | `DESIGN-SYSTEM-SPEC.md` §2–§5               | the rules                                                                                       |
+| 4     | `COMPONENT-CATALOG.md`                      | what already exists                                                                             |
+| 5     | `THEMING_SPEC.md` / `PAGES_SPEC.md`         | the surface being changed                                                                       |
+| 6     | the nearest component + its test            | the local pattern to follow                                                                     |
 
 **First-task checklist (paste into the issue/PR):**
 
@@ -1312,13 +1371,13 @@ component.
 
 **Maintenance cadence**
 
-| Event | Action | Owner |
-|---|---|---|
-| Any component added/changed/deprecated | update manifest + regenerate catalog in the same PR | PR author |
-| Any token family added/renamed | update spec §3.3 + generated CSS + migration note | PR author |
-| Any surface/slot added | update spec §5.3/§5.5 + usage test | PR author |
-| Release | re-run design-system audit (§1.7); add a dated addendum | release owner |
-| Quarterly | review `Later` capabilities; promote/demote with an issue; prune deprecated entries past their removal release | design-system owner |
+| Event                                  | Action                                                                                                         | Owner               |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Any component added/changed/deprecated | update manifest + regenerate catalog in the same PR                                                            | PR author           |
+| Any token family added/renamed         | update spec §3.3 + generated CSS + migration note                                                              | PR author           |
+| Any surface/slot added                 | update spec §5.3/§5.5 + usage test                                                                             | PR author           |
+| Release                                | re-run design-system audit (§1.7); add a dated addendum                                                        | release owner       |
+| Quarterly                              | review `Later` capabilities; promote/demote with an issue; prune deprecated entries past their removal release | design-system owner |
 
 **Living contract rule:** if code and catalog disagree, the catalog is regenerated from the
 manifest and the manifest is corrected — never the other way around. If the spec and code disagree,
@@ -1341,16 +1400,16 @@ the spec wins and the code is the finding.
 
 ## 10. Open decisions and future work
 
-| Decision | Recommendation | Trigger |
-|---|---|---|
-| Tailwind 4 (`@theme`) | After the Next 16 upgrade (ISS-160); keep the v3 mapping until then | Next 16 merged |
-| Headless primitives | Adopt Radix for Dialog/Popover/Select/Tabs/Tooltip/Menu; local `Slot` until then | First overlay component |
-| Storybook vs `/dev/design` | Prefer a gated `/dev/design` route in this stack; revisit if the component count >40 | Sprint 2 |
-| Visual regression | Playwright screenshots for top 8 surfaces after the token contract stabilizes | Sprint 3 |
-| Charts | Recharts or visx + chart tokens; no library CSS | First dashboard chart |
-| Per-tenant branding | Not in the current model; needs a data model + CSS delivery design | Multi-store requirement |
-| Font loading | `next/font` for bundled fonts; pack manifest declares families; no remote CSS | Theme pack with custom font |
-| DTCG export | Add a `tokens.json` export when a design tool pipeline exists | Figma/design-tool request |
+| Decision                   | Recommendation                                                                       | Trigger                     |
+| -------------------------- | ------------------------------------------------------------------------------------ | --------------------------- |
+| Tailwind 4 (`@theme`)      | After the Next 16 upgrade (ISS-160); keep the v3 mapping until then                  | Next 16 merged              |
+| Headless primitives        | Adopt Radix for Dialog/Popover/Select/Tabs/Tooltip/Menu; local `Slot` until then     | First overlay component     |
+| Storybook vs `/dev/design` | Prefer a gated `/dev/design` route in this stack; revisit if the component count >40 | Sprint 2                    |
+| Visual regression          | Playwright screenshots for top 8 surfaces after the token contract stabilizes        | Sprint 3                    |
+| Charts                     | Recharts or visx + chart tokens; no library CSS                                      | First dashboard chart       |
+| Per-tenant branding        | Not in the current model; needs a data model + CSS delivery design                   | Multi-store requirement     |
+| Font loading               | `next/font` for bundled fonts; pack manifest declares families; no remote CSS        | Theme pack with custom font |
+| DTCG export                | Add a `tokens.json` export when a design tool pipeline exists                        | Figma/design-tool request   |
 
 The **component catalog** (`COMPONENT-CATALOG.md`), **contributor guide**
 (`docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`), and **manifest** are not open decisions — they are

@@ -300,6 +300,14 @@ expand migration → insert-only legal seed → applied-count check → legal co
 check → Vercel API deploy → smoke → evidence. The
 applied-migration check never runs before the migration.
 
+`ci-assert.ts` requires completed/success check-runs for the exact promoted SHA
+(Full System Verification, Schema drift, Migration phase, Migration rehearsal).
+The verification job therefore runs on every push to `main` as well as tags and
+pull requests; `release.yml` has no `push` trigger, so there is no duplicate.
+A manual dispatch of a SHA whose verification never ran fails as `missing`, and
+a tag release dispatched before that tag's CI finishes fails with the pending
+state — wait for the tag run rather than bypassing the assertion.
+
 **Required GitHub `production` environment secrets:** `PROD_DATABASE_URL` is the
 protected audit copy of the restricted runtime URL; `PROD_DATABASE_URL_UNPOOLED`
 is the separately privileged direct migration URL. Existing installations that
@@ -336,6 +344,16 @@ auto-rolls back. Recovery is a restore from the recorded backup.
 unless `ALLOW_CONTRACT_MIGRATIONS=true`. The contract workflow sets that only
 after its approval, maintenance, backup and N-1 gates; disposable local
 databases are exempt so rehearsals can still apply the full journal.
+
+A database that missed several releases can have a contract in the middle of the
+pending journal. The normal release then blocks on the contract while the
+contract preflight blocks on the pending expand migrations. For that case only,
+dispatch the contract workflow with `allow_expand_catchup=true` after the normal
+maintenance, backup, owner approval and an old-code compatibility review. It
+applies the full pending chain in the same maintenance window, runs the
+insert-only legal seed and the strict legal compliance gate, and records a
+`contract-catchup` warning. The default remains `false`, and `pending-expand`
+still fails without it.
 
 ### Rollback
 

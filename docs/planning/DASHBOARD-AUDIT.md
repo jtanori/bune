@@ -473,6 +473,12 @@ active state; no sidebar/breadcrumbs/search; no logout/storefront/locale;
 mixed in one bar.
 
 **Quick wins:**
+- **Implemented 2026-12-10 (#215):** the sidebar is grouped as Overview,
+  Catalog, Sales & Bookings, Customers & Communication, Operations
+  (collapsible), and Account, with owner governance in a labelled secondary
+  group. `aria-current` follows client-side navigation via `usePathname`.
+  Search, storefront/locale switching, and the remaining console items stay
+  separate.
 - P0 [S] Add Customers, Newsletter, Deliverables links (admin only).
 - P1 [M] Sidebar grouped as Catalog (Products, Inventory, Categories*),
   Sales (Orders, Sessions, Customers, Newsletter), Operations (Jobs,

@@ -80,6 +80,25 @@ export interface AdminNavigationItem {
   badge?: AdminNavigationBadge;
 }
 
+/**
+ * A labelled sidebar group (ISS-215). The layout builds and filters the items;
+ * the shell renders the group label, optional icon, and a collapsible body.
+ */
+export interface AdminNavigationGroup {
+  /** Stable id used for `data-testid="nav-group-<id>"` and tests. */
+  id: string;
+  /** Translated group label, e.g. "Catalog". */
+  label: string;
+  /** Optional inline icon; decorative and `aria-hidden` in the shell. */
+  icon?: React.ReactNode;
+  /** Capability-filtered items; may be empty (the group is then not rendered). */
+  items: readonly AdminNavigationItem[];
+  /** Render the group as a native `<details>` section. */
+  collapsible?: boolean;
+  /** Open a collapsible group by default. */
+  defaultOpen?: boolean;
+}
+
 export type AdminNavigationBadgeState = "incomplete" | "complete" | "unknown";
 
 export interface AdminNavigationBadge {
@@ -90,10 +109,19 @@ export interface AdminNavigationBadge {
 
 export interface AdminShellProps {
   locale: string;
-  /** Role-filtered by the layout; the shell never inspects a role. */
-  navigation: readonly AdminNavigationItem[];
+  /**
+   * Role-filtered flat navigation. Kept for callers/tests that do not need
+   * groups; the admin layout uses `navigationGroups` instead.
+   */
+  navigation?: readonly AdminNavigationItem[];
+  /** Labelled groups, already filtered by capability (ISS-215). */
+  navigationGroups?: readonly AdminNavigationGroup[];
   /** Secondary, utility-level links (settings, setup). Optional. */
   secondaryNavigation?: readonly AdminNavigationItem[];
+  /** Optional label above the secondary group, e.g. "Owner". */
+  secondaryNavigationLabel?: string;
+  /** Optional decorative icon next to the secondary label. */
+  secondaryNavigationIcon?: React.ReactNode;
   brand: string;
   /** Pre-rendered role chip (the layout uses `AdminStatusBadge`). */
   roleLabel: React.ReactNode;

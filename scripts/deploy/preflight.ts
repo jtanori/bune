@@ -146,6 +146,35 @@ export function emailTransportWarning(checks: AuditCheck[]): Check | null {
 }
 
 /**
+ * The normal contract run requires the expand release to be live first. A
+ * database that fell several releases behind can have a contract in the middle
+ * of the pending journal: the normal release blocks on the contract and the
+ * contract run blocks on the expand migrations around it. Catch-up is an
+ * explicit, approved exception that applies the whole pending chain (expand,
+ * contract, expand) in one maintenance window after a backup. It is never the
+ * default.
+ */
+export function evaluatePendingExpand(
+  plan: Pick<MigrationPlan, "expand">,
+  options: { contractOnly: boolean; allowExpandCatchup: boolean },
+): { status: "pass" | "fail"; detail: string } | null {
+  if (!options.contractOnly) return null;
+  if (plan.expand.length === 0) {
+    return { status: "pass", detail: "no pending expand migrations" };
+  }
+  if (options.allowExpandCatchup) {
+    return {
+      status: "pass",
+      detail: `catch-up approved: ${plan.expand.length} pending expand migration(s) apply in the same maintenance window: ${plan.expand.join(", ")}`,
+    };
+  }
+  return {
+    status: "fail",
+    detail: `pending expand migrations: ${plan.expand.join(", ")}; release the code first or approve contract catch-up`,
+  };
+}
+
+/**
  * A fresh install applies the entire chain — including contract entries — as
  * its initial schema; there is no prior data or running code to protect. A
  * dry-run does not read the database, so it reports the pending contract as a
@@ -185,7 +214,12 @@ export function evaluatePendingContract(
 
 export async function runPreflight(
   root: string,
-  options: { dryRun?: boolean; contractOnly?: boolean; env?: EnvMap } = {},
+  options: {
+    dryRun?: boolean;
+    contractOnly?: boolean;
+    allowExpandCatchup?: boolean;
+    env?: EnvMap;
+  } = {},
 ): Promise<{
   checks: Check[];
   plan: MigrationPlan;
@@ -287,16 +321,21 @@ export async function runPreflight(
       : block("migration-phase", "fail", `missing phase: ${plan.missingPhase.join(", ")}`),
   );
 
-  if (options.contractOnly) {
-    checks.push(
-      plan.expand.length === 0
-        ? block("pending-expand", "pass", "no pending expand migrations")
-        : block(
-            "pending-expand",
-            "fail",
-            `pending expand migrations: ${plan.expand.join(", ")}; release the code first`,
-          ),
-    );
+  const pendingExpand = evaluatePendingExpand(plan, {
+    contractOnly: Boolean(options.contractOnly),
+    allowExpandCatchup: Boolean(options.allowExpandCatchup),
+  });
+  if (pendingExpand) {
+    checks.push(block("pending-expand", pendingExpand.status, pendingExpand.detail));
+    if (options.allowExpandCatchup && plan.expand.length > 0) {
+      checks.push(
+        warn(
+          "contract-catchup",
+          "warn",
+          `approved catch-up window: expand and contract migrations apply together; verify old-code compatibility and keep the backup`,
+        ),
+      );
+    }
   }
 
   let freshEmpty = false;
@@ -361,13 +400,20 @@ async function main(): Promise<void> {
   const sha = argValue("--sha") ?? process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? "unknown";
   const dryRun = process.argv.includes("--dry-run");
   const contractOnly = process.argv.includes("--contract-only");
+  const allowExpandCatchup =
+    process.argv.includes("--allow-expand-catchup") ||
+    process.env.ALLOW_CONTRACT_EXPAND_CATCHUP === "true";
 
   if (!tag) {
     console.error("[release:preflight] --tag is required");
     process.exit(1);
   }
 
-  const result = await runPreflight(process.cwd(), { dryRun, contractOnly });
+  const result = await runPreflight(process.cwd(), {
+    dryRun,
+    contractOnly,
+    allowExpandCatchup,
+  });
   fs.mkdirSync(releaseDir(tag), { recursive: true });
   fs.writeFileSync(
     path.join(releaseDir(tag), "preflight.json"),

@@ -54,11 +54,10 @@ env:
 jobs:
   verify:
     name: Full System Verification (Static, Unit, Integration, Build)
-    # Once the production release gate is enabled, release.yml runs the same
-    # six gates on every push to main — skip the duplicate there. Pull request
-    # and tag runs always verify so a promoted SHA has a check-run
-    # (ISS-128 §A.6).
-    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || vars.RELEASE_GATE_ENABLED != 'true'
+    # Always verify. release.yml does not run on push, so there is no duplicate
+    # to skip; and scripts/deploy/ci-assert.ts needs a completed/success
+    # check-run for the promoted SHA. Skipping main pushes would make a manual
+    # dispatch of that commit fail as "missing" (ADR-021, ISS-128 §A.6).
     runs-on: ubuntu-latest
 
     steps:

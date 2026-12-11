@@ -333,13 +333,14 @@ owner editor/consent scope.
 - **i18n Namespaces:** `Admin`, `Collaborator`
 - **Role-Scoped Capabilities (`src/modules/auth/permissions.ts`):**
   - **Collaborator Views (`role === "collaborator"`):**
-    - `/admin/my-sessions`: Launch Jitsi video room, mark `completed`, mark `no_show` (after 10-min grace period), and record private specialist notes.
+    - `/admin/my-sessions`: Launch Jitsi video room, mark `completed`, mark `no_show` (after 10-min grace period), and record private specialist notes. Hidden/redirects when the per-user booking preference is off.
     - `/admin/my-orders`: Strictly operational view of assigned orders (**zero revenue or financial fields exposed**).
-    - `/admin/my-calendar`: Weekly recurring availability editor (Mon–Sun) and vacation/date exception manager.
-    - `/admin/my-profile`: Specialist display name, bio, and specialties editor.
+    - `/admin/my-calendar`: Weekly recurring availability editor (Mon–Sun) and vacation/date exception manager. Hidden/redirects when the per-user booking preference is off.
+    - `/admin/my-profile`: Specialist display name, bio, and specialties editor; hosts the always-reachable booking-preference toggle.
   - **Administrator Views (`role === "admin"`):**
     - `/admin`: Store KPIs, revenue metrics, and inventory adjustment controls.
     - `/admin/products/new`: Create `physical`, `digital`, `booking`, or `service` products with a category, initial variant/stock, and optional JSON attributes, metadata, images, and purchase-time options. Booking duration, buffer, and assignee configuration are not provided by this form.
+    - `/admin/products/import`: Upload CSV/TSV/JSON/NDJSON, preview row-level errors and duplicate guards, then commit a create-only catalog import (`catalog:manage`). The product list links to it beside New Product.
     - `/admin/orders`: All store orders with specialist assignment dropdown.
     - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
     - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.
@@ -349,6 +350,10 @@ owner editor/consent scope.
 **Shared portal composition (ISS-203):** `admin/layout.tsx` builds the role-aware
 navigation once and renders one `AdminShell`; the shell receives already-filtered
 links as props and never queries the database or makes authorization decisions.
+Navigation is grouped **Overview → Catalog → Sales & Bookings → Customers &
+Communication → Operations (collapsible) → Account**, with owner governance in a
+labelled secondary group; the client nav list marks the current route with
+`aria-current` (ISS-215).
 All 24 admin screen pages use `AdminTemplate` (`page-header` → optional
 `toolbar` → `content`); `/admin/bookings` is a redirect-only alias, not a screen.
 Create forms and the first-run wizard keep their route-specific content inside

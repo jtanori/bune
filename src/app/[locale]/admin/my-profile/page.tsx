@@ -5,8 +5,10 @@ import { saveCollaboratorProfileAction } from "@/app/actions/portal";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 export default async function CollaboratorProfilePage({
@@ -26,9 +28,17 @@ export default async function CollaboratorProfilePage({
       <AdminFormSection>
         <form action={saveCollaboratorProfileAction} className="flex max-w-prose flex-col gap-4">
           <input type="hidden" name="timezone" value={profile.timezone} />
-          {profile.isAcceptingBookings && (
-            <input type="hidden" name="isAcceptingBookings" value="on" />
-          )}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="is-accepting-bookings"
+                name="isAcceptingBookings"
+                defaultChecked={profile.isAcceptingBookings}
+              />
+              <Label htmlFor="is-accepting-bookings">{t("acceptingBookings")}</Label>
+            </div>
+            <p className="text-xs text-fg-muted">{t("acceptingBookingsHelp")}</p>
+          </div>
           <Field label={t("displayName")} required>
             <Input type="text" name="displayName" defaultValue={profile.displayName} required />
           </Field>
@@ -36,7 +46,13 @@ export default async function CollaboratorProfilePage({
             <Textarea name="bio" rows={4} defaultValue={profile.bio ?? ""} />
           </Field>
           <div>
-            <Button type="submit" variant="primary" size="sm">
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              name="isAcceptingBookingsPresent"
+              value="1"
+            >
               {t("saveProfile")}
             </Button>
           </div>

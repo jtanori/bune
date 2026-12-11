@@ -39,6 +39,27 @@ and honours duration/buffer.
   Confirming persists the Jitsi `voiceOnlyUrl` so later notifications carry the same links.
   Reminders are still dispatched by `jobs.ts` (cron).
 
+## Per-user booking preference (ISS-216)
+
+The existing `collaborator_profiles.is_accepting_bookings` column is the per-user
+booking preference; it defaults to true and is not a global store switch.
+
+- **Off:** the user's **My Sessions** and **My Calendar** links are hidden and
+  those routes redirect to `/admin`; the collaborator dashboard hides its My
+  Sessions, My Calendar, and Accepting bookings cards. The user is excluded from
+  the availability query and from explicit `collaboratorId` reservations. The
+  staff **Sessions** screen, the admin dashboard KPIs, and owner governance are
+  unchanged for admins.
+- **On:** the surfaces return. Existing bookings are preserved; cancel and
+  reschedule remain available so a customer can wind down.
+- **Toggle:** My Profile hosts the always-reachable checkbox (My Calendar also
+  has one). A presence marker distinguishes an unchecked box (turn off) from an
+  omitted control (preserve the stored value). The label/help state the
+  availability effect.
+- **Public booking:** `/api/v1/booking/slots` reflects the remaining available
+  collaborators; it returns no slots when nobody is available. An explicit
+  collaborator who is off is rejected, never silently reassigned.
+
 ## Headless API (ADR-031)
 
 `GET /api/v1/booking/slots` and `POST /api/v1/booking/reserve` expose the same slot engine and

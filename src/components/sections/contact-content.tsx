@@ -67,9 +67,9 @@ export function ContactContent() {
         : null;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-extrabold text-zinc-900">{t("contactTitle")}</h1>
-      <p className="mt-2 text-base text-zinc-600">{t("contactSubtitle")}</p>
+    <div className="mx-auto max-w-5xl bg-surface-page px-4 py-16 sm:px-6 lg:px-8">
+      <h1 className="text-3xl font-extrabold text-fg-default">{t("contactTitle")}</h1>
+      <p className="mt-2 text-base text-fg-muted">{t("contactSubtitle")}</p>
 
       <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="lg:col-span-7">
@@ -80,8 +80,8 @@ export function ContactContent() {
               aria-live="polite"
               className={
                 banner.tone === "emerald"
-                  ? "rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-sm font-semibold text-emerald-800"
-                  : "rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm font-semibold text-amber-900"
+                  ? "rounded-xl border border-status-success-border bg-status-success-bg p-6 text-sm font-semibold text-status-success-fg"
+                  : "rounded-xl border border-status-warning-border bg-status-warning-bg p-6 text-sm font-semibold text-status-warning-fg"
               }
             >
               {banner.title && <p className="mb-1 font-bold">{banner.title}</p>}
@@ -93,7 +93,7 @@ export function ContactContent() {
             <div
               data-testid="contact-error"
               role="alert"
-              className="mb-4 rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800"
+              className="mb-4 rounded-xl border border-status-error-border bg-status-error-bg p-6 text-sm text-status-error-fg"
             >
               <p className="font-bold">{t("contactErrorTitle")}</p>
               <p className="mt-1">{t("contactErrorBody", { email: brandConfig.email })}</p>
@@ -103,14 +103,14 @@ export function ContactContent() {
           {showForm && (
             <form
               onSubmit={handleSubmit}
-              className="space-y-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-xs"
+              className="space-y-4 rounded-xl border border-border-subtle bg-surface-card p-6 shadow-xs"
               data-testid="contact-form"
             >
               {result?.status === "invalid" && (
                 <p
                   data-testid="contact-invalid"
                   role="alert"
-                  className="text-xs font-semibold text-red-700"
+                  className="text-xs font-semibold text-status-error-fg"
                 >
                   {t("contactInvalidBody")}
                 </p>
@@ -130,7 +130,7 @@ export function ContactContent() {
               </div>
 
               <div>
-                <label htmlFor="contact-name" className="block text-xs font-bold text-zinc-700">
+                <label htmlFor="contact-name" className="block text-xs font-bold text-fg-default">
                   {t("contactName")}
                 </label>
                 <input
@@ -138,11 +138,11 @@ export function ContactContent() {
                   name="name"
                   required
                   aria-describedby={result?.status === "invalid" ? "contact-invalid" : undefined}
-                  className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-md border border-border-default bg-surface-card px-3 py-2 text-sm text-fg-default"
                 />
               </div>
               <div>
-                <label htmlFor="contact-email" className="block text-xs font-bold text-zinc-700">
+                <label htmlFor="contact-email" className="block text-xs font-bold text-fg-default">
                   {t("contactEmail")}
                 </label>
                 <input
@@ -150,14 +150,14 @@ export function ContactContent() {
                   name="email"
                   type="email"
                   required
-                  className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-md border border-border-default bg-surface-card px-3 py-2 text-sm text-fg-default"
                 />
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="contact-subject"
-                    className="block text-xs font-bold text-zinc-700"
+                    className="block text-xs font-bold text-fg-default"
                   >
                     {t("contactSubject")}
                   </label>
@@ -165,22 +165,22 @@ export function ContactContent() {
                     id="contact-subject"
                     name="subject"
                     required
-                    className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-border-default bg-surface-card px-3 py-2 text-sm text-fg-default"
                   />
                 </div>
                 <div>
-                  <label htmlFor="contact-order" className="block text-xs font-bold text-zinc-700">
+                  <label htmlFor="contact-order" className="block text-xs font-bold text-fg-default">
                     {t("contactOrderNumber")}
                   </label>
                   <input
                     id="contact-order"
                     name="orderNumber"
-                    className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-border-default bg-surface-card px-3 py-2 text-sm text-fg-default"
                   />
                 </div>
               </div>
               <div>
-                <label htmlFor="contact-message" className="block text-xs font-bold text-zinc-700">
+                <label htmlFor="contact-message" className="block text-xs font-bold text-fg-default">
                   {t("contactMessage")}
                 </label>
                 <textarea
@@ -188,7 +188,7 @@ export function ContactContent() {
                   name="message"
                   rows={4}
                   required
-                  className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-md border border-border-default bg-surface-card px-3 py-2 text-sm text-fg-default"
                 />
               </div>
               <ConsentCheckbox
@@ -207,22 +207,22 @@ export function ContactContent() {
               <button
                 type="submit"
                 disabled={isPending}
-                className="w-full rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+                className="w-full rounded-md bg-brand-primary px-5 py-2.5 text-sm font-semibold text-brand-primary-fg hover:bg-brand-primary-hover disabled:opacity-60"
               >
                 {t("contactSubmit")}
               </button>
-              <p className="text-xs text-zinc-500">{t("contactPrivacyNote")}</p>
+              <p className="text-xs text-fg-muted">{t("contactPrivacyNote")}</p>
             </form>
           )}
         </div>
 
         <div className="lg:col-span-5">
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-6 space-y-4">
-            <h2 className="text-base font-bold text-zinc-900">{t("contactInfoTitle")}</h2>
-            <p className="text-sm text-zinc-600">{brandConfig.email}</p>
-            <p className="text-sm text-zinc-600">{brandConfig.phone}</p>
-            <p className="text-sm text-zinc-600">{brandConfig.address}</p>
-            <p className="text-xs text-zinc-500 pt-2 border-t border-zinc-200">
+          <div className="rounded-xl border border-border-subtle bg-surface-muted p-6 space-y-4">
+            <h2 className="text-base font-bold text-fg-default">{t("contactInfoTitle")}</h2>
+            <p className="text-sm text-fg-muted">{brandConfig.email}</p>
+            <p className="text-sm text-fg-muted">{brandConfig.phone}</p>
+            <p className="text-sm text-fg-muted">{brandConfig.address}</p>
+            <p className="text-xs text-fg-muted pt-2 border-t border-border-subtle">
               {t("contactHours")}
             </p>
           </div>
