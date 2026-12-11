@@ -601,9 +601,19 @@ made during implementation:
   `set`/`delta` target below reserved before writing; a race-time failure maps
   to `stock_below_reserved` instead of a generic commit error. The admin
   action/API map that error to a 409/visible message.
+- **Post-review hardening:** blank CSV stock means preserve (not set zero);
+  JSON `null` stock is a row error; an explicit `set` is always applied even when
+  it equals the current total; already-inactive omitted variants are not listed
+  or rewritten; duplicate option names in the file are rejected; metadata depth
+  is bounded before plan hashing; stock totals are range-checked against the
+  PostgreSQL integer limit; image URLs must be HTTP(S), `altText` ≤255, and a
+  product ≤10 images; SKUs are trimmed on write; an omitted description is not
+  revalidated (the updater preserves it); and product advisory locks are taken
+  before row/image work so gallery upload/delete cannot deadlock with import.
 - **Tests:** parser presence/stock, classifier/upsert, catalog update, inventory
-  reserved-floor, plan-hash stale, delta replay, SKU conflict, and the two import
-  E2E flows (create and deactivation confirmation) pass locally.
+  reserved-floor, plan-hash stale, delta replay, SKU conflict, stock range,
+  duplicate options, and the two import E2E flows (create and deactivation
+  confirmation) pass locally.
 
 ## 13. Service/tooling plan
 

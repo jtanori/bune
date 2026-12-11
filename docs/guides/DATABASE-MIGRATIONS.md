@@ -100,11 +100,19 @@ select lower(sku) as sku, count(*)
 from product_variants
 group by 1
 having count(*) > 1;
+
+select sku
+from product_variants
+where sku <> btrim(sku);
 ```
 
-Any row is a case-only SKU collision. Resolve it by changing one stored SKU
+Any first-query row is a case-only SKU collision; any second-query row has
+leading/trailing whitespace that the import lookup would not match. Resolve both
 before applying the migration; do not drop the index or weaken the constraint.
-The migration is otherwise additive and does not rewrite catalog rows.
+The migration repeats the check and fails closed if new rows slip in, then builds
+the unique index. The build takes a short write lock on `product_variants`; run
+it in the normal expand window for a catalog-sized table. The seed and admin
+writers trim SKUs, so new rows stay compatible.
 
 ## Release sequencing
 

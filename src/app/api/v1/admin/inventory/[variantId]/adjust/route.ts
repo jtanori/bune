@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { inventoryService } from "@/modules/inventory/service";
-import { StockBelowReservedError } from "@/modules/inventory/types";
+import { StockBelowReservedError, StockOutOfRangeError } from "@/modules/inventory/types";
 import { ApiError, handleApi, json, parseJsonBody } from "../../../../_lib/http";
 import { requireApiUser, requireCapability } from "../../../../_lib/auth";
 
@@ -23,6 +23,13 @@ export const POST = handleApi<{ variantId: string }>(async (request, context) =>
         409,
         "stock_below_reserved",
         "The adjustment would drop stock below the reserved quantity",
+      );
+    }
+    if (error instanceof StockOutOfRangeError) {
+      throw new ApiError(
+        409,
+        "stock_out_of_range",
+        "The adjustment would exceed the supported range",
       );
     }
     throw error;

@@ -195,6 +195,7 @@ describe("catalog import parser (ISS-213)", () => {
     expect(product.images).toEqual([]);
     expect(product.options).toEqual([]);
     expect(variant.currency).toBe("EUR");
+    expect(variant.stockProvided).toBe(true);
     expect(variant.stockMode).toBe("set");
     expect(variant.isActive).toBe(false);
     expect(variant.presence).toMatchObject({
@@ -213,8 +214,65 @@ describe("catalog import parser (ISS-213)", () => {
     });
     expect(minimal.products[0]!.variants[0]!.presence.currency).toBe(false);
     expect(minimal.products[0]!.variants[0]!.currency).toBe("USD");
+    expect(minimal.products[0]!.variants[0]!.stockProvided).toBe(false);
     expect(minimal.products[0]!.variants[0]!.stockMode).toBeUndefined();
     expect(minimal.products[0]!.variants[0]!.isActive).toBeUndefined();
+  });
+
+  it("keeps blank CSV stock as no change and rejects JSON null stock", () => {
+    const blankCsv = parseImportFile({
+      text: "slug,title,sku,variantName,price,stock\nblank,Blank,B-1,One,10,",
+      filename: "catalog.csv",
+    });
+    expect(blankCsv.issues).toEqual([]);
+    expect(blankCsv.products[0]!.variants[0]!.stockProvided).toBe(false);
+
+    const nullJson = parseImportFile({
+      text: JSON.stringify([
+        {
+          slug: "null-stock",
+          title: "Null stock",
+          variants: [{ sku: "NULL-1", name: "One", priceInCents: 100, stock: null }],
+        },
+      ]),
+      filename: "catalog.json",
+    });
+    expect(nullJson.issues.some((issue) => issue.field === "stock")).toBe(true);
+  });
+
+  it("rejects isArchived and normalizes an empty JSON category", () => {
+    const archived = parseImportFile({
+      text: JSON.stringify([
+        {
+          slug: "archived",
+          title: "Archived",
+          isArchived: false,
+          variants: [{ sku: "ARCH-1", name: "One", priceInCents: 100 }],
+        },
+      ]),
+      filename: "catalog.json",
+    });
+    expect(archived.issues.some((issue) => issue.field === "isArchived")).toBe(true);
+
+    const archivedCsv = parseImportFile({
+      text: "slug,title,sku,variantName,price,isArchived\na,A,A-1,One,10,false",
+      filename: "catalog.csv",
+    });
+    expect(archivedCsv.issues.some((issue) => issue.field === "isArchived")).toBe(true);
+
+    const emptyCategory = parseImportFile({
+      text: JSON.stringify([
+        {
+          slug: "empty-category",
+          title: "Empty category",
+          categorySlug: "",
+          variants: [{ sku: "CAT-1", name: "One", priceInCents: 100 }],
+        },
+      ]),
+      filename: "catalog.json",
+    });
+    expect(emptyCategory.issues).toEqual([]);
+    expect(emptyCategory.products[0]!.categorySlug).toBeNull();
   });
 
   it("accepts a signed delta and rejects stock/mode mismatches", () => {

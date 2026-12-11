@@ -1,7 +1,12 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, DrizzleTx } from "../../infrastructure/db/client";
 import { inventoryLevels } from "../../infrastructure/db/schema";
-import { InsufficientStockError, InventoryReservationItem, StockBelowReservedError } from "./types";
+import {
+  InsufficientStockError,
+  InventoryReservationItem,
+  StockBelowReservedError,
+  StockOutOfRangeError,
+} from "./types";
 
 export class InventoryService {
   async getStock(variantId: string, tx?: DrizzleTx) {
@@ -156,6 +161,9 @@ export class InventoryService {
     if (!current) return null;
 
     const totalStock = nextTotal(current.totalStock);
+    if (totalStock > 2_147_483_647) {
+      throw new StockOutOfRangeError(variantId, totalStock);
+    }
     if (!Number.isInteger(totalStock) || totalStock < current.reservedStock) {
       throw new StockBelowReservedError(variantId, totalStock, current.reservedStock);
     }
@@ -178,8 +186,8 @@ export class InventoryService {
    * reserved quantity is rejected rather than silently clamping.
    */
   async setStock(variantId: string, target: number, tx?: DrizzleTx) {
-    if (!Number.isInteger(target) || target < 0) {
-      throw new Error("target stock must be a non-negative integer");
+    if (!Number.isInteger(target) || target < 0 || target > 2_147_483_647) {
+      throw new Error("target stock must be an integer in the database range");
     }
 
     const execute = async (transaction: DrizzleTx) => {

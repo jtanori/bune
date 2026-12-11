@@ -48,17 +48,25 @@ export interface ClassifiedCatalog {
   summary: ImportSummary;
 }
 
-function stableStringify(value: unknown): string {
+export class PlanDepthError extends Error {
+  constructor() {
+    super("Nested import fields exceed the supported depth");
+    this.name = "PlanDepthError";
+  }
+}
+
+function stableStringify(value: unknown, depth = 0): string {
+  if (depth > 50) throw new PlanDepthError();
   if (value === null || value === undefined) return "null";
   if (Array.isArray(value)) {
-    return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+    return `[${value.map((item) => stableStringify(item, depth + 1)).join(",")}]`;
   }
   if (typeof value === "object") {
     const record = value as Record<string, unknown>;
     return `{${Object.keys(record)
       .filter((key) => record[key] !== undefined)
       .sort()
-      .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key], depth + 1)}`)
       .join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";

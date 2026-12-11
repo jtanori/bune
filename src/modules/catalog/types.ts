@@ -7,6 +7,17 @@ import { z } from "zod";
 export const ProductOptionTypeSchema = z.enum(["select", "text", "checkbox"]);
 export type ProductOptionType = z.infer<typeof ProductOptionTypeSchema>;
 
+export const MAX_PRODUCT_IMAGES = 10;
+
+export const ProductImageSchema = z.object({
+  url: z
+    .string()
+    .url()
+    .refine((value) => /^https?:\/\//i.test(value), "Image URL must be HTTP(S)"),
+  altText: z.string().max(255).optional(),
+  sortOrder: z.number().int().default(0),
+});
+
 /** Max length for free-text customizations (type "text"). */
 export const OPTION_TEXT_MAX_LENGTH = 200;
 
@@ -17,7 +28,7 @@ export const CreateProductSchema = z.object({
     .min(1)
     .max(255)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
-  description: z.string().optional(),
+  description: z.string().max(10000).optional(),
   categoryId: z.string().uuid().optional(),
   /** `physical` | `digital` | `booking` | `service` (ISS-113/117). */
   productType: z.enum(["physical", "digital", "booking", "service"]).default("physical"),
@@ -27,7 +38,7 @@ export const CreateProductSchema = z.object({
     .array(
       z.object({
         name: z.string().min(1),
-        sku: z.string().min(1).max(100),
+        sku: z.string().trim().min(1).max(100),
         priceInCents: z.number().int().nonnegative(),
         currency: z.enum(["USD", "MXN", "EUR", "CAD"]).default("USD"),
         options: z.record(z.string(), z.string()).default({}),
@@ -39,15 +50,7 @@ export const CreateProductSchema = z.object({
       }),
     )
     .min(1, "At least one variant is required"),
-  images: z
-    .array(
-      z.object({
-        url: z.string().url(),
-        altText: z.string().optional(),
-        sortOrder: z.number().int().default(0),
-      }),
-    )
-    .optional(),
+  images: z.array(ProductImageSchema).max(MAX_PRODUCT_IMAGES).optional(),
   metadata: z.record(z.string(), z.unknown()).default({}),
   // Purchase-time customizations (ISS-115). Shape rules per type:
   // - "select": at least one value (pick one at purchase time)
@@ -122,22 +125,14 @@ export const UpdateProductSchema = z.object({
   isArchived: z.boolean().optional(),
   attributes: z.record(z.string(), z.string()).default({}),
   categoryId: z.string().uuid().nullable().optional(),
-  images: z
-    .array(
-      z.object({
-        url: z.string().url(),
-        altText: z.string().optional(),
-        sortOrder: z.number().int().default(0),
-      }),
-    )
-    .optional(),
+  images: z.array(ProductImageSchema).max(MAX_PRODUCT_IMAGES).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   variants: z
     .array(
       z.object({
         id: z.string().uuid().optional(),
         name: z.string().min(1).max(255),
-        sku: z.string().min(1).max(100),
+        sku: z.string().trim().min(1).max(100),
         priceInCents: z.number().int().nonnegative(),
         currency: z.enum(["USD", "MXN", "EUR", "CAD"]).default("USD"),
         compareAtPriceInCents: z.number().int().nonnegative().nullable().optional(),

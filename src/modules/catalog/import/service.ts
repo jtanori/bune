@@ -3,9 +3,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { adminAuditLog } from "@/infrastructure/db/schema";
 import { isUniqueViolation } from "../errors";
-import { StockBelowReservedError } from "@/modules/inventory/types";
+import { StockBelowReservedError, StockOutOfRangeError } from "@/modules/inventory/types";
 import { parseImportFile } from "./parser";
 import { classifyCatalog, planHash } from "./validation";
+import { PlanDepthError } from "./plan";
 import {
   addAppliedCounts,
   applyProductPlan,
@@ -29,7 +30,17 @@ export async function previewCatalogImport(input: {
   const fileHash = hashImportFile(input.text);
   const parsed = parseImportFile(input);
   const classified = await classifyCatalog(parsed);
-  const hash = planHash(classified.plan);
+  let hash = "";
+  try {
+    hash = planHash(classified.plan);
+  } catch (error) {
+    if (!(error instanceof PlanDepthError)) throw error;
+    classified.issues.push({
+      row: null,
+      message: "Nested fields exceed the supported depth",
+      code: "metadata_too_deep",
+    });
+  }
 
   return {
     ok: classified.issues.length === 0,
@@ -148,7 +159,23 @@ export async function commitCatalogImport(input: {
       }
 
       const classified = await classifyCatalog(parsed, { lock: true, database: tx });
-      const currentPlanHash = planHash(classified.plan);
+      let currentPlanHash: string;
+      try {
+        currentPlanHash = planHash(classified.plan);
+      } catch (error) {
+        if (!(error instanceof PlanDepthError)) throw error;
+        result = {
+          ...emptyCommit(),
+          issues: [
+            {
+              row: null,
+              message: "Nested fields exceed the supported depth",
+              code: "metadata_too_deep",
+            },
+          ],
+        };
+        return;
+      }
       if (input.expectedPlanHash && currentPlanHash !== input.expectedPlanHash) {
         result = {
           ...emptyCommit(),
@@ -221,6 +248,18 @@ export async function commitCatalogImport(input: {
       previewId: input.previewId,
     });
     if (committed) return committed;
+    if (error instanceof StockOutOfRangeError) {
+      return {
+        ...emptyCommit(),
+        issues: [
+          {
+            row: null,
+            message: "Stock would exceed the supported inventory range; review the file.",
+            code: "stock_out_of_range",
+          },
+        ],
+      };
+    }
     if (error instanceof StockBelowReservedError) {
       return {
         ...emptyCommit(),

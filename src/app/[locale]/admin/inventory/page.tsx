@@ -61,7 +61,9 @@ async function AdminInventoryPage({
               ? "That variant has no inventory record, so nothing was adjusted."
               : error === "stock_below_reserved"
                 ? "That change would drop stock below the reserved quantity. Stock was not changed."
-                : "The adjustment could not be applied."}
+                : error === "stock_out_of_range"
+                  ? "That change would exceed the supported stock range. Stock was not changed."
+                  : "The adjustment could not be applied."}
         </Alert>
       )}
 

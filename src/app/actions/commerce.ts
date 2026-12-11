@@ -10,7 +10,7 @@ import { SelectedOptionsInputSchema, type SelectedOptionsInput } from "@/modules
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { inventoryService } from "@/modules/inventory/service";
-import { StockBelowReservedError } from "@/modules/inventory/types";
+import { StockBelowReservedError, StockOutOfRangeError } from "@/modules/inventory/types";
 import { paymentService } from "@/modules/payments/service";
 import type { PaymentProviderName } from "@/modules/payments/types";
 import { siteUrl } from "@/modules/seo/site-url";
@@ -223,6 +223,9 @@ export async function adjustInventoryAction(formData: FormData) {
   } catch (error) {
     if (error instanceof StockBelowReservedError) {
       redirect(`/${locale}/admin/inventory?error=stock_below_reserved`);
+    }
+    if (error instanceof StockOutOfRangeError) {
+      redirect(`/${locale}/admin/inventory?error=stock_out_of_range`);
     }
     throw error;
   }

@@ -273,6 +273,10 @@ export class CatalogService {
     const input = UpdateProductSchema.parse(rawInput);
 
     const execute = async (tx: CatalogTransaction) => {
+      // Gallery upload/delete use the same per-product advisory lock. Take it
+      // before the product row lock so all image writers share one lock order.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${id}, 0))`);
+
       const [existing] = await tx
         .select()
         .from(products)
@@ -286,7 +290,7 @@ export class CatalogService {
         .set({
           title: input.title,
           slug: input.slug,
-          description: input.description ?? null,
+          ...(input.description !== undefined ? { description: input.description } : {}),
           productType: input.productType,
           // Import/update callers preserve the stored archive state by sending
           // it explicitly; an omitted value must not silently unarchive.
@@ -359,12 +363,12 @@ export class CatalogService {
       // addressable, so an admin removing a variant row from the edit form
       // deactivates it instead of deleting it.
       const existingRows = await tx
-        .select({ id: productVariants.id })
+        .select({ id: productVariants.id, isActive: productVariants.isActive })
         .from(productVariants)
         .where(eq(productVariants.productId, id));
       const omittedVariantIds = existingRows
-        .map((row) => row.id)
-        .filter((variantId) => !existingVariantIds.has(variantId));
+        .filter((row) => row.isActive && !existingVariantIds.has(row.id))
+        .map((row) => row.id);
       if (omittedVariantIds.length > 0) {
         await tx
           .update(productVariants)

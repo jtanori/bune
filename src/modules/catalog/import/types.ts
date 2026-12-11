@@ -32,8 +32,9 @@ export interface RawVariant {
   priceInCents: number;
   currency: string;
   options: Record<string, string>;
-  /** Parsed stock value; `presence.stock` says whether it was supplied. */
+  /** Parsed stock value; `stockProvided` says whether a numeric value was supplied. */
   initialStock: number;
+  stockProvided: boolean;
   stockMode?: "set" | "delta";
   isActive?: boolean;
   compareAtPriceInCents?: number | null;

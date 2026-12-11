@@ -120,13 +120,18 @@ duplicating rows.
   stored options; omitted options/values are retained because cart selections
   reference their IDs.
 - Images present in the file replace the product's image rows; `[]` clears them.
-  Storage objects are not deleted by import.
+  URLs must be HTTP(S), `altText` is capped at 255, and a product is capped at
+  ten images. Storage objects are not deleted by import.
 - Stock uses `stockMode=set` (absolute target) or `stockMode=delta` (signed
-  adjustment). A supplied stock without a mode means `set`. A new variant uses
+  adjustment). A supplied stock without a mode means `set`. A blank/absent stock
+  leaves existing stock unchanged; an explicit `0` sets zero. A new variant uses
   `initialStock`; `delta` is rejected on a new variant. Both modes lock the
-  inventory row and reject a result below `reservedStock`.
-- `isArchived` is preserved and cannot be changed by import. Variant `isActive`
-  is supported; a new variant defaults active.
+  inventory row, reject a result below `reservedStock`, and reject a total
+  outside the PostgreSQL integer range. An explicit `set` is applied even when
+  it matches the current total.
+- `isArchived` is preserved and cannot be changed by import; a file that supplies
+  it is rejected. Variant `isActive` is supported; a new variant defaults
+  active. Omitting an already-inactive variant does not re-list or rewrite it.
 - Product metadata, public attributes, images, and purchase-time option
   definitions/values update through the same catalog service as the edit form.
 - A delta applies once per preview. A fresh preview is a new import and may
@@ -134,8 +139,9 @@ duplicating rows.
 
 The limit is 5,000 records / 10 MB; the API route enforces the byte cap. A
 case-insensitive unique index on `lower(sku)` enforces the SKU matching rule
-under concurrent creates; the release preflight must reject existing case-only
-duplicates before applying migration `0021`.
+under concurrent creates; writers trim SKUs. The release preflight must reject
+existing case-only duplicates and untrimmed SKUs before applying migration
+`0021`, and the migration repeats the check before building the index.
 
 Remaining #213 scope: the presigned upload path needed above Vercel's request
 limit (GH-213b) and the background-job path for very large files (GH-213c).
@@ -155,8 +161,8 @@ to avoid deadlocks, then moves `available_stock -> reserved_stock`. Commit reduc
 
 ## Tests
 
-`tests/integration/catalog.test.ts` (6), `tests/integration/catalog-import.test.ts` (14),
+`tests/integration/catalog.test.ts` (6), `tests/integration/catalog-import.test.ts` (15),
 `tests/integration/inventory-stock-safety.test.ts` (1), `tests/integration/inventory.test.ts` (3),
 `tests/integration/admin-product.test.ts` (1), `tests/integration/product-customizations.test.ts` (5),
-`tests/unit/catalog-import-parser.test.ts` (12), `tests/unit/catalog-import-token.test.ts` (3),
+`tests/unit/catalog-import-parser.test.ts` (14), `tests/unit/catalog-import-token.test.ts` (3),
 `tests/unit/pricing.test.ts` (5), `tests/unit/product-customizations.test.ts` (10).

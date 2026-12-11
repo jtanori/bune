@@ -315,6 +315,10 @@ function parseDelimitedCatalog(
     }
   }
   if (issues.length > 0) return { format, products: [], issues, records: 0 };
+  if (headerIndex(header, ["isArchived", "isarchived"]) >= 0) {
+    issues.push({ row: 1, field: "isArchived", message: "isArchived is not an import field" });
+    return { format, products: [], issues, records: 0 };
+  }
 
   const productPresence = {
     description: headerIndex(header, ["description"]) >= 0,
@@ -436,6 +440,7 @@ function parseDelimitedCatalog(
       currency,
       options: variantOptions,
       initialStock,
+      stockProvided,
       stockMode,
       isActive,
       presence: variantPresence,
@@ -644,6 +649,10 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
     return null;
   }
   const data = value as Record<string, unknown>;
+  if ("isArchived" in data) {
+    issues.push({ row, field: "isArchived", message: "isArchived is not an import field" });
+    return null;
+  }
   const slug = typeof data.slug === "string" ? data.slug.trim() : "";
   const title = typeof data.title === "string" ? data.title.trim() : "";
   if (!slug) issues.push({ row, field: "slug", message: "slug is required" });
@@ -707,7 +716,13 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
     let stockProvided = false;
     if (stockKey) {
       const stockValue = item[stockKey];
-      if (stockValue !== null && stockValue !== undefined) {
+      if (stockValue === null) {
+        issues.push({
+          row: variantRow,
+          field: stockKey,
+          message: `${stockKey} must be an integer`,
+        });
+      } else if (stockValue !== undefined) {
         if (typeof stockValue !== "number" || !Number.isInteger(stockValue)) {
           issues.push({
             row: variantRow,
@@ -833,6 +848,7 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
       currency,
       options,
       initialStock,
+      stockProvided,
       stockMode,
       isActive,
       compareAtPriceInCents,
@@ -871,7 +887,8 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
     if (data.categorySlug === null) {
       categorySlug = null;
     } else if (typeof data.categorySlug === "string") {
-      categorySlug = data.categorySlug;
+      const trimmed = data.categorySlug.trim();
+      categorySlug = trimmed === "" ? null : trimmed;
     } else {
       issues.push({
         row,

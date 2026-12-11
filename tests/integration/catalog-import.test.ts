@@ -594,6 +594,67 @@ describe("catalog import service (ISS-213)", () => {
     await db.delete(products).where(inArray(products.slug, [`case-a-${stamp}`, `case-b-${stamp}`]));
   });
 
+  it("rejects stock above the database range and repeated option names in preview", async () => {
+    const stamp = Date.now();
+    const slug = `import-range-${stamp}`;
+    const sku = `RANGE-${stamp}`;
+    await catalogService.createProduct({
+      title: `Range ${stamp}`,
+      slug,
+      variants: [
+        { name: "One", sku, priceInCents: 1000, currency: "USD", options: {}, initialStock: 1 },
+      ],
+    });
+
+    const stockText = JSON.stringify([
+      {
+        slug,
+        title: `Range ${stamp}`,
+        variants: [
+          {
+            sku,
+            name: "One",
+            priceInCents: 1000,
+            currency: "USD",
+            stock: 2_147_483_648,
+            stockMode: "set",
+          },
+        ],
+      },
+    ]);
+    const stockPreview = await previewCatalogImport({ text: stockText, filename: "catalog.json" });
+    expect(stockPreview.ok).toBe(false);
+    expect(stockPreview.issues.some((issue) => issue.code === "stock_out_of_range")).toBe(true);
+
+    const duplicateOptionText = JSON.stringify([
+      {
+        slug: `import-options-${stamp}`,
+        title: `Options ${stamp}`,
+        variants: [{ sku: `OPT-${stamp}`, name: "One", priceInCents: 1000, currency: "USD" }],
+        options: [
+          {
+            name: "Addon",
+            type: "select",
+            required: false,
+            values: [{ value: "A" }],
+          },
+          {
+            name: "Addon",
+            type: "text",
+            required: false,
+            values: [],
+          },
+        ],
+      },
+    ]);
+    const optionPreview = await previewCatalogImport({
+      text: duplicateOptionText,
+      filename: "catalog.json",
+    });
+    expect(optionPreview.ok).toBe(false);
+    expect(optionPreview.issues.some((issue) => issue.code === "option_conflict")).toBe(true);
+  });
+
   it("returns preview_stale when the stored product changes after preview", async () => {
     const stamp = Date.now();
     const slug = `import-stale-${stamp}`;

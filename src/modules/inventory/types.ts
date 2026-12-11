@@ -3,6 +3,19 @@ export interface InventoryReservationItem {
   quantity: number;
 }
 
+export class StockOutOfRangeError extends Error {
+  public readonly code = "stock_out_of_range";
+  public readonly variantId: string;
+  public readonly requestedTotal: number;
+
+  constructor(variantId: string, requestedTotal: number) {
+    super(`Stock for variant ${variantId} would exceed the database integer range`);
+    this.name = "StockOutOfRangeError";
+    this.variantId = variantId;
+    this.requestedTotal = requestedTotal;
+  }
+}
+
 export class StockBelowReservedError extends Error {
   public readonly code = "stock_below_reserved";
   public readonly variantId: string;

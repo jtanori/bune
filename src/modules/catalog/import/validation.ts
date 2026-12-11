@@ -31,6 +31,7 @@ export const MAX_IMPORT_IMAGES = 50_000;
 export const MAX_IMPORT_OPTIONS = 5_000;
 export const MAX_IMPORT_OPTION_VALUES = 20_000;
 const MAX_IMAGES_PER_PRODUCT = 10;
+const MAX_INT4 = 2_147_483_647;
 
 type CatalogDatabase = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -128,6 +129,19 @@ function sortBySku(left: { sku: string }, right: { sku: string }): number {
   return left.sku.localeCompare(right.sku);
 }
 
+function exceedsDepth(value: unknown, maxDepth = 20, depth = 0): boolean {
+  if (depth > maxDepth) return true;
+  if (Array.isArray(value)) {
+    return value.some((item) => exceedsDepth(item, maxDepth, depth + 1));
+  }
+  if (value && typeof value === "object") {
+    return Object.values(value as Record<string, unknown>).some((item) =>
+      exceedsDepth(item, maxDepth, depth + 1),
+    );
+  }
+  return false;
+}
+
 function existingVersion(
   product: ExistingProduct,
   variants: ExistingVariant[],
@@ -136,20 +150,60 @@ function existingVersion(
   images: ExistingImage[],
 ): string {
   return JSON.stringify({
-    product: [product.id, product.updatedAt.toISOString()],
+    product: {
+      id: product.id,
+      title: product.title,
+      slug: product.slug,
+      description: product.description,
+      categoryId: product.categoryId,
+      productType: product.productType,
+      isArchived: product.isArchived,
+      metadata: product.metadata,
+      attributes: product.attributes,
+      updatedAt: product.updatedAt.toISOString(),
+    },
     variants: variants
-      .map((variant) => [
-        variant.id,
-        variant.updatedAt.toISOString(),
-        variant.sku,
-        variant.isActive,
-      ])
-      .sort(),
+      .map((variant) => ({
+        id: variant.id,
+        sku: variant.sku,
+        name: variant.name,
+        priceInCents: variant.priceInCents,
+        currency: variant.currency,
+        compareAtPriceInCents: variant.compareAtPriceInCents,
+        weightGrams: variant.weightGrams,
+        dimensionsJson: variant.dimensionsJson,
+        options: variant.options,
+        isActive: variant.isActive,
+        updatedAt: variant.updatedAt.toISOString(),
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id)),
     options: options
-      .map((option) => [option.id, option.updatedAt.toISOString(), option.name, option.type])
-      .sort(),
-    values: values.map((value) => [value.id, value.updatedAt.toISOString(), value.value]).sort(),
-    images: images.map((image) => [image.id, image.url, image.altText, image.sortOrder]).sort(),
+      .map((option) => ({
+        id: option.id,
+        name: option.name,
+        type: option.type,
+        required: option.required,
+        sortOrder: option.sortOrder,
+        updatedAt: option.updatedAt.toISOString(),
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id)),
+    values: values
+      .map((value) => ({
+        id: value.id,
+        value: value.value,
+        priceDeltaInCents: value.priceDeltaInCents,
+        sortOrder: value.sortOrder,
+        updatedAt: value.updatedAt.toISOString(),
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id)),
+    images: images
+      .map((image) => ({
+        id: image.id,
+        url: image.url,
+        altText: image.altText,
+        sortOrder: image.sortOrder,
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id)),
   });
 }
 
@@ -280,6 +334,16 @@ export async function classifyCatalog(
       .where(inArray(products.slug, slugs));
     return options.lock ? query.for("update") : query;
   };
+
+  if (options.lock && slugs.length > 0) {
+    const ids = await database
+      .select({ id: products.id })
+      .from(products)
+      .where(inArray(products.slug, slugs));
+    for (const { id } of ids.sort((left, right) => left.id.localeCompare(right.id))) {
+      await database.execute(sql`select pg_advisory_xact_lock(hashtextextended(${id}, 0))`);
+    }
+  }
 
   const [existingProducts, variantsBySku, categoryRows] = await Promise.all([
     loadExistingProducts(),
@@ -416,18 +480,21 @@ export async function classifyCatalog(
       ...variantsBySku.map((variant) => variant.id),
     ]),
   );
-  const inventoryRows =
-    allVariantIds.length > 0
-      ? await database
-          .select({
-            variantId: inventoryLevels.variantId,
-            totalStock: inventoryLevels.totalStock,
-            reservedStock: inventoryLevels.reservedStock,
-            availableStock: inventoryLevels.availableStock,
-          })
-          .from(inventoryLevels)
-          .where(inArray(inventoryLevels.variantId, allVariantIds))
-      : [];
+  const inventoryRows: ExistingInventory[] = [];
+  for (let index = 0; index < allVariantIds.length; index += 1_000) {
+    const chunk = allVariantIds.slice(index, index + 1_000);
+    inventoryRows.push(
+      ...(await database
+        .select({
+          variantId: inventoryLevels.variantId,
+          totalStock: inventoryLevels.totalStock,
+          reservedStock: inventoryLevels.reservedStock,
+          availableStock: inventoryLevels.availableStock,
+        })
+        .from(inventoryLevels)
+        .where(inArray(inventoryLevels.variantId, chunk))),
+    );
+  }
   const inventoryByVariant = new Map(inventoryRows.map((row) => [row.variantId, row]));
 
   const planProducts: ProductPlan[] = [];
@@ -473,6 +540,16 @@ export async function classifyCatalog(
     );
     if (!metadataResult.success) {
       addZodIssues(issues, product.row, metadataResult.error);
+      continue;
+    }
+    if (exceedsDepth(metadataResult.data)) {
+      pushIssue(
+        issues,
+        product.row,
+        "metadata",
+        "metadata is nested too deeply",
+        "metadata_too_deep",
+      );
       continue;
     }
     const imagesResult = CreateProductSchema.shape.images.safeParse(
@@ -554,7 +631,7 @@ export async function classifyCatalog(
           initialStock: 0,
         });
 
-        if (variant.presence.stock) {
+        if (variant.stockProvided) {
           const inventory = inventoryByVariant.get(existingVariant.id);
           if (!inventory) {
             pushIssue(
@@ -579,6 +656,16 @@ export async function classifyCatalog(
           }
           const requestedTotal =
             mode === "set" ? variant.initialStock : inventory.totalStock + variant.initialStock;
+          if (requestedTotal > MAX_INT4) {
+            pushIssue(
+              issues,
+              variant.row,
+              "stock",
+              "Stock would exceed the database integer range",
+              "stock_out_of_range",
+            );
+            continue;
+          }
           if (requestedTotal < inventory.reservedStock) {
             pushIssue(
               issues,
@@ -589,11 +676,9 @@ export async function classifyCatalog(
             );
             continue;
           }
-          const changed =
-            mode === "set"
-              ? variant.initialStock !== inventory.totalStock
-              : variant.initialStock !== 0;
-          if (changed) {
+          // An explicit set is always applied, even when it matches the
+          // current total, so a concurrent adjustment cannot win by default.
+          if (mode === "set" || variant.initialStock !== 0) {
             stock.push({
               sku: existingVariant.sku,
               variantId: existingVariant.id,
@@ -627,7 +712,7 @@ export async function classifyCatalog(
           dimensionsJson: variant.presence.dimensionsJson ? variant.dimensionsJson : undefined,
           options: variant.presence.options ? variant.options : {},
           isActive: variant.isActive ?? true,
-          initialStock: variant.presence.stock ? variant.initialStock : 0,
+          initialStock: variant.stockProvided ? variant.initialStock : 0,
         });
         requiresInventoryCapability = true;
       } else {
@@ -648,7 +733,7 @@ export async function classifyCatalog(
           currency: (variant.presence.currency ? variant.currency : "USD") as ImportCurrency,
           options: variant.presence.options ? variant.options : {},
           isActive: variant.isActive ?? true,
-          initialStock: variant.presence.stock ? variant.initialStock : 0,
+          initialStock: variant.stockProvided ? variant.initialStock : 0,
           compareAtPriceInCents: variant.presence.compareAtPriceInCents
             ? variant.compareAtPriceInCents
             : undefined,
@@ -663,9 +748,26 @@ export async function classifyCatalog(
 
     const keptIds = new Set(updateVariants.map((variant) => variant.id).filter(Boolean));
     const deactivate = existingVariants
-      .filter((variant) => !keptIds.has(variant.id))
+      .filter((variant) => variant.isActive && !keptIds.has(variant.id))
       .sort(sortBySku);
     const deactivateVariantIds = deactivate.map((variant) => variant.id);
+
+    const fileOptionNames = new Set<string>();
+    for (const option of optionsResult.data) {
+      const key = option.name.trim();
+      if (fileOptionNames.has(key)) {
+        pushIssue(
+          issues,
+          product.row,
+          "options",
+          `Option "${option.name}" appears more than once in the file`,
+          "option_conflict",
+        );
+      } else {
+        fileOptionNames.add(key);
+      }
+    }
+    if (issues.length > productIssuesBefore) continue;
 
     const mappedOptions = optionsResult.data.map((option) => {
       const matching = optionsByName.get(option.name.trim()) ?? [];
@@ -724,9 +826,7 @@ export async function classifyCatalog(
       const updateInput: UpdateProductInput = {
         title: product.title,
         slug: existing.slug,
-        description: product.presence.description
-          ? (product.description ?? null)
-          : existing.description,
+        ...(product.presence.description ? { description: product.description ?? null } : {}),
         productType: (product.presence.productType
           ? (product.productType ?? existing.productType)
           : existing.productType) as ImportProductType,
