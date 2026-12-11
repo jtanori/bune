@@ -61,8 +61,8 @@
     "smoke:resend": "tsx scripts/smoke-resend.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1182.0",
-    "@aws-sdk/s3-request-presigner": "^3.1182.0",
+    "@aws-sdk/client-s3": "^3.1186.0",
+    "@aws-sdk/s3-request-presigner": "^3.1186.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
