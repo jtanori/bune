@@ -1,6 +1,7 @@
 # Electronics Retail Reference — Initial Visual and Stack Analysis
 
 **Status:** Initial analysis complete; detailed theme plan drafted; no theme or feature implementation started.
+**Brand spelling:** captures alternate between `Benu` and `Bune`; the approved identity is **Bune.mx**. The completed design handoff is [`BUNE-RETAIL-VISUAL-SPEC.md`](./BUNE-RETAIL-VISUAL-SPEC.md).
 **Detailed plan:** [`BENU-RETAIL-THEME-IMPLEMENTATION-PLAN.md`](./BENU-RETAIL-THEME-IMPLEMENTATION-PLAN.md)
 **Template/workflow:** [`THEME-VISUAL-SPEC-TEMPLATE.md`](../templates/THEME-VISUAL-SPEC-TEMPLATE.md) · [`THEME-REFERENCE-WORKFLOW.md`](../guides/THEME-REFERENCE-WORKFLOW.md)
 **Evidence status:** DOM/content and class-name review complete; computed visual measurements, screenshot comparison, fonts and production imagery are **pending** because the referenced assets were not included.

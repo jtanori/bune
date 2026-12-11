@@ -1,6 +1,7 @@
 # Benu Retail Theme — Detailed Implementation Plan
 
 **Status:** Proposed implementation plan; no theme or product implementation started.
+**Brand spelling:** the captures alternate between `Benu` and `Bune`; the approved identity is **Bune.mx** (`bune.mx`, `src/config/brand.ts`). This file keeps its original name; the completed handoff is [`BUNE-RETAIL-VISUAL-SPEC.md`](./BUNE-RETAIL-VISUAL-SPEC.md).
 **Reference analysis:** [`ELECTRONICS-RETAIL-REFERENCE-ANALYSIS.md`](./ELECTRONICS-RETAIL-REFERENCE-ANALYSIS.md)
 **Theme process:** [`THEME-REFERENCE-WORKFLOW.md`](../guides/THEME-REFERENCE-WORKFLOW.md) · [`THEME-VISUAL-SPEC-TEMPLATE.md`](../templates/THEME-VISUAL-SPEC-TEMPLATE.md)
 **Planning basis:** current-stack capabilities and the supplied 20 reference HTML pages.

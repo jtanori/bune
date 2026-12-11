@@ -3,6 +3,47 @@
 @tailwind utilities;
 
 /*
+ * Bune retail theme — Montserrat (SIL OFL 1.1), self-hosted.
+ * Latin subset only; loaded by the `bune-retail` preset's `fontSans` stack.
+ * Source: Google Fonts (fonts.gstatic.com), vendored so no runtime request is made.
+ */
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/montserrat/montserrat-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/montserrat/montserrat-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/montserrat/montserrat-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/montserrat/montserrat-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("/fonts/montserrat/montserrat-900.woff2") format("woff2");
+}
+
+/*
  * Temporary migration aliases for downstream code that still uses the retired
  * token vocabulary. New source must use the semantic token names in
  * DESIGN-SYSTEM_SPEC.md §3.3. Remove this block when the migration is complete.

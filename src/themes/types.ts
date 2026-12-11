@@ -18,6 +18,7 @@ export const BUNDLED_THEME_OPTIONS = [
   { id: "minimal-mono", name: "Minimal Monochrome" },
   { id: "warm-editorial", name: "Warm Editorial Atelier" },
   { id: "cyber-modern", name: "Cyber Technical" },
+  { id: "bune-retail", name: "Bune Retail" },
   { id: "atelier-sample", name: "Atelier Sample Preset" },
 ] as const satisfies readonly ThemeOption[];
 

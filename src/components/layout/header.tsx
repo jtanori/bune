@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { useCart } from "@/providers/cart-provider";
 import { featureFlags } from "@/config/features";
-import { navigationConfig } from "@/config/navigation";
 import { can } from "@/modules/auth/permissions";
 import { AccountPopover, HeaderUser } from "@/components/account/account-popover";
 import { BrandLogo } from "./brand-logo";
@@ -18,6 +17,18 @@ export function Header({ user }: { user: HeaderUser | null }) {
   const locale = (params?.locale as string) || "en";
   const otherLocale = locale === "en" ? "es-MX" : "en";
   const { itemCount, openCartDrawer } = useCart();
+  const canAccessPortal = can(user?.role, "portal:access");
+
+  // One localized link list for the desktop nav and the mobile/tablet drawer.
+  // navigationConfig.headerLinks carries English fallback labels, which would
+  // leak into the Spanish drawer.
+  const navLinks = [
+    { key: "store", href: "" },
+    { key: "catalog", href: "/catalog" },
+    { key: "about", href: "/about" },
+    { key: "faq", href: "/faq" },
+    { key: "contact", href: "/contact" },
+  ] as const;
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -31,45 +42,24 @@ export function Header({ user }: { user: HeaderUser | null }) {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-surface-card/90 backdrop-blur-md">
-      <div className="mx-auto flex h-header max-w-page items-center justify-between px-page-x">
+      <div className="mx-auto flex h-header max-w-page items-center justify-between px-4 sm:px-page-x">
         {/* Left: [logo/branding] */}
         <div className="flex flex-shrink-0 items-center">
           <BrandLogo locale={locale} />
         </div>
 
         {/* Center: [menu] */}
-        <nav className="hidden md:flex md:items-center md:gap-8">
-          <Link
-            href={`/${locale}`}
-            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
-          >
-            {t("store")}
-          </Link>
-          <Link
-            href={`/${locale}/catalog`}
-            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
-          >
-            {t("catalog")}
-          </Link>
-          <Link
-            href={`/${locale}/about`}
-            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
-          >
-            {t("about")}
-          </Link>
-          <Link
-            href={`/${locale}/faq`}
-            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
-          >
-            {t("faq")}
-          </Link>
-          <Link
-            href={`/${locale}/contact`}
-            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
-          >
-            {t("contact")}
-          </Link>
-          {can(user?.role, "portal:access") && (
+        <nav className="hidden lg:flex lg:items-center lg:gap-6 xl:gap-8">
+          {navLinks.map((link) => (
+            <Link
+              key={link.key}
+              href={`/${locale}${link.href}`}
+              className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
+            >
+              {t(link.key)}
+            </Link>
+          ))}
+          {canAccessPortal && (
             <Link
               href={`/${locale}/admin`}
               className="text-sm font-semibold text-status-success transition-colors hover:text-status-success"
@@ -80,7 +70,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
         </nav>
 
         {/* Right: [search + locale + cart + account] */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {featureFlags.enableSearch && (
             <button
               type="button"
@@ -114,7 +104,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
-              <span>{t("cart")}</span>
+              <span className="hidden sm:inline">{t("cart")}</span>
               {itemCount > 0 && (
                 <span className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-pill bg-brand-primary text-2xs font-bold text-fg-on-brand">
                   {itemCount}
@@ -142,7 +132,7 @@ export function Header({ user }: { user: HeaderUser | null }) {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="rounded-control p-2 text-fg-muted hover:bg-surface-hover hover:text-fg-default md:hidden"
+            className="rounded-control p-2 text-fg-muted hover:bg-surface-hover hover:text-fg-default lg:hidden"
             aria-label="Toggle Menu"
           >
             <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -177,18 +167,27 @@ export function Header({ user }: { user: HeaderUser | null }) {
 
       {/* Mobile Drawer Menu */}
       {isMobileMenuOpen && (
-        <div className="border-t border-border-subtle bg-surface-card px-4 py-4 md:hidden">
+        <div className="border-t border-border-subtle bg-surface-card px-4 py-4 lg:hidden">
           <nav className="flex flex-col space-y-3">
-            {navigationConfig.headerLinks.map((link) => (
+            {navLinks.map((link) => (
               <Link
-                key={link.href}
-                href={`/${locale}${link.href === "/" ? "" : link.href}`}
+                key={link.key}
+                href={`/${locale}${link.href}`}
                 className="text-sm font-medium text-fg-default hover:text-fg-default"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                {link.label}
+                {t(link.key)}
               </Link>
             ))}
+            {canAccessPortal && (
+              <Link
+                href={`/${locale}/admin`}
+                className="text-sm font-semibold text-status-success"
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                {t("admin")}
+              </Link>
+            )}
           </nav>
         </div>
       )}

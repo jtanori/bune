@@ -1008,3 +1008,36 @@ generic file-dropzone atom exists yet. The entry is count-bounded and audited;
 it is not a waiver for another raw element or a second file input. The audit
 runs in `error` mode with `newErrors=0`; the remaining palette/raw-element debt
 is the previously allowlisted surfaces, not these additions.
+
+---
+
+## 23. Implementation addendum — 2026-12-10 (`bune-retail` pack)
+
+The `bune-retail` ThemePack (`src/themes/packs/bune-retail/index.tsx`) adds a
+complete 64-colour preset (light + dark, 33/33 contrast pairs each), the
+Montserrat type ladder, ink-on-white elevation/shape/layout tokens, and one slot
+override (`HeroSection`). It uses semantic utilities only: no hex, no palette
+class, no `dark:`, no inline style, and no raw `<button>/<input>` element.
+
+Verification at this revision:
+
+- `npm run theme:import -- src/themes/packs/bune-retail/index.tsx` — VALID.
+- `npm run theme:css` — 92,088 bytes / 10,522 bytes gzip (budget 15 KB + 5 KB per pack).
+- `npm run theme:check` — current.
+- `npm run audit:design-system -- --error` — `newErrors=0` (20 palette / 24 raw-element /
+  3 inline-style findings remain the previously allowlisted surfaces).
+- `npm run catalog:check` — OK; no component was added or changed, so the catalog is unchanged.
+- `tests/unit/design-tokens.test.ts` (342), `tests/unit/theme-pack.test.ts` (4), and
+  `tests/unit/theme-activation.test.ts` (3) pass.
+- `npm run build` passes, including `next/image` with the committed hero asset.
+- Runtime probe with `THEME_PACKS=bune-retail` at `/es-MX`: `data-theme="bune-retail"`, Montserrat
+  loaded, hero `rgb(11,16,32)` with 56 px/700 headline, CTA radius 12 px, hero image served through
+  `/_next/image`; no console errors.
+- `npm run verify` passes gates 1–3 and stops at integration on two legal-suite timeouts unrelated to
+  this change (`legal-bootstrap` 20 s; `legal-release` 90 s child kill). `legal-bootstrap` passes when
+  run alone. Full-gate verification is therefore still outstanding.
+
+The pack is selectable and activates with `THEME_PACKS=bune-retail`; the default
+preset is unchanged (`minimal-mono`) so existing snapshots and E2E expectations
+are not silently rewritten. Visual comparison against the reference matrix is
+still pending (`Implemented, visual comparison pending`).

@@ -72,7 +72,8 @@ READ FIRST
 - docs/specs/THEMING_SPEC.md (layer model, slot/screen registries, runtime activation)
 - src/themes/pack-loader.ts (the exact `ThemePack` shape), src/themes/types.ts
   (`ThemePreset`, `REQUIRED_THEME_COLOR_TOKENS`), src/themes/presets.ts (worked example),
-  src/themes/packs/atelier-sample/index.ts (the only bundled pack)
+  src/themes/packs/atelier-sample/index.ts and src/themes/packs/bune-retail/index.tsx
+  (the bundled packs; `bune-retail` is a full-reference example with one slot)
 
 GOAL
 Produce a self-contained `./theme-pack/` directory that reproduces the source project's visual
