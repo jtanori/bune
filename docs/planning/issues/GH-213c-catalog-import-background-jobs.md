@@ -6,6 +6,11 @@
   (presigned object transport)
 - **Record:** GitHub #213 is the system of record (ADR-037). This file is
   implementation scratch while #213 is open.
+- **Migration slot:** After the merged main sequence, journal index 21 is
+  `0021_product_variant_sku_lower_unique` and index 22 is
+  `0021_booking_valid_time_range`. GH-213c must use journal index 23, migration
+  tag `0023_<name>`, and `drizzle/meta/0023_snapshot.json`. Do not reuse 0022 or
+  renumber either existing journal entry; derive the next index from the journal.
 
 ## 1. Outcome
 

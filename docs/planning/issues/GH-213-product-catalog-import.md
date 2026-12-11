@@ -405,7 +405,7 @@ NDJSON is one product object per line, with the same shape.
 - The v1 plan proposed one **expand** migration,
   `catalog_import_commits`; it was not shipped. GH-213a uses `0021` for the
   case-insensitive SKU index, and GH-213c owns the durable run/item tables in
-  `0022`. The normal release workflow applies each before its code deploy.
+  migration tag `0023` (journal index 23). The normal release workflow applies each before its code deploy.
 - Pre-deploy: apply the documented bucket CORS rule to every deployed bucket
   (local MinIO and production S3) before deploying the upload route and wizard.
   A missing rule makes the browser upload fail at preflight, not at parse.
@@ -498,4 +498,4 @@ implement a second idempotency table in 213a/213b; 213c owns the run identity.
   lower-index migration `0021`).
 - **GH-213b (#226):** presigned transport; not started.
 - **GH-213c (#227):** background job path; not started; run tables use
-  migration `0022`, after 213a's `0021`.
+  migration tag `0023` at journal index 23, after the product SKU expand at index 21 and booking contract at index 22.
