@@ -16,7 +16,7 @@ cookie holds only that token. Forged or expired tokens and users with
 | Admin layout / portal                                                      | `portal:access`                                                                                                             |
 | Legal settings, compliance and every `actions/legal.ts` mutation (ISS-126) | `legal:manage` — owner only; nonowners rejected before legal access, navigation hidden                                      |
 | Inventory page + `adjustInventoryAction`                                   | `inventory:manage`                                                                                                          |
-| Products list + product create and edit pages                              | `catalog:manage`                                                                                                            |
+| Products list + product create, edit, and import pages                     | `catalog:manage`                                                                                                            |
 | `createProductAction`                                                      | `catalog:manage`                                                                                                            |
 | `updateProductAction` / `archiveProductAction` (ISS-117)                   | `catalog:manage` (throws `Forbidden` before any mutation)                                                                   |
 | Orders list + order detail page                                            | `orders:view_all`                                                                                                           |
@@ -42,6 +42,10 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   `storeConfig.inventory.lowStockThreshold` (`src/config/store.config.ts`, default 5).
 - **Products list** (`/admin/products`): search (title/slug), filter by productType
   and archive state, per-product stock badge with low-stock highlight, links to edit.
+- **Product import** (`/admin/products/import`): `catalog:manage`; CSV/TSV/JSON/
+  NDJSON preview and a create-only transactional commit. Duplicate slugs/SKUs,
+  unknown categories, and invalid rows block the commit; see
+  `docs/domains/catalog-inventory.md`.
 - **Product create** (`/admin/products/new`): `catalog:manage` is checked before the
   category query and again in the action. The form submits type and category, a single
   variant with initial stock, and optional JSON attributes, metadata, images and

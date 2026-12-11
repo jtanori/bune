@@ -1,6 +1,6 @@
 # Step 1: Generate Custom Commerce Screens Prompt
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -140,4 +140,11 @@ props. `tsc` only proves `CommerceScreenPropsMap` compliance when the pack is an
 nothing imports is not typechecked at all. So: annotate the export, and add the pack to
 `BUNDLED_SCREEN_PACKS` (STEP_2) or a test import before claiming the check passed. Paste both results.
 Then hand off to STEP_2 for wiring. Do not claim success without them.
-~~~
+```
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

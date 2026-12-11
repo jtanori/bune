@@ -19,6 +19,8 @@ import {
   type ProductOptionType,
 } from "./types";
 
+type CatalogTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export class CatalogService {
   async listCategories() {
     return db
@@ -165,10 +167,16 @@ export class CatalogService {
     }));
   }
 
-  async createProduct(rawInput: CreateProductInput) {
+  async createProduct(rawInput: CreateProductInput, transaction?: CatalogTransaction) {
     const input = CreateProductSchema.parse(rawInput);
+    if (transaction) return this.createProductInTransaction(input, transaction);
+    return db.transaction((tx) => this.createProductInTransaction(input, tx));
+  }
 
-    return db.transaction(async (tx) => {
+  private async createProductInTransaction(
+    input: ReturnType<typeof CreateProductSchema.parse>,
+    tx: CatalogTransaction,
+  ) {
       const [product] = await tx
         .insert(products)
         .values({
@@ -251,7 +259,6 @@ export class CatalogService {
       }
 
       return product;
-    });
   }
 
   /**
