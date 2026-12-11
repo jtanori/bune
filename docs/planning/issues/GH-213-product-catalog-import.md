@@ -434,3 +434,28 @@ NDJSON is one product object per line, with the same shape.
 - `npm run verify` (or the focused commands plus CI) is green.
 - The plan file is updated with any decisions that changed during implementation.
 - The PR uses `Closes #213` and includes the evidence table.
+
+## 11. Hardening checklist (added after implementation review)
+
+The original plan covered formats, mapping, duplicate rules, and acceptance criteria, but not the adversarial transport, replay, and parser-work surface. These are now part of the implementation contract:
+
+- **Transport:** bound the whole multipart body before parsing; a signed,
+  short-lived preview token binds the actor, file hash, detected format, and a
+  per-preview nonce. A fresh preview starts a new import; retrying the same
+  preview recovers the committed result.
+- **Replay:** serialize same actor/file/format commits with an advisory lock and
+  re-check the durable audit row through the active transaction; never wait on a
+  second pool connection while holding the transaction.
+- **Parser:** reject invalid price/stock text and unclosed quotes; validate all
+  repeated product fields; enforce CSV row/column budgets during tokenization;
+  cap JSON/NDJSON products, variants, diagnostics, and NDJSON lines before
+  materializing the preview; cache header normalization and retained comparison
+  values; bound JSON comparison depth.
+- **Limits:** cap products, variants, option definitions, option values, and
+  images before any duplicate/category lookup or transaction.
+- **UI:** bind the preview and confirmation to the exact selected file; ignore
+  stale responses; disable file selection while busy; use localized transport
+  fallbacks; label a replay as a historical result.
+- **Docs:** keep the component manifest/catalog, design-system spec, audit,
+  contributor guide, and the six prompts synchronized with the new component and
+  its dated file-input exception.
