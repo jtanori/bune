@@ -1,10 +1,4 @@
-import type {
-  ImportFormat,
-  ImportIssue,
-  ParsedCatalog,
-  RawProduct,
-  RawVariant,
-} from "./types";
+import type { ImportFormat, ImportIssue, ParsedCatalog, RawProduct, RawVariant } from "./types";
 
 /**
  * Dependency-free catalog parser (ISS-213).
@@ -109,7 +103,10 @@ export function parseDelimited(
 }
 
 function normalizeHeader(value: string): string {
-  return value.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
 }
 
 const normalizedHeaderCache = new WeakMap<readonly string[], string[]>();
@@ -153,11 +150,42 @@ function parseInteger(value: string): number | null {
   return Number.isInteger(parsed) ? parsed : null;
 }
 
+function parseBoolean(
+  value: string,
+  field: string,
+  row: number,
+  issues: ImportIssue[],
+): boolean | undefined {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized === "true" || normalized === "1" || normalized === "yes") return true;
+  if (normalized === "false" || normalized === "0" || normalized === "no") return false;
+  issues.push({ row, field, message: `${field} must be true or false` });
+  return undefined;
+}
+
+function parseStockMode(
+  value: string,
+  row: number,
+  issues: ImportIssue[],
+): "set" | "delta" | undefined {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized === "set" || normalized === "delta") return normalized;
+  issues.push({ row, field: "stockMode", message: "stockMode must be set or delta" });
+  return undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
 class ImportDepthError extends Error {}
 
 function stableStringify(value: unknown, depth = 0): string {
   if (depth > 20) throw new ImportDepthError("product fields are nested too deeply");
-  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item, depth + 1)).join(",")}]`;
+  if (Array.isArray(value))
+    return `[${value.map((item) => stableStringify(item, depth + 1)).join(",")}]`;
   if (value && typeof value === "object") {
     const record = value as Record<string, unknown>;
     return `{${Object.keys(record)
@@ -188,7 +216,12 @@ function optionalInteger(
   return value;
 }
 
-function parsePriceCents(row: string[], header: string[], issues: ImportIssue[], rowNumber: number) {
+function parsePriceCents(
+  row: string[],
+  header: string[],
+  issues: ImportIssue[],
+  rowNumber: number,
+) {
   const centsIndex = headerIndex(header, ["priceInCents", "priceincents"]);
   const priceIndex = headerIndex(header, ["price"]);
   const cents = valueAt(row, centsIndex);
@@ -234,7 +267,11 @@ function required(
   return value;
 }
 
-function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFormat): ParsedCatalog {
+function parseDelimitedCatalog(
+  text: string,
+  delimiter: string,
+  format: ImportFormat,
+): ParsedCatalog {
   const issues: ImportIssue[] = [];
   let rows: string[][];
   try {
@@ -257,7 +294,12 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
     };
   }
   if (rows.length === 0) {
-    return { format, products: [], issues: [{ row: null, message: "The file is empty" }], records: 0 };
+    return {
+      format,
+      products: [],
+      issues: [{ row: null, message: "The file is empty" }],
+      records: 0,
+    };
   }
 
   const header = rows[0]!.map((value) => value.trim());
@@ -273,6 +315,32 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
     }
   }
   if (issues.length > 0) return { format, products: [], issues, records: 0 };
+  if (headerIndex(header, ["isArchived", "isarchived"]) >= 0) {
+    issues.push({ row: 1, field: "isArchived", message: "isArchived is not an import field" });
+    return { format, products: [], issues, records: 0 };
+  }
+
+  const productPresence = {
+    description: headerIndex(header, ["description"]) >= 0,
+    categorySlug: headerIndex(header, ["categorySlug", "categoryslug", "category"]) >= 0,
+    productType: headerIndex(header, ["productType", "producttype", "type"]) >= 0,
+    attributes: headerIndex(header, ["attributes"]) >= 0,
+    metadata: headerIndex(header, ["metadata"]) >= 0,
+    images: headerIndex(header, ["images"]) >= 0,
+    options: headerIndex(header, ["optionDefinitions", "optiondefinitions"]) >= 0,
+  };
+  const variantPresence = {
+    currency: headerIndex(header, ["currency"]) >= 0,
+    options: headerIndex(header, ["variantOptions", "variantoptions", "options"]) >= 0,
+    stock: headerIndex(header, ["stock", "initialStock", "quantity"]) >= 0,
+    stockMode: headerIndex(header, ["stockMode", "stockmode"]) >= 0,
+    isActive: headerIndex(header, ["isActive", "isactive"]) >= 0,
+    compareAtPriceInCents:
+      headerIndex(header, ["compareAtPriceInCents", "compareatpriceincents", "compareAtPrice"]) >=
+      0,
+    weightGrams: headerIndex(header, ["weightGrams", "weightgrams"]) >= 0,
+    dimensionsJson: headerIndex(header, ["dimensions", "dimensionsJson", "dimensionsjson"]) >= 0,
+  };
 
   const bySlug = new Map<string, RawProduct>();
   const comparisonBySlug = new Map<string, Record<string, string>>();
@@ -287,24 +355,81 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
     const slug = required(row, header, ["slug"], "slug", rowNumber, issues);
     const title = required(row, header, ["title"], "title", rowNumber, issues);
     const sku = required(row, header, ["sku"], "sku", rowNumber, issues);
-    const variantName = required(row, header, ["variantName", "variant", "name"], "variantName", rowNumber, issues);
+    const variantName = required(
+      row,
+      header,
+      ["variantName", "variant", "name"],
+      "variantName",
+      rowNumber,
+      issues,
+    );
     const priceInCents = parsePriceCents(row, header, issues, rowNumber);
     if (!slug || !title || !sku || !variantName || priceInCents === undefined) continue;
 
     const rowIssuesBefore = issues.length;
-    const stockText = valueAt(row, headerIndex(header, ["stock", "initialStock", "quantity"]));
     let initialStock = 0;
-    if (stockText) {
-      const parsedStock = parseInteger(stockText);
-      if (parsedStock === null || parsedStock < 0) {
-        issues.push({
-          row: rowNumber,
-          field: "stock",
-          message: "stock must be a non-negative integer",
-        });
-      } else {
-        initialStock = parsedStock;
+    let stockProvided = false;
+    if (variantPresence.stock) {
+      const stockText = valueAt(row, headerIndex(header, ["stock", "initialStock", "quantity"]));
+      if (stockText) {
+        const parsedStock = parseInteger(stockText);
+        if (parsedStock === null) {
+          issues.push({ row: rowNumber, field: "stock", message: "stock must be an integer" });
+        } else {
+          initialStock = parsedStock;
+          stockProvided = true;
+        }
       }
+    }
+    let stockMode: "set" | "delta" | undefined;
+    if (variantPresence.stockMode) {
+      stockMode = parseStockMode(
+        valueAt(row, headerIndex(header, ["stockMode", "stockmode"])),
+        rowNumber,
+        issues,
+      );
+    }
+    if (stockMode && !stockProvided) {
+      issues.push({ row: rowNumber, field: "stockMode", message: "stockMode requires stock" });
+    }
+    if (stockProvided && !stockMode) stockMode = "set";
+    if (stockProvided && initialStock < 0 && stockMode !== "delta") {
+      issues.push({
+        row: rowNumber,
+        field: "stock",
+        message: "stock must be a non-negative integer unless stockMode is delta",
+      });
+    }
+
+    let currency = "USD";
+    if (variantPresence.currency) {
+      const currencyValue = valueAt(row, headerIndex(header, ["currency"]));
+      if (!currencyValue) {
+        issues.push({ row: rowNumber, field: "currency", message: "currency cannot be blank" });
+      } else {
+        currency = currencyValue;
+      }
+    }
+
+    let variantOptions: Record<string, string> = {};
+    if (variantPresence.options) {
+      const optionsValue = valueAt(
+        row,
+        headerIndex(header, ["variantOptions", "variantoptions", "options"]),
+      );
+      variantOptions = optionsValue
+        ? parseJson<Record<string, string>>(optionsValue, {}, issues, rowNumber, "variantOptions")
+        : {};
+    }
+
+    let isActive: boolean | undefined;
+    if (variantPresence.isActive) {
+      isActive = parseBoolean(
+        valueAt(row, headerIndex(header, ["isActive", "isactive"])),
+        "isActive",
+        rowNumber,
+        issues,
+      );
     }
 
     const variant: RawVariant = {
@@ -312,87 +437,120 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
       sku,
       name: variantName,
       priceInCents,
-      currency: valueAt(row, headerIndex(header, ["currency"])) || "USD",
-      options: parseJson<Record<string, string>>(
-        valueAt(row, headerIndex(header, ["variantOptions", "variantoptions", "options"])),
-        {},
-        issues,
-        rowNumber,
-        "variantOptions",
-      ),
+      currency,
+      options: variantOptions,
       initialStock,
+      stockProvided,
+      stockMode,
+      isActive,
+      presence: variantPresence,
     };
 
-    const compareAt = valueAt(row, headerIndex(header, ["compareAtPriceInCents", "compareatpriceincents"]));
-    if (compareAt) {
-      const parsed = parseInteger(compareAt);
-      if (parsed === null || parsed < 0) {
-        issues.push({
-          row: rowNumber,
-          field: "compareAtPriceInCents",
-          message: "compareAtPriceInCents must be a non-negative integer",
-        });
-      } else {
-        variant.compareAtPriceInCents = parsed;
-      }
-    }
-    const weight = valueAt(row, headerIndex(header, ["weightGrams", "weightgrams"]));
-    if (weight) {
-      const parsed = parseInteger(weight);
-      if (parsed === null || parsed < 0) {
-        issues.push({
-          row: rowNumber,
-          field: "weightGrams",
-          message: "weightGrams must be a non-negative integer",
-        });
-      } else {
-        variant.weightGrams = parsed;
-      }
-    }
-    const dimensions = valueAt(row, headerIndex(header, ["dimensions", "dimensionsJson", "dimensionsjson"]));
-    if (dimensions) {
-      variant.dimensionsJson = parseJson<Record<string, number> | null>(
-        dimensions,
-        null,
-        issues,
-        rowNumber,
-        "dimensions",
+    if (variantPresence.compareAtPriceInCents) {
+      const compareAt = valueAt(
+        row,
+        headerIndex(header, ["compareAtPriceInCents", "compareatpriceincents", "compareAtPrice"]),
       );
+      if (!compareAt) {
+        variant.compareAtPriceInCents = null;
+      } else {
+        const parsed = parseInteger(compareAt);
+        if (parsed === null || parsed < 0) {
+          issues.push({
+            row: rowNumber,
+            field: "compareAtPriceInCents",
+            message: "compareAtPriceInCents must be a non-negative integer",
+          });
+        } else {
+          variant.compareAtPriceInCents = parsed;
+        }
+      }
+    }
+    if (variantPresence.weightGrams) {
+      const weight = valueAt(row, headerIndex(header, ["weightGrams", "weightgrams"]));
+      if (!weight) {
+        variant.weightGrams = null;
+      } else {
+        const parsed = parseInteger(weight);
+        if (parsed === null || parsed < 0) {
+          issues.push({
+            row: rowNumber,
+            field: "weightGrams",
+            message: "weightGrams must be a non-negative integer",
+          });
+        } else {
+          variant.weightGrams = parsed;
+        }
+      }
+    }
+    if (variantPresence.dimensionsJson) {
+      const dimensions = valueAt(
+        row,
+        headerIndex(header, ["dimensions", "dimensionsJson", "dimensionsjson"]),
+      );
+      variant.dimensionsJson = dimensions
+        ? parseJson<Record<string, number> | null>(
+            dimensions,
+            null,
+            issues,
+            rowNumber,
+            "dimensions",
+          )
+        : null;
     }
 
-    const description = valueAt(row, headerIndex(header, ["description"])) || undefined;
-    const categorySlug =
-      valueAt(row, headerIndex(header, ["categorySlug", "categoryslug", "category"])) || undefined;
-    const productType =
-      valueAt(row, headerIndex(header, ["productType", "producttype", "type"])) || undefined;
-    const attributes = parseJson<Record<string, string>>(
-      valueAt(row, headerIndex(header, ["attributes"])),
-      {},
-      issues,
-      rowNumber,
-      "attributes",
-    );
-    const metadata = parseJson<Record<string, unknown>>(
-      valueAt(row, headerIndex(header, ["metadata"])),
-      {},
-      issues,
-      rowNumber,
-      "metadata",
-    );
-    const images = parseJson<unknown[]>(
-      valueAt(row, headerIndex(header, ["images"])),
-      [],
-      issues,
-      rowNumber,
-      "images",
-    );
-    const options = parseJson<unknown[]>(
-      valueAt(row, headerIndex(header, ["optionDefinitions", "optiondefinitions"])),
-      [],
-      issues,
-      rowNumber,
-      "optionDefinitions",
-    );
+    const description = productPresence.description
+      ? valueAt(row, headerIndex(header, ["description"])) || null
+      : undefined;
+    const categorySlug = productPresence.categorySlug
+      ? valueAt(row, headerIndex(header, ["categorySlug", "categoryslug", "category"])) || null
+      : undefined;
+    const productType = productPresence.productType
+      ? valueAt(row, headerIndex(header, ["productType", "producttype", "type"]))
+      : undefined;
+    if (productPresence.productType && !productType) {
+      issues.push({
+        row: rowNumber,
+        field: "productType",
+        message: "productType cannot be blank",
+      });
+    }
+    const attributes = productPresence.attributes
+      ? parseJson<Record<string, string>>(
+          valueAt(row, headerIndex(header, ["attributes"])),
+          {},
+          issues,
+          rowNumber,
+          "attributes",
+        )
+      : {};
+    const metadata = productPresence.metadata
+      ? parseJson<Record<string, unknown>>(
+          valueAt(row, headerIndex(header, ["metadata"])),
+          {},
+          issues,
+          rowNumber,
+          "metadata",
+        )
+      : {};
+    const images = productPresence.images
+      ? parseJson<unknown[]>(
+          valueAt(row, headerIndex(header, ["images"])),
+          [],
+          issues,
+          rowNumber,
+          "images",
+        )
+      : [];
+    const optionDefinitions = productPresence.options
+      ? parseJson<unknown[]>(
+          valueAt(row, headerIndex(header, ["optionDefinitions", "optiondefinitions"])),
+          [],
+          issues,
+          rowNumber,
+          "optionDefinitions",
+        )
+      : [];
 
     if (issues.length > rowIssuesBefore) continue;
 
@@ -411,7 +569,7 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
           attributes: stableStringify(attributes),
           metadata: stableStringify(metadata),
           images: stableStringify(images),
-          options: stableStringify(options),
+          options: stableStringify(optionDefinitions),
         };
       } catch (error) {
         if (error instanceof ImportDepthError) {
@@ -450,7 +608,7 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
         attributes: stableStringify(attributes),
         metadata: stableStringify(metadata),
         images: stableStringify(images),
-        options: stableStringify(options),
+        options: stableStringify(optionDefinitions),
       };
     } catch (error) {
       if (error instanceof ImportDepthError) {
@@ -474,7 +632,8 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
       attributes,
       metadata,
       images,
-      options,
+      options: optionDefinitions,
+      presence: productPresence,
       variants: [variant],
     };
     comparisonBySlug.set(slug, comparison);
@@ -490,6 +649,10 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
     return null;
   }
   const data = value as Record<string, unknown>;
+  if ("isArchived" in data) {
+    issues.push({ row, field: "isArchived", message: "isArchived is not an import field" });
+    return null;
+  }
   const slug = typeof data.slug === "string" ? data.slug.trim() : "";
   const title = typeof data.title === "string" ? data.title.trim() : "";
   if (!slug) issues.push({ row, field: "slug", message: "slug is required" });
@@ -529,49 +692,151 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
     if (!sku) issues.push({ row: variantRow, field: "sku", message: "sku is required" });
     if (!name) issues.push({ row: variantRow, field: "name", message: "name is required" });
     if (price === undefined || !Number.isInteger(price) || price < 0) {
-      issues.push({ row: variantRow, field: "price", message: "priceInCents must be a non-negative integer" });
+      issues.push({
+        row: variantRow,
+        field: "price",
+        message: "priceInCents must be a non-negative integer",
+      });
       continue;
     }
     const variantIssuesBefore = issues.length;
-    const stockValue = "initialStock" in item ? item.initialStock : "stock" in item ? item.stock : undefined;
-    const initialStock = optionalInteger(stockValue, "initialStock", variantRow, issues) ?? 0;
-    const compareAtPriceInCents = optionalInteger(
-      item.compareAtPriceInCents,
-      "compareAtPriceInCents",
-      variantRow,
-      issues,
-      true,
-    );
-    const weightGrams = optionalInteger(item.weightGrams, "weightGrams", variantRow, issues, true);
+    const stockKey = "initialStock" in item ? "initialStock" : "stock" in item ? "stock" : null;
+    const presence = {
+      currency: "currency" in item,
+      options: "options" in item,
+      stock: stockKey !== null,
+      stockMode: "stockMode" in item,
+      isActive: "isActive" in item,
+      compareAtPriceInCents: "compareAtPriceInCents" in item,
+      weightGrams: "weightGrams" in item,
+      dimensionsJson: "dimensionsJson" in item,
+    };
 
-    let currency = "USD";
-    if (item.currency !== undefined) {
-      if (typeof item.currency !== "string") {
-        issues.push({ row: variantRow, field: "currency", message: "currency must be a string" });
-      } else {
-        currency = item.currency;
+    let initialStock = 0;
+    let stockProvided = false;
+    if (stockKey) {
+      const stockValue = item[stockKey];
+      if (stockValue === null) {
+        issues.push({
+          row: variantRow,
+          field: stockKey,
+          message: `${stockKey} must be an integer`,
+        });
+      } else if (stockValue !== undefined) {
+        if (typeof stockValue !== "number" || !Number.isInteger(stockValue)) {
+          issues.push({
+            row: variantRow,
+            field: stockKey,
+            message: `${stockKey} must be an integer`,
+          });
+        } else {
+          initialStock = stockValue;
+          stockProvided = true;
+        }
       }
     }
-    if (
-      item.options !== undefined &&
-      (!item.options || typeof item.options !== "object" || Array.isArray(item.options))
-    ) {
+    let stockMode: "set" | "delta" | undefined;
+    if (presence.stockMode) {
+      if (item.stockMode === "set" || item.stockMode === "delta") {
+        stockMode = item.stockMode;
+      } else {
+        issues.push({
+          row: variantRow,
+          field: "stockMode",
+          message: "stockMode must be set or delta",
+        });
+      }
+    }
+    if (stockMode && !stockProvided) {
+      issues.push({ row: variantRow, field: "stockMode", message: "stockMode requires stock" });
+    }
+    if (stockProvided && !stockMode) stockMode = "set";
+    if (stockProvided && initialStock < 0 && stockMode !== "delta") {
       issues.push({
         row: variantRow,
-        field: "options",
-        message: "options must be a JSON object",
+        field: "stock",
+        message: "stock must be a non-negative integer unless stockMode is delta",
       });
     }
-    if (
-      item.dimensionsJson !== undefined &&
-      item.dimensionsJson !== null &&
-      (typeof item.dimensionsJson !== "object" || Array.isArray(item.dimensionsJson))
-    ) {
-      issues.push({
-        row: variantRow,
-        field: "dimensionsJson",
-        message: "dimensionsJson must be a JSON object",
-      });
+
+    let currency = "USD";
+    if (presence.currency) {
+      if (typeof item.currency !== "string" || !item.currency.trim()) {
+        issues.push({
+          row: variantRow,
+          field: "currency",
+          message: "currency must be a non-empty string",
+        });
+      } else {
+        currency = item.currency.trim();
+      }
+    }
+
+    let options: Record<string, string> = {};
+    if (presence.options) {
+      if (item.options === null) {
+        options = {};
+      } else if (!isRecord(item.options)) {
+        issues.push({
+          row: variantRow,
+          field: "options",
+          message: "options must be a JSON object",
+        });
+      } else {
+        options = item.options as Record<string, string>;
+      }
+    }
+
+    let isActive: boolean | undefined;
+    if (presence.isActive) {
+      if (typeof item.isActive !== "boolean") {
+        issues.push({
+          row: variantRow,
+          field: "isActive",
+          message: "isActive must be a boolean",
+        });
+      } else {
+        isActive = item.isActive;
+      }
+    }
+
+    let compareAtPriceInCents: number | null | undefined;
+    if (presence.compareAtPriceInCents) {
+      if (item.compareAtPriceInCents === null) {
+        compareAtPriceInCents = null;
+      } else {
+        compareAtPriceInCents = optionalInteger(
+          item.compareAtPriceInCents,
+          "compareAtPriceInCents",
+          variantRow,
+          issues,
+          true,
+        );
+      }
+    }
+
+    let weightGrams: number | null | undefined;
+    if (presence.weightGrams) {
+      if (item.weightGrams === null) {
+        weightGrams = null;
+      } else {
+        weightGrams = optionalInteger(item.weightGrams, "weightGrams", variantRow, issues, true);
+      }
+    }
+
+    let dimensionsJson: Record<string, number> | null | undefined;
+    if (presence.dimensionsJson) {
+      if (item.dimensionsJson === null) {
+        dimensionsJson = null;
+      } else if (!isRecord(item.dimensionsJson)) {
+        issues.push({
+          row: variantRow,
+          field: "dimensionsJson",
+          message: "dimensionsJson must be a JSON object",
+        });
+      } else {
+        dimensionsJson = item.dimensionsJson as Record<string, number>;
+      }
     }
     if (issues.length > variantIssuesBefore) continue;
 
@@ -581,38 +846,129 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
       name,
       priceInCents: price,
       currency,
-      options:
-        item.options && typeof item.options === "object" && !Array.isArray(item.options)
-          ? (item.options as Record<string, string>)
-          : {},
+      options,
       initialStock,
-      compareAtPriceInCents: compareAtPriceInCents ?? null,
-      weightGrams: weightGrams ?? null,
-      dimensionsJson:
-        item.dimensionsJson && typeof item.dimensionsJson === "object"
-          ? (item.dimensionsJson as Record<string, number>)
-          : null,
+      stockProvided,
+      stockMode,
+      isActive,
+      compareAtPriceInCents,
+      weightGrams,
+      dimensionsJson,
+      presence,
     });
   }
 
   if (!slug || !title || variants.length === 0) return null;
+
+  const productIssuesBefore = issues.length;
+  const presence = {
+    description: "description" in data,
+    categorySlug: "categorySlug" in data,
+    productType: "productType" in data,
+    attributes: "attributes" in data,
+    metadata: "metadata" in data,
+    images: "images" in data,
+    options: "options" in data,
+  };
+
+  let description: string | null | undefined;
+  if (presence.description) {
+    if (data.description === null) {
+      description = null;
+    } else if (typeof data.description === "string") {
+      description = data.description;
+    } else {
+      issues.push({ row, field: "description", message: "description must be a string or null" });
+    }
+  }
+
+  let categorySlug: string | null | undefined;
+  if (presence.categorySlug) {
+    if (data.categorySlug === null) {
+      categorySlug = null;
+    } else if (typeof data.categorySlug === "string") {
+      const trimmed = data.categorySlug.trim();
+      categorySlug = trimmed === "" ? null : trimmed;
+    } else {
+      issues.push({
+        row,
+        field: "categorySlug",
+        message: "categorySlug must be a string or null",
+      });
+    }
+  }
+
+  let productType: string | undefined;
+  if (presence.productType) {
+    if (typeof data.productType !== "string" || !data.productType.trim()) {
+      issues.push({
+        row,
+        field: "productType",
+        message: "productType must be a non-empty string",
+      });
+    } else {
+      productType = data.productType.trim();
+    }
+  }
+
+  let attributes: Record<string, string> = {};
+  if (presence.attributes) {
+    if (data.attributes === null) {
+      attributes = {};
+    } else if (!isRecord(data.attributes)) {
+      issues.push({ row, field: "attributes", message: "attributes must be a JSON object" });
+    } else {
+      attributes = data.attributes as Record<string, string>;
+    }
+  }
+
+  let metadata: Record<string, unknown> = {};
+  if (presence.metadata) {
+    if (data.metadata === null) {
+      metadata = {};
+    } else if (!isRecord(data.metadata)) {
+      issues.push({ row, field: "metadata", message: "metadata must be a JSON object" });
+    } else {
+      metadata = data.metadata;
+    }
+  }
+
+  let images: unknown[] = [];
+  if (presence.images) {
+    if (data.images === null) {
+      images = [];
+    } else if (!Array.isArray(data.images)) {
+      issues.push({ row, field: "images", message: "images must be a JSON array" });
+    } else {
+      images = data.images;
+    }
+  }
+
+  let options: unknown[] = [];
+  if (presence.options) {
+    if (data.options === null) {
+      options = [];
+    } else if (!Array.isArray(data.options)) {
+      issues.push({ row, field: "options", message: "options must be a JSON array" });
+    } else {
+      options = data.options;
+    }
+  }
+
+  if (issues.length > productIssuesBefore) return null;
+
   return {
     row,
     slug,
     title,
-    description: typeof data.description === "string" ? data.description : undefined,
-    categorySlug: typeof data.categorySlug === "string" ? data.categorySlug : undefined,
-    productType: typeof data.productType === "string" ? data.productType : undefined,
-    attributes:
-      data.attributes && typeof data.attributes === "object" && !Array.isArray(data.attributes)
-        ? (data.attributes as Record<string, string>)
-        : {},
-    metadata:
-      data.metadata && typeof data.metadata === "object" && !Array.isArray(data.metadata)
-        ? (data.metadata as Record<string, unknown>)
-        : {},
-    images: Array.isArray(data.images) ? data.images : [],
-    options: Array.isArray(data.options) ? data.options : [],
+    description,
+    categorySlug,
+    productType,
+    attributes,
+    metadata,
+    images,
+    options,
+    presence,
     variants,
   };
 }
@@ -626,7 +982,7 @@ function parseJsonCatalog(text: string, format: ImportFormat): ParsedCatalog {
       : parsed &&
           typeof parsed === "object" &&
           Array.isArray((parsed as { products?: unknown }).products)
-        ? ((parsed as { products: unknown[] }).products)
+        ? (parsed as { products: unknown[] }).products
         : [parsed];
     if (list.length > MAX_JSON_PRODUCTS) {
       return {
@@ -677,7 +1033,12 @@ function parseJsonCatalog(text: string, format: ImportFormat): ParsedCatalog {
       records: products.length,
     };
   } catch {
-    return { format, products: [], issues: [{ row: null, message: "The file is not valid JSON" }], records: 0 };
+    return {
+      format,
+      products: [],
+      issues: [{ row: null, message: "The file is not valid JSON" }],
+      records: 0,
+    };
   }
 }
 

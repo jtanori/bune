@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { CopyLinkButton } from "./copy-link-button";
+import { BookingMutationForm, type BookingMutationAction } from "./booking-mutation-form";
 
 /**
  * Sessions table extracted from the route (ISS-203 AC-07).
@@ -58,6 +59,8 @@ export interface SessionsTableLabels {
   copied: string;
   updateStatusButton: string;
   empty: string;
+  bookingConflict: string;
+  mutationFailed: string;
 }
 
 export function SessionsTable({
@@ -74,8 +77,8 @@ export function SessionsTable({
   locale: string;
   collaborators: ReadonlyArray<{ id: string; email: string }>;
   labels: SessionsTableLabels;
-  assignAction: (formData: FormData) => void | Promise<void>;
-  updateStatusAction: (formData: FormData) => void | Promise<void>;
+  assignAction: BookingMutationAction;
+  updateStatusAction: BookingMutationAction;
 }) {
   return (
     <AdminDataTable
@@ -115,7 +118,12 @@ export function SessionsTable({
               <AdminStatusBadge status={booking.status} />
             </TableCell>
             <TableCell>
-              <form action={assignAction} className="flex items-center gap-1">
+              <BookingMutationForm
+                action={assignAction}
+                className="flex flex-col items-start gap-1"
+                conflictLabel={labels.bookingConflict}
+                failureLabel={labels.mutationFailed}
+              >
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <Select
                   name="collaboratorId"
@@ -138,7 +146,7 @@ export function SessionsTable({
                 <Button type="submit" variant="primary" size="sm">
                   {labels.assign}
                 </Button>
-              </form>
+              </BookingMutationForm>
             </TableCell>
             <TableCell>
               <div className="flex flex-col gap-1">
@@ -166,7 +174,12 @@ export function SessionsTable({
               </div>
             </TableCell>
             <TableCell>
-              <form action={updateStatusAction} className="flex items-center gap-1">
+              <BookingMutationForm
+                action={updateStatusAction}
+                className="flex flex-col items-start gap-1"
+                conflictLabel={labels.bookingConflict}
+                failureLabel={labels.mutationFailed}
+              >
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <Select
                   name="status"
@@ -184,7 +197,7 @@ export function SessionsTable({
                 <Button type="submit" variant="outline" size="sm">
                   {labels.updateStatusButton}
                 </Button>
-              </form>
+              </BookingMutationForm>
             </TableCell>
           </TableRow>
         );

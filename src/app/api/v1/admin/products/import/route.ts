@@ -6,10 +6,7 @@ import {
   hashImportFile,
   previewCatalogImport,
 } from "@/modules/catalog/import/service";
-import {
-  createPreviewToken,
-  decodePreviewToken,
-} from "@/modules/catalog/import/preview-token";
+import { createPreviewToken, decodePreviewToken } from "@/modules/catalog/import/preview-token";
 import { detectFormat } from "@/modules/catalog/import/parser";
 import { readBoundedRequestBytes } from "@/modules/catalog/image-upload";
 
@@ -57,6 +54,9 @@ export const POST = handleApi(async (request) => {
       filename: file.name,
       contentType: file.type,
     });
+    if (preview.requiresInventoryCapability) {
+      requireCapability(user, "inventory:manage");
+    }
     await recordAuditEvent({
       actorUserId: user.id,
       action: "catalog.import.preview",
@@ -72,6 +72,8 @@ export const POST = handleApi(async (request) => {
           actorId: user.id,
           fileHash: preview.fileHash,
           format: preview.format,
+          planHash: preview.planHash,
+          requiresInventory: preview.requiresInventoryCapability,
         }),
       },
     });
@@ -83,13 +85,13 @@ export const POST = handleApi(async (request) => {
     }
     const previewToken = form.get("previewToken");
     const format = detectFormat(file.name, file.type);
-    const token =
-      typeof previewToken === "string" ? decodePreviewToken(previewToken) : null;
+    const token = typeof previewToken === "string" ? decodePreviewToken(previewToken) : null;
     if (
       !token ||
       token.actorId !== user.id ||
       token.fileHash !== hashImportFile(text) ||
-      token.format !== format
+      token.format !== format ||
+      !token.planHash
     ) {
       throw new ApiError(
         400,
@@ -97,12 +99,17 @@ export const POST = handleApi(async (request) => {
         "Preview this exact file before committing the import",
       );
     }
+    if (token.requiresInventory) {
+      requireCapability(user, "inventory:manage");
+    }
     const result = await commitCatalogImport({
       text,
       filename: file.name,
       contentType: file.type,
       actorId: user.id,
       previewId: token.jti,
+      expectedPlanHash: token.planHash,
+      confirmDeactivations: form.get("confirmDeactivations") === "1",
     });
     return json({ data: result });
   }

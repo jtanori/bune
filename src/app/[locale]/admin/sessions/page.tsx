@@ -183,6 +183,8 @@ async function AdminSessionsPage({ params, searchParams }: AdminSessionsPageProp
           copied: t("copied"),
           updateStatusButton: t("updateStatus"),
           empty: t("noSessionsFound"),
+          bookingConflict: t("bookingConflict"),
+          mutationFailed: t("mutationFailed"),
         }}
       />
     </AdminTemplate>

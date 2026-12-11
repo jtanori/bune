@@ -25,6 +25,7 @@ vi.mock("next-intl/server", () => ({
     args ? `${key} ${args.page}` : key,
 }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
@@ -45,6 +46,7 @@ vi.mock("@/app/actions/portal", () => ({
   retryJobAction: vi.fn(),
   assignBookingAction: vi.fn(),
   updateBookingSessionStatusAction: vi.fn(),
+  updateCollaboratorBookingSessionStatusAction: vi.fn(),
   saveCollaboratorProfileAction: vi.fn(),
   saveCollaboratorAvailabilityAction: vi.fn(),
   addAvailabilityExceptionAction: vi.fn(),
@@ -209,8 +211,8 @@ beforeAll(async () => {
         bookingNumber: `${prefix}-session-${n}`,
         userId: customerId,
         collaboratorId,
-        scheduledStartAt: stamp(n),
-        scheduledEndAt: stamp(n + 30),
+        scheduledStartAt: stamp(n * 30),
+        scheduledEndAt: stamp(n * 30 + 30),
         durationMinutes: 30,
         status: "confirmed",
       })),

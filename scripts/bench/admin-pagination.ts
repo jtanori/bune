@@ -77,9 +77,12 @@ function fail(message: string): never {
 }
 
 function parseArgs(argv: string[]): Args {
-  const has = (name: string) => argv.some((arg) => arg === `--${name}` || arg.startsWith(`--${name}=`));
+  const has = (name: string) =>
+    argv.some((arg) => arg === `--${name}` || arg.startsWith(`--${name}=`));
   const value = (name: string): string | undefined => {
-    const arg = argv.find((candidate) => candidate === `--${name}` || candidate.startsWith(`--${name}=`));
+    const arg = argv.find(
+      (candidate) => candidate === `--${name}` || candidate.startsWith(`--${name}=`),
+    );
     if (!arg) return undefined;
     const equals = arg.indexOf("=");
     return equals < 0 ? "" : arg.slice(equals + 1);
@@ -143,7 +146,9 @@ async function assertSchema(sql: postgres.Sql): Promise<void> {
       await sql.unsafe(`select to_regclass('public.${table}')::text as name`),
     );
     if (!rows[0]?.name) {
-      fail(`Missing table public.${table}. Create the dedicated database and run npm run db:migrate first.`);
+      fail(
+        `Missing table public.${table}. Create the dedicated database and run npm run db:migrate first.`,
+      );
     }
   }
 }
@@ -156,11 +161,15 @@ async function cleanup(sql: postgres.Sql): Promise<void> {
   // reject the cascade. The URL guards only ever allow a dedicated local
   // pagination_bench database, so silence that one trigger for the duration of
   // the truncate and restore it immediately.
-  await sql.unsafe(`alter table legal_document_versions disable trigger legal_versions_no_truncate`);
+  await sql.unsafe(
+    `alter table legal_document_versions disable trigger legal_versions_no_truncate`,
+  );
   try {
     await sql.unsafe(`truncate table ${BENCH_TABLES.join(", ")} restart identity cascade`);
   } finally {
-    await sql.unsafe(`alter table legal_document_versions enable trigger legal_versions_no_truncate`);
+    await sql.unsafe(
+      `alter table legal_document_versions enable trigger legal_versions_no_truncate`,
+    );
   }
 }
 
@@ -170,7 +179,9 @@ async function seed(sql: postgres.Sql, scale: number): Promise<void> {
   const contact = Math.max(1_000, Math.floor(scale / 4));
 
   await cleanup(sql);
-  console.error(`[bench] seeding scale=${scale.toLocaleString()} (users=${users.toLocaleString()}, products=${products.toLocaleString()}, contact=${contact.toLocaleString()})...`);
+  console.error(
+    `[bench] seeding scale=${scale.toLocaleString()} (users=${users.toLocaleString()}, products=${products.toLocaleString()}, contact=${contact.toLocaleString()})...`,
+  );
 
   await sql.unsafe(`
     insert into users (email, role, is_active, created_at, updated_at)
@@ -181,7 +192,8 @@ async function seed(sql: postgres.Sql, scale: number): Promise<void> {
     on conflict (email) do nothing;
 
     insert into users (email, role, is_active)
-    values ('bench-collaborator@example.test', 'collaborator', true)
+    select 'bench-collaborator-' || g || '@example.test', 'collaborator', true
+    from generate_series(0, 31) g
     on conflict (email) do nothing;
 
     insert into products (title, slug, product_type, is_archived, created_at, updated_at)
@@ -241,9 +253,9 @@ async function seed(sql: postgres.Sql, scale: number): Promise<void> {
 
     insert into bookings (booking_number, collaborator_id, scheduled_start_at, scheduled_end_at, duration_minutes, status, meeting_provider, created_at, updated_at)
     select 'bench-booking-' || g,
-           (select id from users where role = 'collaborator' limit 1),
-           now() - ((g % 730) || ' days')::interval - ((g % 86400) || ' seconds')::interval,
-           now() - ((g % 730) || ' days')::interval - ((g % 86400) || ' seconds')::interval + interval '30 minutes',
+           (select id from users where email = 'bench-collaborator-' || ((g - 1) % 32) || '@example.test'),
+           now() - interval '1 year' + (((g - 1) / 32) * interval '30 minutes'),
+           now() - interval '1 year' + (((g - 1) / 32) * interval '30 minutes') + interval '30 minutes',
            30,
            case when g % 10 = 0 then 'confirmed'
                 when g % 10 = 1 then 'completed'
@@ -284,18 +296,54 @@ async function seed(sql: postgres.Sql, scale: number): Promise<void> {
 }
 
 const CANDIDATE_INDEXES: Array<[name: string, statement: string]> = [
-  ["idx_bench_orders_created_id", "create index if not exists idx_bench_orders_created_id on orders (created_at, id)"],
-  ["idx_bench_orders_status_created_id", "create index if not exists idx_bench_orders_status_created_id on orders (status, created_at, id)"],
-  ["idx_bench_products_created_id", "create index if not exists idx_bench_products_created_id on products (created_at, id)"],
-  ["idx_bench_products_type_archived_created_id", "create index if not exists idx_bench_products_type_archived_created_id on products (product_type, is_archived, created_at, id)"],
-  ["idx_bench_users_role_created_id", "create index if not exists idx_bench_users_role_created_id on users (role, created_at, id)"],
-  ["idx_bench_jobs_created_id", "create index if not exists idx_bench_jobs_created_id on jobs (created_at, id)"],
-  ["idx_bench_jobs_status_created_id", "create index if not exists idx_bench_jobs_status_created_id on jobs (status, created_at, id)"],
-  ["idx_bench_deliverables_created_id", "create index if not exists idx_bench_deliverables_created_id on deliverables (created_at, id)"],
-  ["idx_bench_bookings_start_id", "create index if not exists idx_bench_bookings_start_id on bookings (scheduled_start_at, id)"],
-  ["idx_bench_contact_status_created_id", "create index if not exists idx_bench_contact_status_created_id on contact_messages (status, created_at, id)"],
-  ["idx_bench_newsletter_created_id", "create index if not exists idx_bench_newsletter_created_id on newsletter_subscribers (created_at, id)"],
-  ["idx_bench_variants_sku_id", "create index if not exists idx_bench_variants_sku_id on product_variants (sku, id)"],
+  [
+    "idx_bench_orders_created_id",
+    "create index if not exists idx_bench_orders_created_id on orders (created_at, id)",
+  ],
+  [
+    "idx_bench_orders_status_created_id",
+    "create index if not exists idx_bench_orders_status_created_id on orders (status, created_at, id)",
+  ],
+  [
+    "idx_bench_products_created_id",
+    "create index if not exists idx_bench_products_created_id on products (created_at, id)",
+  ],
+  [
+    "idx_bench_products_type_archived_created_id",
+    "create index if not exists idx_bench_products_type_archived_created_id on products (product_type, is_archived, created_at, id)",
+  ],
+  [
+    "idx_bench_users_role_created_id",
+    "create index if not exists idx_bench_users_role_created_id on users (role, created_at, id)",
+  ],
+  [
+    "idx_bench_jobs_created_id",
+    "create index if not exists idx_bench_jobs_created_id on jobs (created_at, id)",
+  ],
+  [
+    "idx_bench_jobs_status_created_id",
+    "create index if not exists idx_bench_jobs_status_created_id on jobs (status, created_at, id)",
+  ],
+  [
+    "idx_bench_deliverables_created_id",
+    "create index if not exists idx_bench_deliverables_created_id on deliverables (created_at, id)",
+  ],
+  [
+    "idx_bench_bookings_start_id",
+    "create index if not exists idx_bench_bookings_start_id on bookings (scheduled_start_at, id)",
+  ],
+  [
+    "idx_bench_contact_status_created_id",
+    "create index if not exists idx_bench_contact_status_created_id on contact_messages (status, created_at, id)",
+  ],
+  [
+    "idx_bench_newsletter_created_id",
+    "create index if not exists idx_bench_newsletter_created_id on newsletter_subscribers (created_at, id)",
+  ],
+  [
+    "idx_bench_variants_sku_id",
+    "create index if not exists idx_bench_variants_sku_id on product_variants (sku, id)",
+  ],
 ];
 
 async function applyIndexes(sql: postgres.Sql): Promise<void> {
@@ -320,51 +368,63 @@ interface QuerySpec {
 const QUERIES: QuerySpec[] = [
   {
     name: "orders",
-    sql: (offset) => `select id from orders order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from orders order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "orders/status",
-    sql: (offset) => `select id from orders where status = 'paid' order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from orders where status = 'paid' order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "orders/join",
-    sql: (offset) => `select o.id from orders o left join users u on o.user_id = u.id order by o.created_at desc, o.id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select o.id from orders o left join users u on o.user_id = u.id order by o.created_at desc, o.id desc limit 26 offset ${offset}`,
   },
   {
     name: "products",
-    sql: (offset) => `select id from products order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from products order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "products/type",
-    sql: (offset) => `select id from products where product_type = 'digital' order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from products where product_type = 'digital' order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "customers",
-    sql: (offset) => `select id from users where role = 'customer' order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from users where role = 'customer' order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "jobs/failed",
-    sql: (offset) => `select id from jobs where status = 'failed' order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from jobs where status = 'failed' order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "deliverables",
-    sql: (offset) => `select id from deliverables order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from deliverables order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "bookings",
-    sql: (offset) => `select id from bookings order by scheduled_start_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from bookings order by scheduled_start_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "contact/open",
-    sql: (offset) => `select id from contact_messages where status = 'open' order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from contact_messages where status = 'open' order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "newsletter",
-    sql: (offset) => `select id from newsletter_subscribers order by created_at desc, id desc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from newsletter_subscribers order by created_at desc, id desc limit 26 offset ${offset}`,
   },
   {
     name: "inventory",
-    sql: (offset) => `select id from product_variants order by sku asc, id asc limit 26 offset ${offset}`,
+    sql: (offset) =>
+      `select id from product_variants order by sku asc, id asc limit 26 offset ${offset}`,
   },
 ];
 

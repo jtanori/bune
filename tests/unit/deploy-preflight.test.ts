@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   emailTransportWarning,
+  evaluateAppliedJournalPrefix,
+  evaluateApplicationFirstContractRelease,
   evaluatePendingContract,
   evaluatePendingExpand,
   isMissingMigrationsTable,
@@ -69,6 +72,107 @@ describe("Unit: first-deploy migration table detection (REL2-AC-03)", () => {
   });
 });
 
+describe("Unit: applied migration journal prefix", () => {
+  const migrationText = "-- migration-phase: expand\\nSELECT 1;";
+  const hash = createHash("sha256").update(migrationText).digest("hex");
+  const entries = [{ idx: 0, tag: "0001_initial", when: 1234 }];
+
+  it("requires applied hashes and timestamps to match the selected journal prefix", () => {
+    expect(
+      evaluateAppliedJournalPrefix(
+        entries,
+        new Map([["0001_initial", migrationText]]),
+        [{ hash, created_at: "1234" }],
+        1,
+      ),
+    ).toMatchObject({ ok: true });
+    expect(
+      evaluateAppliedJournalPrefix(
+        entries,
+        new Map([["0001_initial", migrationText]]),
+        [{ hash: "wrong", created_at: "1234" }],
+        1,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(
+      evaluateAppliedJournalPrefix(
+        entries,
+        new Map([["0001_initial", migrationText]]),
+        [{ hash, created_at: "9999" }],
+        1,
+      ),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe("Unit: booking 0021 application-first release gate", () => {
+  const eligible = {
+    applied: 21,
+    pending: ["0021_booking_valid_time_range"],
+    expand: [],
+    contract: ["0021_booking_valid_time_range"],
+  };
+
+  it("defers only the sole pending 0021 contract on an existing database", () => {
+    expect(
+      evaluateApplicationFirstContractRelease(eligible, {
+        dryRun: false,
+        contractOnly: false,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "pass", deferContractMigrations: true });
+  });
+
+  it("rejects a fresh database, no pending contract, other contracts, and pending expand migrations", () => {
+    for (const plan of [
+      { ...eligible, applied: 0 },
+      { ...eligible, pending: [], contract: [] },
+      {
+        ...eligible,
+        pending: ["0013_audit_immutability", "0021_booking_valid_time_range"],
+        contract: ["0013_audit_immutability", "0021_booking_valid_time_range"],
+      },
+      {
+        ...eligible,
+        pending: ["0017_expand", "0021_booking_valid_time_range"],
+        expand: ["0017_expand"],
+      },
+    ]) {
+      expect(
+        evaluateApplicationFirstContractRelease(plan, {
+          dryRun: false,
+          contractOnly: false,
+          freshEmpty: false,
+        }).status,
+      ).toBe("fail");
+    }
+    expect(
+      evaluateApplicationFirstContractRelease(eligible, {
+        dryRun: false,
+        contractOnly: false,
+        freshEmpty: true,
+      }).status,
+    ).toBe("fail");
+  });
+
+  it("does not grant release clearance during dry runs or contract-only runs", () => {
+    expect(
+      evaluateApplicationFirstContractRelease(eligible, {
+        dryRun: true,
+        contractOnly: false,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "skip", deferContractMigrations: false });
+    expect(
+      evaluateApplicationFirstContractRelease(eligible, {
+        dryRun: false,
+        contractOnly: true,
+        freshEmpty: false,
+      }).status,
+    ).toBe("fail");
+  });
+});
+
 describe("Unit: pending contract decisions on a fresh database", () => {
   const pending = { contract: ["0013_audit_immutability"] };
   const none = { contract: [] };
@@ -130,7 +234,6 @@ describe("Unit: pending contract decisions on a fresh database", () => {
     ).toMatchObject({ status: "pass" });
   });
 });
-
 
 describe("Unit: contract catch-up expand gate", () => {
   const pendingExpand = { expand: ["0007_legal_documents", "0014_privacy_foundation"] };

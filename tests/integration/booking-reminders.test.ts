@@ -31,12 +31,16 @@ async function createBooking(suffix: string, startsInMs: number) {
 beforeAll(async () => {
   const [user] = await db
     .insert(users)
-    .values({ email: `reminders-${unique}@example.com`, passwordHash: "dummy", role: "collaborator" })
+    .values({
+      email: `reminders-${unique}@example.com`,
+      passwordHash: "dummy",
+      role: "collaborator",
+    })
     .returning({ id: users.id });
   userId = user!.id;
 
   await createBooking("24h", 23.5 * 60 * 60 * 1000);
-  await createBooking("1h", 30 * 60 * 1000);
+  await createBooking("1h", 50 * 60 * 1000);
   await createBooking("short", 10 * 60 * 1000);
 });
 
@@ -69,13 +73,21 @@ describe("Integration: Booking reminder sweep", () => {
     // Edge case: a booking created under 1h before start never receives the 24h reminder.
     expect(byId.get(short!)?.reminder24hSentAt).toBeNull();
 
-    const stampsBefore = rows.map((r) => `${r.id}:${r.reminder24hSentAt?.getTime()}:${r.reminder1hSentAt?.getTime()}`);
+    const stampsBefore = rows.map(
+      (r) => `${r.id}:${r.reminder24hSentAt?.getTime()}:${r.reminder1hSentAt?.getTime()}`,
+    );
     await processUpcomingBookingReminders();
     const after = await db
-      .select({ id: bookings.id, reminder24hSentAt: bookings.reminder24hSentAt, reminder1hSentAt: bookings.reminder1hSentAt })
+      .select({
+        id: bookings.id,
+        reminder24hSentAt: bookings.reminder24hSentAt,
+        reminder1hSentAt: bookings.reminder1hSentAt,
+      })
       .from(bookings)
       .where(inArray(bookings.id, ids));
-    const stampsAfter = after.map((r) => `${r.id}:${r.reminder24hSentAt?.getTime()}:${r.reminder1hSentAt?.getTime()}`);
+    const stampsAfter = after.map(
+      (r) => `${r.id}:${r.reminder24hSentAt?.getTime()}:${r.reminder1hSentAt?.getTime()}`,
+    );
     expect(stampsAfter.sort()).toEqual(stampsBefore.sort());
   }, 30000);
 });

@@ -17,6 +17,8 @@ import {
   validateBookingStatusTransition,
   type BookingStatus,
 } from "@/modules/booking/state-machine";
+import { rethrowBookingOverlap } from "@/modules/booking/errors";
+import { DomainError } from "@/infrastructure/errors/domain-error";
 import { collaboratorService, WeeklyWindowInput } from "@/modules/collaborators/service";
 import { parseAvailabilityForm } from "@/modules/collaborators/availability-windows";
 import { defaultWorker } from "@/modules/jobs/worker";
@@ -239,7 +241,9 @@ export async function deleteAvailabilityExceptionAction(formData: FormData): Pro
   revalidatePath("/es-MX/admin/my-calendar");
 }
 
-export async function updateBookingSessionStatusAction(formData: FormData): Promise<void> {
+async function performUpdateBookingSessionStatusAction(
+  formData: FormData,
+): Promise<void | "booking_conflict"> {
   const actor = await getCurrentUser();
   assertCan(actor, "bookings:conduct_session");
   if (!actor) return;
@@ -281,14 +285,25 @@ export async function updateBookingSessionStatusAction(formData: FormData): Prom
     throw new Error(transition.reason ?? "Transition not allowed");
   }
 
-  await db
-    .update(bookings)
-    .set({
-      status,
-      collaboratorNotes: collaboratorNotes || booking.collaboratorNotes,
-      updatedAt: new Date(),
-    })
-    .where(eq(bookings.id, bookingId));
+  try {
+    await db
+      .update(bookings)
+      .set({
+        status,
+        collaboratorNotes: collaboratorNotes || booking.collaboratorNotes,
+        updatedAt: new Date(),
+      })
+      .where(eq(bookings.id, bookingId));
+  } catch (error) {
+    try {
+      rethrowBookingOverlap(error);
+    } catch (mappedError) {
+      if (mappedError instanceof DomainError && mappedError.code === "booking_conflict") {
+        return "booking_conflict";
+      }
+      throw mappedError;
+    }
+  }
 
   revalidatePath("/en/admin/my-sessions");
   revalidatePath("/es-MX/admin/my-sessions");
@@ -298,13 +313,30 @@ export async function updateBookingSessionStatusAction(formData: FormData): Prom
   revalidatePath("/es-MX/admin/sessions");
 }
 
+/** Admin sessions form variant returns a stable conflict code for inline feedback. */
+export async function updateBookingSessionStatusAction(
+  formData: FormData,
+): Promise<void | "booking_conflict"> {
+  return performUpdateBookingSessionStatusAction(formData);
+}
+
+/** Collaborator portal keeps its existing void form-action contract. */
+export async function updateCollaboratorBookingSessionStatusAction(
+  formData: FormData,
+): Promise<void> {
+  const result = await performUpdateBookingSessionStatusAction(formData);
+  if (result === "booking_conflict") {
+    throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
+  }
+}
+
 /**
  * Assign or reassign a booking session to a collaborator
  * (ISS-117 DASH-P2-AC-01). Admin-only (`bookings:manage_all`); the assignee
  * must be an active collaborator. Sessions carry no monetary fields — the
  * surface is operational by construction (DASH-P23-AC-04).
  */
-export async function assignBookingAction(formData: FormData): Promise<void> {
+export async function assignBookingAction(formData: FormData): Promise<void | "booking_conflict"> {
   const actor = await getCurrentUser();
   assertCan(actor, "bookings:manage_all");
 
@@ -323,10 +355,21 @@ export async function assignBookingAction(formData: FormData): Promise<void> {
     throw new Error("Forbidden: assignee must be an active collaborator");
   }
 
-  await db
-    .update(bookings)
-    .set({ collaboratorId, updatedAt: new Date() })
-    .where(eq(bookings.id, bookingId));
+  try {
+    await db
+      .update(bookings)
+      .set({ collaboratorId, updatedAt: new Date() })
+      .where(eq(bookings.id, bookingId));
+  } catch (error) {
+    try {
+      rethrowBookingOverlap(error);
+    } catch (mappedError) {
+      if (mappedError instanceof DomainError && mappedError.code === "booking_conflict") {
+        return "booking_conflict";
+      }
+      throw mappedError;
+    }
+  }
 
   revalidatePath("/en/admin/sessions");
   revalidatePath("/es-MX/admin/sessions");

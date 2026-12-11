@@ -37,14 +37,14 @@ sandbox, where `npx playwright install` and Docker are not available.
 
 ### Service map
 
-| Need | Preferred local/test setup and check | Fallback when unavailable / evidence |
-| --- | --- | --- |
-| Test website | `npm run dev` for development; for E2E `npm run build` then `npm run test:e2e` (Playwright starts `npm run start`). Check `http://localhost:3000/api/health`. | Section 4 covers a manually started production build and its Playwright configuration. Rebuild after changes. |
-| Browser | Install Playwright Chromium normally (`npx playwright install chromium`); run `npm run test:e2e`. | Section 1 uses an npm-distributed Chromium and a local config when the normal download is blocked; record the browser/version and differences from CI. |
-| PostgreSQL | Compose `db` on host port 5433; `docker compose exec -T db pg_isready -U commerce -d commerce`. Setup runs migrations/seeds only against its guarded local target. | Sections 2–3 run real embedded PostgreSQL and prepare a disposable database. Migrate/seed only after verifying the URL and ownership. |
-| Email | Compose Mailpit HTTP UI/API on 8026 and SMTP capture on 1026; check `curl -fsS http://localhost:8026/api/v1/info`. The app's non-production mail path uses HTTP, not SMTP. | Section 5's HTTP-only stub supports a limited API; it does **not** test Mailpit or SMTP delivery. Production provider behavior requires a suitable real provider test environment. |
-| Object storage | Compose MinIO S3 API on 9002, console on 9003; check `curl -fsS http://localhost:9002/minio/health/live`. | Section 5's s3rver is S3-compatible for exercised paths, not MinIO or cloud-provider parity. |
-| Jobs, webhooks and external providers | Inspect the issue, tests, `.env.example`, and relevant integration/operations docs for prerequisites, credentials and safe provider test modes; run only authorized test workflows. | No general substitute is promised here. Record missing coverage and obtain real integration or CI evidence rather than treating mocks as provider proof. |
+| Need                                  | Preferred local/test setup and check                                                                                                                                                | Fallback when unavailable / evidence                                                                                                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test website                          | `npm run dev` for development; for E2E `npm run build` then `npm run test:e2e` (Playwright starts `npm run start`). Check `http://localhost:3000/api/health`.                       | Section 4 covers a manually started production build and its Playwright configuration. Rebuild after changes.                                                                      |
+| Browser                               | Install Playwright Chromium normally (`npx playwright install chromium`); run `npm run test:e2e`.                                                                                   | Section 1 uses an npm-distributed Chromium and a local config when the normal download is blocked; record the browser/version and differences from CI.                             |
+| PostgreSQL                            | Compose `db` on host port 5433; `docker compose exec -T db pg_isready -U commerce -d commerce`. Setup runs migrations/seeds only against its guarded local target.                  | Sections 2–3 run real embedded PostgreSQL and prepare a disposable database. Migrate/seed only after verifying the URL and ownership.                                              |
+| Email                                 | Compose Mailpit HTTP UI/API on 8026 and SMTP capture on 1026; check `curl -fsS http://localhost:8026/api/v1/info`. The app's non-production mail path uses HTTP, not SMTP.          | Section 5's HTTP-only stub supports a limited API; it does **not** test Mailpit or SMTP delivery. Production provider behavior requires a suitable real provider test environment. |
+| Object storage                        | Compose MinIO S3 API on 9002, console on 9003; check `curl -fsS http://localhost:9002/minio/health/live`.                                                                           | Section 5's s3rver is S3-compatible for exercised paths, not MinIO or cloud-provider parity.                                                                                       |
+| Jobs, webhooks and external providers | Inspect the issue, tests, `.env.example`, and relevant integration/operations docs for prerequisites, credentials and safe provider test modes; run only authorized test workflows. | No general substitute is promised here. Record missing coverage and obtain real integration or CI evidence rather than treating mocks as provider proof.                           |
 
 `npm run test:unit`, `npm run test:integration`, and `npm run test:e2e` have
 different prerequisites; consult the tests and `scripts/verify.sh` before
@@ -355,8 +355,15 @@ export CONEKTA_WEBHOOK_SECRET=whsec_conekta_ci_secret
 export ORDER_PROOF_SECRET=ci-only-order-proof-secret-not-a-production-value
 export BETTER_AUTH_SECRET=ci-only-session-signing-secret-not-a-production-value
 export NEXT_PUBLIC_APP_URL=http://localhost:3000
+export UNSUBSCRIBE_SECRET=ci-only-unsubscribe-secret-not-a-production-value
+export CONTACT_EMAIL=support@commerce.test
 SH
 ```
+
+`UNSUBSCRIBE_SECRET` is required for the newsletter-unsubscribe flow (and in
+production the token verifier fails closed when it is missing) — omitting it
+makes the unsubscribe E2E/page render "unavailable". Keep this file aligned with
+the `env:` block in `.github/workflows/ci.yml`.
 
 Verify the file exists before sourcing it — `. /tmp/ci-env.sh` on a missing
 file fails the whole command chain and the build then runs with no env at all,

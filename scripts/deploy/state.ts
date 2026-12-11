@@ -16,6 +16,8 @@ export interface ReleaseState {
   migrationPlan?: unknown;
   journalHash?: string;
   appliedCount?: number;
+  contractMigrationStatus?: "none" | "deferred" | "applying" | "applied";
+  applicationFirstContract?: boolean;
   backup?: { method: string; id: string; createdAt: string };
   deployment?: { id: string; url: string; previousId?: string | null };
   smoke?: { passed: boolean; checks: SmokeCheckResult[] };
@@ -56,6 +58,16 @@ export function readState(tag: string): ReleaseState | null {
   const file = statePath(tag);
   if (!fs.existsSync(file)) return null;
   return JSON.parse(fs.readFileSync(file, "utf8")) as ReleaseState;
+}
+
+/** Preserve legacy conservative behavior while distinguishing deferred from applied contracts. */
+export function hasAppliedContractMigration(state: ReleaseState): boolean {
+  if (state.contractMigrationStatus !== undefined) {
+    return (
+      state.contractMigrationStatus === "applying" || state.contractMigrationStatus === "applied"
+    );
+  }
+  return Boolean((state.migrationPlan as { contract?: string[] } | undefined)?.contract?.length);
 }
 
 export function writeState(state: ReleaseState): void {
