@@ -81,7 +81,7 @@
     "@types/react-dom": "^19.0.2",
     "autoprefixer": "^10.4.20",
     "drizzle-kit": "^0.31.11",
-    "eslint": "^8.57.1",
+    "eslint": "^10.16.0",
     "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.1",
     "prettier": "^3.10.2",
