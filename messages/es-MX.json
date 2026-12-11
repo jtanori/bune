@@ -661,7 +661,9 @@
     "privacyAwaitingSubject": "Pedir información",
     "privacyResolve": "Resolver",
     "privacyReject": "Rechazar",
-    "privacyCancel": "Cancelar solicitud"
+    "privacyCancel": "Cancelar solicitud",
+    "bookingConflict": "Esta reserva ahora entra en conflicto con otra sesión activa. Elige otro horario o colaborador.",
+    "mutationFailed": "No se pudo actualizar esta reserva. Inténtalo de nuevo."
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",

@@ -103,6 +103,34 @@ describe("explicit pre-enforcement user context bridge", () => {
     expect(result.afterScope[0]?.context_user_id || "").toBe("");
   });
 
+  it("rejects overlapping bridge scopes on the same caller-owned transaction", async () => {
+    await bridgeDb.transaction(async (outerTx) => {
+      let entered!: () => void;
+      let release!: () => void;
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const first = withUserRlsContextBridgeInTransaction(outerTx, a, async () => {
+        entered();
+        await hold;
+      });
+      await started;
+      await expect(
+        withUserRlsContextBridgeInTransaction(outerTx, b, async () => 1),
+      ).rejects.toThrow(
+        "Concurrent RLS scopes on the same caller-owned transaction are not supported",
+      );
+      release();
+      await first;
+      await expect(withUserRlsContextBridgeInTransaction(outerTx, b, async () => b)).resolves.toBe(
+        b,
+      );
+    });
+  });
+
   it("does not let bridge mode operate after enforcement begins", async () => {
     await expect(withUserRlsContext(bridgeDb, a, async () => 1)).rejects.toThrow(
       "RLS runtime context unavailable",

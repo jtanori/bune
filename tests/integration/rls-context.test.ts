@@ -130,6 +130,30 @@ describe("future RLS transaction context on isolated application tables", () => 
     });
   });
 
+  it("rejects overlapping scopes on the same caller-owned transaction", async () => {
+    await scopedDb.transaction(async (outerTx) => {
+      let entered!: () => void;
+      let release!: () => void;
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const first = withUserRlsContextInTransaction(outerTx, a, async () => {
+        entered();
+        await hold;
+      });
+      await started;
+      await expect(withUserRlsContextInTransaction(outerTx, b, async () => 1)).rejects.toThrow(
+        "Concurrent RLS scopes on the same caller-owned transaction are not supported",
+      );
+      release();
+      await first;
+      await expect(withUserRlsContextInTransaction(outerTx, b, async () => b)).resolves.toBe(b);
+    });
+  });
+
   it("rejects a connection with leftover session context", async () => {
     const url = new URL(fixture.url);
     url.username = role;

@@ -41,7 +41,7 @@ async function findDelivered(subject: string, to: string) {
   // files, and the list endpoint is capped server-side by default.
   const inbox = await getMailpitMessages(1000);
   const summary = inbox.messages.find(
-    (m) => m.Subject === subject && m.To.some((r) => r.Address === to)
+    (m) => m.Subject === subject && m.To.some((r) => r.Address === to),
   );
   if (!summary) return null;
   return getMailpitMessage(summary.ID);
@@ -112,8 +112,8 @@ beforeAll(async () => {
       customerEmail: directEmail,
       customerName: "Direct Contact",
       status: "pending",
-      scheduledStartAt: start,
-      scheduledEndAt: new Date(start.getTime() + 60 * 60 * 1000),
+      scheduledStartAt: new Date(start.getTime() + 60 * 60 * 1000),
+      scheduledEndAt: new Date(start.getTime() + 90 * 60 * 1000),
     })
     .returning();
   fixtureIds.bookings.push(directBooking!.id);
@@ -160,7 +160,10 @@ describe("Integration: Booking lifecycle emails via Mailpit (ISS-103)", () => {
     });
     expect(rescheduled?.scheduledStartAt.getTime()).toBe(newStart.getTime());
 
-    const rescheduledMail = await findDelivered(`Booking rescheduled (${bookingNumber})`, guestEmail);
+    const rescheduledMail = await findDelivered(
+      `Booking rescheduled (${bookingNumber})`,
+      guestEmail,
+    );
     expect(rescheduledMail).not.toBeNull();
     const rescheduledBody = bodyOf(rescheduledMail);
     expect(rescheduledBody).toContain(bookingNumber);

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -113,7 +114,11 @@ function queryCountsForSource(file: string): Map<string, number> {
       const expression = node.expression;
       if (ts.isPropertyAccessExpression(expression) && queryMethods.has(expression.name.text)) {
         const [argument] = node.arguments;
-        if (argument && ts.isIdentifier(argument)) table = importedTables.get(argument.text);
+        if (argument && ts.isIdentifier(argument)) {
+          table = importedTables.get(argument.text);
+        } else if (argument && ts.isPropertyAccessExpression(argument)) {
+          table = importedTables.get(argument.getText(source));
+        }
       }
 
       // Drizzle relational query API: db.query.<protectedTable>.<method>().
@@ -194,6 +199,30 @@ describe("ISS-156 protected-table access inventory", () => {
         )
         .sort();
     expect(format(discoverInventory())).toEqual(format(expected));
+  });
+
+  it("counts protected tables from named and namespace imports", () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "iss156-inventory-"));
+    try {
+      const namedFile = path.join(directory, "named.ts");
+      const namespaceFile = path.join(directory, "namespace.ts");
+      fs.writeFileSync(
+        namedFile,
+        `import { orders } from "@/infrastructure/db/schema";
+const q = db.select().from(orders);
+`,
+      );
+      fs.writeFileSync(
+        namespaceFile,
+        `import * as schema from "@/infrastructure/db/schema";
+const q = db.select().from(schema.orders);
+`,
+      );
+      expect(queryCountsForSource(namedFile).get("<top-level>#orders")).toBe(1);
+      expect(queryCountsForSource(namespaceFile).get("<top-level>#orders")).toBe(1);
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("has no unclassified raw-SQL references to the protected tables", () => {

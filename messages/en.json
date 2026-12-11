@@ -661,7 +661,9 @@
     "privacyAwaitingSubject": "Ask the subject",
     "privacyResolve": "Resolve",
     "privacyReject": "Reject",
-    "privacyCancel": "Cancel request"
+    "privacyCancel": "Cancel request",
+    "bookingConflict": "This booking now conflicts with another active session. Choose another time or collaborator.",
+    "mutationFailed": "Could not update this booking. Please try again."
   },
   "Auth": {
     "signInTitle": "Sign in to your account",

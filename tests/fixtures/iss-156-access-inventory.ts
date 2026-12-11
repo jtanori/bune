@@ -80,7 +80,7 @@ export const iss156QueryInventory = [
   },
   {
     file: "src/app/actions/portal.ts",
-    entrypoint: "updateBookingSessionStatusAction",
+    entrypoint: "performUpdateBookingSessionStatusAction",
     access: ["C", "S"],
     tables: ["bookings", "bookings"],
   },

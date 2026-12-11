@@ -19,7 +19,7 @@ catalog freshness is wired as Gate 2b/2c. Details:
 
 - **Deployment**: Single-store per deployment, Vercel-ready, containerized local infrastructure.
 - **Strict Integer Minor-Unit Pricing**: All amounts represented as `priceInCents` (integer). Zero floating-point rounding errors.
-- **Concurrency-Safe Inventory & Booking Slots**: Pessimistic row locking (`SELECT FOR UPDATE`) for deadlock-free stock reservations and consultation slot holds.
+- **Concurrency-Safe Inventory & Booking Slots**: Pessimistic row locking (`SELECT FOR UPDATE`) for stock reservations; bookings require positive time windows and PostgreSQL prevents overlapping `pending` / `confirmed` sessions for the same collaborator (half-open intervals allow back-to-back sessions).
 - **Role-Based Access Control (RBAC)**:
   - `customer`: 5-tab self-service account portal (`overview`, `sessions`, `orders`, `deliverables`, `security`).
   - `collaborator`: Operational-only specialist portal scoped strictly to assigned orders and consultation sessions with **zero revenue exposure**.
@@ -443,7 +443,7 @@ Payment keys and the optional LLM module are intentionally not configured by def
 | `docs/guides/FORK-TO-PRODUCTION.md`                             | End-to-end fork runbook: repo, Vercel, domain, production secrets, first release, theme, upstream |
 | `docs/guides/FORK-SETUP-AGENT-HANDOFF.md`                       | Delegated agent brief for fork setup, repo/Vercel config, secrets, and the first rehearsal deploy |
 | `docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md`                     | Start here for any UI change: architecture, component catalog, recipes, no-duplicate protocol     |
-| `docs/guides/THEME-REFERENCE-WORKFLOW.md`                        | Repeatable workflow from visual reference through token extraction, implementation, and sign-off |
+| `docs/guides/THEME-REFERENCE-WORKFLOW.md`                       | Repeatable workflow from visual reference through token extraction, implementation, and sign-off  |
 | `docs/templates/THEME-VISUAL-SPEC-TEMPLATE.md`                  | Reusable visual evidence, token, responsive, asset, and comparison handoff template               |
 | `docs/guides/STARTER-UPGRADES.md`                               | Downstream upgrade workflow: upstream remote, tagged merges, migration caveat, rollback           |
 | `docs/guides/HEADLESS-API.md`                                   | Versioned `/api/v1`, Bearer/`X-Cart-Id` contracts, CORS, `/spec`, API-only mode                   |

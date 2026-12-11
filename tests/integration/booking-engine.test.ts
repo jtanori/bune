@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { inArray } from "drizzle-orm";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import * as schema from "../../src/infrastructure/db/schema";
 import { db } from "../../src/infrastructure/db/client";
+import { runtimeDatabaseUrl } from "../../src/infrastructure/db/urls";
 import { postgresError } from "../helpers/postgres-error";
 import {
   users,
@@ -19,6 +24,7 @@ import {
 describe("Booking Engine Integration", () => {
   let variantId: string;
   let customerId: string;
+  let collaboratorId: string;
 
   beforeAll(async () => {
     // 1. Create collaborator & availability
@@ -27,8 +33,9 @@ describe("Booking Engine Integration", () => {
       .values({ email: `test-collab-${Date.now()}@example.com`, role: "collaborator" })
       .returning();
 
+    collaboratorId = collab!.id;
     await db.insert(collaboratorProfiles).values({
-      userId: collab!.id,
+      userId: collaboratorId,
       displayName: "Test Specialist",
       isAcceptingBookings: true,
     });
@@ -122,6 +129,58 @@ describe("Booking Engine Integration", () => {
         scheduledEndAt: slotToBook.start,
       }),
     ).rejects.toMatchObject({ code: "booking_conflict" });
+    await expect(
+      reserveSlotForCheckout({
+        variantId,
+        customerId,
+        scheduledStartAt: slotToBook.start,
+        scheduledEndAt: new Date(slotToBook.start.getTime() + 15 * 60 * 1000),
+      }),
+    ).rejects.toMatchObject({ code: "booking_conflict" });
+
+    const collaboratorId = slotToBook.availableCollaboratorIds[0]!;
+    const explicitSlot = slots.find(
+      (slot) =>
+        slot.start.getTime() !== slotToBook.start.getTime() &&
+        slot.availableCollaboratorIds.includes(collaboratorId),
+    )!;
+    const explicitReservation = await reserveSlotForCheckout({
+      variantId,
+      customerId,
+      scheduledStartAt: explicitSlot.start,
+      scheduledEndAt: explicitSlot.end,
+      collaboratorId: collaboratorId.toUpperCase(),
+    });
+    expect(explicitReservation.collaboratorId).toBe(collaboratorId);
+  });
+
+  it("reserves a midnight slot advertised for an explicit collaborator", async () => {
+    const midnight = new Date();
+    midnight.setUTCDate(midnight.getUTCDate() + 1);
+    midnight.setUTCHours(0, 0, 0, 0);
+    await db.insert(collaboratorAvailability).values({
+      collaboratorId,
+      dayOfWeek: midnight.getUTCDay(),
+      startMinutes: 0,
+      endMinutes: 60,
+    });
+    const dayEnd = new Date(midnight.getTime() + 24 * 60 * 60 * 1000 - 1);
+    const slots = await getAvailableSlotsForVariant({
+      variantId,
+      startDate: midnight,
+      endDate: dayEnd,
+    });
+    const midnightSlot = slots.find((slot) => slot.start.getTime() === midnight.getTime());
+    expect(midnightSlot).toBeDefined();
+    const midnightCollaboratorId = midnightSlot!.availableCollaboratorIds[0]!;
+    const reserved = await reserveSlotForCheckout({
+      variantId,
+      customerId,
+      scheduledStartAt: midnightSlot!.start,
+      scheduledEndAt: midnightSlot!.end,
+      collaboratorId: midnightCollaboratorId,
+    });
+    expect(reserved.scheduledStartAt.getTime()).toBe(midnight.getTime());
   });
 
   it("allows adjacent active slots and ignores cancelled overlaps", async () => {
@@ -216,44 +275,91 @@ describe("Booking Engine Integration", () => {
     const slot = slots[0]!;
     const collaboratorId = slot.availableCollaboratorIds[0]!;
 
+    const concurrentSql = postgres(runtimeDatabaseUrl(), { max: 2, prepare: false });
+    const concurrentDb = drizzle(concurrentSql, { schema });
+    const bookingNumbers = [generateBookingNumber(), generateBookingNumber()];
+    const exactAttemptNumber = generateBookingNumber();
     let waiting = 0;
-    let releaseGate: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
+    let settled = false;
+    let releaseGate!: () => void;
+    let rejectGate!: (reason: unknown) => void;
+    const gate = new Promise<void>((resolve, reject) => {
       releaseGate = resolve;
+      rejectGate = reject;
     });
+    const deadline = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        rejectGate(new Error("Concurrent insert gate timed out"));
+      }
+    }, 8_000);
+    const failGate = (error: unknown) => {
+      if (!settled) {
+        settled = true;
+        rejectGate(error);
+      }
+    };
     const insertConcurrently = (bookingNumber: string) =>
-      db.transaction(async (tx) => {
-        waiting += 1;
-        if (waiting === 2) releaseGate();
-        await gate;
-        return tx
-          .insert(bookings)
-          .values({
-            bookingNumber,
-            variantId,
-            userId: customerId,
-            collaboratorId,
-            status: "pending",
-            scheduledStartAt: slot.start,
-            scheduledEndAt: slot.end,
-          })
-          .returning();
-      });
+      concurrentDb
+        .transaction(async (tx) => {
+          waiting += 1;
+          if (waiting === 2 && !settled) {
+            settled = true;
+            releaseGate();
+          }
+          await gate;
+          return tx
+            .insert(bookings)
+            .values({
+              bookingNumber,
+              variantId,
+              userId: customerId,
+              collaboratorId,
+              status: "pending",
+              scheduledStartAt: slot.start,
+              scheduledEndAt: slot.end,
+            })
+            .returning();
+        })
+        .catch((error: unknown) => {
+          failGate(error);
+          throw error;
+        });
 
-    const attempts = await Promise.allSettled([
-      insertConcurrently(generateBookingNumber()),
-      insertConcurrently(generateBookingNumber()),
-    ]);
-    expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
+    try {
+      const attempts = await Promise.allSettled(bookingNumbers.map(insertConcurrently));
+      expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
 
-    const rejected = attempts.find((attempt) => attempt.status === "rejected");
-    expect(rejected?.status).toBe("rejected");
-    if (rejected?.status === "rejected") {
-      const error = postgresError(rejected.reason);
-      expect(error.code).toBe("23P01");
-      expect(error.constraint_name ?? error.constraint).toBe(
+      // A committed conflicting row deterministically exercises the named
+      // exclusion violation independently of PostgreSQL's concurrent wait order.
+      let rejectedInsert: unknown;
+      try {
+        await db.insert(bookings).values({
+          bookingNumber: exactAttemptNumber,
+          variantId,
+          userId: customerId,
+          collaboratorId,
+          status: "pending",
+          scheduledStartAt: slot.start,
+          scheduledEndAt: slot.end,
+        });
+      } catch (error) {
+        rejectedInsert = error;
+      }
+      expect(rejectedInsert).toBeDefined();
+      const exactError = postgresError(rejectedInsert);
+      expect(exactError.code).toBe("23P01");
+      expect(exactError.constraint_name ?? exactError.constraint).toBe(
         "bookings_no_overlapping_active_collaborator",
       );
+    } finally {
+      clearTimeout(deadline);
+      // Promise.allSettled above guarantees both transactions have completed;
+      // close the dedicated two-connection pool only after both settle.
+      await concurrentSql.end({ timeout: 5 });
+      await db
+        .delete(bookings)
+        .where(inArray(bookings.bookingNumber, [...bookingNumbers, exactAttemptNumber]));
     }
   });
 

@@ -32,6 +32,17 @@ export function generateBookingNumber(): string {
   return `BK-${dateStr}-${rand}`;
 }
 
+function isDeadlockError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4; depth += 1) {
+    if (!current || typeof current !== "object") return false;
+    const candidate = current as { code?: unknown; cause?: unknown };
+    if (candidate.code === "40P01") return true;
+    current = candidate.cause;
+  }
+  return false;
+}
+
 function assertValidBookingWindow(startAt: Date, endAt: Date): void {
   if (
     !Number.isFinite(startAt.getTime()) ||
@@ -65,6 +76,7 @@ export async function getAvailableSlotsForVariant(params: {
       `Booking configuration not found for variant '${params.variantId}'`,
     );
   }
+  if (params.startDate > params.endDate) return [];
 
   // 1. Fetch active collaborators accepting bookings
   const profiles = await db
@@ -145,6 +157,7 @@ export async function getAvailableSlotsForVariant(params: {
   // 5. Generate daily slots across the requested date window
   const allSlots = [];
   const currentDate = new Date(params.startDate);
+  currentDate.setUTCHours(0, 0, 0, 0);
 
   while (currentDate <= params.endDate) {
     const dailySlots = generateDailyTimeSlots({
@@ -172,6 +185,12 @@ export async function reserveSlotForCheckout(params: {
   assertValidBookingWindow(params.scheduledStartAt, params.scheduledEndAt);
   const config = await getBookingConfigForVariant(params.variantId);
   if (!config) throw new DomainError("not_found", "Booking config not found");
+  if (
+    params.scheduledEndAt.getTime() - params.scheduledStartAt.getTime() !==
+    config.durationMinutes * 60_000
+  ) {
+    throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
+  }
 
   let assignedCollaboratorId = params.collaboratorId;
 
@@ -180,6 +199,7 @@ export async function reserveSlotForCheckout(params: {
   if (assignedCollaboratorId) {
     const [explicit] = await db
       .select({
+        id: users.id,
         isAcceptingBookings: collaboratorProfiles.isAcceptingBookings,
         isActive: users.isActive,
       })
@@ -190,6 +210,7 @@ export async function reserveSlotForCheckout(params: {
     if (!explicit?.isActive || !explicit.isAcceptingBookings) {
       throw new DomainError("not_found", "Collaborator is not available.");
     }
+    assignedCollaboratorId = explicit.id;
   }
 
   // Revalidate availability for both auto-assignment and an explicitly chosen
@@ -232,6 +253,28 @@ export async function reserveSlotForCheckout(params: {
       })
       .returning();
   } catch (error) {
+    if (isDeadlockError(error)) {
+      let stillAvailable: boolean;
+      try {
+        const latestSlots = await getAvailableSlotsForVariant({
+          variantId: params.variantId,
+          startDate: new Date(params.scheduledStartAt.getTime() - 60_000),
+          endDate: new Date(params.scheduledEndAt.getTime() + 60_000),
+          collaboratorId: assignedCollaboratorId,
+        });
+        stillAvailable = latestSlots.some(
+          (slot) =>
+            slot.start.getTime() === params.scheduledStartAt.getTime() &&
+            slot.end.getTime() === params.scheduledEndAt.getTime() &&
+            slot.availableCollaboratorIds.includes(assignedCollaboratorId!),
+        );
+      } catch {
+        rethrowBookingOverlap(error);
+      }
+      if (!stillAvailable) {
+        throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
+      }
+    }
     rethrowBookingOverlap(error);
   }
 

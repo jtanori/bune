@@ -14,6 +14,25 @@ const protectedTables = [
 
 const unavailable = "RLS runtime context unavailable";
 type ContextMode = "bridge" | "required";
+const activeCallerTransactions = new WeakSet<object>();
+
+async function runCallerOwnedContext<T>(
+  transaction: DrizzleTx,
+  userId: string,
+  work: (tx: DrizzleTx) => Promise<T>,
+  mode: ContextMode,
+): Promise<T> {
+  const key = transaction as object;
+  if (activeCallerTransactions.has(key)) {
+    throw new Error("Concurrent RLS scopes on the same caller-owned transaction are not supported");
+  }
+  activeCallerTransactions.add(key);
+  try {
+    return await transaction.transaction((tx) => runUserContext(tx, userId, work, mode));
+  } finally {
+    activeCallerTransactions.delete(key);
+  }
+}
 
 function assertValidUserId(userId: string): void {
   if (!z.string().uuid().safeParse(userId).success) throw new Error("Invalid RLS identity");
@@ -122,7 +141,7 @@ export async function withUserRlsContextInTransaction<T>(
   work: (tx: DrizzleTx) => Promise<T>,
 ): Promise<T> {
   assertValidUserId(userId);
-  return transaction.transaction((tx) => runUserContext(tx, userId, work, "required"));
+  return runCallerOwnedContext(transaction, userId, work, "required");
 }
 
 /**
@@ -148,5 +167,5 @@ export async function withUserRlsContextBridgeInTransaction<T>(
   work: (tx: DrizzleTx) => Promise<T>,
 ): Promise<T> {
   assertValidUserId(userId);
-  return transaction.transaction((tx) => runUserContext(tx, userId, work, "bridge"));
+  return runCallerOwnedContext(transaction, userId, work, "bridge");
 }
