@@ -1,5 +1,8 @@
 import type { ImportCommitResult, ImportPreview } from "./contract";
 
+/** API-originated error; transport failures stay generic and localized by the UI. */
+export class CatalogImportRequestError extends Error {}
+
 /** Browser transport for the admin import route; the component owns no fetch. */
 async function send<T>(
   file: File,
@@ -21,7 +24,7 @@ async function send<T>(
     | { data?: T; error?: { message?: string } }
     | null;
   if (!response.ok || !payload?.data) {
-    throw new Error(payload?.error?.message ?? "The import request failed.");
+    throw new CatalogImportRequestError(payload?.error?.message ?? "");
   }
   return payload.data;
 }

@@ -32,8 +32,15 @@ function stripBom(text: string): string {
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 
+const MAX_DELIMITED_COLUMNS = 200;
+const MAX_DELIMITED_ROWS = 5_000;
+
 /** RFC 4180-style delimited parser; handles quotes, escaped quotes, and CRLF. */
-export function parseDelimited(text: string, delimiter: string): string[][] {
+export function parseDelimited(
+  text: string,
+  delimiter: string,
+  limits: { maxRows?: number; maxColumns?: number } = {},
+): string[][] {
   const input = stripBom(text);
   const rows: string[][] = [];
   let row: string[] = [];
@@ -59,11 +66,17 @@ export function parseDelimited(text: string, delimiter: string): string[][] {
     } else if (char === delimiter) {
       row.push(field);
       field = "";
+      if (limits.maxColumns && row.length > limits.maxColumns) {
+        throw new Error("A row has too many columns");
+      }
     } else if (char === "\n" || char === "\r") {
       if (char === "\r" && input[index + 1] === "\n") index += 1;
       row.push(field);
       field = "";
       rows.push(row);
+      if (limits.maxRows && rows.length > limits.maxRows) {
+        throw new Error("The file has too many rows");
+      }
       row = [];
     } else {
       field += char;
@@ -75,7 +88,13 @@ export function parseDelimited(text: string, delimiter: string): string[][] {
   }
   if (field.length > 0 || row.length > 0) {
     row.push(field);
+    if (limits.maxColumns && row.length > limits.maxColumns) {
+      throw new Error("A row has too many columns");
+    }
     rows.push(row);
+    if (limits.maxRows && rows.length > limits.maxRows) {
+      throw new Error("The file has too many rows");
+    }
   }
   return rows;
 }
@@ -204,12 +223,21 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
   const issues: ImportIssue[] = [];
   let rows: string[][];
   try {
-    rows = parseDelimited(text, delimiter);
-  } catch {
+    rows = parseDelimited(text, delimiter, {
+      maxRows: MAX_DELIMITED_ROWS + 1,
+      maxColumns: MAX_DELIMITED_COLUMNS,
+    });
+  } catch (error) {
     return {
       format,
       products: [],
-      issues: [{ row: null, message: "Unclosed quoted field in the file" }],
+      issues: [
+        {
+          row: null,
+          message:
+            error instanceof Error ? error.message : "The delimited file could not be parsed",
+        },
+      ],
       records: 0,
     };
   }

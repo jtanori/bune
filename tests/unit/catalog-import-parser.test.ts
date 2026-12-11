@@ -120,6 +120,25 @@ describe("catalog import parser (ISS-213)", () => {
     expect(conflict.issues.some((issue) => issue.field === "title")).toBe(true);
   });
 
+  it("rejects CSV row and column budgets during tokenization", () => {
+    const rows = [
+      "slug,title,sku,variantName,price",
+      ...Array.from({ length: 5_001 }, (_, index) => `s${index},T,s${index}-1,One,10`),
+    ];
+    const tooManyRows = parseImportFile({ text: rows.join("\n"), filename: "catalog.csv" });
+    expect(tooManyRows.issues.some((issue) => /too many rows/.test(issue.message))).toBe(true);
+
+    const wideHeader = Array.from({ length: 201 }, (_, index) => `c${index}`).join(",");
+    const wideRow = Array.from({ length: 201 }, () => "x").join(",");
+    const tooManyColumns = parseImportFile({
+      text: `${wideHeader}\n${wideRow}`,
+      filename: "catalog.csv",
+    });
+    expect(tooManyColumns.issues.some((issue) => /too many columns/.test(issue.message))).toBe(
+      true,
+    );
+  });
+
   it("handles quoted newlines without splitting the record", () => {
     const rows = parseDelimited('a,b\n"one\ntwo",three\n', ",");
     expect(rows).toEqual([

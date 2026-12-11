@@ -6,7 +6,11 @@ import { useTranslations } from "next-intl";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { ImportCommitResult, ImportPreview } from "@/modules/catalog/import/contract";
-import { commitCatalogFile, previewCatalogFile } from "@/modules/catalog/import/client";
+import {
+  CatalogImportRequestError,
+  commitCatalogFile,
+  previewCatalogFile,
+} from "@/modules/catalog/import/client";
 
 type Mode = "preview" | "commit";
 
@@ -65,7 +69,11 @@ export function CatalogImportWizard() {
       }
     } catch (caught) {
       if (requestId === requestIdRef.current) {
-        setError(caught instanceof Error ? caught.message : t("importError"));
+        setError(
+          caught instanceof CatalogImportRequestError && caught.message
+            ? caught.message
+            : t("importError"),
+        );
       }
     } finally {
       if (requestId === requestIdRef.current) setBusy(false);
