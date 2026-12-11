@@ -115,6 +115,74 @@ function checkDrift(): Check {
   }
 }
 
+export function evaluateAppliedJournalPrefix(
+  journalEntries: { idx: number; tag: string; when?: number }[],
+  sqlFiles: ReadonlyMap<string, string>,
+  appliedRows: { hash: string; created_at: string | number }[],
+  expectedAppliedCount: number,
+): { ok: boolean; detail: string } {
+  if (appliedRows.length !== expectedAppliedCount) {
+    return {
+      ok: false,
+      detail: "applied migration count changed during application-first preflight",
+    };
+  }
+  if (appliedRows.length > journalEntries.length) {
+    return { ok: false, detail: "database has more applied migrations than the selected journal" };
+  }
+  for (const [index, applied] of appliedRows.entries()) {
+    const entry = journalEntries[index];
+    const migrationSql = entry ? sqlFiles.get(entry.tag) : undefined;
+    if (!entry || entry.idx !== index || migrationSql === undefined) {
+      return {
+        ok: false,
+        detail: `applied migration prefix is incomplete at journal index ${index}`,
+      };
+    }
+    const expectedHash = createHash("sha256").update(migrationSql).digest("hex");
+    if (
+      applied.hash !== expectedHash ||
+      (entry.when !== undefined && String(applied.created_at) !== String(entry.when))
+    ) {
+      return { ok: false, detail: `applied migration prefix differs at ${entry.tag}` };
+    }
+  }
+  return { ok: true, detail: `verified ${appliedRows.length} applied journal entries and hashes` };
+}
+
+async function verifyAppliedJournalPrefix(
+  root: string,
+  url: string,
+  expectedAppliedCount: number,
+): Promise<{ ok: boolean; detail: string }> {
+  const drizzleDir = path.join(root, "drizzle");
+  const journal = JSON.parse(
+    fs.readFileSync(path.join(drizzleDir, "meta", "_journal.json"), "utf8"),
+  ) as { entries: { idx: number; tag: string; when?: number }[] };
+  const sqlFiles = new Map(
+    fs
+      .readdirSync(drizzleDir)
+      .filter((name) => name.endsWith(".sql"))
+      .map((name) => [
+        name.replace(/\.sql$/, ""),
+        fs.readFileSync(path.join(drizzleDir, name), "utf8"),
+      ]),
+  );
+  const client = postgres(postgresJsConnectionString(url), {
+    max: 1,
+    connect_timeout: 10,
+    onnotice: () => {},
+  });
+  try {
+    const rows = await client<{ hash: string; created_at: string }[]>`
+      select hash, created_at from drizzle.__drizzle_migrations order by created_at, id
+    `;
+    return evaluateAppliedJournalPrefix(journal.entries, sqlFiles, rows, expectedAppliedCount);
+  } finally {
+    await client.end();
+  }
+}
+
 export function isMissingMigrationsTable(error: unknown): boolean {
   return Boolean(
     error && typeof error === "object" && (error as { code?: string }).code === "42P01",
@@ -175,6 +243,53 @@ export function evaluatePendingExpand(
 }
 
 /**
+ * The application-first booking cutover is deliberately limited to the one
+ * journaled contract migration in this release. It may deploy code on an
+ * existing database without applying migrations only when 0021 is the sole
+ * pending journal entry; all ordinary and fresh-install paths remain unchanged.
+ */
+export function evaluateApplicationFirstContractRelease(
+  plan: Pick<MigrationPlan, "applied" | "pending" | "expand" | "contract">,
+  options: { dryRun: boolean; contractOnly: boolean; freshEmpty: boolean },
+): { status: "pass" | "fail" | "skip"; detail: string; deferContractMigrations: boolean } {
+  const fail = (detail: string) => ({
+    status: "fail" as const,
+    detail,
+    deferContractMigrations: false,
+  });
+  if (options.contractOnly) {
+    return fail("application-first mode cannot be combined with --contract-only");
+  }
+  if (options.dryRun) {
+    return {
+      status: "skip",
+      detail: "dry-run: application-first database state is not release clearance",
+      deferContractMigrations: false,
+    };
+  }
+  if (options.freshEmpty || plan.applied === 0) {
+    return fail("application-first mode requires an existing database with applied migrations");
+  }
+  if (
+    plan.pending.length !== 1 ||
+    plan.pending[0] !== "0021_booking_valid_time_range" ||
+    plan.contract.length !== 1 ||
+    plan.contract[0] !== "0021_booking_valid_time_range" ||
+    plan.expand.length > 0
+  ) {
+    return fail(
+      `application-first mode requires 0021_booking_valid_time_range as the only pending migration; pending: ${plan.pending.join(", ") || "(none)"}`,
+    );
+  }
+  return {
+    status: "pass",
+    detail:
+      "existing database verified; only booking contract migration 0021 is pending and will remain unapplied for this release",
+    deferContractMigrations: true,
+  };
+}
+
+/**
  * A fresh install applies the entire chain — including contract entries — as
  * its initial schema; there is no prior data or running code to protect. A
  * dry-run does not read the database, so it reports the pending contract as a
@@ -211,19 +326,20 @@ export function evaluatePendingContract(
   };
 }
 
-
 export async function runPreflight(
   root: string,
   options: {
     dryRun?: boolean;
     contractOnly?: boolean;
     allowExpandCatchup?: boolean;
+    applicationFirstContract?: boolean;
     env?: EnvMap;
   } = {},
 ): Promise<{
   checks: Check[];
   plan: MigrationPlan;
   journalHash: string;
+  deferContractMigrations: boolean;
   ok: boolean;
 }> {
   const env = mappedProductionEnv(options.env);
@@ -321,6 +437,35 @@ export async function runPreflight(
       : block("migration-phase", "fail", `missing phase: ${plan.missingPhase.join(", ")}`),
   );
 
+  if (options.applicationFirstContract) {
+    if (options.dryRun) {
+      checks.push(
+        warn("applied-journal-prefix", "skip", "dry-run: applied journal prefix not read"),
+      );
+    } else if (explicitUrl && !isPooledDatabaseUrl(migrationUrl)) {
+      try {
+        const prefix = await verifyAppliedJournalPrefix(root, migrationUrl, applied);
+        checks.push(block("applied-journal-prefix", prefix.ok ? "pass" : "fail", prefix.detail));
+      } catch {
+        checks.push(
+          block(
+            "applied-journal-prefix",
+            "fail",
+            "could not verify the applied journal prefix and hashes",
+          ),
+        );
+      }
+    } else {
+      checks.push(
+        block(
+          "applied-journal-prefix",
+          "fail",
+          "direct migration URL is required to verify the applied journal prefix",
+        ),
+      );
+    }
+  }
+
   const pendingExpand = evaluatePendingExpand(plan, {
     contractOnly: Boolean(options.contractOnly),
     allowExpandCatchup: Boolean(options.allowExpandCatchup),
@@ -355,11 +500,17 @@ export async function runPreflight(
     }
   }
 
-  const pendingContract = evaluatePendingContract(plan, {
-    dryRun: Boolean(options.dryRun),
-    contractOnly: Boolean(options.contractOnly),
-    freshEmpty,
-  });
+  const pendingContract = options.applicationFirstContract
+    ? evaluateApplicationFirstContractRelease(plan, {
+        dryRun: Boolean(options.dryRun),
+        contractOnly: Boolean(options.contractOnly),
+        freshEmpty,
+      })
+    : evaluatePendingContract(plan, {
+        dryRun: Boolean(options.dryRun),
+        contractOnly: Boolean(options.contractOnly),
+        freshEmpty,
+      });
   checks.push(block("pending-contract", pendingContract.status, pendingContract.detail));
 
   const debtPath = path.join(root, "docs", "planning", "VERIFICATION-DEBT.md");
@@ -391,6 +542,11 @@ export async function runPreflight(
     checks,
     plan,
     journalHash,
+    deferContractMigrations: Boolean(
+      options.applicationFirstContract &&
+      "deferContractMigrations" in pendingContract &&
+      pendingContract.deferContractMigrations,
+    ),
     ok: !checks.some((entry) => entry.severity === "block" && entry.status === "fail"),
   };
 }
@@ -400,6 +556,7 @@ async function main(): Promise<void> {
   const sha = argValue("--sha") ?? process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? "unknown";
   const dryRun = process.argv.includes("--dry-run");
   const contractOnly = process.argv.includes("--contract-only");
+  const applicationFirstContract = process.argv.includes("--application-first-contract");
   const allowExpandCatchup =
     process.argv.includes("--allow-expand-catchup") ||
     process.env.ALLOW_CONTRACT_EXPAND_CATCHUP === "true";
@@ -413,6 +570,7 @@ async function main(): Promise<void> {
     dryRun,
     contractOnly,
     allowExpandCatchup,
+    applicationFirstContract,
   });
   fs.mkdirSync(releaseDir(tag), { recursive: true });
   fs.writeFileSync(
@@ -424,6 +582,12 @@ async function main(): Promise<void> {
     migrationPlan: result.plan,
     journalHash: result.journalHash,
     appliedCount: result.plan.applied,
+    applicationFirstContract: applicationFirstContract,
+    ...(result.deferContractMigrations
+      ? { contractMigrationStatus: "deferred" as const }
+      : contractOnly
+        ? {}
+        : { contractMigrationStatus: "none" as const }),
   });
 
   for (const entry of result.checks) {
@@ -435,6 +599,13 @@ async function main(): Promise<void> {
   if (!result.ok) {
     console.error("[release:preflight] FAILED");
     process.exit(1);
+  }
+  if (process.env.GITHUB_OUTPUT) {
+    fs.appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `defer_contract_migrations=${result.deferContractMigrations}\n`,
+      "utf8",
+    );
   }
   console.log("[release:preflight] passed");
 }

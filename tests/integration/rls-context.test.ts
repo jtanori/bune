@@ -4,7 +4,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/infrastructure/db/schema";
-import { withUserRlsContext } from "@/infrastructure/db/rls-context";
+import {
+  withUserRlsContext,
+  withUserRlsContextInTransaction,
+} from "@/infrastructure/db/rls-context";
 import { migrationDatabaseUrl } from "@/infrastructure/db/urls";
 import { createDisposableDatabase } from "../helpers/disposable-database";
 
@@ -91,6 +94,66 @@ describe("future RLS transaction context on isolated application tables", () => 
     const values = await client`SELECT current_setting('app.user_id', true) AS value`;
     expect(values[0]?.value || "").toBe("");
   });
+  it("scopes and clears context inside a caller-owned transaction", async () => {
+    const result = await scopedDb.transaction(async (outerTx) => {
+      const scopedRows = await withUserRlsContextInTransaction(outerTx, a, async (tx) =>
+        tx.execute<{ order_number: string; context_user_id: string }>(sql`
+          SELECT order_number,
+            current_setting('app.user_id', true) AS context_user_id
+          FROM orders ORDER BY order_number
+        `),
+      );
+      const outsideScope = await outerTx.execute<{ context_user_id: string | null }>(sql`
+        SELECT current_setting('app.user_id', true) AS context_user_id
+      `);
+      const rowsWithoutContext = await outerTx.execute<{ order_number: string }>(
+        sql`SELECT order_number FROM orders`,
+      );
+      return { scopedRows, outsideScope, rowsWithoutContext };
+    });
+
+    expect(result.scopedRows.map((row) => row.order_number)).toEqual(["RLS-A"]);
+    expect(result.scopedRows[0]?.context_user_id).toBe(a);
+    expect(result.outsideScope[0]?.context_user_id || "").toBe("");
+    expect(result.rowsWithoutContext).toEqual([]);
+
+    await scopedDb.transaction(async (outerTx) => {
+      await expect(
+        withUserRlsContextInTransaction(outerTx, a, async () => {
+          throw new Error("savepoint rollback");
+        }),
+      ).rejects.toThrow("savepoint rollback");
+      const afterRollback = await outerTx.execute<{ context_user_id: string | null }>(sql`
+        SELECT current_setting('app.user_id', true) AS context_user_id
+      `);
+      expect(afterRollback[0]?.context_user_id || "").toBe("");
+    });
+  });
+
+  it("rejects overlapping scopes on the same caller-owned transaction", async () => {
+    await scopedDb.transaction(async (outerTx) => {
+      let entered!: () => void;
+      let release!: () => void;
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const first = withUserRlsContextInTransaction(outerTx, a, async () => {
+        entered();
+        await hold;
+      });
+      await started;
+      await expect(withUserRlsContextInTransaction(outerTx, b, async () => 1)).rejects.toThrow(
+        "Concurrent RLS scopes on the same caller-owned transaction are not supported",
+      );
+      release();
+      await first;
+      await expect(withUserRlsContextInTransaction(outerTx, b, async () => b)).resolves.toBe(b);
+    });
+  });
+
   it("rejects a connection with leftover session context", async () => {
     const url = new URL(fixture.url);
     url.username = role;
@@ -100,6 +163,21 @@ describe("future RLS transaction context on isolated application tables", () => 
       await single`SELECT set_config('app.user_id', ${a}, false)`;
       await expect(
         withUserRlsContext(drizzle(single, { schema }), b, async () => 1),
+      ).rejects.toThrow("RLS runtime context unavailable");
+    } finally {
+      await single.end({ timeout: 2 });
+    }
+  });
+
+  it("rejects a connection with leftover guest-cart session context", async () => {
+    const url = new URL(fixture.url);
+    url.username = role;
+    url.password = rolePassword;
+    const single = postgres(url.toString(), { max: 1, prepare: false });
+    try {
+      await single`SELECT set_config('app.guest_session_id', 'stale-guest-context', false)`;
+      await expect(
+        withUserRlsContext(drizzle(single, { schema }), a, async () => 1),
       ).rejects.toThrow("RLS runtime context unavailable");
     } finally {
       await single.end({ timeout: 2 });

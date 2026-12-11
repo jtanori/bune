@@ -1,13 +1,13 @@
 /**
  * Integration: RLS policy enforcement (ISS-156 / DBSEC-05).
  *
- * These tests run against a **real, non-owner, non-superuser, non-BYPASSRLS**
- * role on a disposable PostgreSQL database, migrated through the committed
- * `0018_rls_role_and_helpers` + `0019_rls_policies` migrations. They are the
- * evidence that the policies do what ADR-042 says, and they are deliberately
- * written against a role that cannot cheat: the test role owns nothing and
- * inherits nothing privileged, so a passing assertion means the policy filtered
- * the row, not that the role could see everything anyway.
+ * These tests run against separate, real, non-owner, non-superuser,
+ * non-BYPASSRLS user and system logins on a disposable PostgreSQL database,
+ * migrated through `0018_rls_role_and_helpers` + the staged `0019` contract.
+ * The user login inherits the contract's app_rls_runtime policy/grants. The
+ * system login receives isolated fixture-only SELECT policies (the staged
+ * contract does not yet define app_rls_system). The two roles cannot assume
+ * each other. Neither owns a table or bypasses RLS.
  *
  * What this file proves:
  *   - cross-tenant reads return zero rows for every one of the seven tables;
@@ -43,10 +43,12 @@ import { migrationDatabaseUrl } from "../../src/infrastructure/db/urls";
 // Configured roles are cluster-scoped (they survive DROP DATABASE), so the
 // fixture role must be unique per run or a failed run poisons the next one.
 const RUNTIME_ROLE = `rls_enf_${randomUUID().replaceAll("-", "")}`;
+const SYSTEM_ROLE = `rls_sys_${randomUUID().replaceAll("-", "")}`;
 // The enforcing migration lives outside drizzle/ until the enforcement release
 // can deploy it together with the runtime credential switch. See the header.
 const STAGED_CONTRACT_SQL = path.join("docs", "migrations", "0019_rls_policies.contract.sql");
 const rolePassword = randomUUID();
+const systemRolePassword = randomUUID();
 
 const userA = randomUUID();
 const userB = randomUUID();
@@ -70,6 +72,7 @@ class RollbackSignal extends Error {
   }
 }
 let runtime: postgres.Sql;
+let systemRuntime: postgres.Sql;
 
 /** Runs `fn` inside a transaction with the given context, like the app helper. */
 async function asUser<T>(
@@ -175,23 +178,115 @@ describe("RLS policy enforcement on a non-owner runtime role", () => {
     url.username = RUNTIME_ROLE;
     url.password = rolePassword;
     runtime = postgres(url.toString(), { max: 4, prepare: false, onnotice: () => {} });
+
+    // The staged contract intentionally has no system-role policies yet. Add a
+    // read-only, all-row policy for this disposable fixture only, so the second
+    // non-privileged identity can be proven separate without changing 0019.
+    await fixture.client.unsafe(
+      `CREATE ROLE ${SYSTEM_ROLE} LOGIN PASSWORD '${systemRolePassword}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
+    );
+    await fixture.client.unsafe(
+      `GRANT CONNECT ON DATABASE "${new URL(fixture.url).pathname.slice(1)}" TO ${SYSTEM_ROLE}`,
+    );
+    await fixture.client.unsafe(`GRANT USAGE ON SCHEMA public TO ${SYSTEM_ROLE}`);
+    for (const table of [
+      "orders",
+      "order_items",
+      "bookings",
+      "deliverables",
+      "carts",
+      "cart_items",
+      "sessions",
+    ]) {
+      await fixture.client.unsafe(`GRANT SELECT ON ${table} TO ${SYSTEM_ROLE}`);
+      await fixture.client.unsafe(
+        `CREATE POLICY ${table}_fixture_system_read ON ${table} FOR SELECT TO ${SYSTEM_ROLE} USING (true)`,
+      );
+    }
+    const systemUrl = new URL(fixture.url);
+    systemUrl.username = SYSTEM_ROLE;
+    systemUrl.password = systemRolePassword;
+    systemRuntime = postgres(systemUrl.toString(), {
+      max: 2,
+      prepare: false,
+      onnotice: () => {},
+    });
     void starOfA;
   }, 120_000);
 
   afterAll(async () => {
+    await systemRuntime?.end({ timeout: 2 });
     await runtime?.end({ timeout: 2 });
     await fixture?.close();
     // Roles are cluster-scoped: dropping the disposable database does not remove
-    // it, and a leaked role makes the *next* run's name collision or a stray
-    // grant look like a policy bug. Drop it with a separate admin connection.
+    // them. Drop both fixture logins to prevent role leaks across test runs.
     if (fixture) {
       const admin = postgres(migrationDatabaseUrl(), { max: 1, onnotice: () => {} });
       try {
         await admin.unsafe(`DROP ROLE IF EXISTS "${RUNTIME_ROLE}"`);
+        await admin.unsafe(`DROP ROLE IF EXISTS "${SYSTEM_ROLE}"`);
       } finally {
         await admin.end({ timeout: 2 });
       }
     }
+  });
+
+  it("keeps separate user and system runtime identities non-privileged and non-assumable", async () => {
+    for (const client of [runtime, systemRuntime]) {
+      const [state] = await client<
+        {
+          name: string;
+          superuser: boolean;
+          bypassrls: boolean;
+          createrole: boolean;
+          owns_protected_table: boolean;
+          system_member: boolean;
+          user_member: boolean;
+        }[]
+      >`
+        SELECT current_user AS name, r.rolsuper AS superuser,
+          r.rolbypassrls AS bypassrls, r.rolcreaterole AS createrole,
+          EXISTS (
+            SELECT 1 FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relname IN ('orders', 'order_items', 'bookings', 'deliverables', 'carts', 'cart_items', 'sessions')
+              AND pg_catalog.pg_has_role(current_user, c.relowner, 'MEMBER')
+          ) AS owns_protected_table,
+          pg_catalog.pg_has_role(current_user, ${SYSTEM_ROLE}, 'MEMBER') AS system_member,
+          pg_catalog.pg_has_role(current_user, ${RUNTIME_ROLE}, 'MEMBER') AS user_member
+        FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
+      `;
+      if (!state) throw new Error("missing runtime role catalog row");
+      expect(state).toMatchObject({
+        superuser: false,
+        bypassrls: false,
+        createrole: false,
+        owns_protected_table: false,
+      });
+      if (state.name === RUNTIME_ROLE) expect(state.system_member).toBe(false);
+      if (state.name === SYSTEM_ROLE) expect(state.user_member).toBe(false);
+    }
+
+    await expect(runtime.unsafe(`SET ROLE "${SYSTEM_ROLE}"`)).rejects.toMatchObject({
+      code: "42501",
+    });
+    await expect(systemRuntime.unsafe(`SET ROLE "${RUNTIME_ROLE}"`)).rejects.toMatchObject({
+      code: "42501",
+    });
+  });
+
+  it("uses a distinct system identity for explicitly system-scoped cross-owner reads", async () => {
+    const visible = await Promise.all(
+      ["orders", "order_items", "bookings", "deliverables", "carts", "cart_items", "sessions"].map(
+        (table) => count(systemRuntime, table),
+      ),
+    );
+    expect(visible).toEqual([2, 2, 2, 3, 3, 2, 2]);
+
+    // The ordinary user identity remains constrained by the actual staged
+    // contract policies despite the independent fixture-only system policies.
+    await expect(asUser(userA, (tx) => count(tx, "orders"))).resolves.toBe(1);
   });
 
   describe("why the enforcing migration is a contract step", () => {

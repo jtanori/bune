@@ -175,11 +175,11 @@ describe("PR72 operability and consent presentation", () => {
     );
     const stages = [
       "- name: Preflight",
-      "- name: Backup before migration",
-      "- name: Apply expand migrations",
+      "- name: Backup before migration or app-first release",
+      "- name: Apply pending migrations",
       "- name: Legal seed",
       "- name: Legal compliance gate (post-migration)",
-      "- name: Deploy exact SHA",
+      "- name: Deploy exact SHA to Vercel",
     ];
     const positions = stages.map((stage) => workflow.indexOf(stage));
     expect(positions.every((position) => position >= 0)).toBe(true);

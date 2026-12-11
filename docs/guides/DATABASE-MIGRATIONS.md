@@ -121,10 +121,42 @@ writers trim SKUs, so new rows stay compatible.
 3. **Expand** migrations run through the direct URL.
 4. The applied-migration count and journal hash are checked.
 5. The new code deploys.
-6. **Contract** migrations run only in a separate workflow, after the code that stopped
-   reading the legacy fields is live, with a maintenance window and owner approval.
+6. **Contract** migrations run only in a separate workflow, after the compatible code is live,
+   with a maintenance window and owner approval.
 
 See `docs/adr/ADR-021-cicd-deployment.md` and ISS-128 for the full release contract.
+
+### Booking 0021 application-first cutover
+
+Migration `0021_booking_valid_time_range` remains an intentionally journaled contract migration. Main also contains the separate expand migration `0021_product_variant_sku_lower_unique` at journal index 21; the booking migration retains its tag and is journal entry 22. The numeric prefix in these migration tags is not the journal index. First complete an ordinary release from a product-only tag that applies the SKU expand migration, then use that successful release tag as `--previous-tag` for the booking cutover. The booking release must be based on a journal containing both entries, with the product migration already applied so booking 0021 is the **only** pending entry.
+
+For an existing database where `0021_booking_valid_time_range` is the **only** pending journal entry, the protected Production Release workflow has a manual application-first mode: it verifies the exact pending plan, backs up, skips all migrations, deploys the exact compatible tag, and requires the normal post-deploy smoke to pass. It remains fail-closed if the database is fresh, if the product expand or any other migration is still pending, or if booking 0021 is already applied. The ordinary release path still blocks on a pending contract migration, and `db:migrate` is not bypassed. Do not use contract catch-up as a shortcut for this sequence.
+
+After that first release succeeds, the same workflow calls the protected contract workflow.
+It waits for a second production-environment approval, verifies maintenance mode before and
+immediately before migration, takes another backup, applies the contract migration, verifies
+both named booking constraints and the applied journal, and runs contract-mode smoke checks.
+If the app-first release or its smoke fails, the contract job does not start. Once contract
+migration starts, release state records the migration as `applying`; rollbacks stay blocked
+until the DB state is verified.
+
+The launcher coordinates this order but does not change production environment settings:
+
+```bash
+npm run deploy:booking-0021-cutover -- \
+  --tag v0.2.0 --previous-tag v0.1.9 --base-url https://shop.example.com
+# Inspect the printed plan. Only the explicit flag dispatches production work:
+npm run deploy:booking-0021-cutover -- \
+  --tag v0.2.0 --previous-tag v0.1.9 --base-url https://shop.example.com --execute
+```
+
+The tags must exist locally and the previous tag must be an ancestor. The script dispatches
+the workflow on `main`, waits for the full release-plus-contract run, and verifies that the
+storefront and readiness endpoint return to 200 after maintenance is disabled. Before
+approving the contract job, an operator must set `MAINTENANCE_MODE=true` and redeploy; after
+the contract workflow succeeds, set it back to `false` and redeploy. If maintenance is not
+active, the workflow stops before the migration. The launcher never changes Vercel settings,
+connects to the production database, or applies a migration itself.
 
 ### Fresh empty database
 

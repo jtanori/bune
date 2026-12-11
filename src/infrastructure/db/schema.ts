@@ -797,6 +797,9 @@ export const bookings = pgTable(
     ...timestamps,
   },
   (table) => [
+    check("bookings_valid_time_range", sql`${table.scheduledEndAt} > ${table.scheduledStartAt}`),
+    // PostgreSQL exclusion constraint is maintained in 0021 because Drizzle
+    // does not currently model EXCLUDE constraints.
     index("idx_bookings_user").on(table.userId),
     index("idx_bookings_customer_email").on(table.customerEmail),
     index("idx_bookings_collaborator_start").on(table.collaboratorId, table.scheduledStartAt),

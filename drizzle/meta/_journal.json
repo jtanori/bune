@@ -155,6 +155,13 @@
       "when": 1796959793359,
       "tag": "0021_product_variant_sku_lower_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796964759104,
+      "tag": "0021_booking_valid_time_range",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@
 - **GitHub**: #77 — https://github.com/jtanori/com/issues/77
 - **Depends on**: none
 - **Blocks**: ISS-142 (authorization hardening) benefits; ISS-160 (dependency upgrade) reduces urgency
+- **Access-path review draft**: [`ISS-156-RLS-ACCESS-MATRIX.md`](./ISS-156-RLS-ACCESS-MATRIX.md). This classifies current callers; it does not approve final grants or production cutover.
 - **Source**: `docs/planning/GLOBAL-AUDIT.md` (canonical cross-references preserved)
 
 ## Problem
@@ -47,10 +48,12 @@ The API layer already returns 404-not-403 for cross-tenant reads (a strength), b
 
 ## Acceptance criteria
 
-- [ ] `withUserContext` / `withSystemContext` exist and are used by the 4 ownership services.
-      **Not started.** `withUserRlsContext` exists and fails closed, but no service
-      calls it; every ownership path still uses the shared `db` connection. This is
-      the blocker for enforcement, not a documentation gap.
+- [ ] `withUserContext` / `withSystemContext` are used by the ownership services.
+      **Partially implemented locally, not wired:** `withUserRlsContext` is strict and
+      `withUserRlsContextBridge` is an explicit pre-enforcement-only helper; both have
+      local PostgreSQL integration coverage. No ownership service calls either helper
+      yet, system access is not implemented, and paths still use the shared `db`.
+      This remains a blocker for enforcement, not a documentation gap.
 - [x] Policies and the role are committed, as an expand/contract split.
       `drizzle/0018_rls_role_and_helpers.sql` (**expand**, journaled) creates the
       role and helper functions and touches no table.

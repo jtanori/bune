@@ -329,16 +329,51 @@ drift.
 `OWNER_SETUP_TOKEN` only until the first owner claims. Never put production secrets in
 Preview scope.
 
-### Contract migrations (separate, manual)
+### Contract migrations (protected, ordered)
 
-Contract migrations run only through `.github/workflows/contract-migration.yml` with
-`tag`, `previous_tag`, `confirm_contract=true` and `n1_verified=true`, after the
-dual-write code release is live, a backup exists, and maintenance mode is active
-and verified. The workflow runs `n1-check.ts --contract` so the previous journal
-must be a prefix and every added non-expand migration must be an approved
-contract migration. Label the contract PR `migration:contract` and merge it only
-after the dual-write release has soaked. The workflow never deploys and never
-auto-rolls back. Recovery is a restore from the recorded backup.
+Contract migrations are applied only through `.github/workflows/contract-migration.yml`.
+For the booking 0021 cutover, prefer the single launcher below rather than manually
+starting two workflows:
+
+```bash
+npm run deploy:booking-0021-cutover -- \
+  --tag v0.2.0 --previous-tag v0.1.9 --base-url https://shop.example.com
+# Dry-run prints the proposed sequence. Add --execute only to dispatch it:
+npm run deploy:booking-0021-cutover -- \
+  --tag v0.2.0 --previous-tag v0.1.9 --base-url https://shop.example.com --execute
+```
+
+The launcher refuses concurrent release/cutover runs, dispatches the application-first
+release on `main`, and waits for the protected release and contract jobs in order. The
+release preflight allows this mode only when an existing database has
+`0021_booking_valid_time_range` as its **sole** pending journal entry. Main also contains
+`0021_product_variant_sku_lower_unique` (expand) at journal index 21; booking retains its
+contract tag at journal index 22. First complete an ordinary product-only release that applies
+the SKU expand migration, then pass that successful release tag as `--previous-tag`. The
+booking release must include both journal entries and see only booking 0021 pending. If the
+SKU migration or any other migration is still pending, the app-first preflight blocks; do not
+use contract catch-up to bypass this order.
+
+That release backs up, skips migrations, deploys the exact tag, and must pass normal smoke
+checks before the contract job can start. A fresh database or already-applied booking 0021
+also blocks the app-first path. Ordinary releases still fail closed on pending contracts;
+`npm run db:migrate` retains its contract guard.
+
+The contract job requires a second protected-environment approval. Before approving it,
+set `MAINTENANCE_MODE=true`, redeploy, and verify the workflow's maintenance check; it checks
+again immediately before migration. It backs up, runs `n1-check.ts --contract`, applies the
+migration, verifies the applied journal and both named 0021 constraints, then runs contract
+smoke checks. The launcher waits for the combined workflow to finish. After success, set
+`MAINTENANCE_MODE=false`, redeploy, and press Enter in the launcher; it verifies storefront
+and readiness both return HTTP 200. The launcher never edits Vercel settings or applies a
+migration itself. If any protected job fails, it stops and reports the run rather than
+advancing to a later stage.
+
+For other contract migrations, the existing manual workflow inputs remain available:
+`tag`, `previous_tag`, `confirm_contract=true` and `n1_verified=true`, after compatible code
+is live, a backup exists, and maintenance mode is active and verified. The workflow never
+deploys code in manual mode and never auto-rolls back. Recovery is a restore from the
+recorded backup.
 
 `npm run db:migrate` refuses pending contract migrations on non-local targets
 unless `ALLOW_CONTRACT_MIGRATIONS=true`. The contract workflow sets that only

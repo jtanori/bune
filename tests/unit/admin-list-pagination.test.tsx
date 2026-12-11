@@ -33,6 +33,7 @@ vi.mock("@/app/actions/portal", () => ({
   retryJobAction: vi.fn(),
   assignBookingAction: vi.fn(),
   updateBookingSessionStatusAction: vi.fn(),
+  updateCollaboratorBookingSessionStatusAction: vi.fn(),
 }));
 vi.mock("@/app/actions/commerce", () => ({ adjustInventoryAction: vi.fn() }));
 vi.mock("@/app/actions/contact", () => ({

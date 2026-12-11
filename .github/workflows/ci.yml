@@ -239,6 +239,11 @@ jobs:
           DATABASE_URL: postgres://commerce:commerce@localhost:5433/commerce
         run: npx tsx scripts/check-migration-safety.ts
 
+      - name: Verify booking 0021 constraints
+        env:
+          DATABASE_URL: postgres://commerce:commerce@localhost:5433/commerce
+        run: npx tsx scripts/deploy/verify-booking-0021.ts
+
   # Audit G-S01: block commits that contain credentials. Runs on every push/PR.
   #
   # Deliberately the gitleaks *CLI*, not gitleaks/gitleaks-action. The action

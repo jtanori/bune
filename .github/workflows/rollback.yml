@@ -32,7 +32,7 @@ on:
         default: false
 
 concurrency:
-  group: production-rollback
+  group: production-release
   cancel-in-progress: false
 
 permissions:
