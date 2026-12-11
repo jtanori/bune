@@ -83,9 +83,11 @@ function declaredInTemplates(root: string): Set<string> {
       // A prose sentence ("# ISS-129 production setup template.",
       // "# PROD_DATABASE_URL_UNPOOLED because …") is a compound word or a
       // clause, so it fails the uppercase-only name test.
-      const guidance = line.match(/^#\s+([A-Z][A-Z0-9_]{2,})(?:=|:|\s+\S|,|$)/);
-      const looksLikeName = /^[A-Z][A-Z0-9_]{2,}$/.test(guidance?.[1] ?? "");
-      if (guidance?.[1] && looksLikeName) declared.add(guidance[1]);
+      // A commented declaration must look like a configuration name, not a
+      // prose acronym. Requiring an underscore keeps "# CLI reference" and
+      // "# JSON output" out while every real manual declaration still matches.
+      const guidance = line.match(/^#\s+([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:=|:|\s+\S|,|$)/);
+      if (guidance?.[1]) declared.add(guidance[1]);
     }
   }
   return declared;

@@ -56,41 +56,9 @@
     "expires": "2027-03-31"
   },
   {
-    "file": "src/components/sections/brand-story.tsx",
-    "rule": "palette",
-    "max": 5,
-    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
-    "file": "src/components/sections/contact-content.tsx",
-    "rule": "palette",
-    "max": 34,
-    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
     "file": "src/components/sections/faq-preview.tsx",
     "rule": "palette",
     "max": 9,
-    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
-    "file": "src/components/sections/featured-categories.tsx",
-    "rule": "palette",
-    "max": 9,
-    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
-    "file": "src/components/sections/hero-section.tsx",
-    "rule": "palette",
-    "max": 24,
     "reason": "Legacy surface palette migration; owned by ISS-204/205.",
     "reviewedAt": "2026-12-09",
     "expires": "2027-03-31"
@@ -115,14 +83,6 @@
     "file": "src/components/sections/newsletter-section.tsx",
     "rule": "palette",
     "max": 12,
-    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
-    "file": "src/components/sections/trust-strip.tsx",
-    "rule": "palette",
-    "max": 6,
     "reason": "Legacy surface palette migration; owned by ISS-204/205.",
     "reviewedAt": "2026-12-09",
     "expires": "2027-03-31"
@@ -187,14 +147,6 @@
     "file": "src/app/[locale]/owner-setup/page.tsx",
     "rule": "palette",
     "max": 21,
-    "reason": "Legacy surface palette migration; owned by ISS-204/205.",
-    "reviewedAt": "2026-12-09",
-    "expires": "2027-03-31"
-  },
-  {
-    "file": "src/app/[locale]/page.tsx",
-    "rule": "palette",
-    "max": 16,
     "reason": "Legacy surface palette migration; owned by ISS-204/205.",
     "reviewedAt": "2026-12-09",
     "expires": "2027-03-31"
@@ -447,6 +399,14 @@
     "maxLines": 320,
     "reason": "Over-250-line surface pending extraction; warning baseline.",
     "reviewedAt": "2026-12-09",
+    "expires": "2027-03-31"
+  },
+  {
+    "file": "src/components/catalog/catalog-import-wizard.tsx",
+    "rule": "raw-element",
+    "max": 1,
+    "reason": "Native file input for catalog import; no generic file-dropzone atom exists yet (ISS-213).",
+    "reviewedAt": "2026-12-10",
     "expires": "2027-03-31"
   }
 ]

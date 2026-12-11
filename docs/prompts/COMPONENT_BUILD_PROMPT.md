@@ -1,6 +1,6 @@
 # Component Build Prompt
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -119,7 +119,7 @@ that can run individually (`npm run build`, `npm run test:unit`, `theme:check`, 
 and paste each result, then require the branch's GitHub Actions run — the `Full System Verification`
 job runs integration, Playwright, and the themed E2E gate. Until that run is linked the honest status
 is `Implemented (unverified)`. Do not weaken tests/types/lint; do not mark Done without evidence.
-~~~
+```
 
 ## Admin list integration constraint (ISS-203)
 
@@ -128,3 +128,10 @@ AdminDataTable and AdminStateRegion are presentation-only frozen surfaces. Keep
 list loading local; detail authorization/existence must precede streaming for HTTP
 404 correctness. Recovery must refresh server data and reset the boundary, not
 replay a failed payload. Preserve complete weekly editors and bounded previews.
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

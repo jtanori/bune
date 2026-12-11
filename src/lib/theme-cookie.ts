@@ -64,7 +64,9 @@ export function resolveThemeSettings(
 
   return {
     themeId: isBundledThemeId(cookies.theme) ? cookies.theme : defaultTheme,
-    mode: isThemeMode(cookies.mode) ? cookies.mode : "system",
+    // Storefront default is light. `system` remains an explicit cookie value;
+    // a no-cookie or invalid cookie must not inherit a dark OS preference.
+    mode: isThemeMode(cookies.mode) ? cookies.mode : "light",
     density: isThemeDensity(cookies.density) ? cookies.density : "comfortable",
     invalid,
   };

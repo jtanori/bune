@@ -1,6 +1,6 @@
 # Step 2: Integrate Commerce Screens with Commerce Starter Prompt
 
-~~~text
+```text
 SHARED PREAMBLE — read before anything else
 1. This repository is Commerce Starter. The working rules are
    docs/guides/DESIGN-SYSTEM-CONTRIBUTING.md; the contract is
@@ -105,7 +105,7 @@ When `npm run verify` cannot run (no Docker, no browser), run everything that ca
 paste it, then require the branch's GitHub Actions `Full System Verification` run for integration and
 Playwright. Report `Implemented (unverified)` until that run is linked; skipped stages alone are never
 `Verified`. Do not weaken tests/types/lint to pass.
-~~~
+```
 
 ## Admin list integration constraint (ISS-203)
 
@@ -123,3 +123,10 @@ inventory, jobs, newsletter, deliverables, sessions, contact and LLM costs. Thei
 route guard resolves before the page-local loading boundary; segment loading
 must not wrap denial. Preserve existing redirect destinations (inventory: login;
 other capability denials: admin), data queries, scoped pagination and frozen props.
+
+## Admin feature components
+
+Admin-only components such as `CatalogImportWizard` (ISS-213) follow the same
+manifest, semantic-token, and catalog rules. Reuse the registered component
+instead of creating a second import flow. Its native file input is a dated
+audit allowlist exception until a generic file-dropzone atom exists.

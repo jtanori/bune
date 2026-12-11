@@ -16,7 +16,7 @@ cookie holds only that token. Forged or expired tokens and users with
 | Admin layout / portal                                                      | `portal:access`                                                                                                             |
 | Legal settings, compliance and every `actions/legal.ts` mutation (ISS-126) | `legal:manage` — owner only; nonowners rejected before legal access, navigation hidden                                      |
 | Inventory page + `adjustInventoryAction`                                   | `inventory:manage`                                                                                                          |
-| Products list + product create and edit pages                              | `catalog:manage`                                                                                                            |
+| Products list + product create, edit, and import pages                     | `catalog:manage`                                                                                                            |
 | `createProductAction`                                                      | `catalog:manage`                                                                                                            |
 | `updateProductAction` / `archiveProductAction` (ISS-117)                   | `catalog:manage` (throws `Forbidden` before any mutation)                                                                   |
 | Orders list + order detail page                                            | `orders:view_all`                                                                                                           |
@@ -42,6 +42,10 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   `storeConfig.inventory.lowStockThreshold` (`src/config/store.config.ts`, default 5).
 - **Products list** (`/admin/products`): search (title/slug), filter by productType
   and archive state, per-product stock badge with low-stock highlight, links to edit.
+- **Product import** (`/admin/products/import`): `catalog:manage`; CSV/TSV/JSON/
+  NDJSON preview and a create-only transactional commit. Duplicate slugs/SKUs,
+  unknown categories, and invalid rows block the commit; see
+  `docs/domains/catalog-inventory.md`.
 - **Product create** (`/admin/products/new`): `catalog:manage` is checked before the
   category query and again in the action. The form submits type and category, a single
   variant with initial stock, and optional JSON attributes, metadata, images and
@@ -240,6 +244,30 @@ optional `toolbar` → `content`; `/admin/bookings` is a redirect-only alias, no
 a screen. Create forms and the first-run wizard use the same template while
 keeping their route-specific fields and workflow content. No page redeclares
 admin shell or navigation chrome.
+### Sidebar hierarchy (ISS-215)
+
+The layout groups and orders navigation by operational frequency: **Overview →
+Catalog → Sales & Bookings → Customers & Communication → Operations → Account**.
+Products and Inventory sit in Catalog immediately after Overview. Operations is
+a native `<details>` group that opens when one of its routes is active; owner
+governance stays in a labelled secondary group. Group labels and icons are
+decorative; links keep their stable `nav-*` test ids.
+
+The nav list is the only client component (`admin-nav.tsx`): it reads
+`usePathname()` so `aria-current` follows client-side navigation. The layout
+still builds and filters every group server-side, and `AdminShell` remains
+presentation-only. The admin `Sessions` screen is in Sales & Bookings and keeps
+its existing capability gate; a user's booking preference does not remove it for
+staff.
+
+**Per-user booking preference (ISS-216).** The existing
+`collaborator_profiles.is_accepting_bookings` flag is read for the current user.
+When it is off, the layout hides **My Sessions** and **My Calendar** and the
+collaborator dashboard hides its booking cards; those routes redirect. The staff
+**Sessions** screen, admin dashboard KPIs, and owner links stay for staff. The
+preference is per user, not an `app_settings`/env global, and My Profile remains
+reachable so the user can turn it back on.
+
 `AdminPageHeader` owns the standard page heading and breadcrumbs. Lists use
 `AdminFilterBar` for route-owned GET filters, `AdminDataTable` for the semantic
 table/row/empty/footer structure, and `AdminEmptyState` for a successful empty

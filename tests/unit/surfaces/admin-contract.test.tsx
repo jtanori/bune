@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/en/admin" }));
 import { renderToStaticMarkup } from "react-dom/server";
 import { AdminShell } from "@/components/surfaces/admin/admin-shell";
 import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
@@ -317,7 +319,8 @@ describe("AdminShell (AC-01: one chrome, nav from props)", () => {
       "utf8",
     ) as string;
     const shellBlock = /export interface AdminShellProps \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? "";
-    expect(shellBlock).toContain("navigation: readonly AdminNavigationItem[]");
+    expect(shellBlock).toContain("navigation?: readonly AdminNavigationItem[]");
+    expect(shellBlock).toContain("navigationGroups?: readonly AdminNavigationGroup[]");
     expect(shellBlock).not.toMatch(/\brole\b\s*:/);
   });
 });

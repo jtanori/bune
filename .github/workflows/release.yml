@@ -163,10 +163,13 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Six Verification Gates
-        # Local E2E only. These mirror ci.yml's CI fixtures and are scoped to
-        # this step so they cannot leak into preflight or the production deploy.
-        # Gate 5 builds with NODE_ENV=production, so session/order proofs and
-        # Mailpit both need an explicit CI-only value or the E2E journeys fail.
+        # Gate 6 runs the production build against the ephemeral Mailpit. Select
+        # it only for this verification step; the production preflight below
+        # still reads the real PROD_* values and must require Resend.
+        # Bounded so a wedged E2E run cannot hold the release indefinitely.
+        # The session/order-proof fixtures are CI-only and stay scoped here so
+        # they cannot leak into preflight or the production deploy.
+        timeout-minutes: 20
         env:
           EMAIL_PROVIDER: mailpit
           EMAIL_ALLOW_MAILPIT_IN_PRODUCTION: "true"
