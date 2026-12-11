@@ -1,4 +1,5 @@
--- migration-phase: expand
+-- migration-phase: contract
+-- Behaviorally contract: old builds do not map overlap rejections to booking_conflict.
 -- ISS-156 follow-up: make active-booking overlap prevention a database invariant.
 -- The local 0019 RLS contract remains staged and is not part of this migration.
 CREATE EXTENSION IF NOT EXISTS btree_gist;

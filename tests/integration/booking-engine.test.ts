@@ -183,6 +183,14 @@ describe("Booking Engine Integration", () => {
     expect(reserved.scheduledStartAt.getTime()).toBe(midnight.getTime());
   });
 
+  it("keeps slots inside the exact requested UTC window", async () => {
+    const start = new Date("2099-01-01T12:00:00.000Z");
+    const end = new Date("2099-01-02T10:00:00.000Z");
+    const slots = await getAvailableSlotsForVariant({ variantId, startDate: start, endDate: end });
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots.every((slot) => slot.start >= start && slot.end <= end)).toBe(true);
+  });
+
   it("allows adjacent active slots and ignores cancelled overlaps", async () => {
     const start = new Date();
     const slots = await getAvailableSlotsForVariant({

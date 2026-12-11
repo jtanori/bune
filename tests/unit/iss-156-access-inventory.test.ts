@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -61,8 +60,7 @@ function assignedName(node: ts.FunctionLikeDeclaration): string | null {
   return null;
 }
 
-function queryCountsForSource(file: string): Map<string, number> {
-  const text = fs.readFileSync(file, "utf8");
+function queryCountsInSource(file: string, text: string): Map<string, number> {
   const source = ts.createSourceFile(
     file,
     text,
@@ -152,6 +150,10 @@ function queryCountsForSource(file: string): Map<string, number> {
   return counts;
 }
 
+function queryCountsForSource(file: string): Map<string, number> {
+  return queryCountsInSource(file, fs.readFileSync(file, "utf8"));
+}
+
 function discoverInventory(): QueryCounts {
   const discovered: QueryCounts = new Map();
   for (const file of sourceFiles(path.join(root, "src"))) {
@@ -202,27 +204,14 @@ describe("ISS-156 protected-table access inventory", () => {
   });
 
   it("counts protected tables from named and namespace imports", () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "iss156-inventory-"));
-    try {
-      const namedFile = path.join(directory, "named.ts");
-      const namespaceFile = path.join(directory, "namespace.ts");
-      fs.writeFileSync(
-        namedFile,
-        `import { orders } from "@/infrastructure/db/schema";
+    const namedSource = `import { orders } from "@/infrastructure/db/schema";
 const q = db.select().from(orders);
-`,
-      );
-      fs.writeFileSync(
-        namespaceFile,
-        `import * as schema from "@/infrastructure/db/schema";
+`;
+    const namespaceSource = `import * as schema from "@/infrastructure/db/schema";
 const q = db.select().from(schema.orders);
-`,
-      );
-      expect(queryCountsForSource(namedFile).get("<top-level>#orders")).toBe(1);
-      expect(queryCountsForSource(namespaceFile).get("<top-level>#orders")).toBe(1);
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
+`;
+    expect(queryCountsInSource("named.ts", namedSource).get("<top-level>#orders")).toBe(1);
+    expect(queryCountsInSource("namespace.ts", namespaceSource).get("<top-level>#orders")).toBe(1);
   });
 
   it("has no unclassified raw-SQL references to the protected tables", () => {

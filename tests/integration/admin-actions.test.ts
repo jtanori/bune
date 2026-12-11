@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/infrastructure/db/client";
 import {
   products,
@@ -357,10 +357,14 @@ describe("Integration: session assignment (ISS-117 DASH-P2-AC-01)", () => {
   let bookingId: string;
   const bookingIds: string[] = [];
 
-  afterAll(async () => {
+  afterEach(async () => {
     if (bookingIds.length > 0) {
       await db.delete(bookings).where(inArray(bookings.id, bookingIds));
+      bookingIds.length = 0;
     }
+  });
+
+  afterAll(async () => {
     const ids = [collaboratorAId, collaboratorBId, customerId].filter(Boolean);
     if (ids.length > 0) {
       await db.delete(users).where(inArray(users.id, ids));
@@ -532,10 +536,14 @@ describe("Integration: booking status transitions enforce the state machine (F7)
     collaboratorId = user!.id;
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     if (bookingIds.length > 0) {
       await db.delete(bookings).where(inArray(bookings.id, bookingIds));
+      bookingIds.length = 0;
     }
+  });
+
+  afterAll(async () => {
     if (collaboratorId) {
       await db.delete(users).where(eq(users.id, collaboratorId));
     }
@@ -605,6 +613,34 @@ describe("Integration: booking status transitions enforce the state machine (F7)
     await expect(
       updateBookingSessionStatusAction(formData({ bookingId, status: "exploded" })),
     ).rejects.toThrow(/Invalid booking status/i);
+  });
+
+  it("returns an inline conflict when activation overlaps another active session", async () => {
+    const startsAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    await insertConfirmedBooking(startsAt);
+    const [cancelled] = await db
+      .insert(bookings)
+      .values({
+        bookingNumber: `BK-F7-CANCELLED-${stamp}`,
+        collaboratorId,
+        scheduledStartAt: startsAt,
+        scheduledEndAt: new Date(startsAt.getTime() + 30 * 60 * 1000),
+        status: "cancelled",
+      })
+      .returning({ id: bookings.id });
+    bookingIds.push(cancelled!.id);
+
+    getCurrentUserMock.mockResolvedValue(ADMIN);
+    await expect(
+      updateBookingSessionStatusAction(formData({ bookingId: cancelled!.id, status: "confirmed" })),
+    ).resolves.toBe("booking_conflict");
+
+    const [unchanged] = await db
+      .select({ status: bookings.status })
+      .from(bookings)
+      .where(eq(bookings.id, cancelled!.id))
+      .limit(1);
+    expect(unchanged!.status).toBe("cancelled");
   });
 
   it("lets an admin cancel any session (unrestricted)", async () => {

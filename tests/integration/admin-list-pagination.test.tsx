@@ -25,6 +25,7 @@ vi.mock("next-intl/server", () => ({
     args ? `${key} ${args.page}` : key,
 }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
@@ -45,6 +46,7 @@ vi.mock("@/app/actions/portal", () => ({
   retryJobAction: vi.fn(),
   assignBookingAction: vi.fn(),
   updateBookingSessionStatusAction: vi.fn(),
+  updateCollaboratorBookingSessionStatusAction: vi.fn(),
   saveCollaboratorProfileAction: vi.fn(),
   saveCollaboratorAvailabilityAction: vi.fn(),
   addAvailabilityExceptionAction: vi.fn(),

@@ -49,4 +49,6 @@ exceptions by startsAt then ID descending. Assignment predicates remain in SQL
 before limit/offset, and collaborator results retain operational-only money opacity.
 Weekly availability remains a complete seven-day editor, not a paginated list.
 
+Booking assignment and activation can be refused when the active-session exclusion would be violated. The staff Sessions forms report this conflict inline and leave the stored assignment/status unchanged; unrelated persistence failures remain generic and do not expose database details.
+
 Expected collaborator order denials use typed public error contracts, without exposing database exception details.

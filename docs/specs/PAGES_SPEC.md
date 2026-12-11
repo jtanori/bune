@@ -98,19 +98,20 @@ Every public and customer-facing route is wrapped in the localized root shell:
   bounded-page helpers in `src/lib/pagination.ts`.
 - **Page-state contract:**
 
-  | Condition                                  | UI                                                                            |
-  | ------------------------------------------ | ----------------------------------------------------------------------------- |
-  | `totalCount === 0` and filters active      | `catalog-no-results` empty state with `Clear all filters`                     |
-  | `totalCount === 0` and no filters          | `catalog-empty` empty state                                                   |
-  | `totalCount > 0` and no rows on this page  | `catalog-page-out-of-range`: honest total + `Back to the first page`          |
-  | page 40,000 with rows remaining            | `role="status"` cap notice instead of Next (ADR-039 wording), no Next link    |
-  | otherwise                                  | grid + `Showing {start}–{end} of {total} products` + Previous/Next             |
+  | Condition                                 | UI                                                                         |
+  | ----------------------------------------- | -------------------------------------------------------------------------- |
+  | `totalCount === 0` and filters active     | `catalog-no-results` empty state with `Clear all filters`                  |
+  | `totalCount === 0` and no filters         | `catalog-empty` empty state                                                |
+  | `totalCount > 0` and no rows on this page | `catalog-page-out-of-range`: honest total + `Back to the first page`       |
+  | page 40,000 with rows remaining           | `role="status"` cap notice instead of Next (ADR-039 wording), no Next link |
+  | otherwise                                 | grid + `Showing {start}–{end} of {total} products` + Previous/Next         |
 
   The range line reports `Showing {total} products` (no range) on an out-of-range page, because a
   page with no rows has no range to report.
   - `?attr_<key>=<value>` (ISS-113): Narrows the grid to products whose public
     `products.attributes[key]` matches (case-insensitive exact match). Multiple `attr_` params
     combine with AND; the filter bar preserves active facets as hidden inputs across GET submissions.
+
 - **Sale pricing (ISS-113):** Cards receive optional `compareAtPriceInCents` (display-only —
   checkout and providers always charge `priceInCents`). When strictly above the current price the
   fallback renders a `Catalog.sale` badge plus the strikethrough "was" price.
@@ -341,7 +342,7 @@ owner editor/consent scope.
     - `/admin`: Store KPIs, revenue metrics, and inventory adjustment controls.
     - `/admin/products/new`: Create `physical`, `digital`, `booking`, or `service` products with a category, initial variant/stock, and optional JSON attributes, metadata, images, and purchase-time options. Booking duration, buffer, and assignee configuration are not provided by this form.
     - `/admin/orders`: All store orders with specialist assignment dropdown.
-    - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
+    - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`). `/admin/sessions` reports booking-overlap conflicts inline when staff reassigns a session or changes it to an active status; the database rejects the mutation and preserves the existing row.
     - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.
     - `/admin/jobs`: Durable PostgreSQL job queue inspector.
     - `/admin/arco`: Data-subject (ARCO) request inbox (`privacy:manage`). Records offline/email requests, lists access/rectification/cancellation/opposition requests with 20+15 business-day anchors, overdue highlighting, state transitions, and response summaries; every create/update writes an audit row, but the inbox does not display an audit history. Rectification requests open `/admin/arco/[id]/rectify` for staff-mediated correction of open order/booking contact data. `/admin/arco/templates` shows the approved response wording. Account holders create their own requests through `GET/POST /api/v1/account/privacy-requests`. Retention loads legal holds and skips held entities; the inbox does not yet expose a hold control.

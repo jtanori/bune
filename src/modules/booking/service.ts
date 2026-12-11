@@ -172,7 +172,10 @@ export async function getAvailableSlotsForVariant(params: {
     currentDate.setUTCDate(currentDate.getUTCDate() + 1);
   }
 
-  return mergeCollaboratorSlots(allSlots);
+  const slotsInRange = allSlots.filter(
+    (slot) => slot.start >= params.startDate && slot.end <= params.endDate,
+  );
+  return mergeCollaboratorSlots(slotsInRange);
 }
 
 export async function reserveSlotForCheckout(params: {

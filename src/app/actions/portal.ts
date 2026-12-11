@@ -324,7 +324,10 @@ export async function updateBookingSessionStatusAction(
 export async function updateCollaboratorBookingSessionStatusAction(
   formData: FormData,
 ): Promise<void> {
-  await performUpdateBookingSessionStatusAction(formData);
+  const result = await performUpdateBookingSessionStatusAction(formData);
+  if (result === "booking_conflict") {
+    throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
+  }
 }
 
 /**
