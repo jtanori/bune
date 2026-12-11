@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { ImportCommitResult, ImportPreview } from "@/modules/catalog/import/types";
+import type { ImportCommitResult, ImportPreview } from "@/modules/catalog/import/contract";
+import { commitCatalogFile, previewCatalogFile } from "@/modules/catalog/import/client";
 
 type Mode = "preview" | "commit";
 
@@ -42,32 +43,19 @@ export function CatalogImportWizard() {
     setBusy(true);
     setError(null);
     try {
-      const body = new FormData();
-      body.set("file", file);
-      if (mode === "commit") {
-        body.set("confirm", "1");
-        body.set("previewToken", preview?.previewToken ?? "");
-      }
-      const response = await fetch(`/api/v1/admin/products/import?mode=${mode}`, {
-        method: "POST",
-        body,
-      });
-      const payload = (await response.json().catch(() => null)) as
-        | { data?: ImportPreview | ImportCommitResult; error?: { message?: string } }
-        | null;
+      const data =
+        mode === "preview"
+          ? await previewCatalogFile(selected)
+          : await commitCatalogFile(selected, preview?.previewToken ?? "");
       if (requestId !== requestIdRef.current || selectedFileRef.current !== selected) {
         return;
       }
-      if (!response.ok || !payload?.data) {
-        setError(payload?.error?.message ?? t("importError"));
-        return;
-      }
       if (mode === "preview") {
-        setPreview(payload.data as ImportPreview);
+        setPreview(data as ImportPreview);
         setPreviewFile(selected);
         setResult(null);
       } else {
-        const committed = payload.data as ImportCommitResult;
+        const committed = data as ImportCommitResult;
         setResult(committed);
         if (committed.ok) {
           setPreview(null);
@@ -75,8 +63,10 @@ export function CatalogImportWizard() {
           router.refresh();
         }
       }
-    } catch {
-      if (requestId === requestIdRef.current) setError(t("importError"));
+    } catch (caught) {
+      if (requestId === requestIdRef.current) {
+        setError(caught instanceof Error ? caught.message : t("importError"));
+      }
     } finally {
       if (requestId === requestIdRef.current) setBusy(false);
     }

@@ -93,6 +93,19 @@ describe("catalog import parser (ISS-213)", () => {
     expect(unclosed.issues.some((issue) => /Unclosed/.test(issue.message))).toBe(true);
   });
 
+  it("rejects a supplied nonnumeric JSON initialStock instead of defaulting to zero", () => {
+    const text = JSON.stringify([
+      {
+        slug: "json-stock",
+        title: "JSON stock",
+        variants: [{ sku: "JSON-STOCK-1", name: "One", priceInCents: 100, initialStock: "lots" }],
+      },
+    ]);
+    const parsed = parseImportFile({ text, filename: "catalog.json" });
+    expect(parsed.issues.some((issue) => issue.field === "initialStock")).toBe(true);
+    expect(parsed.products).toHaveLength(0);
+  });
+
   it("rejects invalid stock and conflicting repeated product fields", () => {
     const invalidStock = parseImportFile({
       text: "slug,title,sku,variantName,price,stock\nx,X,x-1,One,10,abc",

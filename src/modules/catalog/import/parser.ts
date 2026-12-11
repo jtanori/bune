@@ -134,6 +134,26 @@ function stableStringify(value: unknown, depth = 0): string {
   return JSON.stringify(value) ?? "undefined";
 }
 
+function optionalInteger(
+  value: unknown,
+  field: string,
+  row: number,
+  issues: ImportIssue[],
+  allowNull = false,
+): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) {
+    if (allowNull) return null;
+    issues.push({ row, field, message: `${field} must be a non-negative integer` });
+    return undefined;
+  }
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    issues.push({ row, field, message: `${field} must be a non-negative integer` });
+    return undefined;
+  }
+  return value;
+}
+
 function parsePriceCents(row: string[], header: string[], issues: ImportIssue[], rowNumber: number) {
   const centsIndex = headerIndex(header, ["priceInCents", "priceincents"]);
   const priceIndex = headerIndex(header, ["price"]);
@@ -428,25 +448,62 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
       issues.push({ row: variantRow, field: "price", message: "priceInCents must be a non-negative integer" });
       return;
     }
+    const variantIssuesBefore = issues.length;
+    const stockValue = "initialStock" in item ? item.initialStock : "stock" in item ? item.stock : undefined;
+    const initialStock = optionalInteger(stockValue, "initialStock", variantRow, issues) ?? 0;
+    const compareAtPriceInCents = optionalInteger(
+      item.compareAtPriceInCents,
+      "compareAtPriceInCents",
+      variantRow,
+      issues,
+      true,
+    );
+    const weightGrams = optionalInteger(item.weightGrams, "weightGrams", variantRow, issues, true);
+
+    let currency = "USD";
+    if (item.currency !== undefined) {
+      if (typeof item.currency !== "string") {
+        issues.push({ row: variantRow, field: "currency", message: "currency must be a string" });
+      } else {
+        currency = item.currency;
+      }
+    }
+    if (
+      item.options !== undefined &&
+      (!item.options || typeof item.options !== "object" || Array.isArray(item.options))
+    ) {
+      issues.push({
+        row: variantRow,
+        field: "options",
+        message: "options must be a JSON object",
+      });
+    }
+    if (
+      item.dimensionsJson !== undefined &&
+      item.dimensionsJson !== null &&
+      (typeof item.dimensionsJson !== "object" || Array.isArray(item.dimensionsJson))
+    ) {
+      issues.push({
+        row: variantRow,
+        field: "dimensionsJson",
+        message: "dimensionsJson must be a JSON object",
+      });
+    }
+    if (issues.length > variantIssuesBefore) return;
+
     variants.push({
       row: variantRow,
       sku,
       name,
       priceInCents: price,
-      currency: typeof item.currency === "string" ? item.currency : "USD",
+      currency,
       options:
         item.options && typeof item.options === "object" && !Array.isArray(item.options)
           ? (item.options as Record<string, string>)
           : {},
-      initialStock:
-        typeof item.initialStock === "number"
-          ? item.initialStock
-          : typeof item.stock === "number"
-            ? item.stock
-            : 0,
-      compareAtPriceInCents:
-        typeof item.compareAtPriceInCents === "number" ? item.compareAtPriceInCents : null,
-      weightGrams: typeof item.weightGrams === "number" ? item.weightGrams : null,
+      initialStock,
+      compareAtPriceInCents: compareAtPriceInCents ?? null,
+      weightGrams: weightGrams ?? null,
       dimensionsJson:
         item.dimensionsJson && typeof item.dimensionsJson === "object"
           ? (item.dimensionsJson as Record<string, number>)
