@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ImportCommitResult, ImportPreview } from "@/modules/catalog/import/contract";
 import {
   CatalogImportRequestError,
@@ -28,6 +29,7 @@ export function CatalogImportWizard() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportCommitResult | null>(null);
+  const [confirmDeactivations, setConfirmDeactivations] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const requestIdRef = useRef(0);
@@ -50,13 +52,14 @@ export function CatalogImportWizard() {
       const data =
         mode === "preview"
           ? await previewCatalogFile(selected)
-          : await commitCatalogFile(selected, preview?.previewToken ?? "");
+          : await commitCatalogFile(selected, preview?.previewToken ?? "", confirmDeactivations);
       if (requestId !== requestIdRef.current || selectedFileRef.current !== selected) {
         return;
       }
       if (mode === "preview") {
         setPreview(data as ImportPreview);
         setPreviewFile(selected);
+        setConfirmDeactivations(false);
         setResult(null);
       } else {
         const committed = data as ImportCommitResult;
@@ -101,6 +104,7 @@ export function CatalogImportWizard() {
             setFile(nextFile);
             setPreview(null);
             setPreviewFile(null);
+            setConfirmDeactivations(false);
             setResult(null);
             setError(null);
           }}
@@ -123,7 +127,11 @@ export function CatalogImportWizard() {
           type="button"
           variant="primary"
           size="sm"
-          disabled={!preview?.ok || previewFile !== file}
+          disabled={
+            !preview?.ok ||
+            previewFile !== file ||
+            (preview.deactivations.length > 0 && !confirmDeactivations)
+          }
           loading={busy}
           onClick={() => send("commit")}
         >
@@ -151,9 +159,52 @@ export function CatalogImportWizard() {
             {preview.ok ? t("importNoIssues") : t("importIssuesTitle")}
           </Alert>
 
+          <p className="text-sm text-fg-muted" data-testid="catalog-import-actions">
+            {t("importActionSummary", {
+              create: preview.summary.create,
+              update: preview.summary.update,
+              deactivate: preview.summary.deactivate,
+            })}
+          </p>
+
+          {preview.deactivations.length > 0 ? (
+            <div
+              className="rounded-card border border-status-warning-border bg-status-warning-bg p-4"
+              data-testid="catalog-import-deactivations"
+            >
+              <h3 className="text-sm font-semibold text-fg-default">
+                {t("importDeactivationsTitle")}
+              </h3>
+              <ul className="mt-2 flex flex-col gap-1 text-sm text-fg-muted">
+                {preview.deactivations.map((deactivation) => (
+                  <li key={deactivation.variantId}>
+                    {t("importDeactivationRow", {
+                      sku: deactivation.sku,
+                      slug: deactivation.slug,
+                    })}
+                  </li>
+                ))}
+              </ul>
+              <label
+                htmlFor="catalog-import-confirm-deactivations"
+                className="mt-3 flex items-start gap-2 text-sm text-fg-default"
+              >
+                <Checkbox
+                  id="catalog-import-confirm-deactivations"
+                  checked={confirmDeactivations}
+                  onChange={(event) => setConfirmDeactivations(event.target.checked)}
+                  disabled={busy}
+                />
+                <span>{t("importDeactivationsConfirm")}</span>
+              </label>
+            </div>
+          ) : null}
+
           {preview.products.length > 0 ? (
             <div>
-              <h3 className="text-sm font-semibold text-fg-default">{t("importPreviewProducts")}</h3>
+              <h3 className="text-sm font-semibold text-fg-default">
+                {t("importPreviewProducts")}
+              </h3>
               <ul className="mt-2 flex flex-col gap-1 text-sm text-fg-muted">
                 {preview.products.map((product) => (
                   <li key={`${product.row}-${product.slug}`}>
@@ -193,9 +244,11 @@ export function CatalogImportWizard() {
                     products: result.createdProducts,
                     variants: result.createdVariants,
                   })
-                : t("importSuccess", {
-                    products: result.createdProducts,
-                    variants: result.createdVariants,
+                : t("importCommitResult", {
+                    created: result.createdProducts,
+                    updated: result.updatedProducts,
+                    deactivated: result.deactivatedVariants,
+                    stock: result.stockChanges,
                   })
               : t("importError")
           }

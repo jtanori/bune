@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../src/infrastructure/db/client";
 import {
   adminAuditLog,
@@ -12,6 +12,8 @@ import {
   commitCatalogImport,
   previewCatalogImport,
 } from "../../src/modules/catalog/import/service";
+import { catalogService } from "../../src/modules/catalog/service";
+import { inventoryService } from "../../src/modules/inventory/service";
 
 let adminId: string;
 
@@ -156,7 +158,7 @@ describe("catalog import service (ISS-213)", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("blocks a duplicate slug or SKU with a row-level issue", async () => {
+  it("updates an existing product on a repeated slug/SKU instead of creating a duplicate", async () => {
     const stamp = Date.now();
     const slug = `import-duplicate-${stamp}`;
     const sku = `IMP-DUP-${stamp}`;
@@ -172,8 +174,19 @@ describe("catalog import service (ISS-213)", () => {
       text: jsonCatalog(slug, sku),
       filename: "catalog.json",
     });
-    expect(preview.ok).toBe(false);
-    expect(preview.issues.some((issue) => /already exists/.test(issue.message))).toBe(true);
+    expect(preview.ok).toBe(true);
+    expect(preview.summary).toMatchObject({ create: 0, update: 1, deactivate: 0 });
+
+    const second = await commitCatalogImport({
+      text: jsonCatalog(slug, sku),
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: "preview-duplicate-2",
+      expectedPlanHash: preview.planHash,
+    });
+    expect(second).toMatchObject({ ok: true, createdProducts: 0, updatedProducts: 1 });
+    const rows = await db.select().from(products).where(eq(products.slug, slug));
+    expect(rows).toHaveLength(1);
   });
 
   it("rejects a JSON file over the variant-work cap before database lookups", async () => {
@@ -214,6 +227,473 @@ describe("catalog import service (ISS-213)", () => {
     expect(fresh.replayed).toBeUndefined();
     const rows = await db.select().from(products).where(eq(products.slug, slug));
     expect(rows).toHaveLength(1);
+  });
+
+  it("updates a product, adds a variant, and deactivates an omitted variant only after confirmation", async () => {
+    const stamp = Date.now();
+    const slug = `import-upsert-${stamp}`;
+    const skuA = `UPS-A-${stamp}`;
+    const skuB = `UPS-B-${stamp}`;
+    const skuC = `UPS-C-${stamp}`;
+
+    const seed = await catalogService.createProduct({
+      title: `Upsert seed ${stamp}`,
+      slug,
+      description: "seed",
+      productType: "physical",
+      attributes: { material: "cotton" },
+      metadata: { source: "seed" },
+      images: [{ url: "https://example.com/seed.png", altText: "Seed", sortOrder: 0 }],
+      variants: [
+        {
+          name: "A",
+          sku: skuA,
+          priceInCents: 1000,
+          currency: "USD",
+          options: { size: "S" },
+          initialStock: 5,
+        },
+        {
+          name: "B",
+          sku: skuB,
+          priceInCents: 1100,
+          currency: "USD",
+          options: { size: "M" },
+          initialStock: 5,
+        },
+      ],
+      options: [
+        {
+          name: "Size",
+          type: "select",
+          required: true,
+          sortOrder: 0,
+          values: [
+            { value: "S", priceDeltaInCents: 0, sortOrder: 0 },
+            { value: "M", priceDeltaInCents: 0, sortOrder: 1 },
+          ],
+        },
+      ],
+    });
+
+    const text = JSON.stringify([
+      {
+        slug,
+        title: `Upsert updated ${stamp}`,
+        description: "updated",
+        metadata: { source: "import" },
+        images: [{ url: "https://example.com/new.png", altText: "New", sortOrder: 0 }],
+        variants: [
+          {
+            sku: skuA,
+            name: "A updated",
+            priceInCents: 2000,
+            currency: "USD",
+            options: { size: "S" },
+            stock: 4,
+            stockMode: "set",
+          },
+          {
+            sku: skuC,
+            name: "C",
+            priceInCents: 3000,
+            currency: "USD",
+            options: { size: "L" },
+            stock: 2,
+            stockMode: "set",
+          },
+        ],
+        options: [
+          {
+            name: "Size",
+            type: "select",
+            required: true,
+            sortOrder: 0,
+            values: [
+              { value: "S", priceDeltaInCents: 100, sortOrder: 0 },
+              { value: "M", priceDeltaInCents: 0, sortOrder: 1 },
+              { value: "L", priceDeltaInCents: 300, sortOrder: 2 },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    const preview = await previewCatalogImport({ text, filename: "catalog.json" });
+    expect(preview.ok).toBe(true);
+    expect(preview.summary).toMatchObject({ create: 0, update: 1, deactivate: 1 });
+    expect(preview.deactivations.map((item) => item.sku)).toContain(skuB);
+
+    const unconfirmed = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `upsert-${stamp}-unconfirmed`,
+      expectedPlanHash: preview.planHash,
+    });
+    expect(unconfirmed.ok).toBe(false);
+    expect(unconfirmed.issues.some((issue) => issue.code === "deactivations_unconfirmed")).toBe(
+      true,
+    );
+    expect((await catalogService.getProductBySlug(slug))?.title).toBe(`Upsert seed ${stamp}`);
+
+    const committed = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `upsert-${stamp}-confirmed`,
+      expectedPlanHash: preview.planHash,
+      confirmDeactivations: true,
+    });
+    expect(committed).toMatchObject({
+      ok: true,
+      createdProducts: 0,
+      updatedProducts: 1,
+      createdVariants: 1,
+      deactivatedVariants: 1,
+    });
+
+    const updated = (await catalogService.getProductById(seed.id))!;
+    expect(updated.title).toBe(`Upsert updated ${stamp}`);
+    expect(updated.metadata).toEqual({ source: "import" });
+    expect(updated.images.map((image) => image.url)).toEqual(["https://example.com/new.png"]);
+    const a = updated.variants.find((variant) => variant.sku === skuA)!;
+    const b = updated.variants.find((variant) => variant.sku === skuB)!;
+    const c = updated.variants.find((variant) => variant.sku === skuC)!;
+    expect(a.priceInCents).toBe(2000);
+    expect(a.inventoryLevel?.totalStock).toBe(4);
+    expect(b.isActive).toBe(false);
+    expect(c.isActive).toBe(true);
+    expect(c.inventoryLevel?.totalStock).toBe(2);
+    expect(updated.options[0]?.values.map((value) => value.value)).toEqual(["S", "M", "L"]);
+    expect(updated.options[0]?.values.find((value) => value.value === "S")?.priceDeltaInCents).toBe(
+      100,
+    );
+  });
+
+  it("applies a delta stock once per preview and preserves omitted images", async () => {
+    const stamp = Date.now();
+    const slug = `import-delta-${stamp}`;
+    const sku = `DELTA-${stamp}`;
+    await catalogService.createProduct({
+      title: `Delta ${stamp}`,
+      slug,
+      images: [{ url: "https://example.com/delta.png", altText: "Delta", sortOrder: 0 }],
+      variants: [
+        {
+          name: "One",
+          sku,
+          priceInCents: 1000,
+          currency: "USD",
+          options: {},
+          initialStock: 10,
+        },
+      ],
+    });
+
+    const text = JSON.stringify([
+      {
+        slug,
+        title: `Delta ${stamp}`,
+        variants: [
+          { sku, name: "One", priceInCents: 1000, currency: "USD", stock: 3, stockMode: "delta" },
+        ],
+      },
+    ]);
+    const preview = await previewCatalogImport({ text, filename: "catalog.json" });
+    expect(preview.ok).toBe(true);
+
+    const first = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `delta-${stamp}-1`,
+      expectedPlanHash: preview.planHash,
+    });
+    expect(first).toMatchObject({ ok: true, stockChanges: 1 });
+
+    const afterFirst = (await catalogService.getProductBySlug(slug))!;
+    expect(afterFirst.variants[0]?.inventoryLevel?.totalStock).toBe(13);
+    expect(afterFirst.images).toHaveLength(1);
+
+    const replay = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `delta-${stamp}-1`,
+      expectedPlanHash: preview.planHash,
+    });
+    expect(replay.replayed).toBe(true);
+    const afterReplay = (await catalogService.getProductBySlug(slug))!;
+    expect(afterReplay.variants[0]?.inventoryLevel?.totalStock).toBe(13);
+
+    const freshPreview = await previewCatalogImport({ text, filename: "catalog.json" });
+    const fresh = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `delta-${stamp}-2`,
+      expectedPlanHash: freshPreview.planHash,
+    });
+    expect(fresh.ok).toBe(true);
+    const afterFresh = (await catalogService.getProductBySlug(slug))!;
+    expect(afterFresh.variants[0]?.inventoryLevel?.totalStock).toBe(16);
+  });
+
+  it("rejects a SKU owned by another product without writing the new product", async () => {
+    const stamp = Date.now();
+    const ownerSlug = `import-owner-${stamp}`;
+    const newSlug = `import-new-${stamp}`;
+    const sku = `OWNED-${stamp}`;
+    await catalogService.createProduct({
+      title: `Owner ${stamp}`,
+      slug: ownerSlug,
+      variants: [
+        { name: "One", sku, priceInCents: 1000, currency: "USD", options: {}, initialStock: 1 },
+      ],
+    });
+
+    const text = JSON.stringify([
+      {
+        slug: newSlug,
+        title: `New ${stamp}`,
+        variants: [{ sku, name: "One", priceInCents: 1000, currency: "USD" }],
+      },
+    ]);
+    const preview = await previewCatalogImport({ text, filename: "catalog.json" });
+    expect(preview.ok).toBe(false);
+    expect(preview.issues.some((issue) => issue.code === "sku_conflict")).toBe(true);
+
+    const result = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `conflict-${stamp}`,
+      expectedPlanHash: preview.planHash,
+    });
+    expect(result.ok).toBe(false);
+    expect(await catalogService.getProductBySlug(newSlug)).toBeNull();
+  });
+
+  it("matches a case-only SKU to the existing variant and preserves the stored SKU", async () => {
+    const stamp = Date.now();
+    const slug = `import-case-${stamp}`;
+    const sku = `Case-SKU-${stamp}`;
+    const seed = await catalogService.createProduct({
+      title: `Case seed ${stamp}`,
+      slug,
+      variants: [
+        { name: "One", sku, priceInCents: 1000, currency: "USD", options: {}, initialStock: 1 },
+      ],
+    });
+
+    const text = JSON.stringify([
+      {
+        slug,
+        title: `Case updated ${stamp}`,
+        variants: [
+          {
+            sku: sku.toLowerCase(),
+            name: "One",
+            priceInCents: 1200,
+            currency: "USD",
+          },
+        ],
+      },
+    ]);
+    const preview = await previewCatalogImport({ text, filename: "catalog.json" });
+    expect(preview.ok).toBe(true);
+    expect(preview.summary).toMatchObject({ create: 0, update: 1 });
+
+    const result = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `case-${stamp}`,
+      expectedPlanHash: preview.planHash,
+    });
+    expect(result.ok).toBe(true);
+    const product = (await catalogService.getProductById(seed.id))!;
+    expect(product.variants[0]?.sku).toBe(sku);
+    expect(product.variants[0]?.priceInCents).toBe(1200);
+  });
+
+  it("reports a set-stock target below reserved instead of writing it", async () => {
+    const stamp = Date.now();
+    const slug = `import-reserved-${stamp}`;
+    const sku = `RESERVED-${stamp}`;
+    const seed = await catalogService.createProduct({
+      title: `Reserved ${stamp}`,
+      slug,
+      variants: [
+        { name: "One", sku, priceInCents: 1000, currency: "USD", options: {}, initialStock: 10 },
+      ],
+    });
+    const variant = (await catalogService.getProductById(seed.id))!.variants[0]!;
+    await inventoryService.reserveStock([{ variantId: variant.id, quantity: 4 }]);
+
+    const text = JSON.stringify([
+      {
+        slug,
+        title: `Reserved ${stamp}`,
+        variants: [
+          { sku, name: "One", priceInCents: 1000, currency: "USD", stock: 3, stockMode: "set" },
+        ],
+      },
+    ]);
+    const preview = await previewCatalogImport({ text, filename: "catalog.json" });
+    expect(preview.ok).toBe(false);
+    expect(preview.issues.some((issue) => issue.code === "stock_below_reserved")).toBe(true);
+
+    const result = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `reserved-${stamp}`,
+      expectedPlanHash: preview.planHash,
+    });
+    expect(result.ok).toBe(false);
+    const stock = await inventoryService.getStock(variant.id);
+    expect(stock).toMatchObject({ totalStock: 10, reservedStock: 4, availableStock: 6 });
+  });
+
+  it("enforces case-insensitive SKU uniqueness under concurrent creates", async () => {
+    const stamp = Date.now();
+    const results = await Promise.allSettled([
+      catalogService.createProduct({
+        title: `Case A ${stamp}`,
+        slug: `case-a-${stamp}`,
+        variants: [
+          {
+            name: "One",
+            sku: `DUP-CASE-${stamp}`,
+            priceInCents: 100,
+            currency: "USD",
+            options: {},
+            initialStock: 1,
+          },
+        ],
+      }),
+      catalogService.createProduct({
+        title: `Case B ${stamp}`,
+        slug: `case-b-${stamp}`,
+        variants: [
+          {
+            name: "One",
+            sku: `dup-case-${stamp}`,
+            priceInCents: 100,
+            currency: "USD",
+            options: {},
+            initialStock: 1,
+          },
+        ],
+      }),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+    await db.delete(products).where(inArray(products.slug, [`case-a-${stamp}`, `case-b-${stamp}`]));
+  });
+
+  it("rejects stock above the database range and repeated option names in preview", async () => {
+    const stamp = Date.now();
+    const slug = `import-range-${stamp}`;
+    const sku = `RANGE-${stamp}`;
+    await catalogService.createProduct({
+      title: `Range ${stamp}`,
+      slug,
+      variants: [
+        { name: "One", sku, priceInCents: 1000, currency: "USD", options: {}, initialStock: 1 },
+      ],
+    });
+
+    const stockText = JSON.stringify([
+      {
+        slug,
+        title: `Range ${stamp}`,
+        variants: [
+          {
+            sku,
+            name: "One",
+            priceInCents: 1000,
+            currency: "USD",
+            stock: 2_147_483_648,
+            stockMode: "set",
+          },
+        ],
+      },
+    ]);
+    const stockPreview = await previewCatalogImport({ text: stockText, filename: "catalog.json" });
+    expect(stockPreview.ok).toBe(false);
+    expect(stockPreview.issues.some((issue) => issue.code === "stock_out_of_range")).toBe(true);
+
+    const duplicateOptionText = JSON.stringify([
+      {
+        slug: `import-options-${stamp}`,
+        title: `Options ${stamp}`,
+        variants: [{ sku: `OPT-${stamp}`, name: "One", priceInCents: 1000, currency: "USD" }],
+        options: [
+          {
+            name: "Addon",
+            type: "select",
+            required: false,
+            values: [{ value: "A" }],
+          },
+          {
+            name: "Addon",
+            type: "text",
+            required: false,
+            values: [],
+          },
+        ],
+      },
+    ]);
+    const optionPreview = await previewCatalogImport({
+      text: duplicateOptionText,
+      filename: "catalog.json",
+    });
+    expect(optionPreview.ok).toBe(false);
+    expect(optionPreview.issues.some((issue) => issue.code === "option_conflict")).toBe(true);
+  });
+
+  it("returns preview_stale when the stored product changes after preview", async () => {
+    const stamp = Date.now();
+    const slug = `import-stale-${stamp}`;
+    const sku = `STALE-${stamp}`;
+    await catalogService.createProduct({
+      title: `Stale seed ${stamp}`,
+      slug,
+      variants: [
+        { name: "One", sku, priceInCents: 1000, currency: "USD", options: {}, initialStock: 1 },
+      ],
+    });
+
+    const text = JSON.stringify([
+      {
+        slug,
+        title: `Imported title ${stamp}`,
+        variants: [{ sku, name: "One", priceInCents: 1200, currency: "USD" }],
+      },
+    ]);
+    const preview = await previewCatalogImport({ text, filename: "catalog.json" });
+    expect(preview.ok).toBe(true);
+
+    await db
+      .update(products)
+      .set({ title: `Admin title ${stamp}`, updatedAt: new Date() })
+      .where(eq(products.slug, slug));
+
+    const result = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `stale-${stamp}`,
+      expectedPlanHash: preview.planHash,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.issues.some((issue) => issue.code === "preview_stale")).toBe(true);
+    const after = (await catalogService.getProductBySlug(slug))!;
+    expect(after.title).toBe(`Admin title ${stamp}`);
+    expect(after.variants[0]?.priceInCents).toBe(1000);
   });
 
   it("reports an unknown category slug", async () => {

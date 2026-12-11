@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { inventoryService } from "@/modules/inventory/service";
+import { StockBelowReservedError, StockOutOfRangeError } from "@/modules/inventory/types";
 import { ApiError, handleApi, json, parseJsonBody } from "../../../../_lib/http";
 import { requireApiUser, requireCapability } from "../../../../_lib/auth";
 
@@ -13,7 +14,26 @@ export const POST = handleApi<{ variantId: string }>(async (request, context) =>
   const { variantId } = await context.params;
 
   const input = await parseJsonBody(request, AdjustSchema);
-  const updated = await inventoryService.adjustStock(variantId, input.adjustment);
+  let updated;
+  try {
+    updated = await inventoryService.adjustStock(variantId, input.adjustment);
+  } catch (error) {
+    if (error instanceof StockBelowReservedError) {
+      throw new ApiError(
+        409,
+        "stock_below_reserved",
+        "The adjustment would drop stock below the reserved quantity",
+      );
+    }
+    if (error instanceof StockOutOfRangeError) {
+      throw new ApiError(
+        409,
+        "stock_out_of_range",
+        "The adjustment would exceed the supported range",
+      );
+    }
+    throw error;
+  }
   if (!updated) {
     throw new ApiError(404, "inventory_not_found", `No inventory level for variant '${variantId}'`);
   }

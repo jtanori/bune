@@ -148,6 +148,13 @@
       "when": 1796867856809,
       "tag": "0020_contact_helpdesk_core",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796959793359,
+      "tag": "0021_product_variant_sku_lower_unique",
+      "breakpoints": true
     }
   ]
 }

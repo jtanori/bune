@@ -287,8 +287,8 @@ NDJSON is one product object per line, with the same shape.
       intent is product-level archiving, use `isArchived` explicitly.
   - Reject updates that try to change images/options with a row error before any
     write (v1 limitation; document it).
-  - Idempotency/replay: add an expand migration `0021_catalog_import_commits`
-    with a unique server-issued `idempotency_key`, `file_hash`, `actor_id`,
+  - Idempotency/replay (planned, not shipped in v1): add an expand migration
+    `catalog_import_commits` with a unique server-issued `idempotency_key`, `file_hash`, `actor_id`,
     `status` (`preview`/`committing`/`committed`/`superseded`), `plan_hash`,
     `counts`, `created_at`, and the partial unique index above. The preview inserts or
     resumes the row and returns its key; the key is bound to
@@ -402,9 +402,10 @@ NDJSON is one product object per line, with the same shape.
 
 ## 8. Rollout and rollback
 
-- Adds one **expand** migration, `0021_catalog_import_commits` (the idempotency
-  table). The normal release workflow applies it before the code deploy; it is
-  additive and creates no data loss.
+- The v1 plan proposed one **expand** migration,
+  `catalog_import_commits`; it was not shipped. GH-213a uses `0021` for the
+  case-insensitive SKU index, and GH-213c owns the durable run/item tables in
+  `0022`. The normal release workflow applies each before its code deploy.
 - Pre-deploy: apply the documented bucket CORS rule to every deployed bucket
   (local MinIO and production S3) before deploying the upload route and wizard.
   A missing rule makes the browser upload fail at preflight, not at parse.
@@ -466,11 +467,11 @@ The create-only v1 merged in `c63f156`. The remaining #213 scope is split into
 three dependent plans. Implement them in this order; each plan reuses the
 previous track's classification and apply path.
 
-| Order | Plan                                                      | Scope                                                                                                   | Depends on |
-| ----- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------- |
-| 1     | [GH-213a](./GH-213a-catalog-import-upsert-stock-media.md) | Upsert/update by slug/SKU, delta/set stock, image/metadata/option updates, deactivation list, plan hash | v1         |
-| 2     | [GH-213b](./GH-213b-catalog-import-presigned-upload.md)   | Presigned S3/MinIO POST transport above Vercel's request limit; object-key preview/commit               | 213a       |
-| 3     | [GH-213c](./GH-213c-catalog-import-background-jobs.md)    | Durable run/item tables, prepare/process jobs, resumable batches, progress/cancel                       | 213a, 213b |
+| Order | Plan                                                      | Scope                                                                                                                             | Depends on |
+| ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1     | [GH-213a](./GH-213a-catalog-import-upsert-stock-media.md) | Upsert/update by slug/SKU, delta/set stock, image/metadata/option updates, deactivation list, plan hash — **implemented in #225** | v1         |
+| 2     | [GH-213b](./GH-213b-catalog-import-presigned-upload.md)   | Presigned S3/MinIO POST transport above Vercel's request limit; object-key preview/commit                                         | 213a       |
+| 3     | [GH-213c](./GH-213c-catalog-import-background-jobs.md)    | Durable run/item tables, prepare/process jobs, resumable batches, progress/cancel                                                 | 213a, 213b |
 
 ### v1 shipped delta (read before trusting the phases above)
 
@@ -488,3 +489,13 @@ plan-hash token described in sections 6–8. What actually shipped:
 GH-213a adds the plan hash and the update/stock/media work. GH-213b adds the
 presigned transport. GH-213c adds the durable run tables and the job path. Do not
 implement a second idempotency table in 213a/213b; 213c owns the run identity.
+
+## 13. Track status
+
+- **GH-213a (#225):** implemented; final verification pending. See the
+  implementation addendum in the plan for shipped deviations (`skip` not
+  emitted, `options: []` retains, blank stock means preserve, token v2, SKU
+  lower-index migration `0021`).
+- **GH-213b (#226):** presigned transport; not started.
+- **GH-213c (#227):** background job path; not started; run tables use
+  migration `0022`, after 213a's `0021`.

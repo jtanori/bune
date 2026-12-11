@@ -88,6 +88,32 @@ The checker flags:
 An expand migration with any of these fails the audit. Comments are ignored when
 scanning for operations.
 
+### Unique-index preflight
+
+A unique index can be an expand migration but still fail on existing data.
+Migration `0021_product_variant_sku_lower_unique.sql` adds the functional unique
+index used by the case-insensitive import SKU match. Before a release that
+applies it, run:
+
+```sql
+select lower(sku) as sku, count(*)
+from product_variants
+group by 1
+having count(*) > 1;
+
+select sku
+from product_variants
+where sku <> btrim(sku);
+```
+
+Any first-query row is a case-only SKU collision; any second-query row has
+leading/trailing whitespace that the import lookup would not match. Resolve both
+before applying the migration; do not drop the index or weaken the constraint.
+The migration repeats the check and fails closed if new rows slip in, then builds
+the unique index. The build takes a short write lock on `product_variants`; run
+it in the normal expand window for a catalog-sized table. The seed and admin
+writers trim SKUs, so new rows stay compatible.
+
 ## Release sequencing
 
 1. Preflight and audit run before any migration.
