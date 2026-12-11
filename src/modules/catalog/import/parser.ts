@@ -275,6 +275,7 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
   if (issues.length > 0) return { format, products: [], issues, records: 0 };
 
   const bySlug = new Map<string, RawProduct>();
+  const comparisonBySlug = new Map<string, Record<string, string>>();
   let records = 0;
 
   for (let index = 1; index < rows.length; index += 1) {
@@ -397,18 +398,21 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
 
     const existing = bySlug.get(slug);
     if (existing) {
-      let productFields: Array<[string, unknown, unknown]>;
+      const existingComparison = comparisonBySlug.get(slug);
+      if (!existingComparison) throw new Error("missing import comparison state");
+
+      let rowComparison: Record<string, string>;
       try {
-        productFields = [
-          ["title", existing.title, title],
-          ["description", existing.description ?? "", description ?? ""],
-          ["categorySlug", existing.categorySlug ?? "", categorySlug ?? ""],
-          ["productType", existing.productType ?? "", productType ?? ""],
-          ["attributes", stableStringify(existing.attributes), stableStringify(attributes)],
-          ["metadata", stableStringify(existing.metadata), stableStringify(metadata)],
-          ["images", stableStringify(existing.images), stableStringify(images)],
-          ["options", stableStringify(existing.options), stableStringify(options)],
-        ];
+        rowComparison = {
+          title,
+          description: description ?? "",
+          categorySlug: categorySlug ?? "",
+          productType: productType ?? "",
+          attributes: stableStringify(attributes),
+          metadata: stableStringify(metadata),
+          images: stableStringify(images),
+          options: stableStringify(options),
+        };
       } catch (error) {
         if (error instanceof ImportDepthError) {
           issues.push({
@@ -420,9 +424,10 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
         }
         throw error;
       }
+
       let conflict = false;
-      for (const [field, left, right] of productFields) {
-        if (String(left) !== String(right)) {
+      for (const [field, left] of Object.entries(existingComparison)) {
+        if (String(left) !== String(rowComparison[field])) {
           issues.push({
             row: rowNumber,
             field,
@@ -433,6 +438,30 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
       }
       if (!conflict) existing.variants.push(variant);
       continue;
+    }
+
+    let comparison: Record<string, string>;
+    try {
+      comparison = {
+        title,
+        description: description ?? "",
+        categorySlug: categorySlug ?? "",
+        productType: productType ?? "",
+        attributes: stableStringify(attributes),
+        metadata: stableStringify(metadata),
+        images: stableStringify(images),
+        options: stableStringify(options),
+      };
+    } catch (error) {
+      if (error instanceof ImportDepthError) {
+        issues.push({
+          row: rowNumber,
+          field: "attributes",
+          message: "Nested product fields exceed the supported comparison depth",
+        });
+        continue;
+      }
+      throw error;
     }
 
     const product: RawProduct = {
@@ -448,6 +477,7 @@ function parseDelimitedCatalog(text: string, delimiter: string, format: ImportFo
       options,
       variants: [variant],
     };
+    comparisonBySlug.set(slug, comparison);
     bySlug.set(slug, product);
   }
 
