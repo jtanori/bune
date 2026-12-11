@@ -459,3 +459,32 @@ The original plan covered formats, mapping, duplicate rules, and acceptance crit
 - **Docs:** keep the component manifest/catalog, design-system spec, audit,
   contributor guide, and the six prompts synchronized with the new component and
   its dated file-input exception.
+
+## 12. Remaining scope plans (2026-12-11)
+
+The create-only v1 merged in `c63f156`. The remaining #213 scope is split into
+three dependent plans. Implement them in this order; each plan reuses the
+previous track's classification and apply path.
+
+| Order | Plan                                                      | Scope                                                                                                   | Depends on |
+| ----- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------- |
+| 1     | [GH-213a](./GH-213a-catalog-import-upsert-stock-media.md) | Upsert/update by slug/SKU, delta/set stock, image/metadata/option updates, deactivation list, plan hash | v1         |
+| 2     | [GH-213b](./GH-213b-catalog-import-presigned-upload.md)   | Presigned S3/MinIO POST transport above Vercel's request limit; object-key preview/commit               | 213a       |
+| 3     | [GH-213c](./GH-213c-catalog-import-background-jobs.md)    | Durable run/item tables, prepare/process jobs, resumable batches, progress/cancel                       | 213a, 213b |
+
+### v1 shipped delta (read before trusting the phases above)
+
+The v1 implementation did **not** ship the `catalog_import_commits` table or the
+plan-hash token described in sections 6–8. What actually shipped:
+
+- replay is keyed by the durable `admin_audit_log` row plus the preview token
+  `jti` (`findCommittedImport`), not a dedicated commits table;
+- the signed preview token binds actor, file hash, format, and `jti`, but **not**
+  a create/update plan hash;
+- the transport is `multipart/form-data` with an 11 MB request cap, not the
+  presigned object path;
+- `validateParsedCatalog` is create-only and rejects existing slugs/SKUs.
+
+GH-213a adds the plan hash and the update/stock/media work. GH-213b adds the
+presigned transport. GH-213c adds the durable run tables and the job path. Do not
+implement a second idempotency table in 213a/213b; 213c owns the run identity.
