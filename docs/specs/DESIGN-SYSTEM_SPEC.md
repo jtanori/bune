@@ -1161,6 +1161,9 @@ portal slot keys are future work; adding them is a spec change plus a validator 
 - A pack with neither `preset` nor any `slots` validates with a warning; a token-only pack is valid.
 - Slot keys must be members of `StorefrontSlotName`; an unknown key is an error.
 - A pack that ships slot components should also ship its `preset`, or it inherits someone else's tokens.
+- Bundled today: `atelier-sample` (preset + `HeroSection`, `ProductCard`) and `bune-retail`
+  (preset + `HeroSection`). Both are selectable through `THEME_PACKS`; naming a pack also makes its
+  preset the default.
 
 ### 6.2 What a theme can and cannot change
 

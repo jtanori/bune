@@ -47,7 +47,8 @@ READ FIRST
 - docs/specs/THEMING_SPEC.md (activation and precedence)
 - src/themes/pack-loader.ts, src/themes/activate.ts, src/themes/preset-catalog.ts,
   src/themes/types.ts (BUNDLED_THEME_OPTIONS is the closed allowlist), src/config/store.config.ts
-- src/themes/packs/atelier-sample/index.ts (the only bundled pack; it ships `preset` + 2 slots)
+- src/themes/packs/atelier-sample/index.ts and src/themes/packs/bune-retail/index.tsx (the bundled
+  packs; atelier ships `preset` + 2 slots, bune-retail ships `preset` + 1 slot)
 - docs/guides/THEME-REFERENCE-WORKFLOW.md and the approved
   `docs/planning/<theme-id>-VISUAL-SPEC.md` created from
   `docs/templates/THEME-VISUAL-SPEC-TEMPLATE.md`

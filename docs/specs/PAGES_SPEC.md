@@ -44,6 +44,9 @@ Every public and customer-facing route is wrapped in the localized root shell:
   5. `BrandStory`: Editorial narrative section with link to `/about`.
   6. `FaqPreview`: Top common questions with link to `/faq`.
   7. `NewsletterSection`: Email capture block.
+- **Theme pack overrides:** the regions above render through typed `<StoreSlot>` contracts, so a bundled
+  pack can replace a region's presentation without changing order or route behavior. The `bune-retail`
+  pack overrides `HeroSection` only; the rest are styled by its preset.
 - **Required Empty State (state 4 — first launch):** With no published products the `FeaturedGrid`
   region keeps its heading and renders `Home.featuredEmptyTitle` / `featuredEmptyHint` with a
   `Home.featuredEmptyCta` link to the catalog, rather than an empty grid

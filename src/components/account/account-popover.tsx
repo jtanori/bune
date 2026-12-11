@@ -37,9 +37,31 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
 
   if (!user) {
     return (
-      <Button asChild variant="primary" size="sm">
-        <Link href={`/${locale}/login`}>{t("signInButton")}</Link>
-      </Button>
+      <>
+        <Button asChild variant="primary" size="sm" className="hidden xl:inline-flex">
+          <Link href={`/${locale}/login`}>{t("signInButton")}</Link>
+        </Button>
+        <Link
+          href={`/${locale}/login`}
+          aria-label={t("signInButton")}
+          className="inline-flex h-control-md aspect-square items-center justify-center rounded-control border border-border-subtle text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-default xl:hidden"
+        >
+          <svg
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+            />
+          </svg>
+        </Link>
+      </>
     );
   }
 

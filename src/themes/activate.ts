@@ -1,5 +1,6 @@
 import { activeThemeConfig } from "@/config/theme";
 import { atelierSampleThemePack } from "./packs/atelier-sample";
+import { buneRetailThemePack } from "./packs/bune-retail";
 import { editorialReferenceScreensPack } from "./screens-packs/editorial-reference";
 import { registerThemePack } from "./pack-loader";
 import { registerCommerceScreensPack, clearCommerceScreens } from "./screen-registry";
@@ -7,7 +8,10 @@ import { clearSlotOverrides } from "./slot-registry";
 import { clearRegisteredThemePresets, getThemePreset } from "./presets";
 import type { ThemePreset } from "./types";
 
-const BUNDLED_THEME_PACKS = { "atelier-sample": atelierSampleThemePack } as const;
+const BUNDLED_THEME_PACKS = {
+  "atelier-sample": atelierSampleThemePack,
+  "bune-retail": buneRetailThemePack,
+} as const;
 const BUNDLED_SCREEN_PACKS = { "editorial-reference": editorialReferenceScreensPack } as const;
 
 export function resolveActivePackNames(env: NodeJS.ProcessEnv = process.env): string[] {

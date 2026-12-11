@@ -39,13 +39,13 @@ A preset is visual configuration only. It may not hide/reorder page regions or c
 consent, checkout, inventory, booking, authorization, or legal behavior. Use the typed slot and screen
 registries for region/surface replacements.
 
-### 1.1 What is shipped (measured 2026-12-09, ISS-204 working tree)
+### 1.1 What is shipped (measured 2026-12-10, Bune fork working tree)
 
 | Piece                             | State                                                                                                                                                       |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Token presets                     | 3 core presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) + the bundled `atelier-sample` token preset                                               |
+| Token presets                     | 3 core presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) + 2 bundled pack presets (`atelier-sample`, `bune-retail`)                                |
 | Semantic colors                   | 64 required tokens per mode, light **and** dark; every one emits a raw variable and an `-rgb` companion                                                     |
-| Generated CSS                     | `src/themes/generated/themes.css`, deterministic, 75,439 bytes / 8,106 bytes gzip; `theme:check` green                                                      |
+| Generated CSS                     | `src/themes/generated/themes.css`, deterministic, 92,088 bytes / 10,522 bytes gzip; `theme:check` green                                                     |
 | Contrast                          | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts`                                                                       |
 | Storefront slots                  | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>`                                                                                       |
 | Screen contracts                  | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template and integration contract coverage                                    |
@@ -122,9 +122,9 @@ server; request data is never interpolated into CSS.
 
 ## 3. Built-in Theme Presets
 
-Commerce Starter ships with three core presets in `src/themes/presets.ts` and a fourth generated token
-preset (`atelier-sample`) bundled with the sample pack. All four IDs are present in the generator and
-cookie allowlists. The values below are the shipped token values; they are what a preset switch
+Commerce Starter ships with three core presets in `src/themes/presets.ts` and two pack presets
+(`atelier-sample`, `bune-retail`) bundled with their packs. All five IDs are present in the generator
+and cookie allowlists. The values below are the shipped token values; they are what a preset switch
 actually changes.
 
 ### 3.1 `minimal-mono` (Minimal Monochrome — Default)
@@ -160,8 +160,27 @@ actually changes.
 ### 3.4 `atelier-sample` (bundled pack preset)
 
 - Ships inside `src/themes/packs/atelier-sample/index.ts` as `preset`, alongside two slot overrides
-  (`HeroSection`, `ProductCard`). It exists to prove the pack path end to end, and it is the only pack
-  `THEME_PACKS=atelier-sample` can activate.
+  (`HeroSection`, `ProductCard`). It exists to prove the pack path end to end and is activated with
+  `THEME_PACKS=atelier-sample`.
+
+### 3.5 `bune-retail` (bundled pack preset)
+
+- Ships inside `src/themes/packs/bune-retail/index.tsx` as `preset`, with one slot override
+  (`HeroSection`, the ink hero band). Activated with `THEME_PACKS=bune-retail` or by naming it in
+  `activeThemeConfig.themePacks`; naming it also makes it the default preset.
+- **Aesthetic:** Bune.mx consumer-electronics retail — ink actions on white, Montserrat, dense
+  11–14 px utility type, hairline cards, 12 px control radius, pill micro-badges.
+- **Palette (light):** page `#ffffff`, card `#ffffff`, inverse/brand primary `#0b1020` with `#ffffff`
+  foreground, link `#2563eb`, accent `#f59e0b` (ratings), hairline `#e2e8f0` (`borderSubtle`).
+- **Palette (dark):** page `#0b1020`, card `#131a2c`, primary `#f8fafc` with `#0b1020` foreground,
+  link `#60a5fa`. Derived for this pack; not present in the source captures.
+- **Typography:** Montserrat 400/500/600/700/900, self-hosted under `/public/fonts/montserrat`
+  (SIL OFL 1.1, Latin subset); step ladder `11/12/13/14/16/18/20/24/30/36/48/56` px.
+- **Geometry:** 12 px controls and cards, 16 px overlays, 9999 px pills; 1440 px wide container,
+  72 px header.
+- **Contrast:** 33/33 pairs in both modes; source link `#3b82f6` (3.68:1) and hairline `#e2e8f0`
+  (1.23:1) are adjusted as documented in `docs/planning/BUNE-RETAIL-VISUAL-SPEC.md` §4.2.
+- **Assets:** `public/images/theme/bune/hero-tv-cinematic.jpg` (rights cleared by the owner).
 
 ---
 
@@ -280,7 +299,7 @@ or the `THEME_PACKS` env var. There are **two registries** in `src/themes/activa
 looked up in both:
 
 - `BUNDLED_THEME_PACKS` — `ThemePack`s (token preset + optional slot overrides). Today:
-  `{ "atelier-sample": … }` (tokens + 2 slots).
+  `{ "atelier-sample": … }` (tokens + 2 slots) and `{ "bune-retail": … }` (tokens + 1 slot).
 - `BUNDLED_SCREEN_PACKS` — `CommerceScreensPack`s (screen overrides only, no token channel). Today:
   `{ "editorial-reference": … }` (LandingScreen + CatalogScreen).
 

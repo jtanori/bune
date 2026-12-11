@@ -180,6 +180,10 @@ contrast are mandatory; a valid pack alone is not visual-fidelity evidence. The 
 is added to `BUNDLED_THEME_PACKS`/`BUNDLED_THEME_PRESETS`/`BUNDLED_THEME_OPTIONS` and CSS is regenerated.
 No inline `<style>`, no theme script, no `dark:` toggle.
 
+The bundled `bune-retail` pack is the shipped worked example of a full-reference preset plus one slot
+override (`HeroSection`). Its spec at `docs/planning/BUNE-RETAIL-VISUAL-SPEC.md` shows the evidence,
+token map, stack-fit and deviation register expected before a pack is implemented.
+
 ### 5.6 Deprecate a component or token
 
 1. Set `status: "deprecated"` and `replacedBy` in the manifest.

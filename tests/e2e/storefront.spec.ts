@@ -91,4 +91,51 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to Home" })).toBeVisible();
   });
+
+  for (const theme of ["minimal-mono", "bune-retail"] as const) {
+    for (const width of [390, 768, 1024, 1280]) {
+      test(`fits ${theme} at ${width}px without horizontal overflow`, async ({ page, baseURL }) => {
+        // The header action cluster (search, locale, cart, account, menu) used to
+        // widen the document once the desktop nav appeared at 768 px, and the cart
+        // label plus the full sign-in button overflowed at 390 px. Both are visible
+        // as horizontal scrolling, so assert the document width itself. Each theme
+        // is measured separately: the token switch changes font metrics and the
+        // breakpoint content, so one theme does not prove the other.
+        await page.setViewportSize({ width, height: 844 });
+        await page
+          .context()
+          .addCookies([
+            { name: "commerce_theme", value: theme, url: baseURL ?? "http://localhost:3000" },
+          ]);
+        for (const path of ["/es-MX", "/es-MX/catalog"]) {
+          await page.goto(path, { waitUntil: "domcontentloaded" });
+          await waitForStreamedContent(page);
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
+          if (overflow > 0) {
+            const offenders = await page.evaluate(() => {
+              const viewport = document.documentElement.clientWidth;
+              return [...document.querySelectorAll("body *")]
+                .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+                .filter(({ rect }) => rect.right > viewport + 0.5 && rect.width > 0)
+                .slice(0, 5)
+                .map(
+                  ({ element, rect }) =>
+                    `${element.tagName.toLowerCase()}.${String(element.className)
+                      .split(" ")
+                      .slice(0, 3)
+                      .join(".")} right=${Math.round(rect.right)}`,
+                );
+            });
+            expect(
+              overflow,
+              `${theme} ${path} overflows at ${width}px: ${offenders.join(" | ")}`,
+            ).toBeLessThanOrEqual(0);
+          }
+        }
+      });
+    }
+  }
 });

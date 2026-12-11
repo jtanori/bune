@@ -133,6 +133,11 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   },
   { source: "MAINTENANCE_MODE", targets: "vercel" },
   { source: "MODULE_GENERATED_DELIVERABLES", targets: "vercel" },
+  {
+    source: "THEME_PACKS",
+    targets: "vercel",
+    note: "Comma-separated bundled theme pack names read at request time; naming a pack also makes its preset the default.",
+  },
   { source: "LLM_PROVIDER", targets: "vercel" },
   { source: "LLM_TIMEOUT_MS", targets: "vercel" },
   { source: "LLM_TEMPERATURE", targets: "vercel" },
