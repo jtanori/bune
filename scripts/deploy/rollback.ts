@@ -10,7 +10,7 @@ import {
   canManualRollback,
   deliveryClaimRollbackProblem,
 } from "./rollback-policy";
-import { readState, updateState } from "./state";
+import { hasAppliedContractMigration, readState, updateState } from "./state";
 import { buildRollbackRequest } from "./vercel";
 import { directDatabaseUrl, runtimeDatabaseUrl, sameDatabaseIdentity } from "./database-url";
 import postgres from "postgres";
@@ -224,9 +224,7 @@ async function main(): Promise<void> {
   const checkOk = (name: string): boolean =>
     smokeChecks.find((entry) => entry.name === name)?.ok ?? true;
   const context = {
-    contractApplied:
-      process.env.CONTRACT_APPLIED === "true" ||
-      Boolean((state.migrationPlan as { contract?: string[] } | undefined)?.contract?.length),
+    contractApplied: process.env.CONTRACT_APPLIED === "true" || hasAppliedContractMigration(state),
     migrationFailed: process.env.MIGRATION_FAILED === "true",
     healthOk:
       process.env.HEALTH_OK === undefined ? checkOk("health") : process.env.HEALTH_OK === "true",

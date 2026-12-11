@@ -44,6 +44,7 @@ function main(): void {
     `- **Migration plan**: ${state.migrationPlan ? JSON.stringify(state.migrationPlan) : "not recorded"}`,
     `- **Journal hash**: ${state.journalHash ?? "not recorded"}`,
     `- **Applied count**: ${state.appliedCount ?? "not recorded"}`,
+    `- **Contract migration status**: ${state.contractMigrationStatus ?? "not recorded"}${state.applicationFirstContract ? " (application-first mode)" : ""}`,
     `- **Backup**: ${state.backup ? `${state.backup.method} ${state.backup.id}` : "not recorded"}`,
     `- **Deployment**: ${state.deployment ? `${state.deployment.id} ${state.deployment.url}` : "not recorded"}`,
     `- **Previous deployment**: ${state.deployment?.previousId ?? "none"}`,

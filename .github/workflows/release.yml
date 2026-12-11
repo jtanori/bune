@@ -1,4 +1,5 @@
 name: Production Release
+run-name: Production release ${{ inputs.tag || inputs.sha || github.event.release.tag_name }}${{ inputs.application_first_contract && ' (booking 0021 app-first)' || '' }}
 
 # Sole production deploy path (ADR-021, ISS-128). Triggers only from a published
 # v* GitHub Release or a manual dispatch of a tag/SHA reachable from main.
@@ -20,6 +21,15 @@ on:
         description: "Commit SHA reachable from main"
         required: false
         type: string
+      application_first_contract:
+        description: "Deploy compatible code while only booking migration 0021 remains pending, then run its protected contract workflow"
+        required: false
+        type: boolean
+        default: false
+      previous_tag:
+        description: "Previous v* tag for the 0021 application-first compatibility check"
+        required: false
+        type: string
 
 concurrency:
   group: production-release
@@ -37,6 +47,9 @@ jobs:
     if: vars.RELEASE_GATE_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
+    outputs:
+      release_tag: ${{ steps.target.outputs.tag }}
+      previous_tag: ${{ steps.target.outputs.previous_tag }}
 
     env:
       # Ephemeral verification stack. Production steps override these.
@@ -78,6 +91,9 @@ jobs:
 
       - name: Resolve release target
         id: target
+        env:
+          APP_FIRST_CONTRACT: ${{ inputs.application_first_contract }}
+          INPUT_PREVIOUS_TAG: ${{ inputs.previous_tag }}
         run: |
           if [ "${{ github.event_name }}" = "release" ]; then
             TAG="${GITHUB_REF_NAME}"
@@ -99,13 +115,26 @@ jobs:
               TAG="manual-$(printf '%s' "$SHA" | cut -c1-12)"
             fi
           fi
+          PREVIOUS_TAG="$INPUT_PREVIOUS_TAG"
+          if [ "$APP_FIRST_CONTRACT" = "true" ]; then
+            case "$TAG" in v*) ;; *) echo "Application-first 0021 release requires a v* tag" >&2; exit 1 ;; esac
+            case "$PREVIOUS_TAG" in v*) ;; *) echo "Application-first 0021 release requires previous_tag (v*)" >&2; exit 1 ;; esac
+            git show-ref --verify --quiet "refs/tags/$TAG" || { echo "Release tag $TAG is missing" >&2; exit 1; }
+            git show-ref --verify --quiet "refs/tags/$PREVIOUS_TAG" || { echo "Previous tag $PREVIOUS_TAG is missing" >&2; exit 1; }
+            git merge-base --is-ancestor "$PREVIOUS_TAG" "$SHA" || { echo "previous_tag is not an ancestor of the release SHA" >&2; exit 1; }
+          else
+            PREVIOUS_TAG=""
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "prerelease=$PRE" >> "$GITHUB_OUTPUT"
+          echo "previous_tag=$PREVIOUS_TAG" >> "$GITHUB_OUTPUT"
           {
             echo "RELEASE_TAG=$TAG"
             echo "RELEASE_SHA=$SHA"
             echo "RELEASE_PRERELEASE=$PRE"
+            echo "APPLICATION_FIRST_CONTRACT=$APP_FIRST_CONTRACT"
+            echo "APPLICATION_FIRST_PREVIOUS_TAG=$PREVIOUS_TAG"
             # A published non-prerelease release (or a manual production
             # dispatch) is a public launch. The env contract then refuses a
             # Mailpit override that captures customer mail.
@@ -188,6 +217,7 @@ jobs:
           npx tsx scripts/deploy/ci-assert.ts $ARGS
 
       - name: Preflight
+        id: preflight
         env:
           PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           PROD_DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
@@ -220,9 +250,23 @@ jobs:
           PROD_ANALYTICS_ID: ${{ secrets.PROD_ANALYTICS_ID }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
           RELEASE_GATE_ENABLED: ${{ vars.RELEASE_GATE_ENABLED }}
-        run: npx tsx scripts/deploy/preflight.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+        run: |
+          ARGS=(--tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}")
+          if [ "${APPLICATION_FIRST_CONTRACT}" = "true" ]; then
+            ARGS+=(--application-first-contract)
+          fi
+          npx tsx scripts/deploy/preflight.ts "${ARGS[@]}"
 
-      - name: Backup before migration
+      - name: Record deferred booking contract
+        if: steps.preflight.outputs.defer_contract_migrations == 'true'
+        run: |
+          {
+            echo "## Booking 0021 application-first release"
+            echo ""
+            echo "Preflight verified that 0021 is the sole pending journal entry. This release will not run database migrations. The reusable contract workflow is gated on successful exact-SHA deployment and smoke."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Backup before migration or app-first release
         id: backup
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
@@ -231,7 +275,8 @@ jobs:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: npx tsx scripts/deploy/backup.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
 
-      - name: Apply expand migrations
+      - name: Apply pending migrations
+        if: steps.preflight.outputs.defer_contract_migrations != 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: |
@@ -243,6 +288,7 @@ jobs:
           npm run db:migrate
 
       - name: Legal seed (when available)
+        if: steps.preflight.outputs.defer_contract_migrations != 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: |
@@ -254,6 +300,7 @@ jobs:
           fi
 
       - name: Verify applied migration count
+        if: steps.preflight.outputs.defer_contract_migrations != 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: |
@@ -261,17 +308,25 @@ jobs:
           npx tsx scripts/check-migration-safety.ts
 
       - name: N-1 migration compatibility
+        env:
+          APP_FIRST_PREVIOUS_TAG: ${{ steps.target.outputs.previous_tag }}
         run: |
-          PREVIOUS="$(git describe --tags --abbrev=0 --match 'v*' "${RELEASE_SHA}^" 2>/dev/null || true)"
+          PREVIOUS="$APP_FIRST_PREVIOUS_TAG"
+          if [ "${APPLICATION_FIRST_CONTRACT}" != "true" ]; then
+            PREVIOUS="$(git describe --tags --abbrev=0 --match 'v*' "${RELEASE_SHA}^" 2>/dev/null || true)"
+          fi
           if [ -z "$PREVIOUS" ]; then
             echo "N-1 check skipped: no previous v* tag reachable from ${RELEASE_SHA}^"
             exit 0
           fi
+          MODE=()
+          if [ "${APPLICATION_FIRST_CONTRACT}" = "true" ]; then MODE+=(--contract); fi
           npx tsx scripts/deploy/n1-check.ts \
             --current "${RELEASE_TAG}" \
             --previous "$PREVIOUS" \
             --tag "${RELEASE_TAG}" \
-            --sha "${RELEASE_SHA}"
+            --sha "${RELEASE_SHA}" \
+            "${MODE[@]}"
 
       - name: Legal compliance gate (post-migration)
         env:
@@ -365,3 +420,17 @@ jobs:
       - name: Fail the release when smoke failed
         if: steps.smoke.outcome == 'failure'
         run: exit 1
+
+  booking-0021-contract:
+    name: Booking 0021 contract cutover
+    needs: release
+    if: inputs.application_first_contract == true && needs.release.result == 'success'
+    uses: ./.github/workflows/contract-migration.yml
+    with:
+      tag: ${{ needs.release.outputs.release_tag }}
+      previous_tag: ${{ needs.release.outputs.previous_tag }}
+      confirm_contract: true
+      n1_verified: true
+      allow_expand_catchup: false
+      nested_release: true
+    secrets: inherit

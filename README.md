@@ -37,7 +37,7 @@ catalog freshness is wired as Gate 2b/2c. Details:
 - **Theme reference rule**: supplied pages are approved visual targets; theme packs should recreate as much of their visual composition as current stack contracts allow. Capture filenames do not create routes or features. Preserve stack-owned behavior, authorization, data boundaries and governed legal content; evaluate feature gaps separately, with upstream deciding shared support and downstream extensions carrying downstream risk. Custom landing/screen compositions and bespoke flows require explicit scope. See the [reference-to-pack workflow](docs/guides/THEME-REFERENCE-WORKFLOW.md).
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
 - **Headless JSON API & Agent Spec**: Versioned `/api/v1/*` endpoints over the existing domain services, Bearer-token auth (cookie optional), `X-Cart-Id` carts with zero cookie dependency, strict CORS allowlist, collaborator revenue-opacity projections, and self-describing `GET /spec` (OpenAPI 3.1) + `GET /spec/agent` (Markdown build recipes).
-- **Production Release Gate**: `scripts/release-audit.sh` adds env/security/migration/debt and legal-readiness checks to the six verification gates. `.github/workflows/release.yml` is the sole production deploy path; preflight and the post-migration legal gate evaluate actual legal state and upload release evidence. Contract/rollback workflows also use the protected environment but do not deploy new code.
+- **Production Release Gate**: `scripts/release-audit.sh` adds env/security/migration/debt and legal-readiness checks to the six verification gates. `.github/workflows/release.yml` is the sole production deploy path; preflight and the post-migration legal gate evaluate actual legal state and upload release evidence. The manual `npm run deploy:booking-0021-cutover` launcher dispatches its protected app-first release and, only after successful deployment smoke, the reusable 0021 contract workflow; it does not alter production settings itself. See [Database migrations](docs/guides/DATABASE-MIGRATIONS.md).
 - **Contact Inbox**: storefront enquiries persist to `contact_messages` **before** the store is notified, so a mail outage never loses a message. Notifications send from the store address with the visitor as `Reply-To` (no `From` spoofing), a hidden honeypot plus a fixed-window limit keep spam out, and `/admin/contact` exposes audited status transitions (`contact:manage`). Contract: `docs/domains/compliance.md` §Contact inbox.
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **Privacy / ARCO**: data-subject access export plus a staff-operated request inbox (`/admin/arco`) for access, rectification, cancellation, and opposition requests. Requests are session-scoped from accounts or recorded by staff for email/offline channels, carry 20+15 business-day anchors, enforce a state machine, and write audit rows. Account deletion is a 30-day, cancellable request that is blocked by open commerce and then anonymizes the account while preserving financial totals. Email ownership is proven with a single-use token before newsletter state is exported or the address is changed. A daily retention job defaults to dry-run, anonymizes financial records rather than deleting totals, and skips legally held entities. Legal-hold storage exists as a foundation; staff controls and retention enforcement are deferred to the retention phase. See ADR-043.
@@ -157,11 +157,16 @@ Full guide: [`docs/guides/HEADLESS-API.md`](docs/guides/HEADLESS-API.md); decisi
   reachable from `main`. A plain `main` push does not deploy.
 - The exact SHA must have green check-runs for Full System Verification, Schema drift,
   Migration phase, and Migration rehearsal.
-- The release backs up the database, applies **expand** migrations, deploys the exact SHA
-  through the Vercel API only after insert-only legal seeding/readiness, runs smoke
+- The ordinary release backs up the database, applies **expand** migrations, deploys the
+  exact SHA through the Vercel API only after insert-only legal seeding/readiness, runs smoke
   checks, and uploads a JSON/Markdown evidence record.
-- Contract migrations run only through the separate manual contract workflow, after the
-  dual-write code release is live and maintenance mode is verified.
+- Booking 0021 has a narrow application-first exception: the launcher allows only an
+  existing DB with 0021 as its sole pending migration, skips all schema changes, deploys and
+  smoke-tests the compatible SHA, then calls the protected contract workflow. Maintenance
+  activation/deactivation remains an explicit operator action; the launcher verifies service
+  restoration afterward.
+- Other contract migrations run through the protected contract workflow after compatible
+  code is live, maintenance mode is verified, and a backup exists.
 - Auto-rollback is limited to schema-compatible releases; contract releases and database
   outages recover from the recorded backup.
 
