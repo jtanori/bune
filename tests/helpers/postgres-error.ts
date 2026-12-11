@@ -1,6 +1,8 @@
 export interface PostgresErrorLike {
   code?: string;
   message?: string;
+  constraint?: string;
+  constraint_name?: string;
 }
 
 /** Drizzle 0.45 wraps driver errors in DrizzleQueryError; inspect the cause

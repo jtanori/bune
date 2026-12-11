@@ -10,7 +10,7 @@ import {
   orders,
   users,
 } from "@/infrastructure/db/schema";
-import { eq, and, gte, lte, asc } from "drizzle-orm";
+import { eq, and, gte, lte, asc, inArray } from "drizzle-orm";
 import {
   generateDailyTimeSlots,
   mergeCollaboratorSlots,
@@ -20,6 +20,7 @@ import {
 } from "./slots";
 import { generateJitsiMeetingDetails } from "./jitsi";
 import { validateBookingStatusTransition } from "./state-machine";
+import { rethrowBookingOverlap } from "./errors";
 import { sendBookingEmail } from "./email";
 import { createLogger } from "@/infrastructure/logging/logger";
 
@@ -29,6 +30,16 @@ export function generateBookingNumber(): string {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const rand = crypto.randomBytes(3).toString("hex").toUpperCase();
   return `BK-${dateStr}-${rand}`;
+}
+
+function assertValidBookingWindow(startAt: Date, endAt: Date): void {
+  if (
+    !Number.isFinite(startAt.getTime()) ||
+    !Number.isFinite(endAt.getTime()) ||
+    endAt <= startAt
+  ) {
+    throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
+  }
 }
 
 export async function getBookingConfigForVariant(variantId: string) {
@@ -57,12 +68,10 @@ export async function getAvailableSlotsForVariant(params: {
 
   // 1. Fetch active collaborators accepting bookings
   const profiles = await db
-    .select({
-      userId: collaboratorProfiles.userId,
-      isAccepting: collaboratorProfiles.isAcceptingBookings,
-    })
+    .select({ userId: collaboratorProfiles.userId })
     .from(collaboratorProfiles)
-    .where(eq(collaboratorProfiles.isAcceptingBookings, true));
+    .innerJoin(users, eq(users.id, collaboratorProfiles.userId))
+    .where(and(eq(collaboratorProfiles.isAcceptingBookings, true), eq(users.isActive, true)));
 
   const activeUserIds = profiles.map((p) => p.userId);
   if (activeUserIds.length === 0) return [];
@@ -108,12 +117,19 @@ export async function getAvailableSlotsForVariant(params: {
 
   // 4. Fetch existing active bookings within the range
   const existingData = await db
-    .select()
+    .select({
+      collaboratorId: bookings.collaboratorId,
+      scheduledStartAt: bookings.scheduledStartAt,
+      scheduledEndAt: bookings.scheduledEndAt,
+      status: bookings.status,
+    })
     .from(bookings)
     .where(
       and(
         gte(bookings.scheduledEndAt, params.startDate),
         lte(bookings.scheduledStartAt, params.endDate),
+        inArray(bookings.collaboratorId, targetCollaboratorIds),
+        inArray(bookings.status, ["pending", "confirmed"]),
       ),
     );
 
@@ -123,7 +139,7 @@ export async function getAvailableSlotsForVariant(params: {
       collaboratorId: b.collaboratorId,
       scheduledStartAt: b.scheduledStartAt,
       scheduledEndAt: b.scheduledEndAt,
-      status: b.status as any,
+      status: b.status as ExistingBookingSlot["status"],
     }));
 
   // 5. Generate daily slots across the requested date window
@@ -153,6 +169,7 @@ export async function reserveSlotForCheckout(params: {
   scheduledEndAt: Date;
   collaboratorId?: string;
 }) {
+  assertValidBookingWindow(params.scheduledStartAt, params.scheduledEndAt);
   const config = await getBookingConfigForVariant(params.variantId);
   if (!config) throw new DomainError("not_found", "Booking config not found");
 
@@ -175,42 +192,48 @@ export async function reserveSlotForCheckout(params: {
     }
   }
 
-  // Auto-assign collaborator if in 'any' mode
-  if (!assignedCollaboratorId) {
-    const availableSlots = await getAvailableSlotsForVariant({
-      variantId: params.variantId,
-      startDate: new Date(params.scheduledStartAt.getTime() - 60000),
-      endDate: new Date(params.scheduledEndAt.getTime() + 60000),
-    });
+  // Revalidate availability for both auto-assignment and an explicitly chosen
+  // collaborator. The explicit path must not bypass schedule or collision checks.
+  const availableSlots = await getAvailableSlotsForVariant({
+    variantId: params.variantId,
+    startDate: new Date(params.scheduledStartAt.getTime() - 60000),
+    endDate: new Date(params.scheduledEndAt.getTime() + 60000),
+    ...(assignedCollaboratorId ? { collaboratorId: assignedCollaboratorId } : {}),
+  });
 
-    const matching = availableSlots.find(
-      (s) =>
-        s.start.getTime() === params.scheduledStartAt.getTime() &&
-        s.end.getTime() === params.scheduledEndAt.getTime(),
-    );
+  const matching = availableSlots.find(
+    (s) =>
+      s.start.getTime() === params.scheduledStartAt.getTime() &&
+      s.end.getTime() === params.scheduledEndAt.getTime() &&
+      (!assignedCollaboratorId || s.availableCollaboratorIds.includes(assignedCollaboratorId)),
+  );
 
-    if (!matching || matching.availableCollaboratorIds.length === 0) {
-      throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
-    }
-    assignedCollaboratorId = matching.availableCollaboratorIds[0]!;
+  if (!matching || matching.availableCollaboratorIds.length === 0) {
+    throw new DomainError("booking_conflict", "Selected time slot is no longer available.");
   }
+  if (!assignedCollaboratorId) assignedCollaboratorId = matching.availableCollaboratorIds[0]!;
 
   const bookingNumber = generateBookingNumber();
 
-  const [newBooking] = await db
-    .insert(bookings)
-    .values({
-      bookingNumber,
-      variantId: params.variantId,
-      userId: params.customerId,
-      collaboratorId: assignedCollaboratorId,
-      status: "pending",
-      scheduledStartAt: params.scheduledStartAt,
-      scheduledEndAt: params.scheduledEndAt,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .returning();
+  let newBooking: typeof bookings.$inferSelect | undefined;
+  try {
+    [newBooking] = await db
+      .insert(bookings)
+      .values({
+        bookingNumber,
+        variantId: params.variantId,
+        userId: params.customerId,
+        collaboratorId: assignedCollaboratorId,
+        status: "pending",
+        scheduledStartAt: params.scheduledStartAt,
+        scheduledEndAt: params.scheduledEndAt,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .returning();
+  } catch (error) {
+    rethrowBookingOverlap(error);
+  }
 
   if (!newBooking) throw new Error("Failed to reserve booking slot");
   return newBooking;
@@ -300,19 +323,24 @@ export async function confirmBookingForOrder(bookingNumber: string, orderId: str
 
   const meeting = generateJitsiMeetingDetails(booking.bookingNumber);
 
-  const [updated] = await db
-    .update(bookings)
-    .set({
-      orderId,
-      status: "confirmed",
-      meetingUrl: meeting.meetingUrl,
-      // Persist the generated meeting details on the row so later notifications
-      // (reschedule, reminders) carry the same links (ISS-103).
-      voiceOnlyUrl: meeting.voiceOnlyUrl,
-      updatedAt: new Date(),
-    })
-    .where(eq(bookings.id, booking.id))
-    .returning();
+  let updated: typeof bookings.$inferSelect | undefined;
+  try {
+    [updated] = await db
+      .update(bookings)
+      .set({
+        orderId,
+        status: "confirmed",
+        meetingUrl: meeting.meetingUrl,
+        // Persist the generated meeting details on the row so later notifications
+        // (reschedule, reminders) carry the same links (ISS-103).
+        voiceOnlyUrl: meeting.voiceOnlyUrl,
+        updatedAt: new Date(),
+      })
+      .where(eq(bookings.id, booking.id))
+      .returning();
+  } catch (error) {
+    rethrowBookingOverlap(error);
+  }
 
   if (updated) {
     await dispatchBookingLifecycleEmail("booking_confirmed", updated);
@@ -351,6 +379,7 @@ export async function rescheduleBooking(params: {
   userId: string;
   role: "customer" | "collaborator" | "admin" | "owner";
 }) {
+  assertValidBookingWindow(params.newStartAt, params.newEndAt);
   const [booking] = await db
     .select()
     .from(bookings)
@@ -369,15 +398,20 @@ export async function rescheduleBooking(params: {
     throw new DomainError("booking_conflict", transition.reason || "Reschedule not allowed.");
   }
 
-  const [updated] = await db
-    .update(bookings)
-    .set({
-      scheduledStartAt: params.newStartAt,
-      scheduledEndAt: params.newEndAt,
-      updatedAt: new Date(),
-    })
-    .where(eq(bookings.id, booking.id))
-    .returning();
+  let updated: typeof bookings.$inferSelect | undefined;
+  try {
+    [updated] = await db
+      .update(bookings)
+      .set({
+        scheduledStartAt: params.newStartAt,
+        scheduledEndAt: params.newEndAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(bookings.id, booking.id))
+      .returning();
+  } catch (error) {
+    rethrowBookingOverlap(error);
+  }
 
   if (updated) {
     await dispatchBookingLifecycleEmail("booking_rescheduled", updated);

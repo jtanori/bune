@@ -17,6 +17,7 @@ import {
   validateBookingStatusTransition,
   type BookingStatus,
 } from "@/modules/booking/state-machine";
+import { rethrowBookingOverlap } from "@/modules/booking/errors";
 import { collaboratorService, WeeklyWindowInput } from "@/modules/collaborators/service";
 import { parseAvailabilityForm } from "@/modules/collaborators/availability-windows";
 import { defaultWorker } from "@/modules/jobs/worker";
@@ -281,14 +282,18 @@ export async function updateBookingSessionStatusAction(formData: FormData): Prom
     throw new Error(transition.reason ?? "Transition not allowed");
   }
 
-  await db
-    .update(bookings)
-    .set({
-      status,
-      collaboratorNotes: collaboratorNotes || booking.collaboratorNotes,
-      updatedAt: new Date(),
-    })
-    .where(eq(bookings.id, bookingId));
+  try {
+    await db
+      .update(bookings)
+      .set({
+        status,
+        collaboratorNotes: collaboratorNotes || booking.collaboratorNotes,
+        updatedAt: new Date(),
+      })
+      .where(eq(bookings.id, bookingId));
+  } catch (error) {
+    rethrowBookingOverlap(error);
+  }
 
   revalidatePath("/en/admin/my-sessions");
   revalidatePath("/es-MX/admin/my-sessions");
@@ -323,10 +328,14 @@ export async function assignBookingAction(formData: FormData): Promise<void> {
     throw new Error("Forbidden: assignee must be an active collaborator");
   }
 
-  await db
-    .update(bookings)
-    .set({ collaboratorId, updatedAt: new Date() })
-    .where(eq(bookings.id, bookingId));
+  try {
+    await db
+      .update(bookings)
+      .set({ collaboratorId, updatedAt: new Date() })
+      .where(eq(bookings.id, bookingId));
+  } catch (error) {
+    rethrowBookingOverlap(error);
+  }
 
   revalidatePath("/en/admin/sessions");
   revalidatePath("/es-MX/admin/sessions");
