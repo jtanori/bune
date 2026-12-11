@@ -111,7 +111,8 @@ function queryCountsInSource(file: string, text: string): Map<string, number> {
       let table: string | undefined;
       const expression = node.expression;
       if (ts.isPropertyAccessExpression(expression) && queryMethods.has(expression.name.text)) {
-        const [argument] = node.arguments;
+        let argument = node.arguments[0];
+        while (argument && ts.isParenthesizedExpression(argument)) argument = argument.expression;
         if (argument && ts.isIdentifier(argument)) {
           table = importedTables.get(argument.text);
         } else if (argument && ts.isPropertyAccessExpression(argument)) {
@@ -119,7 +120,7 @@ function queryCountsInSource(file: string, text: string): Map<string, number> {
         }
       }
 
-      // Drizzle relational query API: db.query.<protectedTable>.<method>().
+      // Drizzle relational query API: any receiver's query.<protectedTable>.<method>().
       if (ts.isPropertyAccessExpression(expression)) {
         let cursor: ts.Expression = expression;
         const properties: string[] = [];
@@ -127,13 +128,14 @@ function queryCountsInSource(file: string, text: string): Map<string, number> {
           properties.unshift(cursor.name.text);
           cursor = cursor.expression;
         }
+        const queryIndex = properties.indexOf("query");
+        const relationalTable = queryIndex >= 0 ? properties[queryIndex + 1] : undefined;
         if (
-          ts.isIdentifier(cursor) &&
-          properties[0] === "query" &&
-          properties[1] &&
-          protectedTables.has(properties[1])
+          relationalTable &&
+          queryIndex + 2 < properties.length &&
+          protectedTables.has(relationalTable)
         ) {
-          table = properties[1];
+          table = relationalTable;
         }
       }
 
@@ -212,6 +214,16 @@ const q = db.select().from(schema.orders);
 `;
     expect(queryCountsInSource("named.ts", namedSource).get("<top-level>#orders")).toBe(1);
     expect(queryCountsInSource("namespace.ts", namespaceSource).get("<top-level>#orders")).toBe(1);
+  });
+
+  it("counts parenthesized table arguments and relational queries on member receivers", () => {
+    const sourceText = `import { orders } from "@/infrastructure/db/schema";
+const a = db.select().from((orders));
+const b = ctx.db.query.orders.findMany();
+`;
+    expect(queryCountsInSource("member-receiver.ts", sourceText)).toEqual(
+      new Map([["<top-level>#orders", 2]]),
+    );
   });
 
   it("has no unclassified raw-SQL references to the protected tables", () => {
