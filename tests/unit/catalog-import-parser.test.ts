@@ -123,7 +123,7 @@ describe("catalog import parser (ISS-213)", () => {
   it("rejects CSV row and column budgets during tokenization", () => {
     const rows = [
       "slug,title,sku,variantName,price",
-      ...Array.from({ length: 5_001 }, (_, index) => `s${index},T,s${index}-1,One,10`),
+      ...Array.from({ length: 10_001 }, (_, index) => `s${index},T,s${index}-1,One,10`),
     ];
     const tooManyRows = parseImportFile({ text: rows.join("\n"), filename: "catalog.csv" });
     expect(tooManyRows.issues.some((issue) => /too many rows/.test(issue.message))).toBe(true);
@@ -135,6 +135,39 @@ describe("catalog import parser (ISS-213)", () => {
       filename: "catalog.csv",
     });
     expect(tooManyColumns.issues.some((issue) => /too many columns/.test(issue.message))).toBe(
+      true,
+    );
+  });
+
+  it("bounds JSON product/NDJSON line counts and diagnostics", () => {
+    const products = Array.from({ length: 5_001 }, (_, index) => ({
+      slug: `json-${index}`,
+      title: "T",
+      variants: [{ sku: `JSON-${index}`, name: "One", priceInCents: 100 }],
+    }));
+    const tooManyProducts = parseImportFile({
+      text: JSON.stringify(products),
+      filename: "catalog.json",
+    });
+    expect(tooManyProducts.issues.some((issue) => /products; the limit/.test(issue.message))).toBe(
+      true,
+    );
+
+    const lines = Array.from({ length: 10_002 }, (_, index) =>
+      JSON.stringify({
+        slug: `nd-${index}`,
+        title: "T",
+        variants: [{ sku: `ND-${index}`, name: "One", priceInCents: 100 }],
+      }),
+    ).join("\n");
+    const tooManyLines = parseImportFile({ text: lines, filename: "catalog.ndjson" });
+    expect(tooManyLines.issues.some((issue) => /too many lines/.test(issue.message))).toBe(true);
+
+    const invalid = parseImportFile({
+      text: JSON.stringify(Array.from({ length: 201 }, () => ({}))),
+      filename: "catalog.json",
+    });
+    expect(invalid.issues.some((issue) => /Too many validation errors/.test(issue.message))).toBe(
       true,
     );
   });

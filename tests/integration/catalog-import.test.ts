@@ -186,7 +186,7 @@ describe("catalog import service (ISS-213)", () => {
     const text = JSON.stringify([{ slug: `cap-${stamp}`, title: "Cap", variants }]);
     const preview = await previewCatalogImport({ text, filename: "catalog.json" });
     expect(preview.ok).toBe(false);
-    expect(preview.issues.some((issue) => /variants; the limit/.test(issue.message))).toBe(true);
+    expect(preview.issues.some((issue) => /variants/.test(issue.message))).toBe(true);
   });
 
   it("starts a new import for a fresh preview after the old keys are freed", async () => {

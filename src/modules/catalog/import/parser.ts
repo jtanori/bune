@@ -33,7 +33,13 @@ function stripBom(text: string): string {
 }
 
 const MAX_DELIMITED_COLUMNS = 200;
-const MAX_DELIMITED_ROWS = 5_000;
+// Scan/memory budget; the public 5,000-record cap is applied after blank rows
+// are discarded, so a file may contain blank separators without being refused.
+const MAX_DELIMITED_ROWS = 10_000;
+const MAX_JSON_PRODUCTS = 5_000;
+const MAX_JSON_VARIANTS = 5_000;
+const MAX_NDJSON_LINES = 10_000;
+const MAX_DIAGNOSTICS = 200;
 
 /** RFC 4180-style delimited parser; handles quotes, escaped quotes, and CRLF. */
 export function parseDelimited(
@@ -73,6 +79,9 @@ export function parseDelimited(
       if (char === "\r" && input[index + 1] === "\n") index += 1;
       row.push(field);
       field = "";
+      if (limits.maxColumns && row.length > limits.maxColumns) {
+        throw new Error("A row has too many columns");
+      }
       rows.push(row);
       if (limits.maxRows && rows.length > limits.maxRows) {
         throw new Error("The file has too many rows");
@@ -103,8 +112,14 @@ function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/[\s_-]+/g, "");
 }
 
+const normalizedHeaderCache = new WeakMap<readonly string[], string[]>();
+
 function headerIndex(headers: string[], aliases: readonly string[]): number {
-  const normalized = headers.map(normalizeHeader);
+  let normalized = normalizedHeaderCache.get(headers);
+  if (!normalized) {
+    normalized = headers.map(normalizeHeader);
+    normalizedHeaderCache.set(headers, normalized);
+  }
   for (const alias of aliases) {
     const index = normalized.indexOf(normalizeHeader(alias));
     if (index >= 0) return index;
@@ -454,12 +469,23 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
     return null;
   }
 
+  if (data.variants.length > MAX_JSON_VARIANTS) {
+    issues.push({
+      row,
+      field: "variants",
+      message: `A product may have at most ${MAX_JSON_VARIANTS} variants`,
+    });
+    return null;
+  }
+
   const variants: RawVariant[] = [];
-  data.variants.forEach((variant, index) => {
+  for (let index = 0; index < data.variants.length; index += 1) {
+    if (issues.length >= MAX_DIAGNOSTICS) break;
+    const variant = data.variants[index];
     const variantRow = row + index;
     if (!variant || typeof variant !== "object") {
       issues.push({ row: variantRow, message: "Each variant must be an object" });
-      return;
+      continue;
     }
     const item = variant as Record<string, unknown>;
     const sku = typeof item.sku === "string" ? item.sku.trim() : "";
@@ -474,7 +500,7 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
     if (!name) issues.push({ row: variantRow, field: "name", message: "name is required" });
     if (price === undefined || !Number.isInteger(price) || price < 0) {
       issues.push({ row: variantRow, field: "price", message: "priceInCents must be a non-negative integer" });
-      return;
+      continue;
     }
     const variantIssuesBefore = issues.length;
     const stockValue = "initialStock" in item ? item.initialStock : "stock" in item ? item.stock : undefined;
@@ -517,7 +543,7 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
         message: "dimensionsJson must be a JSON object",
       });
     }
-    if (issues.length > variantIssuesBefore) return;
+    if (issues.length > variantIssuesBefore) continue;
 
     variants.push({
       row: variantRow,
@@ -537,7 +563,7 @@ function parseJsonProduct(value: unknown, row: number, issues: ImportIssue[]): R
           ? (item.dimensionsJson as Record<string, number>)
           : null,
     });
-  });
+  }
 
   if (!slug || !title || variants.length === 0) return null;
   return {
@@ -572,11 +598,48 @@ function parseJsonCatalog(text: string, format: ImportFormat): ParsedCatalog {
           Array.isArray((parsed as { products?: unknown }).products)
         ? ((parsed as { products: unknown[] }).products)
         : [parsed];
+    if (list.length > MAX_JSON_PRODUCTS) {
+      return {
+        format,
+        products: [],
+        issues: [
+          {
+            row: null,
+            message: `The file has ${list.length} products; the limit is ${MAX_JSON_PRODUCTS}`,
+          },
+        ],
+        records: list.length,
+      };
+    }
+
     const products: RawProduct[] = [];
-    list.forEach((value, index) => {
-      const product = parseJsonProduct(value, index + 1, issues);
-      if (product) products.push(product);
-    });
+    let totalVariants = 0;
+    for (let index = 0; index < list.length; index += 1) {
+      if (issues.length >= MAX_DIAGNOSTICS) break;
+      const product = parseJsonProduct(list[index], index + 1, issues);
+      if (!product) continue;
+      totalVariants += product.variants.length;
+      if (totalVariants > MAX_JSON_VARIANTS) {
+        return {
+          format,
+          products: [],
+          issues: [
+            {
+              row: null,
+              message: `The file has more than ${MAX_JSON_VARIANTS} variants; the limit is ${MAX_JSON_VARIANTS}`,
+            },
+          ],
+          records: list.length,
+        };
+      }
+      products.push(product);
+    }
+    if (issues.length >= MAX_DIAGNOSTICS) {
+      issues.push({
+        row: null,
+        message: `Too many validation errors; fix the first ${MAX_DIAGNOSTICS} and retry.`,
+      });
+    }
     return {
       format,
       products,
@@ -589,20 +652,64 @@ function parseJsonCatalog(text: string, format: ImportFormat): ParsedCatalog {
 }
 
 function parseNdjsonCatalog(text: string): ParsedCatalog {
+  const input = stripBom(text);
+  let lineCount = 0;
+  for (let index = 0; index < input.length; index += 1) {
+    if (input[index] === "\n") {
+      lineCount += 1;
+      if (lineCount > MAX_NDJSON_LINES) {
+        return {
+          format: "ndjson",
+          products: [],
+          issues: [
+            {
+              row: null,
+              message: `The file has too many lines; the limit is ${MAX_NDJSON_LINES}`,
+            },
+          ],
+          records: lineCount,
+        };
+      }
+    }
+  }
+
   const issues: ImportIssue[] = [];
   const products: RawProduct[] = [];
-  stripBom(text)
-    .split(/\r?\n/)
-    .forEach((line, index) => {
-      if (!line.trim()) return;
-      try {
-        const value = JSON.parse(line) as unknown;
-        const product = parseJsonProduct(value, index + 1, issues);
-        if (product) products.push(product);
-      } catch {
-        issues.push({ row: index + 1, message: "Line is not valid JSON" });
+  const lines = input.split(/\r?\n/);
+  let totalVariants = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (issues.length >= MAX_DIAGNOSTICS) break;
+    const line = lines[index]!;
+    if (!line.trim()) continue;
+    try {
+      const value = JSON.parse(line) as unknown;
+      const product = parseJsonProduct(value, index + 1, issues);
+      if (!product) continue;
+      totalVariants += product.variants.length;
+      if (totalVariants > MAX_JSON_VARIANTS) {
+        return {
+          format: "ndjson",
+          products: [],
+          issues: [
+            {
+              row: null,
+              message: `The file has more than ${MAX_JSON_VARIANTS} variants; the limit is ${MAX_JSON_VARIANTS}`,
+            },
+          ],
+          records: products.length,
+        };
       }
+      products.push(product);
+    } catch {
+      issues.push({ row: index + 1, message: "Line is not valid JSON" });
+    }
+  }
+  if (issues.length >= MAX_DIAGNOSTICS) {
+    issues.push({
+      row: null,
+      message: `Too many validation errors; fix the first ${MAX_DIAGNOSTICS} and retry.`,
     });
+  }
   return {
     format: "ndjson",
     products,
