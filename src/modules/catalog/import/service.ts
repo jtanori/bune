@@ -2,15 +2,17 @@ import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/infrastructure/db/client";
 import { adminAuditLog } from "@/infrastructure/db/schema";
-import { catalogService } from "../service";
 import { isUniqueViolation } from "../errors";
+import { StockBelowReservedError } from "@/modules/inventory/types";
 import { parseImportFile } from "./parser";
-import { validateParsedCatalog } from "./validation";
-import type {
-  ImportCommitResult,
-  ImportFormat,
-  ImportPreview,
-} from "./types";
+import { classifyCatalog, planHash } from "./validation";
+import {
+  addAppliedCounts,
+  applyProductPlan,
+  emptyAppliedCounts,
+  type AppliedProductCounts,
+} from "./apply";
+import type { ImportCommitResult, ImportFormat, ImportPreview } from "./types";
 
 type CatalogDb = typeof db;
 type CatalogTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -26,21 +28,35 @@ export async function previewCatalogImport(input: {
 }): Promise<ImportPreview> {
   const fileHash = hashImportFile(input.text);
   const parsed = parseImportFile(input);
-  const validated = await validateParsedCatalog(parsed);
+  const classified = await classifyCatalog(parsed);
+  const hash = planHash(classified.plan);
 
   return {
-    ok: validated.issues.length === 0,
+    ok: classified.issues.length === 0,
     format: parsed.format,
     fileHash,
     previewToken: "",
-    summary: validated.summary,
-    products: validated.valid.map((entry) => ({
-      row: entry.row,
-      slug: entry.input.slug,
-      title: entry.input.title,
-      variants: entry.input.variants.length,
+    planHash: hash,
+    mode: "sync",
+    requiresInventoryCapability: classified.plan.requiresInventoryCapability,
+    summary: classified.summary,
+    products: classified.plan.products.map((product) => ({
+      row: product.row,
+      slug: product.slug,
+      title: (product.input as { title: string }).title,
+      variants: product.input.variants.length,
+      action: product.action,
+      deactivates: product.deactivateVariantIds.length,
     })),
-    issues: validated.issues,
+    deactivations: classified.plan.products.flatMap((product) =>
+      product.deactivateVariants.map((variant) => ({
+        row: product.row,
+        slug: product.slug,
+        sku: variant.sku,
+        variantId: variant.id,
+      })),
+    ),
+    issues: classified.issues,
   };
 }
 
@@ -67,25 +83,27 @@ async function findCommittedImport(
     )
     .limit(1);
   if (!prior?.after || typeof prior.after !== "object") return null;
-  const after = prior.after as { products?: unknown; variants?: unknown };
+
+  const after = prior.after as Record<string, unknown>;
+  const count = (key: string, fallback = 0): number => Number(after[key] ?? fallback);
   return {
     ok: true,
-    createdProducts: Number(after.products ?? 0),
-    createdVariants: Number(after.variants ?? 0),
+    createdProducts: count("createdProducts", count("products")),
+    updatedProducts: count("updatedProducts"),
+    skippedProducts: count("skippedProducts"),
+    createdVariants: count("createdVariants", count("variants")),
+    updatedVariants: count("updatedVariants"),
+    deactivatedVariants: count("deactivatedVariants"),
+    stockChanges: count("stockChanges"),
     replayed: true,
     issues: [],
   };
 }
 
 /**
- * Create-only v1: all products are written in one transaction; an existing
- * slug/SKU is a validation error. Update/upsert and the presigned upload path
- * remain tracked on #213.
- *
- * Same-operation commits serialize on an advisory lock keyed by actor, file
- * hash, and detected format, then re-check the durable audit row. A concurrent
- * or lost-response retry therefore returns the committed counts instead of a
- * duplicate-key error; different files/formats are independent.
+ * Commits a classified catalog in one transaction. A same-preview retry
+ * recovers the audit counts instead of writing twice; the plan hash rejects a
+ * database state that changed after the preview.
  */
 export async function commitCatalogImport(input: {
   text: string;
@@ -94,6 +112,10 @@ export async function commitCatalogImport(input: {
   actorId: string;
   /** The `jti` of the preview token; a fresh preview starts a new import. */
   previewId: string;
+  /** The plan hash signed into the preview token. */
+  expectedPlanHash?: string;
+  /** Required when the plan deactivates variants. */
+  confirmDeactivations?: boolean;
 }): Promise<ImportCommitResult> {
   const fileHash = hashImportFile(input.text);
   const parsed = parseImportFile(input);
@@ -107,7 +129,6 @@ export async function commitCatalogImport(input: {
   });
   if (alreadyCommitted) return alreadyCommitted;
 
-  const validated = await validateParsedCatalog(parsed);
   let result: ImportCommitResult | undefined;
 
   try {
@@ -126,26 +147,56 @@ export async function commitCatalogImport(input: {
         return;
       }
 
-      if (validated.issues.length > 0 || validated.valid.length === 0) {
+      const classified = await classifyCatalog(parsed, { lock: true, database: tx });
+      const currentPlanHash = planHash(classified.plan);
+      if (input.expectedPlanHash && currentPlanHash !== input.expectedPlanHash) {
         result = {
-          ok: false,
-          createdProducts: 0,
-          createdVariants: 0,
+          ...emptyCommit(),
+          issues: [
+            {
+              row: null,
+              message: "The catalog changed after this preview; preview the file again.",
+              code: "preview_stale",
+            },
+          ],
+        };
+        return;
+      }
+
+      if (classified.issues.length > 0 || classified.plan.products.length === 0) {
+        result = {
+          ...emptyCommit(),
           issues:
-            validated.issues.length > 0
-              ? validated.issues
+            classified.issues.length > 0
+              ? classified.issues
               : [{ row: null, message: "No products to import" }],
         };
         return;
       }
 
-      let createdProducts = 0;
-      let createdVariants = 0;
-      for (const entry of validated.valid) {
-        await catalogService.createProduct(entry.input, tx);
-        createdProducts += 1;
-        createdVariants += entry.input.variants.length;
+      if (classified.summary.deactivate > 0 && input.confirmDeactivations !== true) {
+        result = {
+          ...emptyCommit(),
+          issues: [
+            {
+              row: null,
+              message:
+                "This import deactivates variants. Confirm the deactivation list before committing.",
+              code: "deactivations_unconfirmed",
+            },
+          ],
+        };
+        return;
       }
+
+      let counts: AppliedProductCounts = emptyAppliedCounts();
+      const ordered = [...classified.plan.products].sort((left, right) =>
+        left.slug.localeCompare(right.slug),
+      );
+      for (const product of ordered) {
+        counts = addAppliedCounts(counts, await applyProductPlan(product, tx));
+      }
+
       await tx.insert(adminAuditLog).values({
         actorUserId: input.actorId,
         action: "catalog.import.commit",
@@ -156,16 +207,11 @@ export async function commitCatalogImport(input: {
           fileHash,
           format,
           previewId: input.previewId,
-          products: createdProducts,
-          variants: createdVariants,
+          planHash: currentPlanHash,
+          ...counts,
         },
       });
-      result = {
-        ok: true,
-        createdProducts,
-        createdVariants,
-        issues: [],
-      };
+      result = { ok: true, ...counts, issues: [] };
     });
   } catch (error) {
     const committed = await findCommittedImport(db, {
@@ -175,10 +221,21 @@ export async function commitCatalogImport(input: {
       previewId: input.previewId,
     });
     if (committed) return committed;
+    if (error instanceof StockBelowReservedError) {
+      return {
+        ...emptyCommit(),
+        issues: [
+          {
+            row: null,
+            message:
+              "Stock changed and would drop below the reserved quantity; preview the file again.",
+            code: "stock_below_reserved",
+          },
+        ],
+      };
+    }
     return {
-      ok: false,
-      createdProducts: 0,
-      createdVariants: 0,
+      ...emptyCommit(),
       issues: [
         {
           row: null,
@@ -192,11 +249,23 @@ export async function commitCatalogImport(input: {
 
   if (!result) {
     return {
-      ok: false,
-      createdProducts: 0,
-      createdVariants: 0,
+      ...emptyCommit(),
       issues: [{ row: null, message: "The import did not produce a result" }],
     };
   }
   return result;
+}
+
+function emptyCommit(): ImportCommitResult {
+  return {
+    ok: false,
+    createdProducts: 0,
+    updatedProducts: 0,
+    skippedProducts: 0,
+    createdVariants: 0,
+    updatedVariants: 0,
+    deactivatedVariants: 0,
+    stockChanges: 0,
+    issues: [],
+  };
 }

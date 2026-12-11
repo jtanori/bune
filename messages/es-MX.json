@@ -207,7 +207,7 @@
     "importProducts": "Importar productos",
     "importSubtitle": "Sube un catálogo CSV, TSV, JSON o NDJSON, revísalo y confirma la importación.",
     "importFileLabel": "Archivo de catálogo",
-    "importFileHint": "CSV/TSV: una fila por variante; JSON: arreglo de productos. Máximo 10 MB. Los slugs/SKU existentes se rechazan en esta versión de solo creación.",
+    "importFileHint": "CSV/TSV: una fila por variante; JSON: arreglo de productos. Máximo 10 MB. Los slugs/SKU existentes se actualizan; las variantes omitidas se desactivan y se listan antes de importar.",
     "importPreview": "Vista previa",
     "importPreviewStale": "El archivo seleccionado cambió; vuelve a previsualizarlo antes de importar.",
     "importCommit": "Importar productos",
@@ -679,7 +679,12 @@
     "privacyAwaitingSubject": "Pedir información",
     "privacyResolve": "Resolver",
     "privacyReject": "Rechazar",
-    "privacyCancel": "Cancelar solicitud"
+    "privacyCancel": "Cancelar solicitud",
+    "importActionSummary": "Crear: {create} · Actualizar: {update} · Desactivar: {deactivate}",
+    "importDeactivationsTitle": "Variantes que se desactivarán",
+    "importDeactivationRow": "{sku} en {slug}",
+    "importDeactivationsConfirm": "Entiendo que estas variantes se desactivarán.",
+    "importCommitResult": "Creados {created} · Actualizados {updated} · Desactivados {deactivated} · Cambios de stock {stock}"
   },
   "Auth": {
     "signInTitle": "Inicia sesión en tu cuenta",

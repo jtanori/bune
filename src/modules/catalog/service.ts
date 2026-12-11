@@ -177,88 +177,89 @@ export class CatalogService {
     input: ReturnType<typeof CreateProductSchema.parse>,
     tx: CatalogTransaction,
   ) {
-      const [product] = await tx
-        .insert(products)
+    const [product] = await tx
+      .insert(products)
+      .values({
+        title: input.title,
+        slug: input.slug,
+        description: input.description,
+        categoryId: input.categoryId,
+        productType: input.productType,
+        attributes: input.attributes,
+        metadata: input.metadata,
+      })
+      .returning();
+
+    if (!product) throw new Error("Failed to create product");
+
+    for (const variantInput of input.variants) {
+      const [variant] = await tx
+        .insert(productVariants)
         .values({
-          title: input.title,
-          slug: input.slug,
-          description: input.description,
-          categoryId: input.categoryId,
-          productType: input.productType,
-          attributes: input.attributes,
-          metadata: input.metadata,
+          productId: product.id,
+          sku: variantInput.sku,
+          name: variantInput.name,
+          priceInCents: variantInput.priceInCents,
+          currency: variantInput.currency,
+          options: variantInput.options,
+          isActive: variantInput.isActive,
+          compareAtPriceInCents: variantInput.compareAtPriceInCents ?? null,
+          weightGrams: variantInput.weightGrams ?? null,
+          dimensionsJson: variantInput.dimensionsJson ?? null,
         })
         .returning();
 
-      if (!product) throw new Error("Failed to create product");
+      if (!variant) throw new Error("Failed to create variant");
 
-      for (const variantInput of input.variants) {
-        const [variant] = await tx
-          .insert(productVariants)
-          .values({
-            productId: product.id,
-            sku: variantInput.sku,
-            name: variantInput.name,
-            priceInCents: variantInput.priceInCents,
-            currency: variantInput.currency,
-            options: variantInput.options,
-            compareAtPriceInCents: variantInput.compareAtPriceInCents ?? null,
-            weightGrams: variantInput.weightGrams ?? null,
-            dimensionsJson: variantInput.dimensionsJson ?? null,
-          })
-          .returning();
+      await tx.insert(inventoryLevels).values({
+        variantId: variant.id,
+        totalStock: variantInput.initialStock,
+        reservedStock: 0,
+        availableStock: variantInput.initialStock,
+      });
+    }
 
-        if (!variant) throw new Error("Failed to create variant");
+    if (input.images && input.images.length > 0) {
+      await tx.insert(productImages).values(
+        input.images.map((img) => ({
+          productId: product.id,
+          url: img.url,
+          altText: img.altText,
+          sortOrder: img.sortOrder,
+        })),
+      );
+    }
 
-        await tx.insert(inventoryLevels).values({
-          variantId: variant.id,
-          totalStock: variantInput.initialStock,
-          reservedStock: 0,
-          availableStock: variantInput.initialStock,
-        });
-      }
+    // Purchase-time customizations (ISS-115): options and their values are
+    // created in the same transaction. Price deltas are stored only here —
+    // purchase-time pricing resolves them server-side from these rows.
+    for (const optionInput of input.options) {
+      const [option] = await tx
+        .insert(productOptions)
+        .values({
+          productId: product.id,
+          name: optionInput.name,
+          type: optionInput.type,
+          required: optionInput.required,
+          sortOrder: optionInput.sortOrder,
+        })
+        .returning();
 
-      if (input.images && input.images.length > 0) {
-        await tx.insert(productImages).values(
-          input.images.map((img) => ({
-            productId: product.id,
-            url: img.url,
-            altText: img.altText,
-            sortOrder: img.sortOrder,
+      if (!option) throw new Error("Failed to create product option");
+
+      if (optionInput.values.length > 0) {
+        await tx.insert(productOptionValues).values(
+          optionInput.values.map((value) => ({
+            optionId: option.id,
+            value: value.value,
+            priceDeltaInCents: value.priceDeltaInCents,
+            sortOrder: value.sortOrder,
           })),
         );
       }
+    }
 
-      // Purchase-time customizations (ISS-115): options and their values are
-      // created in the same transaction. Price deltas are stored only here —
-      // purchase-time pricing resolves them server-side from these rows.
-      for (const optionInput of input.options) {
-        const [option] = await tx
-          .insert(productOptions)
-          .values({
-            productId: product.id,
-            name: optionInput.name,
-            type: optionInput.type,
-            required: optionInput.required,
-            sortOrder: optionInput.sortOrder,
-          })
-          .returning();
-
-        if (!option) throw new Error("Failed to create product option");
-
-        if (optionInput.values.length > 0) {
-          await tx.insert(productOptionValues).values(
-            optionInput.values.map((value) => ({
-              optionId: option.id,
-              value: value.value,
-              priceDeltaInCents: value.priceDeltaInCents,
-              sortOrder: value.sortOrder,
-            })),
-          );
-        }
-      }
-
-      return product;
+    return product;
   }
 
   /**
@@ -268,10 +269,18 @@ export class CatalogService {
    * and updates-or-inserts customization options + values by id. Throws on
    * validation failure or a slug collision (the action maps these to a redirect).
    */
-  async updateProduct(id: string, rawInput: UpdateProductInput) {
+  async updateProduct(id: string, rawInput: UpdateProductInput, transaction?: CatalogTransaction) {
     const input = UpdateProductSchema.parse(rawInput);
 
-    return db.transaction(async (tx) => {
+    const execute = async (tx: CatalogTransaction) => {
+      const [existing] = await tx
+        .select()
+        .from(products)
+        .where(eq(products.id, id))
+        .for("update")
+        .limit(1);
+      if (!existing) throw new DomainError("not_found", "Product not found");
+
       const [product] = await tx
         .update(products)
         .set({
@@ -279,8 +288,11 @@ export class CatalogService {
           slug: input.slug,
           description: input.description ?? null,
           productType: input.productType,
-          isArchived: input.isArchived,
+          // Import/update callers preserve the stored archive state by sending
+          // it explicitly; an omitted value must not silently unarchive.
+          isArchived: input.isArchived ?? existing.isArchived,
           attributes: input.attributes,
+          metadata: input.metadata ?? existing.metadata,
           categoryId: input.categoryId ?? null,
           updatedAt: new Date(),
         })
@@ -294,20 +306,25 @@ export class CatalogService {
       for (const variantInput of input.variants) {
         if (variantInput.id) {
           existingVariantIds.add(variantInput.id);
-          await tx
+          const updated = await tx
             .update(productVariants)
             .set({
               name: variantInput.name,
               sku: variantInput.sku,
               priceInCents: variantInput.priceInCents,
               currency: variantInput.currency,
+              ...(variantInput.options !== undefined ? { options: variantInput.options } : {}),
               compareAtPriceInCents: variantInput.compareAtPriceInCents ?? null,
               weightGrams: variantInput.weightGrams ?? null,
               dimensionsJson: variantInput.dimensionsJson ?? null,
               isActive: variantInput.isActive,
               updatedAt: new Date(),
             })
-            .where(and(eq(productVariants.id, variantInput.id), eq(productVariants.productId, id)));
+            .where(and(eq(productVariants.id, variantInput.id), eq(productVariants.productId, id)))
+            .returning({ id: productVariants.id });
+          if (updated.length === 0) {
+            throw new DomainError("not_found", "Variant not found on this product");
+          }
         } else {
           const [variant] = await tx
             .insert(productVariants)
@@ -321,10 +338,12 @@ export class CatalogService {
               weightGrams: variantInput.weightGrams ?? null,
               dimensionsJson: variantInput.dimensionsJson ?? null,
               isActive: variantInput.isActive,
-              options: {},
+              options: variantInput.options ?? {},
             })
             .returning();
           if (variant) {
+            // The omission pass must not deactivate the variant we just added.
+            existingVariantIds.add(variant.id);
             await tx.insert(inventoryLevels).values({
               variantId: variant.id,
               totalStock: variantInput.initialStock,
@@ -353,11 +372,28 @@ export class CatalogService {
           .where(inArray(productVariants.id, omittedVariantIds));
       }
 
+      // --- Images: replace only when the caller supplied the field ---------
+      // No foreign key references product_images, so replacing rows is safe.
+      // Storage objects are intentionally left to the image lifecycle.
+      if (input.images !== undefined) {
+        await tx.delete(productImages).where(eq(productImages.productId, id));
+        if (input.images.length > 0) {
+          await tx.insert(productImages).values(
+            input.images.map((img) => ({
+              productId: id,
+              url: img.url,
+              altText: img.altText,
+              sortOrder: img.sortOrder,
+            })),
+          );
+        }
+      }
+
       // --- Options + values: update existing (by id) or insert new ---------
       for (const optionInput of input.options) {
         let optionId = optionInput.id;
         if (optionId) {
-          await tx
+          const updated = await tx
             .update(productOptions)
             .set({
               name: optionInput.name,
@@ -366,7 +402,11 @@ export class CatalogService {
               sortOrder: optionInput.sortOrder,
               updatedAt: new Date(),
             })
-            .where(and(eq(productOptions.id, optionId), eq(productOptions.productId, id)));
+            .where(and(eq(productOptions.id, optionId), eq(productOptions.productId, id)))
+            .returning({ id: productOptions.id });
+          if (updated.length === 0) {
+            throw new DomainError("not_found", "Product option not found on this product");
+          }
         } else {
           const [option] = await tx
             .insert(productOptions)
@@ -384,14 +424,23 @@ export class CatalogService {
         if (!optionId) continue;
         for (const valueInput of optionInput.values) {
           if (valueInput.id) {
-            await tx
+            const updated = await tx
               .update(productOptionValues)
               .set({
                 value: valueInput.value,
                 priceDeltaInCents: valueInput.priceDeltaInCents,
                 sortOrder: valueInput.sortOrder,
               })
-              .where(eq(productOptionValues.id, valueInput.id));
+              .where(
+                and(
+                  eq(productOptionValues.id, valueInput.id),
+                  eq(productOptionValues.optionId, optionId),
+                ),
+              )
+              .returning({ id: productOptionValues.id });
+            if (updated.length === 0) {
+              throw new DomainError("not_found", "Product option value not found on this option");
+            }
           } else {
             await tx.insert(productOptionValues).values({
               optionId,
@@ -404,7 +453,10 @@ export class CatalogService {
       }
 
       return product;
-    });
+    };
+
+    if (transaction) return execute(transaction);
+    return db.transaction(execute);
   }
 
   async archiveProduct(id: string) {

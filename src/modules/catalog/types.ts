@@ -12,7 +12,11 @@ export const OPTION_TEXT_MAX_LENGTH = 200;
 
 export const CreateProductSchema = z.object({
   title: z.string().min(1, "Title is required").max(255),
-  slug: z.string().min(1).max(255).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
+  slug: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
   description: z.string().optional(),
   categoryId: z.string().uuid().optional(),
   /** `physical` | `digital` | `booking` | `service` (ISS-113/117). */
@@ -27,11 +31,12 @@ export const CreateProductSchema = z.object({
         priceInCents: z.number().int().nonnegative(),
         currency: z.enum(["USD", "MXN", "EUR", "CAD"]).default("USD"),
         options: z.record(z.string(), z.string()).default({}),
+        isActive: z.boolean().default(true),
         initialStock: z.number().int().nonnegative().default(0),
         compareAtPriceInCents: z.number().int().nonnegative().nullable().optional(),
         weightGrams: z.number().int().nonnegative().nullable().optional(),
         dimensionsJson: z.record(z.string(), z.number()).nullable().optional(),
-      })
+      }),
     )
     .min(1, "At least one variant is required"),
   images: z
@@ -40,7 +45,7 @@ export const CreateProductSchema = z.object({
         url: z.string().url(),
         altText: z.string().optional(),
         sortOrder: z.number().int().default(0),
-      })
+      }),
     )
     .optional(),
   metadata: z.record(z.string(), z.unknown()).default({}),
@@ -62,7 +67,7 @@ export const CreateProductSchema = z.object({
                 value: z.string().min(1).max(255),
                 priceDeltaInCents: z.number().int().default(0),
                 sortOrder: z.number().int().default(0),
-              })
+              }),
             )
             .default([]),
         })
@@ -85,7 +90,7 @@ export const CreateProductSchema = z.object({
               message: "Text options cannot have values",
             });
           }
-        })
+        }),
     )
     .default([]),
 });
@@ -106,12 +111,27 @@ export type ProductType = z.infer<typeof ProductTypeSchema>;
  */
 export const UpdateProductSchema = z.object({
   title: z.string().min(1).max(255),
-  slug: z.string().min(1).max(255).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
+  slug: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be kebab-case"),
   description: z.string().max(10000).optional().nullable(),
   productType: ProductTypeSchema.default("physical"),
-  isArchived: z.boolean().default(false),
+  /** Absent preserves the stored archive state. */
+  isArchived: z.boolean().optional(),
   attributes: z.record(z.string(), z.string()).default({}),
   categoryId: z.string().uuid().nullable().optional(),
+  images: z
+    .array(
+      z.object({
+        url: z.string().url(),
+        altText: z.string().optional(),
+        sortOrder: z.number().int().default(0),
+      }),
+    )
+    .optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   variants: z
     .array(
       z.object({
@@ -123,6 +143,8 @@ export const UpdateProductSchema = z.object({
         compareAtPriceInCents: z.number().int().nonnegative().nullable().optional(),
         weightGrams: z.number().int().nonnegative().nullable().optional(),
         dimensionsJson: z.record(z.string(), z.number()).nullable().optional(),
+        /** SKU-defining axes; absent preserves the stored object. */
+        options: z.record(z.string(), z.string()).optional(),
         isActive: z.boolean().default(true),
         /** Only used when inserting a new variant (no id). */
         initialStock: z.number().int().nonnegative().default(0),

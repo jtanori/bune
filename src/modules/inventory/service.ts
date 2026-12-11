@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, DrizzleTx } from "../../infrastructure/db/client";
 import { inventoryLevels } from "../../infrastructure/db/schema";
-import { InsufficientStockError, InventoryReservationItem } from "./types";
+import { InsufficientStockError, InventoryReservationItem, StockBelowReservedError } from "./types";
 
 export class InventoryService {
   async getStock(variantId: string, tx?: DrizzleTx) {
@@ -138,21 +138,85 @@ export class InventoryService {
   }
 
   /**
-   * Directly adjusts total inventory (e.g. for restocking or manual reconciliation).
+   * Locks one inventory row and writes a new total, keeping
+   * `availableStock = totalStock - reservedStock`. The lock is held until the
+   * caller's transaction commits; the helper refuses a total below reserved.
    */
-  async adjustStock(variantId: string, adjustment: number, tx?: DrizzleTx) {
-    const client = tx ?? db;
-    const [updated] = await client
+  private async applyTotalStock(
+    variantId: string,
+    tx: DrizzleTx,
+    nextTotal: (currentTotal: number) => number,
+  ) {
+    const [current] = await tx
+      .select()
+      .from(inventoryLevels)
+      .where(eq(inventoryLevels.variantId, variantId))
+      .for("update")
+      .limit(1);
+    if (!current) return null;
+
+    const totalStock = nextTotal(current.totalStock);
+    if (!Number.isInteger(totalStock) || totalStock < current.reservedStock) {
+      throw new StockBelowReservedError(variantId, totalStock, current.reservedStock);
+    }
+
+    const [updated] = await tx
       .update(inventoryLevels)
       .set({
-        totalStock: sql`GREATEST(0, ${inventoryLevels.totalStock} + ${adjustment})`,
-        availableStock: sql`GREATEST(0, ${inventoryLevels.availableStock} + ${adjustment})`,
+        totalStock,
+        availableStock: totalStock - current.reservedStock,
         updatedAt: new Date(),
       })
       .where(eq(inventoryLevels.variantId, variantId))
       .returning();
 
     return updated ?? null;
+  }
+
+  /**
+   * Sets an absolute stock target under a row lock. A target below the
+   * reserved quantity is rejected rather than silently clamping.
+   */
+  async setStock(variantId: string, target: number, tx?: DrizzleTx) {
+    if (!Number.isInteger(target) || target < 0) {
+      throw new Error("target stock must be a non-negative integer");
+    }
+
+    const execute = async (transaction: DrizzleTx) => {
+      const updated = await this.applyTotalStock(variantId, transaction, () => target);
+      if (updated) return updated;
+
+      const [created] = await transaction
+        .insert(inventoryLevels)
+        .values({
+          variantId,
+          totalStock: target,
+          reservedStock: 0,
+          availableStock: target,
+        })
+        .returning();
+      return created ?? null;
+    };
+
+    if (tx) return execute(tx);
+    return db.transaction(execute);
+  }
+
+  /**
+   * Directly adjusts total inventory (e.g. for restocking or manual reconciliation).
+   * Opens its own transaction when no transaction is supplied so the row lock
+   * covers the validation and the write.
+   */
+  async adjustStock(variantId: string, adjustment: number, tx?: DrizzleTx) {
+    if (!Number.isInteger(adjustment)) {
+      throw new Error("stock adjustment must be an integer");
+    }
+
+    const execute = (transaction: DrizzleTx) =>
+      this.applyTotalStock(variantId, transaction, (currentTotal) => currentTotal + adjustment);
+
+    if (tx) return execute(tx);
+    return db.transaction(execute);
   }
 }
 

@@ -1,7 +1,7 @@
 # GH-213a — Import upsert, delta stock, and media/option updates
 
 - **Parent issue:** [#213](https://github.com/jtanori/com/issues/213)
-- **Status:** Planned — not implemented
+- **Status:** Implemented (pending final verification)
 - **Depends on:** the create-only v1 merged in `c63f156`
 - **Unblocks:** GH-213b (presigned transport) and GH-213c (background jobs), which
   reuse the classification and apply-plan code this track introduces.
@@ -519,7 +519,12 @@ the authoritative run).
 
 ## 10. Rollout and rollback
 
-- **No migration.** All columns and tables already exist.
+- **One expand migration:** `0021_product_variant_sku_lower_unique.sql` adds a
+  unique index on `lower(sku)` so case-insensitive matching is enforced under
+  concurrency. Run the duplicate preflight in
+  `docs/guides/DATABASE-MIGRATIONS.md` before applying it; resolve any case-only
+  twins by changing one stored SKU. The index is additive and does not rewrite
+  rows.
 - Expand the import route's behavior; no feature flag. The old create-only
   behavior remains for a file whose slugs/SKUs are all new.
 - Old preview tokens (without `v: 2`/`planHash`) are rejected; a user re-previews.
@@ -558,7 +563,49 @@ the authoritative run).
 - `IMP-UP-AC-12`: Focused tests, typecheck, lint, and the import E2E pass; the
   CI full gate is green on the final commit.
 
-## 12. Service/tooling plan
+## 12. Implementation addendum (2026-12-11)
+
+Shipped on `feat/iss-213a-import-upsert` (issue #225). Deviations and decisions
+made during implementation:
+
+- **Actions:** `create` and `update` are emitted. The optional `skip` action is
+  not emitted yet; an existing product is classified as `update` even when the
+  data is unchanged. This avoids a fragile no-op comparison and still satisfies
+  the stated acceptance criteria.
+- **`options: []`:** retains existing options; it does not clear them. Stored
+  option/value ids are preserved for in-flight carts. Omitted options and values
+  are retained. A text/checkbox type change that would leave retained values is
+  a row error.
+- **Blank stock:** a blank CSV stock cell or absent JSON stock field means “no
+  stock change.” Use `0` to set zero. A supplied stock without a mode means
+  `set`; `delta` is rejected on a new variant.
+- **SKU uniqueness:** migration `0021_product_variant_sku_lower_unique.sql`
+  adds a unique index on `lower(sku)`. The release preflight must reject existing
+  case-only duplicates before applying it. Stored SKUs remain canonical; a
+  case-only file value updates the existing variant.
+- **Plan hash:** the token is version 2 and binds `planHash` plus
+  `requiresInventory`. The plan hash includes an `existingVersion` built from
+  the product/variant/option/value `updatedAt` and the image rows, so a
+  concurrent admin edit returns `preview_stale`.
+- **Commit locking:** the commit re-runs classification inside the transaction
+  and `SELECT … FOR UPDATE`s existing product rows. The admin edit path locks the
+  same row first, so the two paths serialize; a changed plan returns
+  `preview_stale` instead of overwriting the concurrent edit.
+- **Capability:** preview and commit require `inventory:manage` when the plan
+  creates inventory rows or changes stock, in addition to `catalog:manage`.
+- **Images:** a supplied image set replaces rows; `[]` clears; absent preserves.
+  Import never deletes storage objects.
+- **Stock safety:** `inventoryService.setStock` and `adjustStock` open their own
+  transaction when no transaction is supplied, lock the row through the write,
+  and reject a total below `reservedStock`. The classifier also rejects a
+  `set`/`delta` target below reserved before writing; a race-time failure maps
+  to `stock_below_reserved` instead of a generic commit error. The admin
+  action/API map that error to a 409/visible message.
+- **Tests:** parser presence/stock, classifier/upsert, catalog update, inventory
+  reserved-floor, plan-hash stale, delta replay, SKU conflict, and the two import
+  E2E flows (create and deactivation confirmation) pass locally.
+
+## 13. Service/tooling plan
 
 - **App:** Next.js dev server or the Playwright-managed server.
 - **Database:** local Postgres 16 from `docker compose up -d`; `npm run db:migrate`

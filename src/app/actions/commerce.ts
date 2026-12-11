@@ -6,13 +6,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { cartService } from "@/modules/cart/service";
-import {
-  SelectedOptionsInputSchema,
-  type SelectedOptionsInput,
-} from "@/modules/catalog/types";
+import { SelectedOptionsInputSchema, type SelectedOptionsInput } from "@/modules/catalog/types";
 import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import { inventoryService } from "@/modules/inventory/service";
+import { StockBelowReservedError } from "@/modules/inventory/types";
 import { paymentService } from "@/modules/payments/service";
 import type { PaymentProviderName } from "@/modules/payments/types";
 import { siteUrl } from "@/modules/seo/site-url";
@@ -101,10 +99,7 @@ function resolveCheckoutProvider(formData: FormData): PaymentProviderName {
   return "stripe";
 }
 
-export type CheckoutPaymentStatus =
-  | "session_created"
-  | "not_configured"
-  | "already_settled";
+export type CheckoutPaymentStatus = "session_created" | "not_configured" | "already_settled";
 
 export interface CheckoutActionResult {
   orderNumber: string;
@@ -222,7 +217,15 @@ export async function adjustInventoryAction(formData: FormData) {
     redirect(`/${locale}/admin/inventory?error=invalid_adjustment`);
   }
 
-  const updated = await inventoryService.adjustStock(variantId, adjustment);
+  let updated;
+  try {
+    updated = await inventoryService.adjustStock(variantId, adjustment);
+  } catch (error) {
+    if (error instanceof StockBelowReservedError) {
+      redirect(`/${locale}/admin/inventory?error=stock_below_reserved`);
+    }
+    throw error;
+  }
   if (!updated) {
     // adjustStock returns null when the variant has no inventory row; that is
     // a real miss, not a silent no-op.

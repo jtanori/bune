@@ -98,19 +98,20 @@ Every public and customer-facing route is wrapped in the localized root shell:
   bounded-page helpers in `src/lib/pagination.ts`.
 - **Page-state contract:**
 
-  | Condition                                  | UI                                                                            |
-  | ------------------------------------------ | ----------------------------------------------------------------------------- |
-  | `totalCount === 0` and filters active      | `catalog-no-results` empty state with `Clear all filters`                     |
-  | `totalCount === 0` and no filters          | `catalog-empty` empty state                                                   |
-  | `totalCount > 0` and no rows on this page  | `catalog-page-out-of-range`: honest total + `Back to the first page`          |
-  | page 40,000 with rows remaining            | `role="status"` cap notice instead of Next (ADR-039 wording), no Next link    |
-  | otherwise                                  | grid + `Showing {start}–{end} of {total} products` + Previous/Next             |
+  | Condition                                 | UI                                                                         |
+  | ----------------------------------------- | -------------------------------------------------------------------------- |
+  | `totalCount === 0` and filters active     | `catalog-no-results` empty state with `Clear all filters`                  |
+  | `totalCount === 0` and no filters         | `catalog-empty` empty state                                                |
+  | `totalCount > 0` and no rows on this page | `catalog-page-out-of-range`: honest total + `Back to the first page`       |
+  | page 40,000 with rows remaining           | `role="status"` cap notice instead of Next (ADR-039 wording), no Next link |
+  | otherwise                                 | grid + `Showing {start}–{end} of {total} products` + Previous/Next         |
 
   The range line reports `Showing {total} products` (no range) on an out-of-range page, because a
   page with no rows has no range to report.
   - `?attr_<key>=<value>` (ISS-113): Narrows the grid to products whose public
     `products.attributes[key]` matches (case-insensitive exact match). Multiple `attr_` params
     combine with AND; the filter bar preserves active facets as hidden inputs across GET submissions.
+
 - **Sale pricing (ISS-113):** Cards receive optional `compareAtPriceInCents` (display-only —
   checkout and providers always charge `priceInCents`). When strictly above the current price the
   fallback renders a `Catalog.sale` badge plus the strikethrough "was" price.
@@ -340,7 +341,7 @@ owner editor/consent scope.
   - **Administrator Views (`role === "admin"`):**
     - `/admin`: Store KPIs, revenue metrics, and inventory adjustment controls.
     - `/admin/products/new`: Create `physical`, `digital`, `booking`, or `service` products with a category, initial variant/stock, and optional JSON attributes, metadata, images, and purchase-time options. Booking duration, buffer, and assignee configuration are not provided by this form.
-    - `/admin/products/import`: Upload CSV/TSV/JSON/NDJSON, preview row-level errors and duplicate guards, then commit a create-only catalog import (`catalog:manage`). The product list links to it beside New Product.
+    - `/admin/products/import`: Upload CSV/TSV/JSON/NDJSON, preview row-level errors and create/update classification, review the deactivation list, then commit a transactional create/update catalog import (`catalog:manage`; `inventory:manage` for inventory/stock writes). Existing products update by slug/SKU; omitted variants are deactivated only after confirmation. The product list links to it beside New Product.
     - `/admin/orders`: All store orders with specialist assignment dropdown.
     - `/admin/bookings`: All store consultations with specialist reassignment (`<AdminBookingActions />`).
     - `/admin/users`: User directory and governed role management; `users:manage` gates per-user and global session revocation controls. Global revocation includes the acting session but cannot prevent a sign-in already in progress from issuing a new session. Mutations are audited server-side.

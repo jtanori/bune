@@ -28,7 +28,7 @@ cookie holds only that token. Forged or expired tokens and users with
 | Jobs page + `drainJobsAction` + `retryJobAction` (ISS-117)                 | `jobs:manage`                                                                                                               |
 | Deliverables list + presigned link action (ISS-117)                        | `orders:view_all` to view; retry button additionally requires `jobs:manage`                                                 |
 | Newsletter list + CSV export route (ISS-117)                               | `users:manage` (route returns `403`, not a redirect)                                                                        |
-| ARCO inbox + `actions/privacy.ts` mutations (ISS-163)                       | `privacy:manage` (admin + owner); page redirects, actions redirect before mutation, and every transition is audited          |
+| ARCO inbox + `actions/privacy.ts` mutations (ISS-163)                      | `privacy:manage` (admin + owner); page redirects, actions redirect before mutation, and every transition is audited         |
 | Collaborator views (`my-*` pages, collaborator dashboard branch)           | scoped queries; **no monetary fields** — `OperationalAssignedOrder` excludes totals by construction (ISS-117 DASH-P1-AC-05) |
 
 Denied behavior: pages `redirect()` to `/${locale}/admin` (or `/login` when
@@ -42,10 +42,12 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   `storeConfig.inventory.lowStockThreshold` (`src/config/store.config.ts`, default 5).
 - **Products list** (`/admin/products`): search (title/slug), filter by productType
   and archive state, per-product stock badge with low-stock highlight, links to edit.
-- **Product import** (`/admin/products/import`): `catalog:manage`; CSV/TSV/JSON/
-  NDJSON preview and a create-only transactional commit. Duplicate slugs/SKUs,
-  unknown categories, and invalid rows block the commit; see
-  `docs/domains/catalog-inventory.md`.
+- **Product import** (`/admin/products/import`): `catalog:manage` plus
+  `inventory:manage` when the file creates inventory or changes stock;
+  CSV/TSV/JSON/NDJSON preview and a transactional create/update commit. Existing
+  slug/SKU rows update, omitted variants are deactivated only after an explicit
+  confirmation, and unknown categories, SKU conflicts, invalid rows, and a
+  stale plan hash block the commit; see `docs/domains/catalog-inventory.md`.
 - **Product create** (`/admin/products/new`): `catalog:manage` is checked before the
   category query and again in the action. The form submits type and category, a single
   variant with initial stock, and optional JSON attributes, metadata, images and
@@ -114,7 +116,7 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
 - **Contact inbox** (`/admin/contact`, ISS-167; consent and acknowledgment by
   ISS-127): the persisted enquiries, with status tabs (open / read / replied /
   spam, spam excluded from the default view), per-status counts, and an empty-
-  state classifier that distinguishes "no mail" from "no mail *in this filter*".
+  state classifier that distinguishes "no mail" from "no mail _in this filter_".
   Each row exposes the notification state (`pending` / `notified` / `failed` +
   the recorded error), the visitor-acknowledgment state (`pending` / `sent` /
   `failed` / `disabled`), and the consent version with its acceptance timestamp.
@@ -244,6 +246,7 @@ optional `toolbar` → `content`; `/admin/bookings` is a redirect-only alias, no
 a screen. Create forms and the first-run wizard use the same template while
 keeping their route-specific fields and workflow content. No page redeclares
 admin shell or navigation chrome.
+
 ### Sidebar hierarchy (ISS-215)
 
 The layout groups and orders navigation by operational frequency: **Overview →

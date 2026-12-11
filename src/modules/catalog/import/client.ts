@@ -8,21 +8,24 @@ async function send<T>(
   file: File,
   mode: "preview" | "commit",
   previewToken?: string,
+  confirmDeactivations = false,
 ): Promise<T> {
   const body = new FormData();
   body.set("file", file);
   if (mode === "commit") {
     body.set("confirm", "1");
     body.set("previewToken", previewToken ?? "");
+    body.set("confirmDeactivations", confirmDeactivations ? "1" : "0");
   }
 
   const response = await fetch(`/api/v1/admin/products/import?mode=${mode}`, {
     method: "POST",
     body,
   });
-  const payload = (await response.json().catch(() => null)) as
-    | { data?: T; error?: { message?: string } }
-    | null;
+  const payload = (await response.json().catch(() => null)) as {
+    data?: T;
+    error?: { message?: string };
+  } | null;
   if (!response.ok || !payload?.data) {
     throw new CatalogImportRequestError(payload?.error?.message ?? "");
   }
@@ -36,6 +39,7 @@ export function previewCatalogFile(file: File): Promise<ImportPreview> {
 export function commitCatalogFile(
   file: File,
   previewToken: string,
+  confirmDeactivations = false,
 ): Promise<ImportCommitResult> {
-  return send<ImportCommitResult>(file, "commit", previewToken);
+  return send<ImportCommitResult>(file, "commit", previewToken, confirmDeactivations);
 }
