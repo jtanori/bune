@@ -82,7 +82,7 @@
     "autoprefixer": "^10.4.20",
     "drizzle-kit": "^0.31.11",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.29",
+    "eslint-config-next": "^16.5.1",
     "postcss": "^8.5.1",
     "prettier": "^3.10.2",
     "server-only": "^0.0.1",
