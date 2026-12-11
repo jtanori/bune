@@ -42,7 +42,11 @@ export function BookingMutationForm({
   }
 
   return (
-    <form onSubmit={submit} className={className}>
+    <form
+      action={action as (formData: FormData) => void | Promise<void>}
+      onSubmit={submit}
+      className={className}
+    >
       <fieldset disabled={pending} className="flex min-w-0 items-center gap-1">
         {children}
       </fieldset>
