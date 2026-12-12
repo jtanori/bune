@@ -190,17 +190,26 @@ Browser-direct catalog imports (`POST /api/v1/admin/products/import/upload`)
 POST directly from the admin browser to the private `S3_BUCKET_NAME` bucket
 with a 10-minute presigned POST policy (`1..10_000_000` bytes):
 
-- **Production AWS S3 (POST-compatible object storage):** Apply the CORS rule in
-  `docker/minio/cors.json` (`AllowedMethods: ["POST"]`,
-  `AllowedOrigins: ["https://<production-origin>"]`, `AllowedHeaders: ["*"]`,
-  `ExposeHeaders: ["ETag"]`) and the `imports/` lifecycle rule in
+- **Production AWS S3 (POST-compatible object storage):** Apply and verify the
+  bucket CORS policy with the tracked script:
+  ```bash
+  npm run deploy:bucket-cors:apply -- --env-file .env.production
+  npm run deploy:bucket-cors:check
+  ```
+  The script derives the allowed origins from `APP_URL` / `NEXT_PUBLIC_APP_URL`
+  and writes `AllowedMethods: ["POST"]`, `AllowedHeaders: ["*"]`,
+  `ExposeHeaders: ["ETag"]`, `MaxAgeSeconds: 3000`. The release workflow runs the
+  check before backup/migration/deploy and fails on `*`, non-POST methods, extra
+  origins, or a missing ETag. Apply the `imports/` lifecycle rule in
   `docker/minio/lifecycle.json` (`Days: 1`, `NoncurrentVersionExpiration: 1`,
   effective ~24–48 hours because S3 rounds to the next midnight UTC and runs
   asynchronously) **before** deploying the UI; a missing CORS rule fails at
   browser preflight (`OPTIONS`) before any upload or parse runs. Keep the bucket
   private (no public read/list) and either unversioned or configured with
   `NoncurrentVersionExpiration` so deleted/expired imports do not remain as
-  noncurrent versions.
+  noncurrent versions. `docker/minio/cors.json` is an illustrative reference,
+  not the production source of truth. `CORS_ALLOWED_ORIGINS` is the app’s
+  `/api/v1`/`/spec` allowlist and is unrelated to bucket uploads.
 - **Cloudflare R2 note:** R2 does not support browser HTML-form `POST` uploads
   (`createPresignedPost`); adding CORS/lifecycle rules does not enable `POST` on
   R2. Until presigned `PUT` upload support (`#244`) is added, presigned browser

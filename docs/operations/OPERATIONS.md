@@ -327,6 +327,12 @@ recorded in release evidence. Do not use `autoAssignCustomDomains=false` as the
 anti-bypass lever. If `autoAssignCustomDomains` is disabled, promotion moves the target
 pointer but not the custom domains, and the release must fail before mutating.
 
+The release also runs `deploy:bucket-cors:check` before deploying the catalog-import UI:
+the bucket must allow `POST` only from the configured production origins, with `*` form
+headers and `ETag` exposed. Apply or repair it with
+`npm run deploy:bucket-cors:apply -- --env-file .env.production`; `docker/minio/cors.json`
+is an illustrative reference, not the production source of truth.
+
 The localhost smoke guard matches URL forms (`http(s)://localhost`, `//localhost`,
 `localhost:port`, `127.0.0.1` with scheme/port), not the bare word in operator prose.
 
