@@ -33,6 +33,8 @@
     "admin:create": "npx tsx scripts/create-admin.ts",
     "deploy:plan": "npx tsx scripts/migrations/plan.ts --json",
     "deploy:verify-settings": "npx tsx scripts/deploy/verify-production-settings.ts",
+    "deploy:bucket-cors:check": "npx tsx scripts/deploy/bucket-cors.ts --check",
+    "deploy:bucket-cors:apply": "npx tsx scripts/deploy/bucket-cors.ts --apply",
     "deploy:ci": "npx tsx scripts/deploy/ci-assert.ts",
     "deploy:preflight": "npx tsx scripts/deploy/preflight.ts",
     "deploy:backup": "npx tsx scripts/deploy/backup.ts",
