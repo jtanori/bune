@@ -21,7 +21,11 @@ import {
   getStoredConfiguration,
   updateSettings,
 } from "@/modules/settings/service";
-import { buildLlmEnv, getEffectiveLlmBudgetConfig, getEffectiveLlmConfig } from "@/modules/settings/runtime";
+import {
+  buildLlmEnv,
+  getEffectiveLlmBudgetConfig,
+  getEffectiveLlmConfig,
+} from "@/modules/settings/runtime";
 import { resolveModulePolicy } from "@/modules/settings/policy";
 import { getLlmBudgetConfig } from "@/modules/ai-deliverables/cost-controls";
 
@@ -47,6 +51,8 @@ const TOUCHED_ENV = [
   "LLM_MODEL",
   "LLM_BASE_URL",
   "LLM_API_KEY",
+  // ISS-229: the legacy alias is now covered by a test below.
+  "OPENAI_API_KEY",
 ] as const;
 const originalEnv: Record<string, string | undefined> = {};
 
@@ -227,7 +233,10 @@ describe("LLM runtime bridge honours admin overrides (ISS-182)", () => {
   });
 
   it("never leaks the API key into the synthesized env map from the database", async () => {
-    const env = await buildLlmEnv({ LLM_API_KEY: "sk-test-secret", MODULE_GENERATED_DELIVERABLES: "true" });
+    const env = await buildLlmEnv({
+      LLM_API_KEY: "sk-test-secret",
+      MODULE_GENERATED_DELIVERABLES: "true",
+    });
     // The key came from the real environment and is passed through; nothing in
     // the settings row can overwrite or expose it.
     expect(env.LLM_API_KEY).toBe("sk-test-secret");
@@ -247,7 +256,10 @@ describe("module policy gate (ISS-182)", () => {
     process.env.LLM_API_KEY = "sk-test-key";
     await updateSettings({
       actor: { id: adminId, email: "admin@example.test", role: "admin" },
-      changes: { "module.generatedDeliverables": "true", "llm.baseUrl": "https://api.openai.com/v1" },
+      changes: {
+        "module.generatedDeliverables": "true",
+        "llm.baseUrl": "https://api.openai.com/v1",
+      },
     });
 
     const policy = await resolveModulePolicy();
@@ -259,7 +271,10 @@ describe("module policy gate (ISS-182)", () => {
     delete process.env.LLM_API_KEY;
     await updateSettings({
       actor: { id: adminId, email: "admin@example.test", role: "admin" },
-      changes: { "module.generatedDeliverables": "true", "llm.baseUrl": "https://api.openai.com/v1" },
+      changes: {
+        "module.generatedDeliverables": "true",
+        "llm.baseUrl": "https://api.openai.com/v1",
+      },
     });
 
     const policy = await resolveModulePolicy();
@@ -279,5 +294,66 @@ describe("module policy gate (ISS-182)", () => {
 
     const policy = await resolveModulePolicy();
     expect(policy.enabled).toBe(true);
+  });
+
+  /**
+   * ISS-229 — the invariant, stated as an invariant.
+   *
+   * The defect was not a wrong answer in one place; it was two resolvers answering
+   * differently. So the assertion is equality: for every URL, the policy's answer
+   * must be exactly the adapter config's `isConfigured`. A future edit to either
+   * side breaks this without anyone having to remember a table of four cases.
+   */
+  it.each([
+    ["http://localhost:11434/v1", true],
+    ["http://127.0.0.1:11434/v1", true],
+    ["http://host.docker.internal:11434/v1", true],
+    ["http://[::1]:11434/v1", true],
+    ["https://api.openai.com/v1", false],
+    ["https://localhost.evil.example.com/v1", false],
+  ])("agrees with the adapter for %s without a key", async (baseUrl, expected) => {
+    delete process.env.LLM_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    await updateSettings({
+      actor: { id: adminId, email: "admin@example.test", role: "admin" },
+      changes: { "module.generatedDeliverables": "true", "llm.baseUrl": baseUrl },
+    });
+
+    const policy = await resolveModulePolicy();
+    const config = await getEffectiveLlmConfig();
+
+    expect(policy.enabled).toBe(config.isConfigured);
+    expect(policy.enabled).toBe(expected);
+    expect(policy.reason).toBe(expected ? "enabled" : "missing_provider_key");
+  });
+
+  it("accepts the legacy OPENAI_API_KEY alias for a remote provider", async () => {
+    // The policy used to read only LLM_API_KEY while the adapter also honoured the
+    // legacy alias — a configured deployment reported as unconfigured.
+    delete process.env.LLM_API_KEY;
+    process.env.OPENAI_API_KEY = "sk-legacy-alias";
+    await updateSettings({
+      actor: { id: adminId, email: "admin@example.test", role: "admin" },
+      changes: {
+        "module.generatedDeliverables": "true",
+        "llm.baseUrl": "https://api.openai.com/v1",
+      },
+    });
+
+    const policy = await resolveModulePolicy();
+    expect(policy.enabled).toBe(true);
+    expect((await getEffectiveLlmConfig()).isConfigured).toBe(true);
+  });
+
+  it("reports a switched-off module as disabled, never as missing a key", async () => {
+    await updateSettings({
+      actor: { id: adminId, email: "admin@example.test", role: "admin" },
+      changes: {
+        "module.generatedDeliverables": "false",
+        "llm.baseUrl": "https://api.openai.com/v1",
+      },
+    });
+    const policy = await resolveModulePolicy();
+    expect(policy).toEqual({ enabled: false, reason: "disabled" });
   });
 });

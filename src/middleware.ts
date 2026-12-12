@@ -17,7 +17,11 @@ import {
   isMaintenancePausedPath,
   MAINTENANCE_HTML,
 } from "./config/maintenance";
-import { buildContentSecurityPolicy, createNonce, type CspPolicy } from "@/infrastructure/security/csp";
+import {
+  buildContentSecurityPolicy,
+  createNonce,
+  type CspPolicy,
+} from "@/infrastructure/security/csp";
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -42,6 +46,8 @@ function securityContext(): SecurityContext {
     reportUri: process.env.CSP_REPORT_URI,
     jitsiBaseUrl: process.env.JITSI_BASE_URL,
     s3Endpoint: process.env.S3_ENDPOINT,
+    s3BucketName: process.env.S3_BUCKET_NAME,
+    s3ForcePathStyle: process.env.S3_FORCE_PATH_STYLE !== "false",
   });
   return { nonce, policy };
 }
@@ -129,7 +135,11 @@ function handleApiCors(
     if (originDenied) return withSecurityHeaders(corsDeniedResponse(), requestId, security);
     const headers =
       origin && isCorsOriginAllowed(origin) ? corsPreflightHeaders(origin) : { Vary: "Origin" };
-    return withSecurityHeaders(new NextResponse(null, { status: 204, headers }), requestId, security);
+    return withSecurityHeaders(
+      new NextResponse(null, { status: 204, headers }),
+      requestId,
+      security,
+    );
   }
 
   if (originDenied) return withSecurityHeaders(corsDeniedResponse(), requestId, security);
@@ -156,11 +166,7 @@ export default function middleware(request: NextRequest) {
     }
     if (!isMaintenanceBypassedPath(pathname)) {
       return pathname.startsWith("/api/")
-        ? withSecurityHeaders(
-            maintenanceApiResponse("maintenance_mode"),
-            requestId,
-            security,
-          )
+        ? withSecurityHeaders(maintenanceApiResponse("maintenance_mode"), requestId, security)
         : withSecurityHeaders(maintenancePageResponse(), requestId, security);
     }
   }

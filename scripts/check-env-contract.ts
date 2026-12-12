@@ -2,6 +2,11 @@ import { isIP } from "node:net";
 import { isPooledDatabaseUrl } from "../src/infrastructure/db/urls";
 import { finishChecker, type AuditCheck } from "./release-audit/types";
 import { resolveEmailTransport } from "../src/modules/email/transport";
+import {
+  isLocalProviderUrl,
+  resolveProviderCredentialState,
+} from "../src/modules/ai-deliverables/local-endpoint";
+import { envValueSource } from "../src/modules/ai-deliverables/llm-config";
 
 export type EnvMap = Record<string, string | undefined>;
 
@@ -414,13 +419,38 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
   }
 
   // --- Optional integrations (warn only) ---------------------------------
-  if (!present(env, "LLM_API_KEY")) {
+  // ISS-229: "no key" is no longer automatically a misconfiguration, because a
+  // local provider legitimately runs without one. The rule is decided by the same
+  // helper the runtime uses; a regex here would be a fourth copy of it.
+  //
+  // Note the status: a keyless local provider is still a `warn`. This audit runs on
+  // *production* values, and a credential-free provider in production is a fact an
+  // operator should read, not a clean pass. A development run is unaffected.
+  const llmBaseUrl = value(env, "LLM_BASE_URL");
+  const llmIsLocal = llmBaseUrl.length > 0 && isLocalProviderUrl(llmBaseUrl);
+
+  // ISS-229 follow-up: the credential must be resolved through the same alias list the
+  // resolver uses. Checking only `LLM_API_KEY` reported `missing_provider_key` for a
+  // configuration whose `OPENAI_API_KEY` the runtime accepts - an audit that contradicts
+  // the code it audits is worse than no audit.
+  const llmKey = envValueSource(env, ["LLM_API_KEY", "OPENAI_API_KEY"]);
+
+  if (!llmKey.value && llmIsLocal) {
     checks.push(
       check(
         "llm-config",
         "warn",
         "warn",
-        "LLM_API_KEY is unset; AI deliverables fall back to deterministic output",
+        "LLM_BASE_URL points at a local provider; no API key is required",
+      ),
+    );
+  } else if (!llmKey.value) {
+    checks.push(
+      check(
+        "llm-config",
+        "warn",
+        "warn",
+        "LLM_API_KEY (or OPENAI_API_KEY) is unset; AI deliverables are refused (missing_provider_key) rather than generated",
       ),
     );
   } else if (!present(env, "LLM_MODEL") || !present(env, "LLM_BASE_URL")) {
@@ -433,7 +463,42 @@ export function checkEnvContract(env: EnvMap = process.env): AuditCheck[] {
       ),
     );
   } else {
-    checks.push(check("llm-config", "warn", "pass", "LLM provider is fully configured"));
+    // The runtime refuses a remote cleartext endpoint that carries a key, so the audit
+    // must not certify that same configuration as "fully configured" - an audit that
+    // contradicts the code it audits is worse than no audit (the reason this check
+    // already resolves the credential through the alias list). Ask the same function
+    // the adapter asks, so the two answers cannot drift.
+    const credential = resolveProviderCredentialState({
+      baseUrl: llmBaseUrl,
+      apiKey: llmKey.value,
+    });
+    if (credential.refusal === "cleartext_credential") {
+      checks.push(
+        check(
+          "llm-config",
+          "warn",
+          "warn",
+          "LLM_BASE_URL uses http:// with an API key set: the runtime refuses to send a credential in cleartext and falls back to template output. Use https:// for any remote endpoint.",
+        ),
+      );
+    } else {
+      checks.push(check("llm-config", "warn", "pass", "LLM provider is fully configured"));
+    }
+  }
+
+  // ISS-229: a keyless provider promoted to production is a deliberate choice in a
+  // self-hosted Docker deployment and a surprising one on a managed platform. Warn,
+  // never block: this runner reads the *promoted* value, not the admin switch (which
+  // lives in the database), so it cannot tell whether the module is even on sale.
+  if (llmIsLocal) {
+    checks.push(
+      check(
+        "llm-local-provider",
+        "warn",
+        "warn",
+        "LLM_BASE_URL points at a local provider; generation can run without a credential, and any provider outage falls back to template output",
+      ),
+    );
   }
 
   // --- ISS-157 LLM cost controls (semantics revised by ISS-182) ----------

@@ -454,7 +454,12 @@ actual Mailpit header delivery; run that assertion against real Mailpit.
 The S3 stub is `s3rver`, not MinIO. Its default test credentials are `S3RVER` /
 `S3RVER`; the storage integration test verified bucket creation, object
 write/read, metadata inspection, presigned read URL, and delete behavior.
-Deliverable workflows also exercised listing objects.
+Deliverable workflows also exercised listing objects. Note that `s3rver@3.7.1`
+does not replicate full MinIO/S3 presigned POST policy enforcement (such as
+`content-length-range`, `eq $Content-Type`, or bucket `POST` CORS headers) or
+24-hour lifecycle expiration; run `tests/integration/catalog-import-upload.test.ts`
+and `tests/e2e/admin-product-import.spec.ts` against real MinIO (or CI) to prove
+presigned POST policy enforcement and CORS behavior.
 
 ### Point tests at the stubs
 

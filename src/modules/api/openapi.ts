@@ -827,7 +827,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           tags: ["Admin"],
           summary: "Preview or commit a product catalog import",
           description:
-            "Create-only v1. Send multipart/form-data with `file`; call `?mode=preview` first, then `?mode=commit` with `confirm=1` and the returned `previewToken`. The token is bound to the actor, file hash, detected format, and one preview nonce; a new preview starts a new import. It expires after 30 minutes. CSV/TSV/JSON/NDJSON; existing slugs/SKUs are rejected.",
+            'Supports both `application/json` (presigned upload `{ objectKey }`) and `multipart/form-data` (`file`). Call `?mode=preview` first, then `?mode=commit` with `confirm` (`true` for JSON, `"1"` for multipart) and the returned `previewToken` (and `confirmDeactivations` when variants will be deactivated). The token is bound to the actor, file hash, detected format, plan hash, and one preview nonce; it expires after 30 minutes. CSV/TSV/JSON/NDJSON; max 10 MB.',
           security: bearerSecurity,
           parameters: [
             {
@@ -839,6 +839,18 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           requestBody: {
             required: true,
             content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["objectKey"],
+                  properties: {
+                    objectKey: { type: "string" },
+                    confirm: { type: "boolean" },
+                    confirmDeactivations: { type: "boolean" },
+                    previewToken: { type: "string" },
+                  },
+                },
+              },
               "multipart/form-data": {
                 schema: {
                   type: "object",
@@ -846,6 +858,7 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
                   properties: {
                     file: { type: "string", format: "binary" },
                     confirm: { type: "string", enum: ["1"] },
+                    confirmDeactivations: { type: "string", enum: ["1"] },
                     previewToken: {
                       type: "string",
                       description:
@@ -859,7 +872,34 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
           responses: {
             200: jsonResponse("ProductImportResult"),
             ...authResponses,
-            ...errorResponses(["400", "Invalid file or missing confirmation"]),
+            ...errorResponses(
+              ["400", "Invalid file, key, or missing confirmation"],
+              ["404", "Import object not found"],
+              ["413", "Import object exceeds 10 MB limit"],
+              ["415", "Unsupported media type"],
+              ["503", "Object storage unavailable"],
+            ),
+          },
+        },
+      },
+      "/api/v1/admin/products/import/upload": {
+        post: {
+          tags: ["Admin"],
+          summary: "Create a presigned upload intent for a catalog import file",
+          description:
+            "Returns a short-lived S3/MinIO presigned POST policy scoped to an actor-namespaced key under `imports/` (max 10 MB, 10-minute TTL).",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: jsonSchema("ProductImportUploadRequest"),
+          },
+          responses: {
+            200: jsonResponse("ProductImportUploadEnvelope"),
+            ...authResponses,
+            ...errorResponses(
+              ["400", "Invalid filename, content type, or size"],
+              ["503", "Object storage unavailable"],
+            ),
           },
         },
       },
@@ -1093,6 +1133,38 @@ export function buildOpenApiDocument(baseUrl: string): JsonObject {
         Ok: {
           type: "object",
           properties: { data: { type: "object", properties: { ok: { type: "boolean" } } } },
+        },
+        ProductImportUploadRequest: {
+          type: "object",
+          required: ["filename", "size"],
+          properties: {
+            filename: { type: "string" },
+            contentType: { type: "string" },
+            size: { type: "integer", minimum: 1, maximum: 10000000 },
+          },
+        },
+        ProductImportUploadEnvelope: {
+          type: "object",
+          required: ["data"],
+          properties: {
+            data: {
+              type: "object",
+              required: ["objectKey", "upload", "expiresAt", "maxBytes"],
+              properties: {
+                objectKey: { type: "string" },
+                upload: {
+                  type: "object",
+                  required: ["url", "fields"],
+                  properties: {
+                    url: { type: "string" },
+                    fields: { type: "object", additionalProperties: { type: "string" } },
+                  },
+                },
+                expiresAt: { type: "string", format: "date-time" },
+                maxBytes: { type: "integer" },
+              },
+            },
+          },
         },
         ProductImportResult: {
           type: "object",

@@ -188,6 +188,17 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
     unit: "% of daily budget",
   },
   {
+    // ISS-229 follow-up: nothing reads this. `recordDailyCostAlertOnce` writes one
+    // `admin_audit_log` row per UTC day plus a `console.warn`, and never touches an
+    // email transport; the key is also absent from `LLM_ENV_BRIDGE` in
+    // `settings/runtime.ts`, so the value cannot even reach a resolver.
+    //
+    // It stays a setting rather than being deleted because the field is the natural
+    // home for outbound alerting the day it exists, and because removing it would
+    // drop whatever an operator has already stored. The label says "not sent yet"
+    // and the help text says "recorded only" so the UI cannot imply otherwise.
+    // Deleting it is the honest end state once the wiring lands, or once the owner
+    // decides outbound cost alerting is not part of the product.
     key: "llm.alertEmail",
     envVar: "LLM_ALERT_EMAIL",
     home: "admin-setting",

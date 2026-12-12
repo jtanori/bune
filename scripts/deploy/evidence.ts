@@ -5,11 +5,28 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { readState } from "./state";
+import { readState, type ReleaseState } from "./state";
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+export function summarizeSmoke(smoke: ReleaseState["smoke"] | undefined): string {
+  if (!smoke) return "not run";
+  const deploymentId =
+    smoke.requestedDeploymentId ?? smoke.testedDeploymentId ?? "unknown deployment";
+  const sha = smoke.requestedSha ?? smoke.testedSha ?? "SHA unknown";
+  if (smoke.verificationFailed && smoke.probesRun === false) {
+    return `not run: target verification failed for requested ${deploymentId} (${sha}) at ${smoke.baseUrl ?? "URL unknown"}`;
+  }
+  if (smoke.verificationFailed && smoke.probesRun === undefined) {
+    return `target verification failed; probe execution status not recorded for requested ${deploymentId} (${sha}) at ${smoke.baseUrl ?? "URL unknown"}`;
+  }
+  if (smoke.verificationFailed) {
+    return `probes ran; target verification failed for requested ${deploymentId} (${sha}) at ${smoke.baseUrl ?? "URL unknown"}`;
+  }
+  return `${smoke.passed ? "passed" : "failed"} against ${smoke.testedDeploymentId ?? "unverified deployment"} (${smoke.testedSha ?? "SHA unknown"}) at ${smoke.baseUrl ?? "URL unknown"}; allowed hosts ${smoke.allowedHosts?.join(", ") ?? "not recorded"}`;
 }
 
 function main(): void {
@@ -33,6 +50,7 @@ function main(): void {
   fs.writeFileSync(jsonPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
 
   const checks = state.smoke?.checks ?? [];
+  const smokeSummary = summarizeSmoke(state.smoke);
   const lines = [
     `# Release ${state.tag}`,
     "",
@@ -46,10 +64,22 @@ function main(): void {
     `- **Applied count**: ${state.appliedCount ?? "not recorded"}`,
     `- **Contract migration status**: ${state.contractMigrationStatus ?? "not recorded"}${state.applicationFirstContract ? " (application-first mode)" : ""}`,
     `- **Backup**: ${state.backup ? `${state.backup.method} ${state.backup.id}` : "not recorded"}`,
-    `- **Deployment**: ${state.deployment ? `${state.deployment.id} ${state.deployment.url}` : "not recorded"}`,
-    `- **Previous deployment**: ${state.deployment?.previousId ?? "none"}`,
-    `- **Smoke**: ${state.smoke ? (state.smoke.passed ? "passed" : "failed") : "not run"}`,
-    `- **Rollback**: ${state.rollback ? `${state.rollback.status} ${state.rollback.target ?? ""}` : "none"}`,
+    `- **Deployment**: ${state.deployment ? `${state.deployment.id ?? "unknown"} ${state.deployment.url ?? ""}` : "not recorded"}`,
+    `- **Deployment state**: ${state.deployment?.status ?? "not recorded"}`,
+    `- **Previous active production target**: ${state.deployment?.previousId ?? "none"}`,
+    `- **Previous rollback target verified**: ${state.deployment?.previousVerified ? "yes" : "no"}${state.deployment?.previousAliases ? `; aliases ${state.deployment.previousAliases.join(", ")}` : ""}`,
+    `- **Production settings**: autoAssignCustomDomains=${state.deployment?.projectSettings?.autoAssignCustomDomains ?? "unknown"}; createDeployments=${state.deployment?.projectSettings?.createDeployments ?? "unknown"}`,
+    `- **Reconciliation**: ${
+      state.deployment?.reconciliation
+        ? `${state.deployment.reconciliation.status}${state.deployment.reconciliation.detail ? `; ${state.deployment.reconciliation.detail}` : ""}`
+        : "none"
+    }`,
+    `- **Verified production target**: ${state.deployment?.activeTargetId ?? "not verified"}`,
+    `- **Verified production aliases**: ${state.deployment?.verifiedAliases?.join(", ") ?? "not verified"}`,
+    `- **Expected production hosts**: ${state.deployment?.expectedHosts?.join(", ") ?? "not recorded"}`,
+    `- **autoAssignCustomDomains**: ${state.deployment?.autoAssignCustomDomainsBefore ?? "unknown"} -> ${state.deployment?.autoAssignCustomDomainsAfter ?? "unknown"}`,
+    `- **Smoke**: ${smokeSummary}`,
+    `- **Rollback**: ${state.rollback ? `${state.rollback.status} ${state.rollback.target ?? ""} (${state.rollback.testedSha ?? "SHA unknown"})${state.rollback.verifiedAliases ? `; aliases ${state.rollback.verifiedAliases.join(", ")}` : ""}` : "none"}`,
     `- **N-1**: ${
       state.n1
         ? state.n1.mode === "contract"
@@ -82,4 +112,6 @@ function main(): void {
   }
 }
 
-main();
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main();
+}

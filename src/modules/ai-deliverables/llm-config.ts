@@ -1,3 +1,5 @@
+import { isLocalProviderUrl, resolveProviderCredentialState } from "./local-endpoint";
+
 export type LlmResponseFormat = "auto" | "json_schema" | "json_object" | "none";
 export type LlmAuthScheme = "bearer" | "api-key" | "none";
 
@@ -16,27 +18,45 @@ export interface LlmConfig {
 
 type EnvMap = Record<string, string | undefined>;
 
-function firstNonEmpty(env: EnvMap, keys: string[]): string | null {
+export interface EnvValueSource {
+  /** The configured value, or `null` when every alias is blank. */
+  value: string | null;
+  /** The variable that supplied it - not simply the first name in the list. */
+  key: string | null;
+}
+
+/**
+ * The first non-blank variable among `keys`, together with its name.
+ *
+ * Callers need the name, not just the value: a release check must say "LLM_API_KEY is
+ * unset" only when the legacy `OPENAI_API_KEY` alias is unset too. Reporting the first
+ * name in the list made the audit refuse a configuration the resolver accepts.
+ */
+export function envValueSource(env: EnvMap, keys: string[]): EnvValueSource {
   for (const key of keys) {
     const value = env[key];
-    if (typeof value === "string" && value.trim().length > 0) return value.trim();
+    if (typeof value === "string" && value.trim().length > 0) return { value: value.trim(), key };
   }
-  return null;
+  return { value: null, key: null };
+}
+
+function firstNonEmpty(env: EnvMap, keys: string[]): string | null {
+  return envValueSource(env, keys).value;
 }
 
 function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, "");
 }
 
-function isLocalBaseUrl(baseUrl: string): boolean {
-  try {
-    const url = new URL(baseUrl);
-    return ["localhost", "127.0.0.1", "::1", "host.docker.internal"].includes(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
+/**
+ * Provider label for a base URL, derived from the URL alone.
+ *
+ * The label is cosmetic - it names the provider in diagnostics and in the adapter's
+ * `providerName` - and it must never influence the credential decision, which is
+ * `isLocalProviderUrl`'s job. Deriving it from the URL keeps it honest: an
+ * `OPENAI_BASE_URL` pointing at a self-hosted server is *not* "openai", and a label
+ * inferred from a variable name would have described it as such.
+ */
 function inferProvider(baseUrl: string): string {
   const normalized = baseUrl.toLowerCase();
   if (normalized.includes("opencode.ai")) return "opencode";
@@ -45,7 +65,7 @@ function inferProvider(baseUrl: string): string {
   if (normalized.includes("api.together.xyz")) return "together";
   if (normalized.includes("api.mistral.ai")) return "mistral";
   if (normalized.includes("api.openai.com")) return "openai";
-  if (isLocalBaseUrl(baseUrl)) return "ollama";
+  if (isLocalProviderUrl(baseUrl)) return "ollama";
   return "custom";
 }
 
@@ -73,14 +93,24 @@ function parseAuthScheme(value: string | null): LlmAuthScheme {
 }
 
 export function getLlmConfig(env: EnvMap = process.env): LlmConfig {
-  const apiKey = firstNonEmpty(env, ["LLM_API_KEY", "OPENAI_API_KEY"]);
+  // Both alias pairs are read independently, which is the documented arrangement: a
+  // `LLM_*` value and a legacy `OPENAI_*` value are interchangeable for the same slot.
+  // (An earlier draft paired the key to the URL by provenance; that broke
+  // `OPENAI_BASE_URL` + `LLM_API_KEY`, a supported combination.)
   const baseUrl = normalizeBaseUrl(
-    firstNonEmpty(env, ["LLM_BASE_URL", "OPENAI_BASE_URL"]) || "https://api.openai.com/v1"
+    firstNonEmpty(env, ["LLM_BASE_URL", "OPENAI_BASE_URL"]) || "https://api.openai.com/v1",
   );
+  const apiKey = firstNonEmpty(env, ["LLM_API_KEY", "OPENAI_API_KEY"]);
   const model = firstNonEmpty(env, ["LLM_MODEL", "OPENAI_MODEL"]) || "gpt-4o-mini";
   const explicitProvider = firstNonEmpty(env, ["LLM_PROVIDER"]);
   const provider = explicitProvider ? explicitProvider.toLowerCase() : inferProvider(baseUrl);
-  const local = isLocalBaseUrl(baseUrl);
+  const authScheme = parseAuthScheme(firstNonEmpty(env, ["LLM_AUTH_SCHEME"]));
+
+  // ISS-229: one credential decision for every caller — this module, the module
+  // policy, the adapter constructor and `/api/ready`. The rule is main's:
+  // `Boolean(apiKey) || isLocal`, now expressed once instead of twice with a regex and
+  // a hostname list that disagreed.
+  const credential = resolveProviderCredentialState({ baseUrl, apiKey });
 
   return {
     provider,
@@ -90,9 +120,9 @@ export function getLlmConfig(env: EnvMap = process.env): LlmConfig {
     timeoutMs: parsePositiveInt(firstNonEmpty(env, ["LLM_TIMEOUT_MS"]), 30000),
     temperature: parseTemperature(firstNonEmpty(env, ["LLM_TEMPERATURE"]), 0.3),
     responseFormat: parseResponseFormat(firstNonEmpty(env, ["LLM_RESPONSE_FORMAT"])),
-    authScheme: parseAuthScheme(firstNonEmpty(env, ["LLM_AUTH_SCHEME"])),
-    requiresApiKey: !local,
-    isConfigured: Boolean(apiKey) || local,
+    authScheme,
+    requiresApiKey: credential.requiresApiKey,
+    isConfigured: credential.isConfigured,
   };
 }
 
@@ -127,11 +157,12 @@ function parseExtraHeaders(env: EnvMap): Record<string, string> {
 
 export function buildLlmHeaders(
   config: LlmConfig,
-  env: EnvMap = process.env
+  env: EnvMap = process.env,
 ): Record<string, string> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
 
-  if (config.apiKey && config.authScheme === "bearer") headers.Authorization = "Bearer " + config.apiKey;
+  if (config.apiKey && config.authScheme === "bearer")
+    headers.Authorization = "Bearer " + config.apiKey;
   if (config.apiKey && config.authScheme === "api-key") headers["api-key"] = config.apiKey;
 
   if (config.provider === "openrouter") {

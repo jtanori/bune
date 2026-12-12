@@ -3,6 +3,10 @@ import path from "node:path";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 
+// With `isolate: false` the module cache outlives a file. If an earlier file
+// (e.g. admin-nav.test.tsx) imported `admin-nav` unmocked, it would keep the
+// real `usePathname` (null outside a Next request) and bypass the mock below.
+vi.hoisted(() => vi.resetModules());
 vi.mock("next/navigation", () => ({ usePathname: () => "/en/admin" }));
 import { renderToStaticMarkup } from "react-dom/server";
 import { AdminShell } from "@/components/surfaces/admin/admin-shell";

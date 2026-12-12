@@ -710,4 +710,53 @@ describe("catalog import service (ISS-213)", () => {
     expect(preview.ok).toBe(false);
     expect(preview.issues.some((issue) => issue.field === "categorySlug")).toBe(true);
   });
+
+  it("records transport and objectKeyHash on commitCatalogImport without leaking the raw key", async () => {
+    const stamp = Date.now();
+    const slug = `import-transport-${stamp}`;
+    const sku = `IMP-TR-${stamp}`;
+    const text = jsonCatalog(slug, sku);
+
+    const result = await commitCatalogImport({
+      text,
+      filename: "catalog.json",
+      actorId: adminId,
+      previewId: `presigned-${stamp}`,
+      transport: "presigned",
+      objectKeyHash: "a".repeat(64),
+    });
+
+    expect(result).toMatchObject({ ok: true, createdProducts: 1, createdVariants: 2 });
+
+    const [audit] = await db
+      .select({ after: adminAuditLog.after })
+      .from(adminAuditLog)
+      .where(
+        and(
+          eq(adminAuditLog.action, "catalog.import.commit"),
+          eq(adminAuditLog.actorUserId, adminId),
+        ),
+      )
+      .orderBy(adminAuditLog.createdAt);
+
+    const rows = await db
+      .select({ after: adminAuditLog.after })
+      .from(adminAuditLog)
+      .where(
+        and(
+          eq(adminAuditLog.action, "catalog.import.commit"),
+          eq(adminAuditLog.actorUserId, adminId),
+        ),
+      );
+    const matching = rows.find(
+      (row) => (row.after as Record<string, unknown> | null)?.previewId === `presigned-${stamp}`,
+    );
+    expect(matching?.after).toMatchObject({
+      transport: "presigned",
+      objectKeyHash: "a".repeat(64),
+    });
+    expect(audit).toBeTruthy();
+
+    await db.delete(products).where(eq(products.slug, slug));
+  });
 });

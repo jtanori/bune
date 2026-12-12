@@ -120,10 +120,18 @@ export class AiDeliverablesService {
     adapter: AiGeneratorAdapter;
   }> {
     const budget = this.budgetOverride ?? (await getEffectiveLlmBudgetConfig());
+    const config = await getEffectiveLlmConfig();
+    // ISS-229 follow-up: the same resolved config decides whether generation may run
+    // *and* configures the adapter. Passing only the token cap left the adapter reading
+    // the ambient environment, so an admin-configured provider (base URL or key supplied
+    // in settings, not in env) was reported as enabled and then refused the call.
     const adapter =
       this.adapterOverride ??
-      ((await getEffectiveLlmConfig()).isConfigured
-        ? new OpenAiStructuredGeneratorAdapter({ maxCompletionTokens: budget.maxCompletionTokens })
+      (config.isConfigured
+        ? new OpenAiStructuredGeneratorAdapter({
+            maxCompletionTokens: budget.maxCompletionTokens,
+            resolvedConfig: config,
+          })
         : new DeterministicAiGeneratorAdapter());
     return { budget, adapter };
   }

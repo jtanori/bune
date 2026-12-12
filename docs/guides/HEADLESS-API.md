@@ -10,13 +10,13 @@ Server Actions or third-party cookies.
 
 ## Configuration
 
-| Variable                          | Default                 | Purpose                                                                                                                                |
-| --------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `CORS_ALLOWED_ORIGINS`            | empty                   | Comma-separated browser origins allowed to call `/api/v1` and `/spec`. Empty = no browser CORS headers (server-to-server still works). |
-| `COOKIE_DOMAIN`                   | unset                   | Optional shared cookie domain (e.g. `.mydomain.com`).                                                                                  |
-| `HEADLESS_STOREFRONT_ONLY`        | `false`                 | `true` serves only admin/login/API/spec; storefront pages return 404.                                                                  |
-| `SPEC_PUBLIC_ENABLED`             | `true`                  | Set `false` in production to require an admin Bearer token for `/spec*`.                                                               |
-| `NEXT_PUBLIC_APP_URL` / `APP_URL` | `http://localhost:3000` | Base URL used in the OpenAPI server entry and payment redirect URLs.                                                                   |
+| Variable                          | Default                 | Purpose                                                                                                                                                                                                                           |
+| --------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CORS_ALLOWED_ORIGINS`            | empty                   | Comma-separated browser origins allowed to call `/api/v1` and `/spec`. Empty = **no `Origin` check at all**, not "same-origin only": no CORS headers are emitted, but sibling origins can still send state-changing requests.     |
+| `COOKIE_DOMAIN`                   | unset                   | Optional shared cookie domain (e.g. `.mydomain.com`).                                                                                                                                                                             |
+| `HEADLESS_STOREFRONT_ONLY`        | `false`                 | `true` serves only admin/login/API/spec; storefront pages return 404.                                                                                                                                                             |
+| `SPEC_PUBLIC_ENABLED`             | `true`                  | Only the literal `false` turns on auth. `/spec*` then needs a signed-in **staff** user (admin or owner), via session cookie or Bearer token; other roles get `403`, anonymous `401`. Any other value, including blank, is public. |
+| `NEXT_PUBLIC_APP_URL` / `APP_URL` | `http://localhost:3000` | Base URL used in the OpenAPI server entry and payment redirect URLs.                                                                                                                                                              |
 
 `CORS_ALLOWED_ORIGINS` must contain absolute origins (scheme + host, optional port), no trailing
 slash and no `*`. Example:
@@ -24,6 +24,13 @@ slash and no `*`. Example:
 ```bash
 CORS_ALLOWED_ORIGINS=https://shop.example.com,https://www.example.com
 ```
+
+The list is an exact, case-sensitive string match against the `Origin` header, so a
+trailing slash or a different port never matches. With the list set, a mismatched
+`Origin` gets `403 cors_origin_denied` on `/api/v1/*` and `/spec*`, including
+`OPTIONS`. Include this deployment's own origin: same-origin `POST`s send an
+`Origin` header too. A `null` origin (sandboxed iframe, `file://`) is denied. Every
+preview origin must be listed separately if previews are used.
 
 ## Auth: Bearer first, cookie optional
 
@@ -157,7 +164,7 @@ Set:
 
 ```bash
 HEADLESS_STOREFRONT_ONLY=true
-SPEC_PUBLIC_ENABLED=false          # optional: require admin Bearer for /spec
+SPEC_PUBLIC_ENABLED=false          # optional: require a signed-in staff user for /spec
 CORS_ALLOWED_ORIGINS=https://shop.example.com
 NEXT_PUBLIC_APP_URL=https://api.mydomain.com
 ```
@@ -179,6 +186,7 @@ prompt drafts.
 | `404` on storefront pages | `HEADLESS_STOREFRONT_ONLY=true`; use the admin/API/spec paths.                  |
 | `402 payment_failed`      | Definitive provider rejection; the order was cancelled and stock released.      |
 | `409 payment_pending`     | Ambiguous provider outcome; retry or wait for the webhook.                      |
-| `422 consent_required`    | Present both legal controls and send literal true booleans after acceptance. |
-| `503 legal_unavailable`   | Owner legal readiness/DB availability; do not bypass consent or invent demo. |
-| `/spec` returns `401`     | `SPEC_PUBLIC_ENABLED=false`; send an admin Bearer token.                        |
+| `422 consent_required`    | Present both legal controls and send literal true booleans after acceptance.    |
+| `503 legal_unavailable`   | Owner legal readiness/DB availability; do not bypass consent or invent demo.    |
+| `/spec` returns `401`     | `SPEC_PUBLIC_ENABLED=false`; send a staff Bearer token or a session cookie.     |
+| `/spec` returns `403`     | Signed in as a `customer` or `collaborator`; `/spec*` requires `admin`/`owner`. |

@@ -19,12 +19,58 @@ export interface ReleaseState {
   contractMigrationStatus?: "none" | "deferred" | "applying" | "applied";
   applicationFirstContract?: boolean;
   backup?: { method: string; id: string; createdAt: string };
-  deployment?: { id: string; url: string; previousId?: string | null };
-  smoke?: { passed: boolean; checks: SmokeCheckResult[] };
+  deployment?: {
+    id?: string;
+    url?: string;
+    previousId?: string | null;
+    previousAliases?: string[];
+    previousVerified?: boolean;
+    previousSha?: string;
+    sha?: string;
+    projectSettings?: {
+      autoAssignCustomDomains?: boolean;
+      createDeployments?: string;
+    };
+    reconciliation?: {
+      attempted: boolean;
+      status: "none" | "compensated" | "quarantined";
+      detail?: string;
+    };
+    status?:
+      | "creating"
+      | "creation-unknown"
+      | "creation-failed"
+      | "building"
+      | "ready"
+      | "promoting"
+      | "promotion-unverified"
+      | "verified";
+    activeTargetId?: string;
+    expectedHosts?: string[];
+    verifiedAliases?: string[];
+    autoAssignCustomDomainsBefore?: boolean;
+    autoAssignCustomDomainsAfter?: boolean;
+  };
+  smoke?: {
+    passed: boolean;
+    checks: SmokeCheckResult[];
+    baseUrl?: string;
+    testedDeploymentId?: string;
+    testedSha?: string;
+    requestedDeploymentId?: string;
+    requestedSha?: string;
+    probesRun?: boolean;
+    verificationFailed?: boolean;
+    allowedHosts?: string[];
+  };
   rollback?: {
     attempted: boolean;
     status: string;
     target?: string;
+    verifiedAliases?: string[];
+    autoAssignCustomDomainsBefore?: boolean;
+    autoAssignCustomDomainsAfter?: boolean;
+    testedSha?: string;
     reason?: string;
     generation?: string | null;
     freezeRestored?: boolean;
@@ -44,6 +90,9 @@ export interface ReleaseState {
 }
 
 export function releaseDir(tag: string): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(tag)) {
+    throw new Error("Release tag contains unsupported path characters");
+  }
   const root = process.env.RELEASE_STATE_DIR
     ? path.resolve(process.env.RELEASE_STATE_DIR)
     : path.join(process.cwd(), "reports", "releases");

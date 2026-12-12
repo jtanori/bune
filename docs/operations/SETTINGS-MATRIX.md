@@ -121,7 +121,7 @@ how the integration works.
 | `CONEKTA_PRIVATE_KEY`, `CONEKTA_WEBHOOK_SECRET` | Conekta API and webhook verification (`CONEKTA_SECRET_KEY` honored as legacy alias).                                           |
 | `RESEND_API_KEY`                                | Resend transport.                                                                                                              |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`      | Object storage.                                                                                                                |
-| `LLM_API_KEY`                                   | LLM provider. Unset keeps the deterministic fallback.                                                                          |
+| `LLM_API_KEY`                                   | LLM provider (`OPENAI_API_KEY` alias). Unset **refuses** at a remote endpoint; local endpoints need no key (ISS-229).          |
 
 **Why these are not admin settings.** An operator changing a policy and an
 operator rotating a credential are different actions with different review
@@ -245,6 +245,21 @@ Both are documented, pushed to Vercel, and audited as "optional monitoring", but
 nothing reads them. The release audit warns when they are absent, implying
 observability exists when it does not. Implementing observability is out of
 scope for ISS-182; recorded so the misleading audit text can be fixed.
+
+### 6.4b `LLM_ALERT_EMAIL` is promoted and editable but unread — **Low** (ISS-229 follow-up)
+
+The registry, the copy, both env templates and the promotion manifest all carry it,
+and nothing reads it: `recordDailyCostAlertOnce` (`modules/ai-deliverables/service.ts`)
+writes one `admin_audit_log` row per UTC day plus a `console.warn`, and never calls an
+email transport. It is also absent from `LLM_ENV_BRIDGE` (`settings/runtime.ts`), so a
+stored value cannot reach the budget resolver either.
+
+Not fixed here, because wiring it is a feature (outbound alerting) and deleting it
+discards a stored value: the label now reads **"Cost alert email (not sent yet)"**, the
+help text says **recorded only**, the manifest note says the same, and this entry keeps
+the variable visible to the audit instead of letting it read as consumed. The honest end
+states are "wire it to `EmailService`" or "delete the key"; both are a decision, not a
+cleanup.
 
 ### 6.5 `STRIPE_PUBLISHABLE_KEY` is promoted but unread — **Low**
 

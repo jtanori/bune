@@ -346,6 +346,7 @@ describe("rollback drill planner (ISS-159)", () => {
     expect(rollback.env?.RELEASE_STATE_DIR).toBe(drillStateDir());
     const smoke = steps.find((step) => step.name === "smoke-preview")!;
     expect(smoke.args).toContain("https://preview.example");
+    expect(smoke.args).toContain("--preview");
     expect(smoke.env?.RELEASE_STATE_DIR).toBe(drillStateDir());
     expect(smoke.env?.RELEASE_STATE_DIR).toContain("drills");
   });

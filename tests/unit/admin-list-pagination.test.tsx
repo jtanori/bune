@@ -5,6 +5,10 @@ vi.mock("@/app/[locale]/admin/_list-boundary", () => ({
   withListBoundary: (page: unknown) => page,
 }));
 
+// With `isolate: false` the module cache outlives a file. A service an earlier
+// file imported for real (e.g. `newsletter-service` via `unsubscribe-service`)
+// would otherwise stay bound to the real DB client and bypass the spy below.
+vi.hoisted(() => vi.resetModules());
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), user: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/infrastructure/db/client", async () => {
   const { drizzle } = await import("drizzle-orm/pg-proxy");

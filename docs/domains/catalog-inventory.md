@@ -143,8 +143,28 @@ under concurrent creates; writers trim SKUs. The release preflight must reject
 existing case-only duplicates and untrimmed SKUs before applying migration
 `0021`, and the migration repeats the check before building the index.
 
-Remaining #213 scope: the presigned upload path needed above Vercel's request
-limit (GH-213b) and the background-job path for very large files (GH-213c).
+**Upload transport (GH-213b / ADR-045):**
+
+- `POST /api/v1/admin/products/import/upload` (`catalog:manage`) issues a
+  10-minute presigned S3/MinIO POST policy (`content-length-range` `1..10_000_000`,
+  server-canonicalized `Content-Type`) scoped to
+  `imports/<actorUserId>/<uuid>/<sanitized-filename>`.
+- `POST /api/v1/admin/products/import` dispatches on `Content-Type`:
+  `application/json` (`{ objectKey }`) or `multipart/form-data` (`file`),
+  returning `415 unsupported_media_type` for other types.
+- For JSON `mode=commit`, the route authenticates `previewToken` and checks
+  `recoverCommittedImport` in `admin_audit_log` **before** calling storage so a
+  lost-response retry replays cleanly even after commit cleanup deletes the
+  object. Otherwise, the server validates actor key ownership (`404` on mismatch),
+  calls `getObjectInfo` (`HeadObject`, distinguishing `404` from `503`), runs a
+  bounded stream download (`downloadFileBounded`, max 10 MB), decodes UTF-8
+  strictly, and deletes the object best-effort only after a successful commit.
+- The wizard automatically falls back to `multipart/form-data` only for files
+  `<= 4_000_000` bytes when storage is unavailable (`503` or upload failure) and
+  keeps `previewTransport` consistent between preview and commit.
+
+Remaining #213 scope: the background-job path for very large files (GH-213c /
+#227) and background-tier upload caps (#240).
 
 ## Concurrency-safe reservations
 
