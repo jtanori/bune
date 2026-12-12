@@ -27,6 +27,10 @@ SHARED PREAMBLE — read before anything else
    (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
    browser is missing, run every gate that can run and require the branch's CI run — a stage
    you did not run is never a PASS.
+7. Bune Lite: `bune-retail` is selected alone by default and pins the preset across localized
+   routes, not mode or density. Use `THEME_PACKS=none` for the unpinned fallback. Keep the
+   route's live product/automatic top offer, single-currency savings order, owned photo fallback
+   and separate consent links. No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
 
 You are an expert design-systems engineer extracting a portable theme from a visual reference
 (HTML captures, screenshots, Figma/exported design files, or an existing codebase) into Commerce

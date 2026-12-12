@@ -1,19 +1,24 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { useCookieConsent } from "@/providers/cookie-consent-provider";
 
 /** The legal document stays server-rendered; only this control needs a client hook. */
-export function CookiePreferencesButton() {
+export function CookiePreferencesButton({ footerLabel }: { footerLabel?: string }) {
   const t = useTranslations("Pages");
   const { openPreferences } = useCookieConsent();
   return (
-    <button
-      type="button"
+    <Button
       onClick={openPreferences}
-      className="rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
+      variant={footerLabel ? "link" : "primary"}
+      className={
+        footerLabel
+          ? "h-auto whitespace-normal px-0 py-1 text-2xs font-semibold text-fg-inverse no-underline hover:text-fg-inverse hover:underline focus-visible:ring-fg-inverse focus-visible:ring-offset-surface-inverse"
+          : "text-xs font-semibold"
+      }
     >
-      {t("cookiesOpenModal")}
-    </button>
+      {footerLabel ?? t("cookiesOpenModal")}
+    </Button>
   );
 }

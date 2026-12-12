@@ -20,6 +20,20 @@ Payment-triggered emails use the shared email service: production selects Resend
   frozen per-item breakdown lives in `order_items.options_snapshot`. Providers never see raw
   client customization input.
 
+## Cart currency preflight
+
+The home grid's currency preference and the `Money` component are **not** transaction settings.
+`modules/cart/service.ts` creates a guest cart without a currency (schema default `USD`), reads
+line currencies from variants and sums minor units without FX. The drawer also formats in USD.
+`modules/orders/service.ts` passes `cart.currency` into totals; `modules/checkout/service.ts`
+passes the resulting order currency to payment adapters. A fresh MXN cart journey can therefore
+show a different currency at subtotal than on the product. No payment need be attempted to see it.
+
+**Do not release an affected catalog.** Confirm a single selling currency from product and drawer
+through cart, checkout, stored order and provider sandbox. Exercise mixed additions and stale carts
+before enabling non-USD sales. Never hide a mismatch by changing a label or by using the site's
+locale as a currency. See the [Lite preflight](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md#3-verification-and-rollout).
+
 ## Outbound payment sessions
 
 Adapters expose `createPaymentSession(order, idempotencyKey)` using native `fetch` (no provider SDKs).

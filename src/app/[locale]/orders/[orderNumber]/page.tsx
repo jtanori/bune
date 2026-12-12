@@ -11,7 +11,10 @@ import { formatMoney } from "@/modules/pricing/calculator";
 import { CurrencyCode } from "@/modules/pricing/types";
 import DeliverableDownloadButton from "./download-button";
 import ClearCartOnMount from "./clear-cart-on-mount";
-import { isFallbackDeliverable, isSkippedDeliverable } from "@/modules/ai-deliverables/cost-controls";
+import {
+  isFallbackDeliverable,
+  isSkippedDeliverable,
+} from "@/modules/ai-deliverables/cost-controls";
 import { CommerceScreen } from "@/themes/screen-registry";
 import { toOrderConfirmationScreenProps } from "@/themes/screen-props";
 
@@ -29,7 +32,11 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
   const t = await getTranslations({ locale, namespace: "orders" });
   const tCheckout = await getTranslations({ locale, namespace: "Checkout" });
 
-  const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.orderNumber, orderNumber))
+    .limit(1);
 
   // ISS-181 / ACCOUNT-AUDIT U-C02. This page rendered any order to anyone, and
   // order numbers are guessable (`ORD-${Date.now().toString(36)}-${4 chars}`),
@@ -48,8 +55,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
   });
 
   const hasProof =
-    Boolean(order) &&
-    hasValidStoredProof(cookieStore.get(ORDER_PROOF_COOKIE)?.value, order!.id);
+    Boolean(order) && hasValidStoredProof(cookieStore.get(ORDER_PROOF_COOKIE)?.value, order!.id);
 
   if (!order || (!access.allowed && !hasProof)) {
     notFound();
@@ -62,7 +68,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
     .where(eq(deliverables.orderId, order.id));
   // ISS-157: budget-skipped rows carry no file and must never appear as downloads.
   const visibleDeliverables = orderDeliverables.filter(
-    (item) => !isSkippedDeliverable(item.metadata as Record<string, unknown>)
+    (item) => !isSkippedDeliverable(item.metadata as Record<string, unknown>),
   );
 
   const content = (
@@ -72,41 +78,42 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
         <div
           role="status"
           data-testid="payment-notice"
-          className="mb-6 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-800"
+          className="mb-6 rounded-xl border border-status-info-border bg-status-info-bg px-4 py-3 text-sm font-medium text-status-info-fg"
         >
           {tCheckout("paymentNotConfigured")}
         </div>
       )}
-      <div className="rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
-        <div className="flex items-center justify-between border-b border-zinc-100 pb-6">
+      <div className="rounded-lg border border-border-subtle bg-surface-card p-8 shadow-sm">
+        <div className="flex items-center justify-between border-b border-border-subtle pb-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900">{t("confirmed")}</h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              {t("orderNumber")}: <span className="font-mono font-medium text-zinc-900">{order.orderNumber}</span>
+            <h1 className="text-2xl font-bold tracking-tight text-fg-default">{t("confirmed")}</h1>
+            <p className="mt-1 text-sm text-fg-muted">
+              {t("orderNumber")}:{" "}
+              <span className="font-mono font-medium text-fg-default">{order.orderNumber}</span>
             </p>
           </div>
-          <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 capitalize">
+          <span className="inline-flex items-center rounded-full bg-status-success-bg px-3 py-1 text-xs font-medium text-status-success-fg capitalize">
             {order.status}
           </span>
         </div>
 
         {/* Deliverables Section */}
         {visibleDeliverables.length > 0 && (
-          <div className="mt-8 rounded-lg bg-zinc-50 p-6 border border-zinc-200">
-            <h2 className="text-base font-semibold text-zinc-900">{t("download")}</h2>
+          <div className="mt-8 rounded-lg bg-surface-sunken p-6 border border-border-subtle">
+            <h2 className="text-base font-semibold text-fg-default">{t("download")}</h2>
             <div className="mt-4 space-y-3">
               {visibleDeliverables.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-md bg-white p-4 shadow-sm border border-zinc-200"
+                  className="flex items-center justify-between rounded-md bg-surface-card p-4 shadow-sm border border-border-subtle"
                 >
                   <div>
-                    <p className="font-medium text-zinc-900">{item.title}</p>
-                    <p className="text-xs text-zinc-500">{item.contentType}</p>
+                    <p className="font-medium text-fg-default">{item.title}</p>
+                    <p className="text-xs text-fg-muted">{item.contentType}</p>
                     {/* ISS-157: a provider outage must be visible, not silent. */}
                     {isFallbackDeliverable(item.metadata as Record<string, unknown>) && (
                       <p
-                        className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-800"
+                        className="mt-1 inline-flex rounded-full bg-status-warning-bg px-2 py-0.5 text-2xs font-medium text-status-warning-fg"
                         data-testid={`fallback-badge-${item.id}`}
                       >
                         {t("fallbackBadge")}
@@ -122,24 +129,29 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
 
         {/* Itemized Order Breakdown */}
         <div className="mt-8">
-          <h2 className="text-base font-semibold text-zinc-900">{t("items")}</h2>
-          <ul className="mt-4 divide-y divide-zinc-100 border-t border-b border-zinc-100">
+          <h2 className="text-base font-semibold text-fg-default">{t("items")}</h2>
+          <ul className="mt-4 divide-y divide-border-subtle border-t border-b border-border-subtle">
             {items.map((item) => (
               <li key={item.id} className="flex items-center justify-between py-4 text-sm">
                 <div>
-                  <p className="font-medium text-zinc-900">{item.productTitle}</p>
-                  <p className="text-zinc-500">
+                  <p className="font-medium text-fg-default">{item.productTitle}</p>
+                  <p className="text-fg-muted">
                     {item.variantName} × {item.quantity}
                   </p>
                   {/* Immutable customization snapshot (ISS-115) */}
                   {item.optionsSnapshot.length > 0 && (
                     <div className="mt-1 space-y-0.5">
                       {item.optionsSnapshot.map((option) => (
-                        <p key={option.optionId} className="text-xs text-zinc-600">
+                        <p key={option.optionId} className="text-xs text-fg-muted">
                           {option.optionName}: {option.text ?? option.valueLabel ?? ""}
                           {option.priceDeltaInCents > 0 && (
-                            <span className="ml-1 font-semibold text-emerald-700">
-                              +{formatMoney(option.priceDeltaInCents, order.currency as CurrencyCode, locale)}
+                            <span className="ml-1 font-semibold text-status-success-fg">
+                              +
+                              {formatMoney(
+                                option.priceDeltaInCents,
+                                order.currency as CurrencyCode,
+                                locale,
+                              )}
                             </span>
                           )}
                         </p>
@@ -147,17 +159,19 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                     </div>
                   )}
                 </div>
-                <p className="font-medium text-zinc-900">
+                <p className="font-medium text-fg-default">
                   {formatMoney(item.totalPriceInCents, order.currency as CurrencyCode, locale)}
                 </p>
               </li>
             ))}
           </ul>
 
-          <div className="mt-6 space-y-2 text-sm text-zinc-600">
+          <div className="mt-6 space-y-2 text-sm text-fg-muted">
             <div className="flex justify-between">
               <span>Subtotal</span>
-              <span>{formatMoney(order.subtotalInCents, order.currency as CurrencyCode, locale)}</span>
+              <span>
+                {formatMoney(order.subtotalInCents, order.currency as CurrencyCode, locale)}
+              </span>
             </div>
             {order.taxInCents > 0 && (
               <div className="flex justify-between">
@@ -168,10 +182,12 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
             {order.shippingInCents > 0 && (
               <div className="flex justify-between">
                 <span>Shipping</span>
-                <span>{formatMoney(order.shippingInCents, order.currency as CurrencyCode, locale)}</span>
+                <span>
+                  {formatMoney(order.shippingInCents, order.currency as CurrencyCode, locale)}
+                </span>
               </div>
             )}
-            <div className="flex justify-between border-t border-zinc-200 pt-3 text-base font-bold text-zinc-900">
+            <div className="flex justify-between border-t border-border-subtle pt-3 text-base font-bold text-fg-default">
               <span>Total</span>
               <span>{formatMoney(order.totalInCents, order.currency as CurrencyCode, locale)}</span>
             </div>
@@ -206,4 +222,3 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
     />
   );
 }
-

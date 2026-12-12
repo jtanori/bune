@@ -6,18 +6,17 @@ import { useParams } from "next/navigation";
 import type { LegalIdentity } from "@/modules/compliance/types";
 import { brandConfig } from "@/config/brand";
 import { navigationConfig } from "@/config/navigation";
-import { storePolicy } from "@/config/policy";
-import { useCookieConsent } from "@/providers/cookie-consent-provider";
+import { BrandLogo } from "./brand-logo";
+import { CookiePreferencesButton } from "@/components/consent/cookie-preferences-button";
 
 export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
   const t = useTranslations("Navigation");
   const params = useParams();
   const locale = (params?.locale as string) || "en";
-  const { openPreferences } = useCookieConsent();
   // Literal keys keep the i18n scanner exhaustive (no dynamic key lookups).
   const footerLinkLabels: Record<string, string> = {
     "footerLinks.allProducts": t("footerLinks.allProducts"),
-    "footerLinks.apparel": t("footerLinks.apparel"),
+    "footerLinks.televisions": t("footerLinks.televisions"),
     "footerLinks.digitalGoods": t("footerLinks.digitalGoods"),
     "footerLinks.myAccount": t("footerLinks.myAccount"),
     "footerLinks.shoppingCart": t("footerLinks.shoppingCart"),
@@ -33,95 +32,49 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
     "footerLinks.zServiceStatus": t("footerLinks.zServiceStatus"),
   };
 
+  const groups = [
+    { title: t("footerShop"), links: navigationConfig.footerShopLinks },
+    { title: t("footerCompany"), links: navigationConfig.footerCompanyLinks },
+    { title: t("footerLegal"), links: navigationConfig.footerLegalLinks },
+  ];
   return (
-    <footer className="border-t border-border-subtle bg-surface-card pt-12 pb-8">
-      <div className="mx-auto max-w-page px-page-x">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
-          {/* Brand */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-control bg-brand-primary text-sm font-bold text-fg-on-brand">
-                {brandConfig.name.charAt(0)}
-              </span>
-              <span className="text-lg font-bold tracking-tight text-fg-default">
-                {brandConfig.name}
-              </span>
-            </div>
-            <p className="text-sm text-fg-muted">{t("footerTagline")}</p>
-            <div data-testid="legal-identity" className="space-y-1 text-sm text-fg-muted">
+    <footer className="bg-surface-inverse text-fg-inverse [&_:focus-visible]:outline-fg-inverse">
+      <div className="mx-auto max-w-page px-4 py-8 sm:px-8 lg:px-16 xl:px-20">
+        <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+          <div className="col-span-2 space-y-3 md:col-span-1">
+            <BrandLogo locale={locale} inverse />
+            <p className="text-xs text-fg-inverse/80">{t("footerTagline")}</p>
+            <div
+              data-testid="legal-identity"
+              className="space-y-1 break-words text-2xs text-fg-inverse/80"
+            >
               <p>{legalIdentity.legalName || t("legalIdentityPending")}</p>
               <p>{legalIdentity.address}</p>
               <p>{legalIdentity.contactEmail}</p>
               <p>{legalIdentity.phone}</p>
             </div>
           </div>
-
-          {/* Shop Links */}
-          <div>
-            <h3 className="text-sm font-semibold text-fg-default">{t("footerShop")}</h3>
-            <ul className="mt-4 space-y-3">
-              {navigationConfig.footerShopLinks.map((link) => (
-                <li key={link.href}>
-                  <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
-                    {footerLinkLabels[link.labelKey] ?? link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Company Links */}
-          <div>
-            <h3 className="text-sm font-semibold text-fg-default">{t("footerCompany")}</h3>
-            <ul className="mt-4 space-y-3">
-              {navigationConfig.footerCompanyLinks.map((link) => (
-                <li key={link.href}>
-                  <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
-                    {footerLinkLabels[link.labelKey] ?? link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Legal Links */}
-          <div>
-            <h3 className="text-sm font-semibold text-fg-default">{t("footerLegal")}</h3>
-            <ul className="mt-4 space-y-3">
-              {navigationConfig.footerLegalLinks.map((link) => (
-                <li key={link.href}>
-                  <Link href={`/${locale}${link.href}`} className="text-sm text-fg-muted hover:text-fg-default">
-                    {footerLinkLabels[link.labelKey] ?? link.label}
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <button
-                  type="button"
-                  onClick={openPreferences}
-                  className="text-sm font-medium text-fg-muted hover:text-fg-default"
-                >
-                  {t("manageCookies")}
-                </button>
-              </li>
-            </ul>
-          </div>
+          {groups.map(({ title, links }) => (
+            <div key={title}>
+              <h3 className="text-sm font-bold">{title}</h3>
+              <ul className="mt-2 text-2xs text-fg-inverse/80">
+                {links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={`/${locale}${link.href}`}
+                      className="inline-flex min-h-6 items-center py-1 hover:text-fg-inverse hover:underline"
+                    >
+                      {footerLinkLabels[link.labelKey] ?? link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-
-        <div className="mt-12 flex flex-col items-center justify-between border-t border-border-subtle pt-8 sm:flex-row">
-          <p className="text-xs text-fg-muted">
-            {t("footerCopyright", {
-              year: new Date().getFullYear(),
-              brand: brandConfig.name,
-            })}
-          </p>
-          <div className="mt-4 flex space-x-4 sm:mt-0">
-            {storePolicy.payments.supportedBadges.map((badge) => (
-              <span key={badge} className="text-xs font-medium text-fg-subtle">
-                {badge}
-              </span>
-            ))}
-          </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-fg-inverse/20 pt-4 text-2xs text-fg-inverse/80">
+          <p>{t("footerCopyright", { year: new Date().getFullYear(), brand: brandConfig.name })}</p>
+          <CookiePreferencesButton footerLabel={t("manageCookies")} />
         </div>
       </div>
     </footer>

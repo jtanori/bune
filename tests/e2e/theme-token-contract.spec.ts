@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+const pinned = !process.env.THEME_PACKS?.trim() || process.env.THEME_PACKS === "bune-retail";
+const defaultPreset = pinned ? "bune-retail" : "minimal-mono";
 const THEME_COOKIE = "commerce_theme";
 const MODE_COOKIE = "commerce_theme_mode";
 const DENSITY_COOKIE = "commerce_theme_density";
@@ -43,12 +45,19 @@ async function readTokenStyles(page: Page) {
 }
 
 test.describe("Generated theme token runtime contract", () => {
-  test("server cookies switch shell and controls across presets/modes and survive reload without style injection", async ({ page }) => {
+  test("server cookies respect the deployment pin, mode and density on reload without style injection", async ({
+    page,
+  }) => {
     await setThemeCookies(page, "minimal-mono", "light");
-    await page.goto("/en/login", { waitUntil: "domcontentloaded" });
+    const response = await page.goto("/en/login", { waitUntil: "domcontentloaded" });
+    expect(await response?.text()).toMatch(new RegExp(`<html[^>]+data-theme="${defaultPreset}"`));
 
     const minimalLight = await readTokenStyles(page);
-    expect(minimalLight).toMatchObject({ theme: "minimal-mono", mode: "light", density: "comfortable" });
+    expect(minimalLight).toMatchObject({
+      theme: defaultPreset,
+      mode: "light",
+      density: "comfortable",
+    });
     expect(minimalLight.injectedThemeStyleCount).toBe(0);
     expect(minimalLight.shellBackground).toBe("rgb(255, 255, 255)");
     expect(minimalLight.controlHeight).toBe("40px");
@@ -63,33 +72,47 @@ test.describe("Generated theme token runtime contract", () => {
     await setThemeCookies(page, "warm-editorial", "light");
     await page.reload({ waitUntil: "domcontentloaded" });
     const warmLight = await readTokenStyles(page);
-    expect(warmLight).toMatchObject({ theme: "warm-editorial", mode: "light", density: "comfortable" });
-    expect(warmLight.injectedThemeStyleCount).toBe(0);
-    expect(warmLight.shellBackground).not.toBe(minimalLight.shellBackground);
-    expect(warmLight.buttonBackground).not.toBe(minimalLight.buttonBackground);
-    expect(warmLight.inputBackground).not.toBe(minimalLight.inputBackground);
-    expect(warmLight.inputBorder).not.toBe(minimalLight.inputBorder);
-    expect(warmLight.cardBackground).not.toBe(minimalLight.cardBackground);
-    expect(warmLight.cardBorder).not.toBe(minimalLight.cardBorder);
+    if (pinned) {
+      expect(warmLight).toEqual(minimalLight);
+    } else {
+      expect(warmLight).toMatchObject({
+        theme: "warm-editorial",
+        mode: "light",
+        density: "comfortable",
+      });
+      expect(warmLight.injectedThemeStyleCount).toBe(0);
+      expect(warmLight.shellBackground).not.toBe(minimalLight.shellBackground);
+      expect(warmLight.buttonBackground).not.toBe(minimalLight.buttonBackground);
+      expect(warmLight.inputBackground).not.toBe(minimalLight.inputBackground);
+      expect(warmLight.inputBorder).not.toBe(minimalLight.inputBorder);
+      expect(warmLight.cardBackground).not.toBe(minimalLight.cardBackground);
+      expect(warmLight.cardBorder).not.toBe(minimalLight.cardBorder);
+    }
 
     await setThemeCookies(page, "minimal-mono", "dark");
     await page.reload({ waitUntil: "domcontentloaded" });
     const minimalDark = await readTokenStyles(page);
-    expect(minimalDark).toMatchObject({ theme: "minimal-mono", mode: "dark", density: "comfortable" });
+    expect(minimalDark).toMatchObject({
+      theme: defaultPreset,
+      mode: "dark",
+      density: "comfortable",
+    });
     expect(minimalDark.injectedThemeStyleCount).toBe(0);
     expect(minimalDark.shellBackground).not.toBe(minimalLight.shellBackground);
     expect(minimalDark.buttonBackground).not.toBe(minimalLight.buttonBackground);
 
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "minimal-mono");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", defaultPreset);
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
   });
 
-  test("unknown cookies fall back to the configured preset and valid mode defaults", async ({ page }) => {
+  test("unknown cookies fall back to the configured preset and valid mode defaults", async ({
+    page,
+  }) => {
     await setThemeCookies(page, "../../untrusted", "sepia", "oversized");
     await page.goto("/en/login", { waitUntil: "domcontentloaded" });
 
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "minimal-mono");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", defaultPreset);
     await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
     await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");
     await expect(page.locator("style#commerce-theme-vars")).toHaveCount(0);

@@ -1041,3 +1041,21 @@ The pack is selectable and activates with `THEME_PACKS=bune-retail`; the default
 preset is unchanged (`minimal-mono`) so existing snapshots and E2E expectations
 are not silently rewritten. Visual comparison against the reference matrix is
 still pending (`Implemented, visual comparison pending`).
+
+## 24. Bune Lite — global system and landing (2026-12-11)
+
+The previous section is historical. This fork now pins the bundled `bune-retail` v1.1.0 preset
+through the locale layout. The pack's single override uses the shared `HeroSection` and the
+route-projected feature. Native controls, consent, statutory identity and desktop/mobile navigation
+stay in the shared shell. Reuse covered all landing roles except decoding a product upload with a
+neutral failure state: `ProductPhoto` is shared across the hero, cards and PDP. No new screen key.
+
+- `npm run audit:design-system -- --error`: no palette or `dark:` findings; 20 obsolete palette
+  exceptions removed, plus the cart and checkout raw-control waivers after reusing shared atoms.
+  No new exceptions. Remaining: 3 inline-style and 22 raw-element file findings
+  (allowlisted), 3 size findings (1 allowlisted, 2 warnings: `account-sections` and `admin-nav`).
+- `npm run theme:check`: 92,087 bytes / 10,643 gzip. `npm run catalog:build` regenerated the
+  [catalog](../specs/COMPONENT-CATALOG.md) with 92 entries, 86 tokenized, one utility and five
+  composition wrappers. No migration-pending entries. This is a static inventory, not WCAG proof.
+- See the [Lite handoff](./BUNE-RETAIL-STOREFRONT-PLAN.md) for runtime tests, review limits and the
+  production gate. `THEME_PACKS=none` is explicit pack-off, not an undo of shared UI or data reads.

@@ -2,8 +2,11 @@ import { cookies } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { cartService } from "@/modules/cart/service";
-import { formatMoney } from "@/modules/pricing/calculator";
-import { CurrencyCode } from "@/modules/pricing/types";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { NativeHiddenInput } from "@/components/ui/hidden-input";
+import { Input } from "@/components/ui/input";
+import { Money } from "@/components/ui/money";
 import { removeCartItemAction, updateCartItemAction } from "@/app/actions/commerce";
 import { CartEmptyState } from "@/components/cart/cart-empty-state";
 
@@ -28,8 +31,8 @@ export default async function CartPage() {
     // so the region is a complete page rather than a bare message, and the
     // summary/checkout CTA are gone: an empty basket has nothing to total.
     return (
-      <div className="max-w-2xl mx-auto space-y-6 py-12">
-        <h1 className="text-3xl font-extrabold text-slate-900">{t("title")}</h1>
+      <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
+        <h1 className="text-2xl font-bold tracking-heading sm:text-3xl">{t("title")}</h1>
         <CartEmptyState
           title={t("empty")}
           description={t("emptyHint")}
@@ -43,29 +46,34 @@ export default async function CartPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      <h1 className="text-3xl font-extrabold text-slate-900">{t("title")}</h1>
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+      <h1 className="text-2xl font-bold tracking-heading sm:text-3xl">{t("title")}</h1>
 
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm divide-y divide-slate-100">
+      <Card className="divide-y divide-border-subtle sm:p-6">
         {items.map((item) => (
           <div
             key={item.id}
-            className="py-4 first:pt-0 last:pb-0 flex items-center justify-between"
+            className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div>
-              <h3 className="font-semibold text-slate-900">{item.productTitle}</h3>
-              <p className="text-xs text-slate-500">
+            <div className="min-w-0 break-words">
+              <h2 className="font-semibold text-fg-default">{item.productTitle}</h2>
+              <p className="text-xs text-fg-muted">
                 {item.variantName} • SKU: {item.sku}
               </p>
               {/* Purchase-time customizations (ISS-115), resolved server-side */}
               {item.selectedOptions.length > 0 && (
                 <div className="mt-1 space-y-0.5">
                   {item.selectedOptions.map((option) => (
-                    <p key={option.optionId} className="text-xs text-slate-600">
+                    <p key={option.optionId} className="text-xs text-fg-muted">
                       {option.optionName}: {option.text ?? option.valueLabel ?? ""}
                       {option.priceDeltaInCents > 0 && (
-                        <span className="ml-1 font-semibold text-emerald-700">
-                          +{formatMoney(option.priceDeltaInCents, item.currency as CurrencyCode)}
+                        <span className="ml-1 font-semibold text-status-success-fg">
+                          +
+                          <Money
+                            amountInCents={option.priceDeltaInCents}
+                            currency={item.currency}
+                            locale={locale}
+                          />
                         </span>
                       )}
                     </p>
@@ -75,56 +83,65 @@ export default async function CartPage() {
               {/* F-S04: `totalPriceInCents` already includes per-unit option
                   deltas × quantity (ISS-115). Showing the unit price here made
                   the line disagree with the cart subtotal. */}
-              <p className="mt-1 text-sm font-bold text-slate-900">
-                {formatMoney(item.totalPriceInCents, item.currency as CurrencyCode)}
+              <p className="mt-1 text-sm font-bold text-fg-default">
+                <Money
+                  amountInCents={item.totalPriceInCents}
+                  currency={item.currency}
+                  locale={locale}
+                />
                 {item.quantity > 1 && (
-                  <span className="ml-1 text-xs font-normal text-slate-500">× {item.quantity}</span>
+                  <span className="ml-1 text-xs font-normal text-fg-muted">× {item.quantity}</span>
                 )}
               </p>
             </div>
 
-            <div className="flex items-center space-x-4">
-              <form action={updateCartItemAction} className="flex items-center space-x-2">
-                <input type="hidden" name="itemId" value={item.id} />
-                <input
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:shrink-0">
+              <form action={updateCartItemAction} className="flex flex-wrap items-center gap-2">
+                <NativeHiddenInput name="itemId" value={item.id} />
+                <Input
                   type="number"
                   name="quantity"
+                  aria-label={`${t("update")}: ${item.productTitle}`}
                   min="1"
                   max={item.availableStock}
                   defaultValue={item.quantity}
-                  className="w-16 px-2 py-1 text-sm border border-slate-300 rounded text-center"
+                  className="w-16 px-2 text-center"
                 />
-                <button type="submit" className="text-xs text-sky-600 hover:underline">
+                <Button type="submit" variant="link" size="sm" className="px-0 text-xs">
                   {t("update")}
-                </button>
+                </Button>
               </form>
-
               <form action={removeCartItemAction}>
-                <input type="hidden" name="itemId" value={item.id} />
-                <button type="submit" className="text-xs text-red-600 hover:underline">
+                <NativeHiddenInput name="itemId" value={item.id} />
+                <Button
+                  type="submit"
+                  variant="link"
+                  size="sm"
+                  className="px-0 text-xs text-status-error-fg hover:text-status-error-fg"
+                >
                   {t("remove")}
-                </button>
+                </Button>
               </form>
             </div>
           </div>
         ))}
-      </div>
+      </Card>
 
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+      <Card className="flex flex-wrap items-center justify-between gap-4 sm:p-6">
         <div>
-          <span className="text-sm text-slate-600">{t("subtotal")}:</span>
-          <div className="text-2xl font-extrabold text-slate-900">
-            {formatMoney(cart?.subtotalInCents ?? 0, (cart?.currency ?? "USD") as CurrencyCode)}
-          </div>
+          <span className="text-sm text-fg-muted">{t("subtotal")}:</span>
+          <Money
+            as="data"
+            className="block text-2xl font-bold"
+            amountInCents={cart?.subtotalInCents ?? 0}
+            currency={cart?.currency}
+            locale={locale}
+          />
         </div>
-
-        <Link
-          href="/checkout"
-          className="px-6 py-3 text-base font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-700 transition"
-        >
-          {t("checkout")}
-        </Link>
-      </div>
+        <Button asChild size="lg" className="w-full sm:w-auto">
+          <Link href="/checkout">{t("checkout")}</Link>
+        </Button>
+      </Card>
     </div>
   );
 }

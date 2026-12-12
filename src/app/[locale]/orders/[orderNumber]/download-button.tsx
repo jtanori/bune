@@ -3,11 +3,7 @@
 import { useState, useTransition } from "react";
 import { getDeliverableDownloadUrlAction } from "@/app/actions/deliverables";
 
-export default function DeliverableDownloadButton({
-  deliverableId,
-}: {
-  deliverableId: string;
-}) {
+export default function DeliverableDownloadButton({ deliverableId }: { deliverableId: string }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -28,11 +24,11 @@ export default function DeliverableDownloadButton({
       <button
         onClick={handleDownload}
         disabled={isPending}
-        className="rounded-md bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 disabled:opacity-50"
+        className="rounded-md bg-brand-primary px-4 py-2 text-xs font-semibold text-fg-on-brand shadow-sm hover:bg-brand-primary-hover disabled:opacity-50"
       >
         {isPending ? "Generating..." : "Download File"}
       </button>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-status-error-fg">{error}</p>}
     </div>
   );
 }

@@ -4,6 +4,8 @@
  * a client request.
  */
 export interface StorePolicy {
+  /** Display-only preference for a mixed catalog. Never used for charges or conversion. */
+  featuredCurrency: string;
   shipping: {
     /** Subtotal at or above which standard shipping is free. */
     freeThresholdInCents: number;
@@ -22,6 +24,7 @@ export interface StorePolicy {
 }
 
 export const storePolicy: StorePolicy = {
+  featuredCurrency: "MXN",
   shipping: {
     freeThresholdInCents: 10_000,
     standardInCents: 500,
@@ -44,7 +47,7 @@ export function shippingForSubtotal(subtotalInCents: number): number {
   return storePolicy.shipping.standardInCents;
 }
 
-/** Display-only progress used by the cart drawer and promo copy. */
+/** Display-only progress used by the cart drawer. */
 export function freeShippingProgress(subtotalInCents: number): {
   thresholdInCents: number;
   amountLeftInCents: number;

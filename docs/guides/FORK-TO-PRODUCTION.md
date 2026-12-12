@@ -551,9 +551,9 @@ runtime:
 3. `src/themes/activate.ts` — add the pack to `BUNDLED_THEME_PACKS` so
    `activateThemePacks()` registers it.
 4. `src/config/theme.ts` — select it with configuration:
-   - add the **pack id** to `activeThemeConfig.themePacks`;
-   - set `activeTheme` to the pack's preset id, or rely on the selected pack's
-     preset as the default.
+   - replace this fork's `bune-retail` entry in `activeThemeConfig.themePacks` with the **pack id**;
+   - keep a core fallback in `activeTheme` and let the selected pack provide the default preset.
+     Bune Lite runs alone and pins its preset globally, not mode or density.
 
 Setting `activeTheme` alone is not enough. An unregistered preset resolves
 silently to `minimal-mono`; verify the visible result rather than trusting the
@@ -611,7 +611,9 @@ Theme code is application code, so it follows the same release path:
 
 Do not change production by editing Vercel environment variables to point at an
 unregistered pack. `THEME_PACKS` selects a **bundled** name; a name that is not
-in the map is ignored.
+in either bundled map warns and uses the configured list. Empty/unset uses that same list.
+Set `THEME_PACKS=none` for a pack-free deployment. Verify the actual remote value: empty values
+are not pushed and do not remove an earlier override.
 
 After deploy, verify:
 

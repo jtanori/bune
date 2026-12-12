@@ -2,12 +2,13 @@ import { test, expect } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { waitForStreamedContent } from "./helpers/streaming";
+import { SEEDED_ADMIN_EMAIL, SEEDED_ADMIN_PASSWORD } from "./helpers/accounts";
 import { assertLocalTestDatabase } from "./helpers/db-target";
 
 /**
  * No-redeploy visibility (ISS-190 / #176, SR-AC-09).
  *
- * A product created through the admin surface must be visible on the home
+ * A top offer created through the admin surface must be visible on the home
  * strip, on catalog page 1, and on its own PDP immediately — no rebuild, no
  * restart, no cache warmer. That is the observable consequence of the measured
  * rendering mode: all three browsing routes are request-time
@@ -31,7 +32,9 @@ async function login(page: import("@playwright/test").Page, email: string, passw
 test.describe("Admin-created products are visible without a redeploy", () => {
   test("a product created in the admin appears on home, catalog page 1 and its PDP", async ({
     page,
+    baseURL,
   }) => {
+    expect(["localhost", "127.0.0.1", "[::1]"]).toContain(new URL(baseURL!).hostname);
     const suffix = randomUUID().slice(0, 8);
     const slug = `${PREFIX}${suffix}`;
     const title = `No Redeploy ${suffix}`;
@@ -49,18 +52,19 @@ test.describe("Admin-created products are visible without a redeploy", () => {
       // this spec writes to. Disable reuse (CI does) or start the documented
       // local server when this fails.
       const seeded = await sql`
-        select 1 as ok from users where email = 'admin@example.com' limit 1`;
+        select 1 as ok from users where email = ${SEEDED_ADMIN_EMAIL} limit 1`;
       expect(
         seeded.length,
         "the app under test and this spec's SQL client must share one database",
       ).toBe(1);
 
-      await login(page, "admin@example.com", "AdminPassword123!");
+      await login(page, SEEDED_ADMIN_EMAIL, SEEDED_ADMIN_PASSWORD);
       await page.goto("/en/admin/products/new");
       await page.locator('[name="productTitle"]').fill(title);
       await page.locator('[name="productSlug"]').fill(slug);
       await page.locator('[name="productSku"]').fill(`E2E-${suffix}`);
       await page.locator('[name="productType"]').selectOption("physical");
+      await page.locator('[name="productCurrency"]').selectOption("MXN");
       await page
         .locator("form")
         .filter({ has: page.locator('[name="productTitle"]') })
@@ -68,10 +72,17 @@ test.describe("Admin-created products are visible without a redeploy", () => {
         .click();
       await page.waitForURL(/\/admin\/products\/[^/]+\/edit\?success=created/);
 
-      // 1. Home page featured strip: newest-first, so the new product is first.
+      // 1. The grid is now savings-first. Give the new product a qualifying
+      //    comparison through the admin editor rather than relying on recency.
+      await page.getByLabel("Compare-at price (cents)").fill("102999");
+      await page.getByTestId("save-product").click();
+      await page.waitForURL(/\/edit\?success=saved/);
       await page.goto("/en", { waitUntil: "domcontentloaded" });
       await waitForStreamedContent(page);
-      await expect(page.locator(`a[href*="/products/${slug}"]`).first()).toBeVisible();
+      const first = page.getByTestId("featured-grid").locator('[data-slot="product-card"]').first();
+      await expect(first).toBeVisible();
+      await expect(first).toHaveAttribute("href", `/en/products/${slug}`);
+      await expect(first.getByTestId("sale-badge")).toBeVisible();
 
       // 2. Catalog page 1: newest-first, no query needed.
       await page.goto("/en/catalog", { waitUntil: "domcontentloaded" });

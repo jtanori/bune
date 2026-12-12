@@ -480,6 +480,17 @@ LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
   --config=playwright.local.config.ts --retries=0
 ```
 
+### Bune Lite storefront checks
+
+Use the same confirmed disposable DB for the SQL client and the Playwright-managed app, with the
+seeded admin, legal fixtures and local S3-compatible endpoint. Do not attach to a remote server.
+`tests/e2e/storefront-lite.spec.ts` exercises a real admin save, product photo upload/read/delete,
+anonymous refresh and reset. Leave `THEME_PACKS` unset for Bune. After `npm run build`, the
+repository Playwright config starts the default app on 3000. `npm run test:e2e:theme:screens`
+uses port 3100 for separate `none`, `atelier-sample` and `editorial-reference` processes. Free
+both ports before `npm run verify`. Report the services actually used. The verification report
+quotes commands as literal Markdown; do not re-execute gates while logging their results.
+
 ### Verified coverage and limits
 
 With these stubs, the full local production-build E2E run passed **47 tests**

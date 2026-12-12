@@ -81,7 +81,7 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
   const content = (
     <div className="mx-auto max-w-page px-4 py-12 sm:px-6 lg:px-8">
       <div className="border-b border-border-subtle pb-6">
-        <h1 className="text-3xl font-bold tracking-tight text-fg-primary">{t("title")}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-fg-default">{t("title")}</h1>
         <p className="mt-2 text-sm text-fg-muted">{t("subtitle")}</p>
       </div>
 
@@ -157,6 +157,9 @@ export default async function CatalogPage({ params, searchParams }: CatalogPageP
                 compareAtPriceInCents: product.compareAtPriceInCents,
                 productType: product.productType as ProductCardSlotProps["productType"],
                 availableStock: product.availableStock,
+                hasDisplayVariant: product.hasDisplayVariant,
+                thumbnailUrl: product.thumbnailUrl,
+                thumbnailAlt: product.thumbnailAlt,
               }}
             />
           ))}

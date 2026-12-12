@@ -23,10 +23,14 @@ export async function loadProductPageData(slug: string) {
     where: and(eq(products.slug, slug), eq(products.isArchived, false)),
     with: {
       variants: {
-        orderBy: [asc(productVariants.createdAt), asc(productVariants.id)],
+        orderBy: [
+          desc(productVariants.isActive),
+          asc(productVariants.createdAt),
+          asc(productVariants.id),
+        ],
         with: { inventoryLevel: true },
       },
-      images: { orderBy: (images, { asc }) => [asc(images.sortOrder)] },
+      images: { orderBy: (images, { asc }) => [asc(images.sortOrder), asc(images.id)] },
       options: {
         orderBy: (options, { asc }) => [asc(options.sortOrder)],
         with: { values: { orderBy: (values, { asc }) => [asc(values.sortOrder)] } },

@@ -8,6 +8,9 @@ export interface HeroSlotProps {
   ctaHref?: string;
   secondaryCtaText?: string;
   secondaryCtaHref?: string;
+  image?: { src: string; alt: string };
+  price?: { amountInCents: number; currency: string; locale: string; compareAtInCents?: number };
+  savingsLabel?: string;
   badge?: string;
 }
 
@@ -21,6 +24,8 @@ export interface ProductCardSlotProps {
   /** Display-only "was" price (ISS-113). Never feeds checkout or providers. */
   compareAtPriceInCents?: number | null;
   thumbnailUrl?: string | null;
+  thumbnailAlt?: string | null;
+  hasDisplayVariant?: boolean;
   productType?: "physical" | "digital" | "service" | "booking";
   availableStock?: number;
   badge?: string;
@@ -71,16 +76,7 @@ export type SlotPropsMap = {
   Footer: FooterSlotProps;
   HeroSection: HeroSlotProps;
   FeaturedGrid: {
-    products: Array<{
-      id: string;
-      slug: string;
-      title: string;
-      description?: string | null;
-      priceInCents: number;
-      currency: string;
-      thumbnailUrl?: string | null;
-      availableStock?: number;
-    }>;
+    products: Array<Omit<ProductCardSlotProps, "onAddToCart">>;
   };
   FeaturedCategories: { locale: string };
   TrustStrip: Record<string, never>;

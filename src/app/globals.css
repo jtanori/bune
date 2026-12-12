@@ -5,7 +5,7 @@
 /*
  * Bune retail theme — Montserrat (SIL OFL 1.1), self-hosted.
  * Latin subset only; loaded by the `bune-retail` preset's `fontSans` stack.
- * Source: Google Fonts (fonts.gstatic.com), vendored so no runtime request is made.
+ * Source: @fontsource/montserrat 5.3.1 (latin, normal). No remote requests.
  */
 @font-face {
   font-family: "Montserrat";

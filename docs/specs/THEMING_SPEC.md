@@ -27,32 +27,32 @@ routes, data ownership, and business behavior intact.
 Layer 3: Commerce screen packs       Full-screen surface overrides
 Layer 2: Storefront slot packs       Typed region overrides
 Layer 1: Theme presets               Complete tokens -> generated themes.css
-Runtime: server-rendered cookies     data-theme / data-mode / data-density
+Runtime: deployment and cookies      data-theme / data-mode / data-density
 ```
 
 `ThemeProvider` is a small client context for the theme switcher. It does not generate CSS or inject a
 `<style>` element. The root layout imports the checked-in `src/themes/generated/themes.css`; the locale
-layout resolves the allowlisted theme, mode, and density cookies before rendering the first HTML.
+layout applies the deployment pin and validated cookies before rendering the first HTML.
 There is no `.dark` class contract, inline theme style, or theme bootstrap script.
 
 A preset is visual configuration only. It may not hide/reorder page regions or change routes, policy,
 consent, checkout, inventory, booking, authorization, or legal behavior. Use the typed slot and screen
 registries for region/surface replacements.
 
-### 1.1 What is shipped (measured 2026-12-10, Bune fork working tree)
+### 1.1 What is shipped (Bune Lite working tree, 2026-12-11)
 
 | Piece                             | State                                                                                                                                                       |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Token presets                     | 3 core presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) + 2 bundled pack presets (`atelier-sample`, `bune-retail`)                                |
 | Semantic colors                   | 64 required tokens per mode, light **and** dark; every one emits a raw variable and an `-rgb` companion                                                     |
-| Generated CSS                     | `src/themes/generated/themes.css`, deterministic, 92,088 bytes / 10,522 bytes gzip; `theme:check` green                                                     |
+| Generated CSS                     | `src/themes/generated/themes.css`, deterministic, 92,087 bytes / 10,643 bytes gzip; `theme:check` green                                                     |
 | Contrast                          | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts`                                                                       |
 | Storefront slots                  | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>`                                                                                       |
 | Screen contracts                  | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template and integration contract coverage                                    |
 | Bundled **screen pack** overrides | **2 of 10** (`LandingScreen`, `CatalogScreen` in `editorial-reference`); additional pack coverage is optional and separate from default-screen completeness |
 | Surface states                    | `ready`/`loading`/`empty`/`error`/`unauthorized` supported by the shared boundary; catalog loading and empty routes are wired                               |
 | Admin/account/auth surfaces       | `AdminShell` + `AdminTemplate` (22 admin TSX files), `AccountSurface`, `AuthTemplate`, `ErrorTemplate`                                                      |
-| Palette-class debt                | 350 palette utilities in 27 files (comment-stripped census)                                                                                                 |
+| Palette-class debt                | No palette findings in the static audit; not proof of complete visual coverage.                                                                             |
 
 Two things are deliberately not claimed: the UI is not "fully themed" (ISS-205 owns adoption and
 density migration), and two bundled screen-pack overrides are not ten bundled pack implementations.
@@ -127,7 +127,7 @@ Commerce Starter ships with three core presets in `src/themes/presets.ts` and tw
 and cookie allowlists. The values below are the shipped token values; they are what a preset switch
 actually changes.
 
-### 3.1 `minimal-mono` (Minimal Monochrome — Default)
+### 3.1 `minimal-mono` (Minimal Monochrome — core fallback)
 
 - **Aesthetic:** Architectural monochrome inspired by modern design studios.
 - **Palette (light):** page `#ffffff`, card `#ffffff`, elevated `#fafafa`, inverse `#171717`, primary
@@ -163,24 +163,20 @@ actually changes.
   (`HeroSection`, `ProductCard`). It exists to prove the pack path end to end and is activated with
   `THEME_PACKS=atelier-sample`.
 
-### 3.5 `bune-retail` (bundled pack preset)
+### 3.5 `bune-retail` (default deployment, v1.1.0)
 
-- Ships inside `src/themes/packs/bune-retail/index.tsx` as `preset`, with one slot override
-  (`HeroSection`, the ink hero band). Activated with `THEME_PACKS=bune-retail` or by naming it in
-  `activeThemeConfig.themePacks`; naming it also makes it the default preset.
-- **Aesthetic:** Bune.mx consumer-electronics retail — ink actions on white, Montserrat, dense
-  11–14 px utility type, hairline cards, 12 px control radius, pill micro-badges.
-- **Palette (light):** page `#ffffff`, card `#ffffff`, inverse/brand primary `#0b1020` with `#ffffff`
-  foreground, link `#2563eb`, accent `#f59e0b` (ratings), hairline `#e2e8f0` (`borderSubtle`).
-- **Palette (dark):** page `#0b1020`, card `#131a2c`, primary `#f8fafc` with `#0b1020` foreground,
-  link `#60a5fa`. Derived for this pack; not present in the source captures.
-- **Typography:** Montserrat 400/500/600/700/900, self-hosted under `/public/fonts/montserrat`
-  (SIL OFL 1.1, Latin subset); step ladder `11/12/13/14/16/18/20/24/30/36/48/56` px.
-- **Geometry:** 12 px controls and cards, 16 px overlays, 9999 px pills; 1440 px wide container,
-  72 px header.
-- **Contrast:** 33/33 pairs in both modes; source link `#3b82f6` (3.68:1) and hairline `#e2e8f0`
-  (1.23:1) are adjusted as documented in `docs/planning/BUNE-RETAIL-VISUAL-SPEC.md` §4.2.
-- **Assets:** `public/images/theme/bune/hero-tv-cinematic.jpg` (rights cleared by the owner).
+- `src/themes/packs/bune-retail/index.tsx` provides the global preset and one `HeroSection`
+  override. It selects the retail variant of the shared component; the pack does not select a
+  product, read settings, calculate an offer or own any campaign copy.
+- **Light:** `#ffffff` page, `#f5f7fa` photo wells, `#0b1020` primary and inverse with `#ffffff`
+  foreground, `#1d5cf2` accent, `#174fda` link, `#e2e8f0` decorative borders.
+- **Dark:** `#0b1020` page, `#131a2c` cards, `#f8fafc` primary with `#0b1020` foreground,
+  `#60a5fa` accent and `#87bbff` link. Mode and compact density remain independent of the pin.
+- **Type and geometry:** local Latin Montserrat 400/500/600/700/900 (SIL OFL 1.1, Fontsource
+  5.3.1), 11–56 px sizes, 10 px controls, 12 px cards, 16 px overlays, pills, 52 px header and
+  1440 px outer rail. See [visual decisions](../planning/BUNE-RETAIL-VISUAL-SPEC.md#112-design-board-and-role-mapping).
+- **Media:** the product upload and accessible text arrive via `HeroSlotProps.image`. Decorative
+  folds use the current preset. Never replace a missing product photo with the old TV campaign.
 
 ---
 
@@ -200,7 +196,7 @@ allowlist. Adding a preset therefore requires all of the following in one change
 3. **A standalone preset must also be reachable at runtime.** `getThemePreset()` reads only
    `THEME_PRESETS` (`src/themes/presets.ts`) plus presets registered by an activated pack — it does
    _not_ read `BUNDLED_THEME_PRESETS`. A preset that exists only in the catalog therefore generates CSS
-   and appears in the switcher while `activeTheme` silently resolves to `minimal-mono`. Keep standalone
+   and appears in the unpinned allowlist while `activeTheme` silently resolves to `minimal-mono`. Keep standalone
    presets in `THEME_PRESETS` and update `tests/unit/theming.test.ts:19`, which pins the core registry
    keys. (A pack preset is different: it is reachable when the pack is named in `BUNDLED_THEME_PACKS`
    _and_ selected via `themePacks`/`THEME_PACKS`.)
@@ -290,9 +286,20 @@ allowlists (`src/lib/theme-cookie.ts`) and renders `data-theme`, `data-mode`, an
 cookie value that follows `prefers-color-scheme`. Invalid **cookie** values fall back safely and produce a
 server warning; an invalid configured `activeTheme` does not, because `getThemePreset()` maps it to
 `minimal-mono` before the layout can see it.
-The client `ThemeProvider`
-updates the same attributes and persists only validated values. No token values are fetched or injected
-at runtime.
+
+**Deployment precedes preference.** `src/config/theme.ts` selects `bune-retail` when `THEME_PACKS`
+is missing or blank. Explicit `bune-retail` does the same. `resolveStorefrontTheme` pins this preset
+on **all** localized routes, including account, admin, auth, legal and the outage-safe status shell.
+A valid but conflicting `commerce_theme` is ignored without deleting it. `ThemeProvider` receives
+only Bune in `availableThemes`; `setThemeId` checks that list as well as the closed cookie allowlist.
+Mode/density still resolve normally. No token values are fetched or injected at runtime.
+
+`THEME_PACKS=none` explicitly turns off pack registration and the pin. With no valid preset cookie,
+this restores the `minimal-mono` core fallback. Valid bundled theme cookies can once again select
+CSS, but cannot register slots. `atelier-sample` or `editorial-reference` still select alternate
+deployments. Unknown names, delimiter-only lists and combining Bune with any other selection warn
+and fall back to configuration. A process caches the first activation: restart after changing the
+environment. This is not a rollback of shared component code, page composition or ranking.
 
 `activateThemePacks()` registers only statically bundled packs, selected by `activeThemeConfig.themePacks`
 or the `THEME_PACKS` env var. There are **two registries** in `src/themes/activate.ts`, and a name is
@@ -314,7 +321,7 @@ source must not use them; they are removed when ISS-205 completes.
 
 ### 5.1 Shipped slot wiring
 
-Current wiring: `HeroSection`, `FeaturedGrid`, `FeaturedCategories`, `TrustStrip`, `BrandStory`,
+Current wiring: `HeroSection`, `TrustStrip`, `FeaturedGrid`, `FeaturedCategories`, `BrandStory`,
 `FaqPreview`, and `NewsletterSection` on the landing page; `ProductCard` in the catalog grid; plus
 `PromoBar`, `Header`, `Footer`, and `CartDrawer` in the locale layout. All 14 declared
 `StorefrontSlotName`s have a `<StoreSlot>` usage; `tests/unit/storefront-slot-usage.test.ts` enforces
@@ -330,12 +337,19 @@ empty-props contracts. They are shared-shell slots, not regions inside `Storefro
 localized root layout also wraps account/admin routes and retains Header/Footer, statutory identity,
 consent, and overlays. This resolves DS-M02/DS-M03; the original audit evidence remains historical.
 
+**Lite projections.** `HeroSlotProps` can include a public image, price/locale, strictly higher
+comparison, localized saving label and a secondary catalog link. The route keeps one heading and
+a real catalog link even when the product is absent. `FeaturedGrid` receives serializable card
+fields only; the home fallback uses `ProductCardSlotFallback` without applying a catalog-specific
+override. `FeaturedCategories` remains a valid slot; Lite's empty fallback returns `null`, with no
+banner or gap. See [landing behavior](./PAGES_SPEC.md#31-marketing-landing-page-locale).
+
 Three integrations are worth calling out:
 
 - `ProductCard` is client-bound; its fallback lives in `src/components/catalog/product-card-slot.tsx`
-  and receives only serializable product fields.
+  and receives only serializable product fields including the cover, alt and variant presence.
 - `PdpMediaGallery` is resolved on the server and passed into the client PDP component as a React node.
-  The fallback keeps the current letter placeholder; the stock badge stays client-side.
+  The fallback uses `ProductPhoto` with neutral missing-media art; the stock badge stays client-side.
 - `BookingSlotPicker` renders on `productType === "booking"` and wraps the existing client picker
   (`src/components/pdp/booking-slot-picker.tsx`) with the `{ variantId, durationMinutes }` slot contract.
 
@@ -427,8 +441,10 @@ other capability denials: admin), data queries, scoped pagination and frozen pro
 | Palette-free admin/account/auth files                       | `tests/unit/surfaces/palette-gate.test.ts`                                                                     |
 | Component manifest completeness                             | `tests/unit/component-catalog.test.ts`, `tests/unit/components/atom-contract.test.ts`, `npm run catalog:check` |
 | Runtime attributes / no injected style                      | `tests/e2e/theme-token-contract.spec.ts` (needs a browser)                                                     |
-| Full gate sweep                                             | `npm run verify` (needs Docker + a browser)                                                                    |
+| Full gate sweep                                             | `npm run verify` (needs test services + a browser)                                                             |
 
-`catalog:check` is Gate 2b in `scripts/verify.sh` and Gate 2c in CI. `theme:check` remains a local
-freshness check; the broader static gates and warn→error rollout remain ISS-207/#113 work. A green
-local run is not a governance gate by itself.
+`catalog:check` is Gate 2b in `scripts/verify.sh` and Gate 2c in CI. The design-system audit
+and `theme:check` are Gate 2c locally and 2d in CI. Gate 6b runs pack-free, slot and screen
+modes in separate servers. Run `tests/e2e/storefront-lite.spec.ts` with the Bune deployment for
+the live product selection and compact navigation/consent journeys. Static checks alone do not
+constitute visual approval.

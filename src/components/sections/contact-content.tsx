@@ -169,7 +169,10 @@ export function ContactContent() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="contact-order" className="block text-xs font-bold text-fg-default">
+                  <label
+                    htmlFor="contact-order"
+                    className="block text-xs font-bold text-fg-default"
+                  >
                     {t("contactOrderNumber")}
                   </label>
                   <input
@@ -180,7 +183,10 @@ export function ContactContent() {
                 </div>
               </div>
               <div>
-                <label htmlFor="contact-message" className="block text-xs font-bold text-fg-default">
+                <label
+                  htmlFor="contact-message"
+                  className="block text-xs font-bold text-fg-default"
+                >
                   {t("contactMessage")}
                 </label>
                 <textarea
@@ -198,6 +204,7 @@ export function ContactContent() {
                 disabled={isPending}
               >
                 <ConsentPrivacySentence
+                  controlId="contact-consent"
                   locale={locale}
                   before={t("contactConsentBefore")}
                   linkLabel={t("contactConsentLink")}
@@ -222,9 +229,6 @@ export function ContactContent() {
             <p className="text-sm text-fg-muted">{brandConfig.email}</p>
             <p className="text-sm text-fg-muted">{brandConfig.phone}</p>
             <p className="text-sm text-fg-muted">{brandConfig.address}</p>
-            <p className="text-xs text-fg-muted pt-2 border-t border-border-subtle">
-              {t("contactHours")}
-            </p>
           </div>
         </div>
       </div>

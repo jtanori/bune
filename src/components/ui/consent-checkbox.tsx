@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { Checkbox } from "./checkbox";
+import { focusRing } from "./control-styles";
 
 /**
  * ConsentCheckbox — explicit privacy/terms acceptance with the policy links
@@ -60,13 +61,14 @@ export function ConsentCheckbox({
           disabled={disabled}
           invalid={Boolean(error)}
           defaultChecked={defaultChecked}
-          aria-describedby={error ? `${hintId} ${errorId}` : hintId}
+          aria-labelledby={hintId}
+          aria-describedby={error ? errorId : undefined}
           data-testid={testId}
           className="mt-0.5"
         />
-        <label htmlFor={id} id={hintId} className="text-xs leading-relaxed text-fg-muted">
+        <span id={hintId} className="text-xs leading-relaxed text-fg-muted">
           {children}
-        </label>
+        </span>
       </div>
       {error && (
         <p id={`${id}-error`} role="alert" className="text-xs font-semibold text-status-error">
@@ -86,12 +88,14 @@ export function ConsentCheckbox({
  * `before`/`after` copy and this component places the link.
  */
 export function ConsentPrivacySentence({
+  controlId,
   locale,
   before,
   after,
   linkLabel,
   testId = "consent-privacy-link",
 }: {
+  controlId: string;
   locale: string;
   /** Copy preceding the link, e.g. "I have read and accept the". */
   before: string;
@@ -103,17 +107,20 @@ export function ConsentPrivacySentence({
 }) {
   return (
     <>
-      {before}{" "}
+      <label htmlFor={controlId}>{before}</label>{" "}
       <Link
         href={`/${locale}/privacy`}
-        className="font-semibold text-fg-link underline underline-offset-2 hover:text-fg-link-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        className={cn(
+          "font-semibold text-fg-link underline underline-offset-2 hover:text-fg-link-hover",
+          focusRing,
+        )}
         data-testid={testId}
         target="_blank"
         rel="noreferrer"
       >
         {linkLabel}
-      </Link>{" "}
-      {after}
+      </Link>
+      <label htmlFor={controlId}>{after.startsWith(".") ? after : ` ${after}`}</label>
     </>
   );
 }

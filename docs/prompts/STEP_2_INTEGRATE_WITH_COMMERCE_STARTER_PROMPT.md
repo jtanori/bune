@@ -27,6 +27,10 @@ SHARED PREAMBLE — read before anything else
    (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
    browser is missing, run every gate that can run and require the branch's CI run — a stage
    you did not run is never a PASS.
+7. Bune Lite: `bune-retail` is selected alone by default and pins the preset across localized
+   routes, not mode or density. Use `THEME_PACKS=none` for the unpinned fallback. Keep the
+   route's live product/automatic top offer, single-currency savings order, owned photo fallback
+   and separate consent links. No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
 
 You are an expert full-stack engineer integrating an existing `./commerce-screens/` pack into the
 Commerce Starter monolith.
@@ -47,13 +51,14 @@ STEPS
    not typechecked at all.
    If the pack ships a `ThemePreset` in `tokens.ts`, a screens pack does not register it: follow
    THEME_IMPORT_PROMPT.md to bundle a `ThemePack` that carries the preset, and name both packs in
-   `themePacks`/`THEME_PACKS`. Without that the screens render under the active theme's tokens.
+   `themePacks`/`THEME_PACKS` only on a deployment that permits that combination. Do not mix
+   another pack into Bune Lite.
 2. Register the pack through the static bundle — that is the only path the Next server uses.
    Registration inside a Playwright spec or a one-off script does NOT mutate the server registry:
      // src/themes/activate.ts
      const BUNDLED_SCREEN_PACKS = { "editorial-reference": …, "<your-id>": yourPack };
-   then select it with `activeThemeConfig.themePacks` (src/config/store.config.ts) or THEME_PACKS.
-   A pack name that is not in that map is silently ignored. All ten storefront routes render through
+   then select it with `activeThemeConfig.themePacks` (src/config/theme.ts) or THEME_PACKS.
+   An unknown env pack name warns and falls back to config. All ten storefront routes render through
    <CommerceScreen>, so a bundled pack is visible immediately; do not add a per-page import.
 3. Reconcile components before wiring screens. For every local `./commerce-screens/ui/*` atom, search
    `docs/specs/COMPONENT-CATALOG.md`: if an equivalent exists, delete the local copy and use the
@@ -77,7 +82,7 @@ STEPS
    yet; adding one is a reviewed contract change (DESIGN-SYSTEM_SPEC §5.5).
 
 RUNTIME
-- Themes: <html data-theme data-mode data-density> from cookies; build-time CSS; no inline <style>,
+- Themes: <html data-theme data-mode data-density> from deployment + cookies; build-time CSS; no inline <style>,
   no theme script.
 - Components consume semantic tokens only. No palette classes, hex, dark:, or themeable inline styles.
 

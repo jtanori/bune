@@ -1,66 +1,108 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { formatMoney, isOnSale } from "@/modules/pricing/calculator";
-import { CurrencyCode } from "@/modules/pricing/types";
+import { useLocale, useTranslations } from "next-intl";
+import { isOnSale } from "@/modules/pricing/calculator";
 import type { ProductCardSlotProps } from "@/themes/slot-contracts";
+import { Badge } from "@/components/ui/badge";
+import { cardVariants } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { Money } from "@/components/ui/money";
+import { cn } from "@/lib/cn";
+import { ProductPhoto } from "./product-photo";
 
-/**
- * Client fallback for the ProductCard slot. It only receives serializable props
- * from the server page; cart actions are intentionally not part of the contract.
- */
-export function ProductCardSlotFallback(props: ProductCardSlotProps) {
-  const params = useParams();
-  const locale = (params?.locale as string) || "en";
+/** A single PDP link, not a second cart controller. Options and variant choice stay on the PDP. */
+export function ProductCardSlotFallback({
+  placement = "catalog",
+  ...props
+}: ProductCardSlotProps & { placement?: "home" | "catalog" }) {
+  const locale = useLocale();
   const t = useTranslations("Catalog");
-  const availableStock = props.availableStock ?? 0;
-  const onSale = isOnSale(props.priceInCents, props.compareAtPriceInCents);
+  const stock = props.availableStock ?? 0;
+  const hasVariant = props.hasDisplayVariant !== false;
+  const sale = hasVariant && isOnSale(props.priceInCents, props.compareAtPriceInCents);
+  const Title = placement === "home" ? "h3" : "h2";
 
   return (
     <Link
-      href={`/${locale}/products/${props.slug}`}
-      className="group flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-6 shadow-xs transition hover:border-zinc-900"
+      href={`/${locale}/products/${encodeURIComponent(props.slug)}`}
+      data-slot="product-card"
+      className={cn(
+        cardVariants({ tone: "sunken", interactive: true, padding: "none", elevation: "none" }),
+        "group flex min-w-0 flex-col p-3 hover:shadow-sm sm:p-card-padding",
+        placement === "home" && "sm:p-3 xl:p-card-padding",
+      )}
     >
-      <div>
-        <div className="flex aspect-4/3 w-full items-center justify-center rounded-lg bg-zinc-100 text-3xl font-bold text-zinc-400">
-          {props.title.charAt(0)}
-        </div>
-        <div className="mt-4 flex items-start justify-between gap-2">
-          <h2 className="text-base font-bold text-zinc-900 group-hover:underline">{props.title}</h2>
-          <div className="shrink-0 text-right">
-            {onSale && (
-              <span
-                data-testid="sale-badge"
-                className="mb-1 inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-3xs font-bold uppercase tracking-wide text-rose-700"
-              >
-                {t("sale")}
-              </span>
-            )}
-            {onSale && props.compareAtPriceInCents != null && (
-              <span className="block text-xs text-zinc-400 line-through">
-                {formatMoney(props.compareAtPriceInCents, props.currency as CurrencyCode, locale)}
-              </span>
-            )}
-            <span className="block text-sm font-bold text-zinc-900">
-              {formatMoney(props.priceInCents, props.currency as CurrencyCode, locale)}
-            </span>
-          </div>
-        </div>
-        <p className="mt-2 text-xs text-zinc-600 line-clamp-2">{props.description}</p>
-      </div>
-      <div className="mt-4 pt-3 border-t border-zinc-100">
-        {availableStock > 0 ? (
-          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-            {t("inStock", { count: availableStock })}
-          </span>
-        ) : (
-          <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
-            {t("outOfStock")}
-          </span>
+      <div className="flex flex-wrap justify-between gap-1">
+        {hasVariant && (
+          <Badge
+            size="sm"
+            tone={stock > 0 ? "success" : "danger"}
+            className="border-transparent text-3xs font-semibold"
+          >
+            {stock > 0
+              ? placement === "home"
+                ? t("available")
+                : t("inStock", { count: stock })
+              : t("outOfStock")}
+          </Badge>
+        )}
+        {sale && (
+          <Badge
+            size="sm"
+            tone="info"
+            data-testid="sale-badge"
+            className="border-transparent text-3xs font-semibold"
+          >
+            {t("sale")}
+          </Badge>
         )}
       </div>
+      <div className="relative mt-1 aspect-[7/4] w-full transition-transform duration-base group-hover:scale-105">
+        <ProductPhoto
+          src={props.thumbnailUrl}
+          alt={props.thumbnailAlt ?? ""}
+          sizes={
+            placement === "home"
+              ? "(min-width: 1440px) 280px, (min-width: 1024px) 22vw, (min-width: 375px) 45vw, 90vw"
+              : "(min-width: 1440px) 410px, (min-width: 1024px) 28vw, (min-width: 640px) 44vw, 90vw"
+          }
+        />
+      </div>
+      <Title className="mt-2 break-words text-sm font-bold tracking-tight text-fg-default group-hover:underline xl:text-base">
+        {props.title}
+      </Title>
+      {placement === "catalog" && props.description && (
+        <p className="mt-1 line-clamp-2 break-words text-xs text-fg-muted">{props.description}</p>
+      )}
+      <div className="mt-auto flex flex-wrap items-baseline gap-x-1 pt-1 sm:gap-x-2">
+        {hasVariant && (
+          <Money
+            as="data"
+            amountInCents={props.priceInCents}
+            currency={props.currency}
+            locale={locale}
+            className="text-sm font-bold tracking-tight sm:text-base"
+          />
+        )}
+        {sale && props.compareAtPriceInCents != null && (
+          <s className="text-3xs text-fg-muted sm:text-2xs">
+            <Money
+              amountInCents={props.compareAtPriceInCents}
+              currency={props.currency}
+              locale={locale}
+            />
+          </s>
+        )}
+      </div>
+      <span
+        className={cn(
+          buttonVariants({ variant: "primary", size: "md" }),
+          "mt-3 px-2 text-xs font-semibold group-hover:bg-brand-primary-hover",
+        )}
+      >
+        {t("viewProduct")} <span aria-hidden="true">→</span>
+      </span>
     </Link>
   );
 }

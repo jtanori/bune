@@ -58,7 +58,7 @@ export function LegalDocumentView({
         <aside
           role="note"
           data-testid="legal-draft-banner"
-          className="mx-auto mt-8 max-w-5xl rounded-lg border-2 border-amber-600 bg-amber-50 p-5 text-amber-950"
+          className="mx-auto mt-8 max-w-5xl rounded-lg border-2 border-status-warning bg-status-warning-bg p-5 text-status-warning-fg"
         >
           <p className="font-bold">
             {original.publicationMismatch

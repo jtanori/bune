@@ -27,6 +27,10 @@ SHARED PREAMBLE — read before anything else
    (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
    browser is missing, run every gate that can run and require the branch's CI run — a stage
    you did not run is never a PASS.
+7. Bune Lite: `bune-retail` is selected alone by default and pins the preset across localized
+   routes, not mode or density. Use `THEME_PACKS=none` for the unpinned fallback. Keep the
+   route's live product/automatic top offer, single-currency savings order, owned photo fallback
+   and separate consent links. No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
 
 You are integrating a ThemePack into Commerce Starter.
 
@@ -71,13 +75,13 @@ STEPS
    - add the pack to BUNDLED_THEME_PACKS in src/themes/activate.ts so activateThemePacks() can
      register it (and its `slots`, if any).
    THEME_PACKS / activeThemeConfig.themePacks select a *bundled* pack by name; a name that is not
-   in the map is ignored, not loaded from disk.
+   in either map in the env override warns and uses the configured list; nothing loads from disk.
 4. Regenerate and check the CSS:
      npm run theme:css
      npm run theme:check        # deterministic freshness + gzip budget (15 KB + 5 KB per extra pack)
 5. Activate with configuration, not component edits:
    - **required for a pack preset:** add the pack name to `activeThemeConfig.themePacks` in
-     src/config/store.config.ts (or the THEME_PACKS env var). This is what registers the pack's
+     src/config/theme.ts (or the THEME_PACKS env var). This is what registers the pack's
      preset; without it `getThemePreset()` never sees it.
    - then set `activeThemeConfig.activeTheme` to the pack's preset id, **or** rely on the selected
      pack's preset as the default (`getActiveThemePreset()` returns the first selected pack that
@@ -95,7 +99,7 @@ STEPS
    at the approved persistent path.
 
 RUNTIME CONTRACT
-- <html data-theme data-mode data-density> is the single source of truth, rendered from cookies
+- <html data-theme data-mode data-density> is the single source of truth, rendered from deployment + cookies
   (commerce_theme, commerce_theme_mode, commerce_theme_density) against closed allowlists.
 - ThemeProvider is a switcher context only; it must not generate CSS or read localStorage in render.
 - Unknown/invalid cookie value -> validated default + a server warning; never a blank page. Unknown

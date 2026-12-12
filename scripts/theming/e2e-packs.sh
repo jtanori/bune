@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Themed E2E in both pack modes (ISS-190 / #176).
+# Themed E2E in both pack modes and the explicit pack-free rollback (ISS-190 / #176).
 #
 # Theme packs are registered from the environment when the server starts
 # (`src/themes/activate.ts` reads `THEME_PACKS` at request time), so a default
@@ -11,8 +11,9 @@
 #
 # This script starts one `next start` per pack mode with an explicit
 # THEME_PACKS, waits for readiness, runs the themed spec against it, and tears
-# it down. Both modes are asserted, because they cover disjoint behaviour:
+# it down. The deployment modes cover disjoint behaviour:
 #
+#   none                rollback     -> fallback, cookie switching and responsive widths
 #   atelier-sample      slot pack    -> hero slot override
 #   editorial-reference screens pack -> catalog paging under an override
 #
@@ -129,8 +130,14 @@ run_pack() {
   fi
 
   local rc=0
-  THEME_PACKS="$pack" PLAYWRIGHT_TEST_BASE_URL="$BASE_URL" \
-    npx playwright test tests/e2e/theme-override.spec.ts || rc=$?
+  if [ "$pack" = none ]; then
+    THEME_PACKS=none PLAYWRIGHT_TEST_BASE_URL="$BASE_URL" \
+      npx playwright test tests/e2e/theme-{fallback,token-contract}.spec.ts tests/e2e/storefront.spec.ts \
+      --grep 'Theming fallback|Generated theme token|Default storefront mode|without horizontal overflow' || rc=$?
+  else
+    THEME_PACKS="$pack" PLAYWRIGHT_TEST_BASE_URL="$BASE_URL" \
+      npx playwright test tests/e2e/theme-override.spec.ts || rc=$?
+  fi
 
   # Fail the pack if the port is not actually released: continuing would run
   # the next pack against a stale registry.
@@ -140,7 +147,7 @@ run_pack() {
   return "$rc"
 }
 
-for pack in atelier-sample editorial-reference; do
+for pack in none atelier-sample editorial-reference; do
   if ! run_pack "$pack"; then
     status=1
   fi

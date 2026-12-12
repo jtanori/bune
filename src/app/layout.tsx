@@ -1,16 +1,13 @@
 import "./globals.css";
 import "../themes/generated/themes.css";
+import { brandConfig } from "@/config/brand";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Commerce Starter",
-  description: "Production-ready single store modular monolith",
+  title: brandConfig.name,
+  description: brandConfig.tagline,
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return children;
 }

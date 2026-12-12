@@ -115,8 +115,32 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
       ]
     : [];
 
-  const [ordersItem, sessionsItem, customersItem, usersItem, contactItem, privacyItem, jobsItem, deliverablesItem, newsletterItem, llmCostsItem] =
-    operationsItems;
+  const [
+    ordersItem,
+    sessionsItem,
+    customersItem,
+    usersItem,
+    contactItem,
+    privacyItem,
+    jobsItem,
+    deliverablesItem,
+    newsletterItem,
+    llmCostsItem,
+  ] = operationsItems;
+
+  // Configuration is operational for admins as well as owners. Only setup,
+  // legal and compliance belong under the owner-only governance capability.
+  const operationalLinks: AdminNavigationItem[] =
+    isAdmin && deliverablesItem && jobsItem && privacyItem && llmCostsItem
+      ? [deliverablesItem, jobsItem, privacyItem, llmCostsItem]
+      : [];
+  if (can(user.role, "settings:manage")) {
+    operationalLinks.push({
+      href: href("/settings/configuration"),
+      label: tAdmin("configuration"),
+      testId: "nav-configuration",
+    });
+  }
 
   const groups: AdminNavigationGroup[] = [
     {
@@ -165,10 +189,7 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
       label: tAdmin("navOperations"),
       icon: <OperationsNavIcon />,
       collapsible: true,
-      items:
-        isAdmin && deliverablesItem && jobsItem && privacyItem && llmCostsItem
-          ? [deliverablesItem, jobsItem, privacyItem, llmCostsItem]
-          : [],
+      items: operationalLinks,
     },
     {
       id: "account",
@@ -188,11 +209,6 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
           testId: "nav-setup",
           // See `setupBadge`: computed here, rendered by the shell.
           badge: setupBadge,
-        },
-        {
-          href: href("/settings/configuration"),
-          label: tAdmin("configuration"),
-          testId: "nav-configuration",
         },
         { href: href("/settings/legal"), label: tAdmin("legalSettings"), testId: "nav-legal" },
         { href: href("/compliance"), label: tAdmin("compliance"), testId: "nav-compliance" },

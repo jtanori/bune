@@ -4,14 +4,30 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 
 **Starter version:** `0.1.2` (tracked in [`STARTER_VERSION`](./STARTER_VERSION)). Downstream copies upgrade by merging `v*` tags from an `upstream` remote — see [`docs/guides/STARTER-UPGRADES.md`](docs/guides/STARTER-UPGRADES.md).
 
-**Design-system status (2026-12-09):** the token contract, atom library, admin/account/auth surfaces,
-all 14 storefront slots, and all ten built-in `CommerceScreen` defaults are implemented and tested.
-Only `LandingScreen` and `CatalogScreen` have bundled screen-pack overrides; additional pack coverage is
-optional and separate from default-screen completeness (**ISS-204**). 350 palette utilities remain in 27
-files (**ISS-205**), and the broader design-system gates are not wired into `verify`/CI (**ISS-207**);
-catalog freshness is wired as Gate 2b/2c. Details:
-[`docs/specs/THEMING_SPEC.md` §1.1](docs/specs/THEMING_SPEC.md) and
-[`docs/planning/DESIGN-SYSTEM-AUDIT.md`](docs/planning/DESIGN-SYSTEM-AUDIT.md).
+## Bune.mx Lite
+
+`bune-retail` is the default across localized pages, including admin. It takes precedence over
+`commerce_theme`; light/dark/system mode and comfortable/compact density still work. Set
+`THEME_PACKS=none` and restart for the pack-free fallback, not to undo shared components or ranking.
+
+**Home product:** Admin → Operations → Configuration → Business → **Home page featured product**.
+Search by name or slug, choose one in-stock product and save, or choose Automatic. Both locales
+read that selection and current product details without a redeploy. Use the product editor to
+upload its photo. Without a usable selection the hero uses the first grid item. The grid ranks
+up to four products by **amount saved** against the display variant's compare-at price, not percent.
+It compares one currency (MXN preferred if available) and does not set or convert checkout currency.
+
+**Release blocked:** [currency mismatch (F01)](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#upstream-currency-dependency),
+cart drawer synchronization (F02) and orders for inactive variants (R04) remain open in Bune.
+The [Lite checklist](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#pending-lite-fixes) separates
+upstream fixes and plans from work still required here. The [Gemini creative library](docs/planning/BUNE-GEMINI-CREATIVE-PLAN.md)
+is a proposal for after Lite is verified in production, not a current feature.
+
+**Design-system status:** all 14 storefront slots and all ten built-in `CommerceScreen` defaults are
+wired. Only `LandingScreen` and `CatalogScreen` have bundled screen-pack overrides. The component
+catalog, static design audit and CSS freshness checks run in `npm run verify`; static checks do not
+replace visual approval. See [the runtime spec](docs/specs/THEMING_SPEC.md) and
+[design audit](docs/planning/DESIGN-SYSTEM-AUDIT.md).
 
 ---
 
@@ -31,19 +47,19 @@ catalog freshness is wired as Gate 2b/2c. Details:
   - State machine enforcing a 24-hour customer cancellation cutoff and 10-minute specialist no-show grace period. Rescheduling cutoff/availability limitations require operational review (see the legal guide).
   - Open-source **Jitsi Meet** integration with unguessable room names and one-click voice-only fallback URLs.
 - **3-Layer Theming, Slot & Full-Screen Override Engine** (contract: `docs/specs/DESIGN-SYSTEM_SPEC.md`, runtime in `docs/specs/THEMING_SPEC.md`):
-  - **Layer 1 (Tokens)**: three core presets plus the bundled `atelier-sample` token preset emit the complete §3.3 color, type, spacing, shape, elevation, motion, layout, geometry, and density contract as checked-in CSS (64 semantic colors per light/dark mode, every one with raw and `-rgb` channels so Tailwind alpha utilities work). 33 contrast pairs per preset per mode are asserted by unit tests. The server renders allowlisted `<html data-theme data-mode data-density>` cookie values (no inline theme style/script); reduced-motion and compact-density rules are included.
+  - **Layer 1 (Tokens)**: three core presets plus bundled `atelier-sample` and `bune-retail` presets emit the complete §3.3 color, type, spacing, shape, elevation, motion, layout, geometry, and density contract as checked-in CSS (64 semantic colors per light/dark mode, every one with raw and `-rgb` channels so Tailwind alpha utilities work). 33 contrast pairs per preset per mode are asserted by unit tests. The server renders allowlisted `<html data-theme data-mode data-density>` settings (no inline theme style/script); reduced-motion and compact-density rules are included.
   - **Layer 2 (Slots)**: 14 typed `StorefrontSlotName` regions (`<StoreSlot />`), each with a props contract, a real default component, and at least one usage (`tests/unit/storefront-slot-usage.test.ts` enforces usage or an explicit reservation). Packs register overrides through `registerThemePack`.
   - **Layer 3 (Full Screens)**: `<CommerceScreen />` + `registerCommerceScreensPack` for the ten storefront screen keys. All ten keys resolve to a built-in default template (`src/components/surfaces/commerce-screen-defaults.tsx`), retain route-authored content as `children` when overridden, and have integration contract coverage. **2 of 10** have bundled pack implementations (`LandingScreen`, `CatalogScreen` in `editorial-reference`); the other eight are complete defaults, not missing screens. Portal surfaces (admin shell/template, account, auth, legal, error) are implemented as templates, not as screen-pack keys. A **2-Step AI Agent Prompt Pipeline** plus component-build and audit prompts live in [`docs/prompts/`](docs/prompts/).
 - **Theme reference rule**: supplied pages are approved visual targets; theme packs should recreate as much of their visual composition as current stack contracts allow. Capture filenames do not create routes or features. Preserve stack-owned behavior, authorization, data boundaries and governed legal content; evaluate feature gaps separately, with upstream deciding shared support and downstream extensions carrying downstream risk. Custom landing/screen compositions and bespoke flows require explicit scope. See the [reference-to-pack workflow](docs/guides/THEME-REFERENCE-WORKFLOW.md).
 - **Idempotent Checkout & Multi-Provider Payments**: Point-in-time immutable order and address snapshots with unique idempotency keys across Stripe Checkout, Conekta (OXXO cash vouchers + cards), and Instant Test Provider with webhook deduplication (`processed_webhook_events`).
 - **Headless JSON API & Agent Spec**: Versioned `/api/v1/*` endpoints over the existing domain services, Bearer-token auth (cookie optional), `X-Cart-Id` carts with zero cookie dependency, strict CORS allowlist, collaborator revenue-opacity projections, and self-describing `GET /spec` (OpenAPI 3.1) + `GET /spec/agent` (Markdown build recipes).
-- **Production Release Gate**: `scripts/release-audit.sh` adds env/security/migration/debt and legal-readiness checks to the six verification gates. `.github/workflows/release.yml` is the sole production deploy path; preflight and the post-migration legal gate evaluate actual legal state and upload release evidence. The manual `npm run deploy:booking-0021-cutover` launcher dispatches its protected app-first release and, only after successful deployment smoke, the reusable 0021 contract workflow; it does not alter production settings itself. See [Database migrations](docs/guides/DATABASE-MIGRATIONS.md).
+- **Production Release Gate**: `scripts/release-audit.sh` adds env/security/migration/debt and legal-readiness checks to the verification suite. `.github/workflows/release.yml` is the sole production deploy path; preflight and the post-migration legal gate evaluate actual legal state and upload release evidence. The manual `npm run deploy:booking-0021-cutover` launcher dispatches its protected app-first release and, only after successful deployment smoke, the reusable 0021 contract workflow; it does not alter production settings itself. See [Database migrations](docs/guides/DATABASE-MIGRATIONS.md).
 - **Contact Inbox**: storefront enquiries persist to `contact_messages` **before** the store is notified, so a mail outage never loses a message. Notifications send from the store address with the visitor as `Reply-To` (no `From` spoofing), a hidden honeypot plus a fixed-window limit keep spam out, and `/admin/contact` exposes audited status transitions (`contact:manage`). Contract: `docs/domains/compliance.md` §Contact inbox.
 - **Durable Async Background Queue**: PostgreSQL-backed job queue leveraging `SELECT FOR UPDATE SKIP LOCKED` for concurrent workers with exponential retry backoff.
 - **Privacy / ARCO**: data-subject access export plus a staff-operated request inbox (`/admin/arco`) for access, rectification, cancellation, and opposition requests. Requests are session-scoped from accounts or recorded by staff for email/offline channels, carry 20+15 business-day anchors, enforce a state machine, and write audit rows. Account deletion is a 30-day, cancellable request that is blocked by open commerce and then anonymizes the account while preserving financial totals. Email ownership is proven with a single-use token before newsletter state is exported or the address is changed. A daily retention job defaults to dry-run, anonymizes financial records rather than deleting totals, and skips legally held entities. Legal-hold storage exists as a foundation; staff controls and retention enforcement are deferred to the retention phase. See ADR-043.
 - **AI Digital Deliverables**: Structured JSON schema output generation (OpenAI + deterministic fallback), HTML/PDF rendering, and time-limited S3 presigned download URLs.
 - **Internationalization (i18n)**: English (`en`) and Mexican Spanish (`es-MX`) with 100% key parity, ICU placeholder validation, and zero unreferenced namespaces.
-- **Accessible Design & Compliance**: Semantic design tokens with unit-tested contrast (33 required pairs per preset per light/dark mode), an atom layer (`src/components/ui/`) with keyboard, focus, label, and ARIA rules, and shared admin/account/auth/legal/error surfaces; granular Cookie Consent banner/preferences modal; and 9 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`, `/refunds`, `/accessibility`). This is **not** a WCAG 2.2 AA conformance claim for the whole UI: token contrast is gated, but no screen-level accessibility audit has run and 350 palette utilities remain in 27 files (ISS-205). Component a11y rules: `docs/specs/DESIGN-SYSTEM_SPEC.md` §4.6; status and gaps: [`DESIGN-SYSTEM-AUDIT.md`](docs/planning/DESIGN-SYSTEM-AUDIT.md).
+- **Accessible Design & Compliance**: Semantic design tokens with unit-tested contrast (33 required pairs per preset per light/dark mode), an atom layer (`src/components/ui/`) with keyboard, focus, label, and ARIA rules, and shared admin/account/auth/legal/error surfaces; granular Cookie Consent banner/preferences modal; and 9 institutional/legal pages (`/about`, `/contact`, `/faq`, `/terms`, `/privacy`, `/cookies`, `/shipping`, `/refunds`, `/accessibility`). This is **not** a WCAG 2.2 AA conformance claim for the whole UI: token contrast and static palette checks do not replace a screen-level accessibility audit. Component a11y rules: `docs/specs/DESIGN-SYSTEM_SPEC.md` §4.6; status and gaps: [`DESIGN-SYSTEM-AUDIT.md`](docs/planning/DESIGN-SYSTEM-AUDIT.md).
 
 ---
 
@@ -318,11 +334,14 @@ Individual verification commands:
 
 - **Static Typing**: `npm run typecheck`
 - **Linting & Style**: `npm run lint`
+- **Component Catalog**: `npm run catalog:check`
+- **Design System**: `npm run audit:design-system -- --error` and `npm run theme:check`
 - **Unit Tests**: `npm run test:unit`
-- **Integration Tests (Live Containers)**: `npm run test:integration`
-- **E2E Playwright Suite**: `npm run test:e2e`
+- **Integration Tests**: `npm run test:integration`
 - **Production Build**: `npm run build`
-- **Production Release Audit**: `bash scripts/release-audit.sh` (six gates + env/security/migration/debt/legal checks; writes `reports/release-audit.md`)
+- **E2E Playwright Suite**: `npm run test:e2e`
+- **Pack-free and Themed E2E**: `npm run test:e2e:theme:screens`
+- **Production Release Audit**: `bash scripts/release-audit.sh` (verification + env/security/migration/debt/legal checks; writes `reports/release-audit.md`)
 
 Storefront SEO & lead capture (ISS-114): runtime `sitemap.xml` / `robots.txt`
 (`src/app/sitemap.ts`, `src/app/robots.ts`), Product+Offer+BreadcrumbList JSON-LD

@@ -1,0 +1,316 @@
+import { randomUUID } from "node:crypto";
+import { and, eq, like } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createDisposableDatabase } from "../helpers/disposable-database";
+import {
+  adminAuditLog,
+  appSettings,
+  inventoryLevels,
+  productImages,
+  products,
+  productVariants,
+  users,
+} from "@/infrastructure/db/schema";
+import { findHeroChoice, listHeroChoices, loadHomeProducts } from "@/modules/catalog/featured";
+import { CONFIGURATION_KEY, HERO_PRODUCT_KEY } from "@/modules/settings/registry";
+import { getHeroProductId, updateSettings } from "@/modules/settings/service";
+import type { CurrentUser } from "@/modules/auth/service";
+
+// Isolate the whole catalog (including the no-settings-row race) from seeds and from
+// tests that depend on normal checkout fixtures in the shared local database.
+let fixture: Awaited<ReturnType<typeof createDisposableDatabase>>;
+let db: typeof fixture.connection;
+let admin: CurrentUser;
+
+beforeAll(async () => {
+  fixture = await createDisposableDatabase();
+  await fixture.migrateThrough();
+  db = fixture.connection;
+});
+
+beforeEach(async () => {
+  await db.delete(products).where(like(products.slug, "lite-%"));
+  await db.delete(appSettings).where(eq(appSettings.key, CONFIGURATION_KEY));
+  admin = { id: randomUUID(), role: "admin", email: `${randomUUID()}@example.test` };
+  await db.insert(users).values(admin);
+});
+
+afterAll(async () => {
+  await fixture?.close();
+});
+
+interface Offer {
+  price?: number;
+  was?: number | null;
+  stock?: number | null;
+  currency?: string;
+  active?: boolean;
+}
+
+async function variant(productId: string, offer: Offer, order = 0) {
+  const { price = 1000, was, currency = "USD", stock = 2, active = true } = offer;
+  const id = randomUUID();
+  await db.insert(productVariants).values({
+    id,
+    productId,
+    sku: id,
+    name: "Standard",
+    priceInCents: price,
+    compareAtPriceInCents: was,
+    currency,
+    isActive: active,
+    createdAt: new Date(order * 1000),
+  });
+  if (stock !== null) {
+    await db
+      .insert(inventoryLevels)
+      .values({ variantId: id, totalStock: stock, availableStock: stock });
+  }
+  return id;
+}
+
+async function product(name: string, offer: Offer = {}, order = 0) {
+  const id = randomUUID();
+  await db.insert(products).values({
+    id,
+    slug: `lite-${name}`,
+    title: name,
+    description: `About ${name}`,
+    metadata: { internal: "private" },
+    createdAt: new Date(order * 1000),
+  });
+  return { id, variantId: await variant(id, offer) };
+}
+
+function save(value: string, expected = "auto", actor: CurrentUser | null = admin) {
+  return updateSettings({
+    actor,
+    changes: { [HERO_PRODUCT_KEY]: value },
+    expectedHeroProductId: expected,
+    database: db,
+  });
+}
+
+const audits = () =>
+  db
+    .select()
+    .from(adminAuditLog)
+    .where(
+      and(eq(adminAuditLog.actorUserId, admin.id), eq(adminAuditLog.entityId, HERO_PRODUCT_KEY)),
+    );
+
+describe("Bune Lite · live offers", () => {
+  it("ranks monetary savings before limiting, not percentage, recency or the largest secondary-variant cut", async () => {
+    const best = await product("first", { price: 90000, was: 100000 }); // 10% but saves 10000
+    await product("second", { price: 500, was: 1000 }, 10); // 50% but saves 500
+    const tie1 = await product("tie-one", { was: 1300 }, 8);
+    const tie2 = await product("tie-two", { was: 1300 }, 8);
+    await product("older-tie", { was: 1300 }, 7);
+    const pin = await product("newest", { was: 1000 }, 100);
+    await variant(pin.id, { price: 1, was: 500000 }, 1);
+    const { hero, grid } = await loadHomeProducts("auto", db);
+    expect(grid.map((p) => p.id)).toEqual([
+      best.id,
+      expect.any(String),
+      ...[tie1.id, tie2.id].sort().reverse(),
+    ]);
+    expect(grid[1]?.title).toBe("second");
+    expect(hero).toEqual(grid[0]);
+    const manual = await loadHomeProducts(pin.id, db);
+    expect(manual.hero).toMatchObject({ id: pin.id, priceInCents: 1000 });
+    expect(manual.grid).toEqual(grid);
+    expect((await loadHomeProducts("not-a-uuid", db)).hero).toEqual(hero);
+  });
+
+  it("keeps missing, equal and lower comparisons at zero, filling remaining places newest first", async () => {
+    await product("discount", { was: 1001 });
+    await product("equal", { was: 1000 }, 1);
+    await product("lower", { was: 999 }, 2);
+    await product("null", { was: null }, 3);
+    const { grid } = await loadHomeProducts("auto", db);
+    expect(grid.map((p) => p.title)).toEqual(["discount", "null", "lower", "equal"]);
+  });
+
+  it("selects a single eligible currency before ordering; a pin never changes that currency", async () => {
+    const usd = await product("usd", { was: 90000 });
+    await product("cad", { currency: "CAD", was: 1100 });
+    await product("euro", { currency: "EUR", was: 4400 });
+    await product("unavailable-peso", { currency: "MXN", stock: 0 });
+    expect((await loadHomeProducts("auto", db)).grid.map((p) => p.currency)).toEqual(["CAD"]);
+    await product("peso", { currency: "MXN", was: 1020 });
+    const { hero, grid } = await loadHomeProducts(usd.id, db);
+    expect(hero?.currency).toBe("USD");
+    expect(grid.map((p) => p.currency)).toEqual(["MXN"]);
+    expect((await loadHomeProducts("auto", db)).hero).toEqual(grid[0]);
+  });
+
+  it("excludes unavailable display variants from search, save and both storefront placements", async () => {
+    const archived = await product("archived");
+    await db.update(products).set({ isArchived: true }).where(eq(products.id, archived.id));
+    const retired = await product("inactive", { active: false, was: 90000 });
+    const empty = await product("empty", { stock: 0 });
+    await variant(empty.id, { stock: 4 }, 1);
+    await product("missing-inventory", { stock: null });
+    await product("unsupported", { currency: "ZZZ" });
+    await product("invalid-price", { price: -1 });
+    await db.insert(products).values({ title: "No variant", slug: "lite-no-variant" });
+    expect(await listHeroChoices("", 1, db)).toEqual({ choices: [], hasNext: false });
+    expect(await loadHomeProducts(archived.id, db)).toEqual({ grid: [], hero: null });
+    await expect(save(empty.id)).rejects.toMatchObject({ code: "invalid" });
+    expect(await getHeroProductId(db)).toBe("auto");
+    await variant(retired.id, { price: 400, stock: 5 }, 2);
+    expect((await loadHomeProducts("auto", db)).hero).toMatchObject({
+      id: retired.id,
+      priceInCents: 400,
+      availableStock: 5,
+    });
+  });
+
+  it("projects only owned covers ordered by position and ID, not storage keys, external URLs or metadata", async () => {
+    const { id } = await product("cover");
+    const [first, second] = [randomUUID(), randomUUID()].sort();
+    await db.insert(productImages).values([
+      { productId: id, url: "https://example.test/photo.jpg", sortOrder: 0 },
+      { productId: id, url: `products/${randomUUID()}/private.jpg`, sortOrder: 1 },
+      { productId: id, id: second, url: `products/${id}/private2.jpg`, sortOrder: 2 },
+      {
+        productId: id,
+        id: first,
+        url: `products/${id}/private1.jpg`,
+        altText: "Owned",
+        sortOrder: 2,
+      },
+    ]);
+    const { hero } = await loadHomeProducts("auto", db);
+    expect(hero).toMatchObject({
+      thumbnailUrl: `/api/v1/products/${id}/images/${first}`,
+      thumbnailAlt: "Owned",
+    });
+    expect(JSON.stringify(hero)).not.toMatch(/private|metadata|example\.test|\.jpg/);
+    await db.delete(productImages).where(eq(productImages.productId, id));
+    expect((await loadHomeProducts(id, db)).hero).toMatchObject({ id, thumbnailUrl: null });
+  });
+
+  it("pages the selector, searches title and slug literally, and can find the pin beyond page one", async () => {
+    for (let i = 0; i < 26; i++) await product(`sample-${String(i).padStart(2, "0")}`);
+    const first = await listHeroChoices("SAMPLE", 1, db);
+    expect(first.hasNext).toBe(true);
+    expect(first.choices).toHaveLength(25);
+    const next = await listHeroChoices("sample", 2, db);
+    expect(next.hasNext).toBe(false);
+    expect(next.choices.map((p) => p.slug)).toEqual(["lite-sample-25"]);
+    const id = next.choices[0]!.id;
+    await db.update(products).set({ title: "100%_Off" }).where(eq(products.id, id));
+    for (const q of ["lite-sample-25", "%_", "100%_off"]) {
+      expect((await listHeroChoices(q, 1, db)).choices).toEqual([await findHeroChoice(id, db)]);
+    }
+  });
+});
+
+describe("Bune Lite · audited configuration", () => {
+  it("rejects forged, mixed, missing, archived and unauthorized selections atomically", async () => {
+    const { id } = await product("not-public");
+    for (const actor of [
+      null,
+      { ...admin, role: "customer" as const },
+      { ...admin, role: "collaborator" as const },
+    ]) {
+      await expect(save(id, "auto", actor)).rejects.toMatchObject({ code: "forbidden" });
+    }
+    await expect(
+      updateSettings({
+        actor: admin,
+        database: db,
+        expectedHeroProductId: "auto",
+        changes: { [HERO_PRODUCT_KEY]: id, "llm.dailyTokenBudget": "20" },
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+    await db.update(products).set({ isArchived: true }).where(eq(products.id, id));
+    for (const value of [id, randomUUID(), "", "../fake", "auto,auto"]) {
+      await expect(save(value)).rejects.toMatchObject({ code: "invalid" });
+    }
+    await expect(save("auto", "bad")).rejects.toMatchObject({ code: "invalid" });
+    expect(await save("auto")).toEqual([]);
+    expect(
+      await db.select().from(appSettings).where(eq(appSettings.key, CONFIGURATION_KEY)),
+    ).toEqual([]);
+    expect(await audits()).toEqual([]);
+  });
+
+  it("merges simultaneous disjoint first saves and audits only real changes including reset", async () => {
+    const { id } = await product("manual");
+    await Promise.all([
+      save(id),
+      updateSettings({ actor: admin, changes: { "llm.dailyTokenBudget": "912" }, database: db }),
+    ]);
+    expect(await getHeroProductId(db)).toBe(id);
+    expect(await save(id, "auto")).toEqual([]);
+    await save("auto", id, { ...admin, role: "owner" });
+    expect(await getHeroProductId(db)).toBe("auto");
+    const [config] = await db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.key, CONFIGURATION_KEY));
+    expect(config?.value).toMatchObject({
+      "llm.dailyTokenBudget": 912,
+      [HERO_PRODUCT_KEY]: "auto",
+    });
+    const log = await audits();
+    expect(log).toHaveLength(2);
+    expect(log).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ before: { value: null }, after: { value: id } }),
+        expect.objectContaining({ before: { value: id }, after: { value: "auto" } }),
+      ]),
+    );
+  });
+
+  it("permits only one competing pin and rejects stale resets", async () => {
+    const first = await product("first");
+    const second = await product("second");
+    const results = await Promise.allSettled([save(first.id), save(second.id)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { code: "conflict" },
+    });
+    const winner = await getHeroProductId(db);
+    expect([first.id, second.id]).toContain(winner);
+    await expect(save("auto")).rejects.toMatchObject({ code: "conflict" });
+    expect(await audits()).toHaveLength(1);
+    expect(await getHeroProductId(db)).toBe(winner);
+  });
+
+  it("reads fresh product details, falls back on lost availability/deletion and ignores corrupt JSON values", async () => {
+    const best = await product("best", { was: 2000 });
+    const pin = await product("pin");
+    const current = async () => (await loadHomeProducts(await getHeroProductId(db), db)).hero;
+    await save(pin.id);
+    await db
+      .update(products)
+      .set({ title: "Renamed", slug: "lite-renamed" })
+      .where(eq(products.id, pin.id));
+    await db
+      .update(productVariants)
+      .set({ priceInCents: 456 })
+      .where(eq(productVariants.id, pin.variantId));
+    expect(await current()).toMatchObject({
+      title: "Renamed",
+      slug: "lite-renamed",
+      priceInCents: 456,
+    });
+    await db
+      .update(inventoryLevels)
+      .set({ availableStock: 0 })
+      .where(eq(inventoryLevels.variantId, pin.variantId));
+    expect((await current())?.id).toBe(best.id);
+    expect(await getHeroProductId(db)).toBe(pin.id);
+    await db.delete(products).where(eq(products.id, pin.id));
+    expect((await current())?.id).toBe(best.id);
+    await db
+      .update(appSettings)
+      .set({ value: { [HERO_PRODUCT_KEY]: ["bad"] } })
+      .where(eq(appSettings.key, CONFIGURATION_KEY));
+    expect(await getHeroProductId(db)).toBe("auto");
+    expect((await current())?.id).toBe(best.id);
+  });
+});

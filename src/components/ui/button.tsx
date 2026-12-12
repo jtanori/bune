@@ -56,6 +56,8 @@ export const buttonVariants = cva(
       variant: {
         primary:
           "border-brand-primary bg-brand-primary text-fg-on-brand hover:bg-brand-primary-hover active:bg-brand-primary-active disabled:bg-surface-disabled",
+        accent:
+          "border-brand-accent bg-brand-accent text-brand-accent-fg hover:brightness-95 active:brightness-90 disabled:bg-surface-disabled disabled:brightness-100",
         secondary:
           "border-action-secondary bg-action-secondary text-action-secondary-fg hover:bg-surface-hover active:bg-surface-selected disabled:bg-surface-disabled",
         outline:

@@ -16,17 +16,17 @@ This specification defines the **route structure, required data contracts, layou
 
 Every public and customer-facing route is wrapped in the localized root shell:
 
-| Slot / Provider                       | Component                                             | Responsibility                                                                                                                                                                                                 |
-| :------------------------------------ | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NextIntlClientProvider`              | `next-intl`                                           | Supplies bilingual translations (`en`, `es-MX`)                                                                                                                                                                |
-| Generated theme CSS + `ThemeProvider` | `src/app/layout.tsx`, `src/themes/theme-provider.tsx` | Root layout loads the checked-in preset CSS; the locale layout server-renders allowlisted `data-theme`, `data-mode`, and `data-density`. The client provider is switcher context only and does not inject CSS. |
-| `CookieConsentProvider`               | `src/components/consent/*`                            | Manages GDPR/Privacy consent state (`commerce_cookie_consent`)                                                                                                                                                 |
-| `CartProvider`                        | `src/providers/cart-provider.tsx`                     | Manages client cart items, quantities, and slide-over drawer state                                                                                                                                             |
-| `PromoBar` (Slot)                     | `Header` top bar                                      | Announces store-wide promotions (e.g. free shipping threshold)                                                                                                                                                 |
-| `Header` (Slot)                       | `src/components/layout/header.tsx`                    | `[BrandLogo] <-> [Nav Menu] <-> [Search, Locale, Cart, AccountPopover]`                                                                                                                                        |
-| `CartDrawer`                          | `src/components/cart/CartDrawer.tsx`                  | Slide-over cart with free-shipping progress bar & checkout trigger                                                                                                                                             |
-| `Footer` (Slot)                       | `src/components/layout/footer.tsx`                    | 4-column institutional links, newsletter, and copyright; copy and link labels resolve through the `Navigation` catalog (`footerTagline`, `footerCopyright`, `footerLinks.*`)                                   |
-| `CookieBanner`                        | `src/components/consent/cookie-banner.tsx`            | Non-intrusive bottom consent banner + granular modal                                                                                                                                                           |
+| Slot / Provider                       | Component                                             | Responsibility                                                                                                                                                                                                  |
+| :------------------------------------ | :---------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NextIntlClientProvider`              | `next-intl`                                           | Supplies bilingual translations (`en`, `es-MX`)                                                                                                                                                                 |
+| Generated theme CSS + `ThemeProvider` | `src/app/layout.tsx`, `src/themes/theme-provider.tsx` | Root layout loads the checked-in preset CSS; the locale layout pins Bune by default and server-renders validated theme, mode and density. The client provider is switcher context only and does not inject CSS. |
+| `CookieConsentProvider`               | `src/components/consent/*`                            | Manages GDPR/Privacy consent state (`commerce_cookie_consent`)                                                                                                                                                  |
+| `CartProvider`                        | `src/providers/cart-provider.tsx`                     | Manages client cart items, quantities, and slide-over drawer state                                                                                                                                              |
+| `PromoBar` (Slot)                     | `src/components/layout/promo-bar.tsx`                 | Links to the actual shipping policy when enabled; no guessed rates or currency                                                                                                                                  |
+| `Header` (Slot)                       | `src/components/layout/header.tsx`                    | `[BrandLogo] <-> [Nav Menu] <-> [Search, Locale, Cart, AccountPopover]`                                                                                                                                         |
+| `CartDrawer`                          | `src/components/cart/CartDrawer.tsx`                  | Slide-over cart with free-shipping progress bar & checkout trigger                                                                                                                                              |
+| `Footer` (Slot)                       | `src/components/layout/footer.tsx`                    | Brand, legal identity, configured links, copyright and cookie preferences; copy and link labels resolve through the `Navigation` catalog (`footerTagline`, `footerCopyright`, `footerLinks.*`)                  |
+| `CookieBanner`                        | `src/components/consent/cookie-banner.tsx`            | Named consent region + native preferences dialog with Escape and focus return                                                                                                                                   |
 
 ---
 
@@ -37,26 +37,32 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **File:** `src/app/[locale]/page.tsx`
 - **i18n Namespace:** `Home`
 - **Ordered Layout Slots:**
-  1. `HeroSection`: Headline, badge, subtitle, primary CTA (`/catalog`), secondary CTA (featured consultation/booking).
-  2. `FeaturedGrid`: Up to 4 active products from PostgreSQL (`products` + `product_variants`).
-  3. `FeaturedCategories`: Visual cards for Physical Goods, Digital Deliverables, and 1-on-1 Consultations.
-  4. `TrustStrip`: 3-column value propositions (Express Delivery, 30-Day Guarantee, End-to-End Security).
-  5. `BrandStory`: Editorial narrative section with link to `/about`.
-  6. `FaqPreview`: Top common questions with link to `/faq`.
-  7. `NewsletterSection`: Email capture block.
+  1. `HeroSection`: One eligible product, automatic or selected in [Business settings](./ADMIN_SPEC.md#home-page-featured-product-bune-lite). Render its title as the single h1, description when present, cover, money, valid saving and localized PDP/catalog actions. No eligible product means a localized heading and catalog action, not a sample product.
+  2. `TrustStrip`: One row of real shipping, account, contact and returns links. No provider or delivery promises.
+  3. `FeaturedGrid`: Up to four products by largest monetary saving, not percentage. Cards link to PDPs, not one-click orders.
+  4. `FeaturedCategories`: Empty fallback, no placeholder or gap. A banner editor is not part of Lite.
+  5. `BrandStory`: Inset brand band linking to `/about`.
+  6. `FaqPreview`: Collapsed FAQ disclosures and `/faq` link. The FAQ page and JSON-LD use the same answers.
+  7. `NewsletterSection`: Feature-gated signup with an unchecked, required consent control and a separate privacy link.
 - **Theme pack overrides:** the regions above render through typed `<StoreSlot>` contracts, so a bundled
   pack can replace a region's presentation without changing order or route behavior. The `bune-retail`
   pack overrides `HeroSection` only; the rest are styled by its preset.
-- **Required Empty State (state 4 — first launch):** With no published products the `FeaturedGrid`
+- **Required Empty State (state 4 — first launch):** With no eligible products the `FeaturedGrid`
   region keeps its heading and renders `Home.featuredEmptyTitle` / `featuredEmptyHint` with a
   `Home.featuredEmptyCta` link to the catalog, rather than an empty grid
   (`data-testid="featured-grid-empty"`).
 - **Composition:** The legacy root `ThemePreset.layout` field and its page-visibility/style values were removed by ISS-200. Presets provide visual tokens only; they do not hide or reorder page regions. Use a `CommerceScreensPack` or typed slot override to customize a region while preserving route and business behavior.
 - **Layout tokens:** The §3.3 container, gutter, header-height, and z-index values live separately in `ThemePreset.layoutTokens`. They style a surface; they do not configure which sections render.
-- **Featured strip data (ISS-190):** one relational read for the newest 8 products with their
-  display-ordered variants and inventory (constant statements, no per-product follow-up), and a
-  category strip ordered by `sort_order, name` instead of physical order. The page exports
-  `dynamic = "force-dynamic"` for the same measured reason as the catalog.
+- **Live data:** `force-dynamic`. The route reads the validated `storefront.heroProductId` separately
+  from cached policy settings. One SQL statement ranks active, stocked display variants before
+  limiting, including their first owned upload. A UUID outside the grid costs at most one additional
+  product statement and never reorders the grid. A missing, invalid or unavailable pin resolves to
+  the first card or `null`. A separate bounded list of up to 12 active categories feeds the screen
+  contract only; it is not a banner or picker data source. See [offer rules](../domains/catalog-inventory.md#home-offers-bune-lite).
+- **Grid money:** one currency (MXN when eligible, else first eligible code ascending), no FX.
+  Compare-at minus price, floored at zero, then newest product and descending ID. Non-sale items
+  can fill remaining slots; no false savings label or compare-at. Catalog sort semantics below
+  are unchanged.
 
 ### 3.2 Filterable Catalog Page (`/[locale]/catalog`)
 
@@ -142,7 +148,8 @@ Every public and customer-facing route is wrapped in the localized root shell:
   - `digital`: Renders variant pills, instant AI/PDF delivery notice, and Add to Cart button.
   - `booking`: Renders session duration variant pills (e.g. 30-min vs 60-min) and mounts `<BookingSlotPicker />` (`src/components/pdp/booking-slot-picker.tsx`) to fetch live specialist availability via `getAvailableBookingSlotsAction`.
 - **Slots:** The media gallery resolves through `<StoreSlot name="PdpMediaGallery">` on the server and is passed into
-  the client PDP component as a node; the stock badge stays client-side. Booking products render
+  the client PDP component as a node; the stock badge stays client-side. The initial variant uses
+  catalog display order. The default 4:3 media well uses the first owned upload or neutral art. Booking products render
   `<StoreSlot name="BookingSlotPicker">` with `{ variantId, durationMinutes }`, falling back to the existing picker.
 - **Component inventory:** The generated `docs/specs/COMPONENT-CATALOG.md` records shared component
   layer, ownership, and token consumption. For example, `ProductDetailClient`'s root `gap-12` maps to
@@ -162,6 +169,10 @@ Every public and customer-facing route is wrapped in the localized root shell:
 
 - **Files:** `src/app/[locale]/cart/page.tsx`, `src/components/cart/cart-empty-state.tsx`
 - **i18n Namespace:** `Cart`
+- **Populated:** `Card`, `Money`, `Input` and `Button` preserve the existing line actions while
+  letting the quantity, remove and checkout controls wrap on narrow screens. Lines use the variant
+  currency; a subtotal uses the cart currency. These are not interchangeable: see the
+  [currency release check](../domains/payments.md#cart-currency-preflight).
 - **Required Empty State (state 3 — empty cart):** When the cart has no lines the `empty` region
   replaces both `lines` and `summary`: no subtotal, no checkout CTA. It renders `CartEmptyState`
   (`Cart.empty` + `Cart.emptyHint`) with "Continue Shopping" and "Browse the catalog"
@@ -174,6 +185,11 @@ Every public and customer-facing route is wrapped in the localized root shell:
 
 - **Files:** `src/app/[locale]/checkout/page.tsx`, `src/app/[locale]/orders/[orderNumber]/page.tsx`
 - **i18n Namespaces:** `Checkout`, `orders`
+- **Checkout surface:** `Field`/`Input` associate each label with its required control. The route
+  no longer supplies a sample buyer, email or shipping address. Autocomplete hints permit the
+  buyer's own browser to fill the form. Two required `Checkbox` controls remain unchecked in
+  `LegalConsent`, with the policy links outside their labels. `Alert` preserves the translated
+  failure and consent states. The amount shown is the cart subtotal, not a final quote.
 - **Transactional Contract:**
   - Submits cart items to `checkoutAction(formData)`.
   - Customization selections (ISS-115) are snapshotted into `order_items.options_snapshot`

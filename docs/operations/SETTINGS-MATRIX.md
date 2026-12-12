@@ -1,14 +1,14 @@
 # Settings Matrix — Secrets, Config Vars and Admin Settings
 
 **Issue:** ISS-182 · **Decision record:** [ADR-035](../adr/ADR-035-settings-classification-and-runtime-configuration.md)
-**Last audited:** 2026-12-06 · **Registry:** `src/modules/settings/registry.ts`
+**Baseline audit:** 2026-12-06 · **Lite settings update:** 2026-12-11 · **Registry:** `src/modules/settings/registry.ts`
 
 This is the audit of every runtime setting in the application: where its value
 comes from, why it lives there, and what an operator has to do to change it.
 
 **This document is enforced, not just written.** `npm run audit:settings`
 (`scripts/check-settings-audit.ts`, CI Gate 2b, audit procedure category 13)
-fails the build on an unclassified environment read, a variable declared but
+warns about unclassified environment reads and fails on a variable declared but
 read nowhere, an admin setting read straight from `process.env`, a secret that
 carries renderable copy, or setting copy missing from a locale catalog. The
 registry (`src/modules/settings/registry.ts`) is the machine-readable form of
@@ -27,8 +27,8 @@ invariants.
 
 ## 1. Admin settings (15) — editable at runtime, no redeploy
 
-Stored in `app_settings` under the `configuration` key. The environment variable
-supplies the **default** that seeds the value; once set in admin, the database
+Stored in `app_settings` under the `configuration` key. An environment variable,
+where present, supplies a **default**; once set in admin, the database
 wins. Every change writes an `admin_audit_log` row with before and after.
 
 Labels and help text are **translated**, not embedded in the registry: each
@@ -40,13 +40,20 @@ catalog keys on dots.
 
 ### Business
 
-| Setting key                    | Env default                     | Default        | What it decides                                                                 |
-| ------------------------------ | ------------------------------- | -------------- | ------------------------------------------------------------------------------- |
-| `module.generatedDeliverables` | `MODULE_GENERATED_DELIVERABLES` | `false`        | Whether AI deliverables are on sale. **Default-off, never seeded on.**          |
-| `llm.dailyTokenBudget`         | `LLM_DAILY_TOKEN_BUDGET`        | `0` (uncapped) | Tokens per UTC day across all generations.                                      |
-| `llm.maxTokensPerOrder`        | `LLM_MAX_TOKENS_PER_ORDER`      | `8000`         | Total tokens one order may ever consume.                                        |
-| `llm.maxCompletionTokens`      | `LLM_MAX_COMPLETION_TOKENS`     | `2000`         | Hard `max_tokens` on every provider call.                                       |
-| `email.provider`               | `EMAIL_PROVIDER`                | `mailpit`      | Which transport sends mail. **Was dead; now drives nothing until wired in §6.** |
+| Setting key                    | Env default                     | Default        | What it decides                                                               |
+| ------------------------------ | ------------------------------- | -------------- | ----------------------------------------------------------------------------- |
+| `module.generatedDeliverables` | `MODULE_GENERATED_DELIVERABLES` | `false`        | Whether AI deliverables are on sale. **Default-off, never seeded on.**        |
+| `llm.dailyTokenBudget`         | `LLM_DAILY_TOKEN_BUDGET`        | `0` (uncapped) | Tokens per UTC day across all generations.                                    |
+| `llm.maxTokensPerOrder`        | `LLM_MAX_TOKENS_PER_ORDER`      | `8000`         | Total tokens one order may ever consume.                                      |
+| `llm.maxCompletionTokens`      | `LLM_MAX_COMPLETION_TOKENS`     | `2000`         | Hard `max_tokens` on every provider call.                                     |
+| `storefront.heroProductId`     | —                               | `auto`         | One eligible product UUID or Automatic (largest saving); no deployment value. |
+
+The **Home page featured product** has its own search, selector and Save button. The setting is
+shared between locales. Search results are not the source of truth: the server checks eligibility
+again on save and on every fresh home request. No editor-provided URL, copy, price or photo is
+stored here. A stale reference is marked unavailable and can be replaced or cleared, but the public hero
+falls back to the first ranked product (or a catalog link) until it is valid again. See the
+[admin contract](../specs/ADMIN_SPEC.md#home-page-featured-product-bune-lite).
 
 ### Operations
 
@@ -77,7 +84,16 @@ how the integration works.
 
 ---
 
-## 2. Config vars (16) — environment only, redeploy to change
+## 2. Config vars (27) — environment only, redeploy to change
+
+### Storefront selection
+
+| Variable      | Default                  | What it decides                                                                                                                                                                                                |
+| ------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `THEME_PACKS` | configured `bune-retail` | Server process selection, including the DB-independent status shell. Bune alone pins the preset. Unknown names and conflicts with Bune warn and use config. Set `none` for no packs, then restart or redeploy. |
+
+`storePolicy.featuredCurrency` is source policy, not an extra runtime variable or an exchange
+rate. It is a display preference for a mixed catalog only.
 
 ### Edge-runtime and build-time constraints (cannot be DB reads)
 
@@ -95,6 +111,15 @@ how the integration works.
 | ------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ORDER_PROOF_TTL_SECONDS` | `15552000` (180 days) | How long a guest order link stays valid. Shortening it is the safer direction; links already sent stop working. A config var, not an admin setting, because `issueOrderProof`/`verifyOrderProof` are synchronous and run on every guest order page — see §6.12. |
 
+### Operational controls
+
+| Variables                                                            | Deployment responsibility                                                          |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `EMAIL_PROVIDER`, `EMAIL_ALLOW_MAILPIT_IN_PRODUCTION`, `MAILPIT_URL` | Transport selection and environment safety, also checked outside the DB (ADR-036). |
+| `EMAIL_REPLY_TO`, `CONTACT_ACKNOWLEDGMENT`, `CONTACT_EMAIL`          | Mail routing and response policy.                                                  |
+| `RETENTION_MODE`, `RETENTION_BATCH_SIZE`, `RETENTION_AUDIT_PURGE`    | Operator-controlled retention jobs and explicit purge protection.                  |
+| `SESSION_TOKEN_LEGACY_ACCEPT`                                        | Compatibility during session migration.                                            |
+
 ### Infrastructure identity
 
 | Variable                                                            | Why not an admin setting                                                                                                                                                                   |
@@ -103,12 +128,12 @@ how the integration works.
 | `COOKIE_DOMAIN`                                                     | A cookie domain that disagrees with the host logs everyone out.                                                                                                                            |
 | `S3_BUCKET_NAME`, `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` | Provisioning identity, paired with credentials that are secrets.                                                                                                                           |
 | `SMTP_HOST`, `SMTP_PORT`                                            | Read by `modules/email/transport.ts` to decide whether a selected provider can deliver. No longer required by the gate; selected transport must be `resend` in production (ISS-211, §6.1). |
-| `JITSI_BASE_URL`                                                    | Third-party service identity. _Read by code, absent from every template — see §6.3._                                                                                                       |
+| `JITSI_BASE_URL`                                                    | Third-party service identity. See §6.3 and §6.10.                                                                                                                                          |
 | `OWNER_SETUP_EMAIL`                                                 | Bootstrap allowlist that must be enforced before an owner exists.                                                                                                                          |
 
 ---
 
-## 3. Secrets (14) — environment only, never stored or displayed
+## 3. Secrets (15) — environment only, never stored or displayed
 
 | Variable                                        | Protects                                                                                                                       |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -123,6 +148,9 @@ how the integration works.
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`      | Object storage.                                                                                                                |
 | `LLM_API_KEY`                                   | LLM provider. Unset keeps the deterministic fallback.                                                                          |
 
+`UNSUBSCRIBE_SECRET` and `ORDER_PROOF_SECRET` sign opt-out and guest order proofs respectively;
+neither is public or editable in admin.
+
 **Why these are not admin settings.** An operator changing a policy and an
 operator rotating a credential are different actions with different review
 needs. Storing credentials in the database would make one master key the only
@@ -132,31 +160,10 @@ thing protecting all of them, and would put them in every backup.
 
 ## 4. Provider swap: "what if we move from Resend to Postmark?"
 
-The question that motivated this audit. Today:
-
-```ts
-// src/modules/email/service.ts
-if (process.env.NODE_ENV === "production" && resendApiKey) return sendResendEmail(...);
-return sendMailpitEmail(...);
-```
-
-`EMAIL_PROVIDER` was documented as "legacy/unused until ISS-127" and read by
-nothing. Adding Postmark today means: new adapter, new `*_API_KEY` secret, new
-branch in `service.ts`, redeploy.
-
-After ADR-035 the shape is: `email.provider` is an admin setting, so _selection_
-is a runtime decision; the credential stays a secret, so _authorization_ is not.
-Adding Postmark becomes:
-
-1. Add a `POSTMARK_API_KEY` **secret** and a `postmark` adapter.
-2. Add `postmark` to the `email.provider` allowed values in the registry.
-3. Reuse the existing `email.fromAddress` admin setting.
-
-The operator then chooses the provider in the admin UI and pastes the key into
-Vercel — one redeploy to make the adapter available, none to switch providers
-afterwards. **Not implemented in ISS-182**: this issue establishes the
-classification and the mechanism; the Postmark adapter is its own task. The
-matrix records it so the decision is not lost.
+The initial proposal treated provider choice as a business setting. ADR-036 supersedes it:
+`EMAIL_PROVIDER` is deployment-only. Credentials remain secrets; `email.fromAddress` is a separate
+admin setting. A future provider needs a real adapter and transport/readiness checks, not a new
+choice on the Business form.
 
 ---
 
@@ -173,13 +180,12 @@ audit is complete.
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_API_KEY`, `NEON_PROJECT_ID`                                                                                                  | deploy scripts                              | Deployment credentials, GitHub-only.                                                                                                                                                                                                             |
 | `BACKUP_PASSPHRASE`                                                                                                                                                                      | `scripts/deploy/backup.ts`                  | Encrypts backups.                                                                                                                                                                                                                                |
 | `RELEASE_GATE_ENABLED`                                                                                                                                                                   | GitHub repository variable                  | Release kill switch.                                                                                                                                                                                                                             |
-| `MAILPIT_URL`                                                                                                                                                                            | `src/modules/email/mailpit.ts`              | Dev/CI mail capture.                                                                                                                                                                                                                             |
 | `ALLOW_DEMO_SEED`                                                                                                                                                                        | `src/infrastructure/db/production-guard.ts` | Must never be true in production.                                                                                                                                                                                                                |
 | `GITHUB_SHA`, `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY`, `GITHUB_REF_NAME`, `GITHUB_ACTOR`                                                             | CI only                                     | Injected by Actions.                                                                                                                                                                                                                             |
 | `PROD_APP_URL`, `RELEASE_TAG`, `RELEASE_SHA`, `RELEASE_STATE_DIR`, `HEALTH_OK`, `READY_OK`, `CONTRACT_APPLIED`, `MIGRATION_FAILED`, `RESTORE_TARGET_URL`, `RESTORE_SCRATCH_URL`, `DRILL` | deploy/drill scripts                        | Script-local.                                                                                                                                                                                                                                    |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`                                                                                                                                      | `llm-config.ts` fallbacks                   | Accepted as aliases, intentionally undeclared.                                                                                                                                                                                                   |
 | `LLM_HTTP_REFERER`, `LLM_APP_NAME`                                                                                                                                                       | `llm-config.ts` (OpenRouter headers)        | Intentionally undeclared; optional.                                                                                                                                                                                                              |
-| `PLAYWRIGHT_TEST_BASE_URL`, `THEME_PACKS`                                                                                                                                                | E2E tests                                   | Test-only.                                                                                                                                                                                                                                       |
+| `PLAYWRIGHT_TEST_BASE_URL`                                                                                                                                                               | E2E tests                                   | Test-only.                                                                                                                                                                                                                                       |
 
 ---
 

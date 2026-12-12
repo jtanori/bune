@@ -136,7 +136,7 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   {
     source: "THEME_PACKS",
     targets: "vercel",
-    note: "Comma-separated bundled theme pack names read at request time; naming a pack also makes its preset the default.",
+    note: "Bundled packs at server start. Default bune-retail pins the preset; none disables pack overrides.",
   },
   { source: "LLM_PROVIDER", targets: "vercel" },
   { source: "LLM_TIMEOUT_MS", targets: "vercel" },
