@@ -130,7 +130,7 @@ See `docs/adr/ADR-021-cicd-deployment.md` and ISS-128 for the full release contr
 
 Migration `0021_booking_valid_time_range` remains an intentionally journaled contract migration. Main also contains the separate expand migration `0021_product_variant_sku_lower_unique` at journal index 21; the booking migration retains its tag and is journal entry 22. The numeric prefix in these migration tags is not the journal index. First complete an ordinary release from a product-only tag that applies the SKU expand migration, then use that successful release tag as `--previous-tag` for the booking cutover. The booking release must be based on a journal containing both entries, with the product migration already applied so booking 0021 is the **only** pending entry.
 
-For an existing database where `0021_booking_valid_time_range` is the **only** pending journal entry, the protected Production Release workflow has a manual application-first mode: it verifies the exact pending plan, backs up, skips all migrations, deploys the exact compatible tag, and requires the normal post-deploy smoke to pass. It remains fail-closed if the database is fresh, if the product expand or any other migration is still pending, or if booking 0021 is already applied. The ordinary release path still blocks on a pending contract migration, and `db:migrate` is not bypassed. Do not use contract catch-up as a shortcut for this sequence.
+For an existing database where `0021_booking_valid_time_range` is the **only** pending journal entry, the protected Production Release workflow has a manual application-first mode: it verifies the exact pending plan, backs up, skips all migrations, deploys the exact compatible tag, and requires the app-first post-deploy smoke to pass. That smoke is the only mode that accepts a deferred contract: it requires booking 0021 to be the sole pending migration and asserts the applied count is exactly one behind the tag journal (for example `22/23 applied`). Normal smoke and contract-mode smoke remain strictly fully applied. The app-first mode remains fail-closed if the database is fresh, if the product expand or any other migration is still pending, or if booking 0021 is already applied. The ordinary release path still blocks on a pending contract migration, and `db:migrate` is not bypassed. Do not use contract catch-up as a shortcut for this sequence.
 
 After that first release succeeds, the same workflow calls the protected contract workflow.
 It waits for a second production-environment approval, verifies maintenance mode before and
@@ -224,17 +224,31 @@ the quarterly cadence and exact commands.
 
 `MAINTENANCE_MODE=true` is a storefront availability switch, never an auth bypass.
 
-| Surface                                | Behavior                                                 |
-| -------------------------------------- | -------------------------------------------------------- |
-| Storefront pages (`/en`, `/es-MX/...`) | `503` HTML, `Retry-After: 3600`, `X-Robots-Tag: noindex` |
-| `/api/v1/*`                            | `503` JSON `maintenance_mode`                            |
-| `/api/jobs/process`                    | `503` JSON `jobs_paused`                                 |
-| `/[locale]/admin`, `/[locale]/login`   | Reachable (normal auth still applies)                    |
-| `/api/health`, `/api/ready`            | Reachable                                                |
-| `/spec*`                               | Reachable                                                |
-| `/_next/*`, static assets              | Reachable                                                |
+| Surface                                         | Behavior                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| Storefront pages (`/en`, `/es-MX/...`)          | `503` HTML, `Retry-After: 3600`, `X-Robots-Tag: noindex`       |
+| `/api/v1/*`                                     | `503` JSON `maintenance_mode`                                  |
+| `/api/jobs/process`                             | `503` JSON `jobs_paused`                                       |
+| `/api/webhooks/stripe`, `/api/webhooks/conekta` | `503` - they are behind `/api/*`; the provider retries         |
+| `/[locale]/admin`, `/[locale]/login`            | Reachable (normal auth still applies)                          |
+| `/[locale]/owner-setup`, `/[locale]/status`     | Reachable (status must survive the outage it reports)          |
+| `/api/health`, `/api/ready`                     | Reachable                                                      |
+| `/spec*`                                        | Reachable                                                      |
+| `/_next/*`, static assets                       | Reachable                                                      |
+| Any path ending in a file extension             | Reachable - treated as an asset by `isMaintenanceBypassedPath` |
 
-The flag is read at request time. On Vercel, changing it requires a redeploy.
+Admin screens that call `/api/v1` (for example a product image upload) fail during the
+window even though `/admin` itself is reachable.
+
+Only the literal lowercase `true` enables maintenance mode. The flag is read at request
+time. On Vercel, changing it requires a redeploy - and because `env:push` skips empty
+values, pushing a blank does **not** clear a remote `true`: set
+`MAINTENANCE_MODE=false` **in the file you are pushing** and run
+`npm run env:push:vercel -- --file <file> --apply --force --only MAINTENANCE_MODE`, or
+remove the variable in the dashboard, then redeploy. Keep `--only`: `--force` alone
+rewrites every nonempty value in the file. A `MAINTENANCE_MODE=false` shell prefix does
+not work — the script reads the parsed file, not `process.env` — and the parser accepts
+`export MAINTENANCE_MODE=…`, which a naive `sed 's/^MAINTENANCE_MODE=/'` misses.
 
 ### Maintenance-window runbook
 

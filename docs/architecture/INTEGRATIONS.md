@@ -115,3 +115,26 @@ OpenAPI and the agent builder pack document it. Contact/newsletter integrations
 and marketing consent remain ISS-127.
 
 Payment webhook routes distinguish typed validation errors from unexpected processing failures; the latter return a generic 500 without internal details.
+
+## Direct-to-storage presigned catalog import uploads (ADR-045)
+
+`POST /api/v1/admin/products/import/upload` (`catalog:manage`) issues a 10-minute
+presigned S3/MinIO POST policy (`@aws-sdk/s3-presigned-post`) scoped to
+`imports/<actorUserId>/<uuid>/<sanitized-filename>`, enforcing `1..10_000_000`
+bytes (`content-length-range`) and a server-canonicalized `Content-Type` on the
+private bucket (`S3_BUCKET_NAME`, never public read/list).
+
+The browser uploads directly to S3/MinIO (requiring bucket `POST` CORS and a
+matching `connect-src` CSP origin via `S3_ENDPOINT` + `S3_FORCE_PATH_STYLE`),
+then passes `{ objectKey }` to `POST /api/v1/admin/products/import`. The server
+validates key ownership, checks `HeadObject` (`getObjectInfo`) and a bounded
+stream download (`downloadFileBounded`, max 10 MB), deletes the temporary object
+best-effort after a successful commit, and relies on an `imports/` lifecycle
+expiration rule (`Days: 1`, `NoncurrentVersionExpiration: 1`) to clean up
+abandoned uploads. S3 rounds expiration to the next midnight UTC and applies it
+asynchronously, so an abandoned upload can remain for roughly 24 to 48 hours.
+The `multipart/form-data`
+path remains active for direct API clients and for automatic fallback on files
+`<= 4_000_000` bytes when storage is unavailable. Browser presigned `POST`
+uploads require AWS S3 or MinIO (Cloudflare R2 `PUT` support is tracked in
+`#244`).

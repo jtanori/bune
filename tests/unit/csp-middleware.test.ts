@@ -73,6 +73,35 @@ describe("Unit: nonce-based CSP middleware", () => {
     expect(directive(policy, "connect-src")).toContain("https://media.example.com");
   });
 
+  it("allows virtual-hosted S3 upload origins in connect-src when forcePathStyle is false", () => {
+    vi.stubEnv("S3_ENDPOINT", "https://s3.us-east-1.amazonaws.com");
+    vi.stubEnv("S3_BUCKET_NAME", "commerce-deliverables");
+    vi.stubEnv("S3_FORCE_PATH_STYLE", "false");
+
+    const policy = middleware(request("/en/admin/products/import")).headers.get(
+      "content-security-policy",
+    )!;
+
+    expect(directive(policy, "connect-src")).toContain(
+      "https://commerce-deliverables.s3.us-east-1.amazonaws.com",
+    );
+    expect(directive(policy, "img-src")).toContain(
+      "https://commerce-deliverables.s3.us-east-1.amazonaws.com",
+    );
+  });
+
+  it("prefixes virtual-hosted bucket even when the endpoint hostname starts with the bucket name", () => {
+    vi.stubEnv("S3_ENDPOINT", "https://media.example.com");
+    vi.stubEnv("S3_BUCKET_NAME", "media");
+    vi.stubEnv("S3_FORCE_PATH_STYLE", "false");
+
+    const policy = middleware(request("/en/admin/products/import")).headers.get(
+      "content-security-policy",
+    )!;
+
+    expect(directive(policy, "connect-src")).toContain("https://media.media.example.com");
+  });
+
   // ISS-164: the locale layout skips its database reads only when it sees this
   // request header, and the status page cannot render during an outage without
   // that skip. The header is set from the path, never trusted from the client.

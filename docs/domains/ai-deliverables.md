@@ -27,6 +27,38 @@ OpenAI is one preset. `llm-config.ts` reads `LLM_PROVIDER/BASE_URL/API_KEY/MODEL
 RESPONSE_FORMAT/AUTH_SCHEME/EXTRA_HEADERS_JSON`, infers the provider from the URL, and is the **only** module
 that reads legacy `OPENAI_*` variables. Local endpoints (Ollama/LM Studio) are configured without a key.
 
+Since ISS-229 "is this provider local, and does it need a key?" has exactly one
+answer: `local-endpoint.ts` (`isLocalProviderUrl`, `resolveProviderCredentialState`).
+It matches the parsed hostname — never a substring — against `localhost`,
+`127.0.0.1`, `::1` (bracketed or not) and `host.docker.internal`. The module policy
+(`resolveModulePolicy`), the adapter constructor, `/api/ready` and the release audit
+all call it, so `policy.enabled === config.isConfigured` holds **whenever the module
+switch is on**; the `module policy gate` integration suite enables that switch, then
+asserts the equality rather than a table of expected answers. The switch itself stays an
+independent gate: `module.generatedDeliverables=false` returns `{ enabled: false, reason:
+"disabled" }` before the credential is consulted, so a configured provider with the
+module off is `enabled: false` while `config.isConfigured` is still `true`.
+
+**Which config each caller resolves** — they deliberately differ, and an earlier draft
+of this section wrongly said they all agreed:
+
+| Caller                                | Reads                                         | Why                                                                                |
+| ------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| module policy (`resolveModulePolicy`) | admin-resolved (`getEffectiveLlmConfig`)      | what the product will actually do                                                  |
+| generation (`service.ts` → adapter)   | admin-resolved, passed in as `resolvedConfig` | one resolution for the decision and the request                                    |
+| `/api/ready`                          | ambient environment (`getLlmConfig`)          | ADR-044: a load-balancer gate with a ~3s budget must not acquire the settings pool |
+| release audit                         | promoted environment                          | it runs outside the app, with no database                                          |
+
+The consequence is worth stating plainly: with a provider configured **only** in admin,
+and nothing in the environment, `/api/ready` reports `llm: not_configured` while
+generation works. That is a known divergence, not a bug in either reader — the health
+check answers "is this deployment wired to its environment", and the admin screen is the
+place to ask "what is the runtime actually using".
+
+Provider requests do not follow redirects (`redirect: "error"`): the keyless exemption is
+decided from the configured URL, and a followed redirect would re-send the prompt and any
+credential to whatever host answered. A 3xx is therefore an ordinary provider error.
+
 Adapter chain: `json_schema -> json_object` retry on HTTP 400/422 -> Zod validation -> deterministic fallback
 on not-configured/429/5xx/timeout/invalid JSON/schema failure. Every fallback logs structured
 `{provider, model, baseUrl, reason}` (no API key).

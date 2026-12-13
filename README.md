@@ -419,6 +419,8 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 | Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | -                                                   |
 | MinIO (S3-compatible)  | `http://localhost:9003` (API `:9002`)  | `commerce` / `commerce-dev`                         |
 
+`docker-compose.yml` creates `commerce` and `commerce-deliverables`, configures `MINIO_API_CORS_ALLOW_ORIGIN` for `http://localhost:3000` / `http://127.0.0.1:3000`, and runs `minio-init` to apply the `imports/` lifecycle expiration rule (`docker/minio/lifecycle.json`; or run `npx tsx scripts/storage/init-imports-lifecycle.ts`).
+
 Local ports are deliberately offset from defaults (`5433`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
 
 Emails sent locally are captured by Mailpit — nothing leaves your machine. In production the transport is Resend and the release gate refuses to deploy without a delivering provider, a nonblank `EMAIL_FROM`, `CONTACT_EMAIL`, and `UNSUBSCRIBE_SECRET`; sender verification must be checked separately (ISS-127, ADR-036;

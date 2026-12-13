@@ -1,4 +1,5 @@
 import "server-only";
+import { getEffectiveLlmConfig } from "@/modules/settings/runtime";
 import { getSettingValues } from "./service";
 
 /**
@@ -35,10 +36,19 @@ export async function resolveModulePolicy(): Promise<ModulePolicy> {
   const enabled = settings["module.generatedDeliverables"] === true;
   if (!enabled) return { enabled: false, reason: "disabled" };
 
-  const apiKey = process.env.LLM_API_KEY?.trim();
-  const baseUrl = String(settings["llm.baseUrl"] ?? "");
-  const isLocal = /localhost|127\.0\.0\.1|::1/.test(baseUrl);
-  if (!apiKey && !isLocal) return { enabled: false, reason: "missing_provider_key" };
+  // ISS-229: this function no longer decides what "configured" means. It used to
+  // re-derive the credential check from the raw base URL with a regex that accepted
+  // `https://localhost.evil.example.com` and rejected `host.docker.internal`, while
+  // the adapter could disagree in the other direction — so the module could be
+  // enabled without a key and then fail, or be refused while the adapter was ready.
+  // The credential state now comes from `getEffectiveLlmConfig()`, the same resolved
+  // config the adapter is built from (admin setting > env > default, ADR-035), which
+  // also covers the legacy `OPENAI_API_KEY` alias this function used to ignore.
+  //
+  // Ordering is deliberate and preserved: `disabled` wins over
+  // `missing_provider_key`. A module that is off is not misconfigured.
+  const config = await getEffectiveLlmConfig();
+  if (!config.isConfigured) return { enabled: false, reason: "missing_provider_key" };
 
   return { enabled: true, reason: "enabled" };
 }

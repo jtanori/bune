@@ -108,6 +108,7 @@ Rules:
    Contract migration `0013_audit_immutability` was applied on 2026-12-10
    through `contract-migration.yml` with `allow_expand_catchup=true`; normal
    releases now see no pending contract.
+
 3. Create a Neon API key and record the project ID. They become
    `NEON_API_KEY` / `NEON_PROJECT_ID` in GitHub; the release workflow uses them
    to create a branch backup before every expand migration.
@@ -126,10 +127,16 @@ scripts resolve the direct URL; never run migrations from a Vercel build.
    an exact SHA through the Vercel API and needs the repository link).
 2. Set the project's Node.js version to **20.x** (matches `engines.node >= 20`).
 3. Choose a function region that matches the Neon region.
-4. **Disable automatic Git deployments** for the production branch. Keep preview
-   deployments disabled or isolated; see §7. The release workflow is the only
-   production deploy path.
-5. Add the Production environment values. Never add production secrets to
+4. **Disable automatic Git deployments** for the production branch
+   (`gitProviderOptions.createDeployments="disabled"`). Keep preview deployments
+   disabled or isolated; see §7. The release workflow is the only production deploy
+   path.
+5. **Keep custom-domain auto-assignment enabled**
+   (`autoAssignCustomDomains=true`). Explicit promotion/rollback needs it to move the
+   configured production hostnames. The release preflight asserts both settings before
+   backup or migration and records them in evidence; do not disable auto-assignment to
+   block Git deploys — `createDeployments="disabled"` is the anti-bypass control.
+6. Add the Production environment values. Never add production secrets to
    Preview or Development scope. The full matrix is in §4.
 
 The release workflow needs `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and
@@ -158,7 +165,7 @@ personal all-projects token.
 | `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL`                                                                                                             | O      | O      | Optional deliverables provider                                                                                         |
 | `SENTRY_DSN` / `ANALYTICS_ID`                                                                                                                            | O      | O      | Optional monitoring; the audit warns when both are absent                                                              |
 | `S3_REGION`, `S3_FORCE_PATH_STYLE`, `STRIPE_PUBLISHABLE_KEY`                                                                                             | O      | —      | Vercel runtime only                                                                                                    |
-| `RESEND_API_KEY`                                                                                                                                         | R      | R      | Resend production API key; audit copy is `PROD_RESEND_API_KEY`                                                                            |
+| `RESEND_API_KEY`                                                                                                                                         | R      | R      | Resend production API key; audit copy is `PROD_RESEND_API_KEY`                                                         |
 | `MAINTENANCE_MODE`                                                                                                                                       | O      | —      | `true` opens the storefront 503 window                                                                                 |
 | `MODULE_GENERATED_DELIVERABLES`, `LLM_PROVIDER`, `LLM_TIMEOUT_MS`, `LLM_TEMPERATURE`, `LLM_RESPONSE_FORMAT`, `LLM_AUTH_SCHEME`, `LLM_EXTRA_HEADERS_JSON` | O      | —      | Optional module tuning                                                                                                 |
 | `LLM_DAILY_TOKEN_BUDGET`, `LLM_MAX_TOKENS_PER_ORDER`, `LLM_MAX_COMPLETION_TOKENS`, `LLM_COST_ALERT_PCT`                                                  | O      | R      | ISS-157 cost caps; the audit warns when the module is on and the daily budget is unset                                 |
@@ -176,6 +183,51 @@ The local `scripts/check-env-contract.ts` severity matrix remains authoritative:
 missing database/public URL/cron/storage values block, and so does a production
 email configuration that cannot deliver (ISS-211); missing optional
 LLM/monitoring values warn.
+
+### Object storage CORS, lifecycle, and CSP (ADR-045)
+
+Browser-direct catalog imports (`POST /api/v1/admin/products/import/upload`)
+POST directly from the admin browser to the private `S3_BUCKET_NAME` bucket
+with a 10-minute presigned POST policy (`1..10_000_000` bytes):
+
+- **Production AWS S3 (POST-compatible object storage):** Apply and verify the
+  bucket CORS policy with the tracked script:
+  ```bash
+  npm run deploy:bucket-cors:apply -- --env-file .env.production
+  npm run deploy:bucket-cors:check
+  ```
+  The script derives the allowed origins from `APP_URL` / `NEXT_PUBLIC_APP_URL`
+  and writes `AllowedMethods: ["POST"]`, `AllowedHeaders: ["*"]`,
+  `ExposeHeaders: ["ETag"]`, `MaxAgeSeconds: 3000`. The release workflow runs the
+  check before backup/migration/deploy and fails on `*`, non-POST methods, extra
+  origins, or a missing ETag. Apply the `imports/` lifecycle rule in
+  `docker/minio/lifecycle.json` (`Days: 1`, `NoncurrentVersionExpiration: 1`,
+  effective ~24–48 hours because S3 rounds to the next midnight UTC and runs
+  asynchronously) **before** deploying the UI; a missing CORS rule fails at
+  browser preflight (`OPTIONS`) before any upload or parse runs. Keep the bucket
+  private (no public read/list) and either unversioned or configured with
+  `NoncurrentVersionExpiration` so deleted/expired imports do not remain as
+  noncurrent versions. `docker/minio/cors.json` is an illustrative reference,
+  not the production source of truth. `CORS_ALLOWED_ORIGINS` is the app’s
+  `/api/v1`/`/spec` allowlist and is unrelated to bucket uploads.
+- **Cloudflare R2 note:** R2 does not support browser HTML-form `POST` uploads
+  (`createPresignedPost`); adding CORS/lifecycle rules does not enable `POST` on
+  R2. Until presigned `PUT` upload support (`#244`) is added, presigned browser
+  uploads `> 4_000_000` bytes require AWS S3 or MinIO.
+- **Local Docker MinIO:** `docker-compose.yml` enables `MINIO_API_CORS_ALLOW_ORIGIN`
+  (`http://localhost:3000,http://127.0.0.1:3000`, because MinIO configures CORS
+  server-wide rather than via `PutBucketCors`) and runs `minio-init` (plus
+  `scripts/storage/init-imports-lifecycle.ts` in CI, preserving existing rules)
+  to apply the `imports/` lifecycle rule (`Days: 1`, effective ~24–48 hours) on
+  `commerce-deliverables`.
+- **CSP:** `src/middleware.ts` passes `S3_ENDPOINT`, `S3_BUCKET_NAME`, and
+  `S3_FORCE_PATH_STYLE` into `buildContentSecurityPolicy` so `connect-src`
+  allows both path-style (`S3_FORCE_PATH_STYLE=true`) and virtual-hosted
+  (`https://<bucket>.<host>`, `S3_FORCE_PATH_STYLE=false`) upload origins.
+- **Fallback:** When storage is unavailable (`503` or upload failure), the wizard
+  falls back to `multipart/form-data` only for files `<= 4_000_000` bytes (under
+  Vercel's ~4.5 MB function limit; multipart does not need CORS). Larger
+  background-tier upload caps are tracked in `#227` and `#240`.
 
 ## 5. GitHub `production` environment
 
@@ -258,6 +310,37 @@ stores. Re-running is safe.
 `OWNER_SETUP_TOKEN` is temporary. After the first owner claims ownership, remove
 it from Vercel (`vercel env rm OWNER_SETUP_TOKEN production --yes`) and redeploy.
 The script never deletes remote keys.
+
+**Blank values are skipped, so a blank cannot clear a remote value.** That matters
+for the two variables an operator turns off rather than sets:
+
+```bash
+# End a maintenance window: EDIT .env.production FIRST so it reads MAINTENANCE_MODE=false,
+# then push that file. A shell prefix does not work - the script reads the value from
+# the parsed file, not from process.env, so `MAINTENANCE_MODE=false npm run …` would
+# push the file's "true" back to Vercel and leave the storefront in maintenance mode.
+# `sed -i -E` is not portable: BSD/macOS sed reads -E as the backup suffix, then treats
+# the script as a basic regex, matches nothing and still exits 0. Use BRE with the flags
+# in the script, cover every assignment form the parser accepts (`MAINTENANCE_MODE =`,
+# `export MAINTENANCE_MODE=`), and refuse to push unless the file now says false.
+# Remove .env.production.bak yourself - it holds the previous values.
+sed -i.bak 's/^\([[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}MAINTENANCE_MODE[[:space:]]*=\).*/\1false/' .env.production
+grep -Ec '^[[:space:]]*(export[[:space:]]+)?MAINTENANCE_MODE[[:space:]]*=[[:space:]]*false$' .env.production \
+  || { echo "MAINTENANCE_MODE not set to false - not pushing"; exit 1; }
+npm run env:push:vercel -- --file .env.production --apply --force --only MAINTENANCE_MODE
+# …then redeploy: the flag is read at request time from the deployment's env.
+
+# Clear an owner bootstrap token (the script has no delete; remove it at source)
+vercel env rm OWNER_SETUP_TOKEN production --yes
+```
+
+`--force` is required to overwrite an existing key; without it an existing value is
+skipped and the two stores can silently disagree. It also rewrites **every** nonempty
+value in the file, so pair it with `--only` for a single-variable change — otherwise a
+stale `DATABASE_URL` left in `.env.production` is pushed back over a good one and the
+next deployment starts against an obsolete database. Redeploy after any env change: a
+running deployment does not re-read `.env.production`, and on Vercel an env change
+only takes effect on the next deployment.
 
 ## 7. Preview isolation
 

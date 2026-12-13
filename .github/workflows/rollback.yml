@@ -37,6 +37,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # Locate and download the release artifact containing the rollback snapshot.
   deployments: write
 
 jobs:
@@ -53,13 +54,93 @@ jobs:
           fetch-depth: 0
 
       - name: Resolve tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
+          if [[ ! "$INPUT_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$ ]]; then
+            echo "Invalid release tag."
+            exit 1
+          fi
           git fetch --tags --force
-          SHA="$(git rev-parse "${{ inputs.tag }}^{commit}")"
+          SHA="$(git rev-parse "refs/tags/${INPUT_TAG}^{commit}")"
           {
-            echo "RELEASE_TAG=${{ inputs.tag }}"
+            echo "RELEASE_TAG=$INPUT_TAG"
             echo "RELEASE_SHA=$SHA"
           } >> "$GITHUB_ENV"
+
+      - name: Download release deployment state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          ROLLBACK_TARGET: ${{ inputs.target }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        run: |
+          mkdir -p reports/releases
+          PROJECT_URL="https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}"
+          if [ -n "$VERCEL_ORG_ID" ]; then PROJECT_URL+="?teamId=${VERCEL_ORG_ID}"; fi
+          ACTIVE_TARGET_ID="$(curl --silent --show-error --fail --max-time 20 \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" "$PROJECT_URL" | jq -r '.targets.production.id // empty')"
+          if [ -z "$ACTIVE_TARGET_ID" ]; then
+            echo "Could not read the active Vercel production target; refusing rollback."
+            exit 1
+          fi
+
+          ARTIFACT_NAME="release-evidence-${RELEASE_TAG}"
+          DEFAULT_BRANCH="$(gh api --method GET "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')"
+          if [ -z "$DEFAULT_BRANCH" ]; then
+            echo "Could not determine the repository default branch; refusing untrusted rollback evidence."
+            exit 1
+          fi
+          RUN_IDS="$(gh api --paginate --method GET \
+            "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" |
+            jq -sr --arg name "$ARTIFACT_NAME" \
+              '[.[] | .artifacts[]? | select(.name == $name and .expired == false) | .workflow_run.id // empty] | .[]' |
+            awk '!seen[$0]++')"
+          TMP_ROOT="$(mktemp -d)"
+          trap 'rm -rf "$TMP_ROOT"' EXIT
+          FOUND=false
+          while IFS= read -r RUN_ID; do
+            [ -n "$RUN_ID" ] || continue
+            RUN_INFO="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" 2>/dev/null)" || continue
+            if ! jq -e --arg default_branch "$DEFAULT_BRANCH" '
+              .path == ".github/workflows/release.yml" and .status == "completed" and
+              (
+                .event == "release" or
+                (.event == "workflow_dispatch" and .head_branch == $default_branch)
+              )
+            ' <<< "$RUN_INFO" >/dev/null; then
+              continue
+            fi
+            DEST="$TMP_ROOT/$RUN_ID"
+            mkdir -p "$DEST"
+            if ! gh run download "$RUN_ID" --name "$ARTIFACT_NAME" --dir "$DEST" --repo "$GITHUB_REPOSITORY" 2>/dev/null; then
+              continue
+            fi
+            STATE_FILE="$DEST/${RELEASE_TAG}/state.json"
+            if [ ! -s "$STATE_FILE" ]; then continue; fi
+            if jq -e --arg tag "$RELEASE_TAG" --arg sha "$RELEASE_SHA" \
+              --arg active "$ACTIVE_TARGET_ID" --arg target "$ROLLBACK_TARGET" '
+                .tag == $tag and .sha == $sha and .deployment.id != null and
+                (
+                  (.deployment.status == "verified" and .deployment.activeTargetId == $active) or
+                  (.deployment.status == "promotion-unverified" and .deployment.id == $active and $target != "previous") or
+                  (.deployment.status == "promoting" and .deployment.id == $active and $target != "previous") or
+                  (.deployment.status == null and .deployment.id == $active and $target != "previous")
+                )
+              ' "$STATE_FILE" >/dev/null; then
+              mkdir -p "reports/releases/${RELEASE_TAG}"
+              cp "$STATE_FILE" "reports/releases/${RELEASE_TAG}/state.json"
+              echo "Recovered matching deployment state from release run ${RUN_ID}."
+              FOUND=true
+              break
+            fi
+          done <<< "$RUN_IDS"
+          if [ "$FOUND" != true ]; then
+            echo "No non-expired release-evidence artifact matches ${RELEASE_TAG}, ${RELEASE_SHA}, and the active production target ${ACTIVE_TARGET_ID}. Refusing rollback."
+            exit 1
+          fi
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v7
@@ -77,29 +158,55 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          ROLLBACK_TARGET: ${{ inputs.target }}
           CONTRACT_APPLIED: ${{ inputs.contract_applied }}
           READY_OK: ${{ inputs.database_outage && 'false' || 'true' }}
           HEALTH_OK: "true"
-        run: npx tsx scripts/deploy/rollback.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --target "${{ inputs.target }}" --dry-run
+        run: npx tsx scripts/deploy/rollback.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --target "$ROLLBACK_TARGET" --dry-run
 
       - name: Promote previous deployment
+        id: rollback
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          ROLLBACK_TARGET: ${{ inputs.target }}
           CONTRACT_APPLIED: ${{ inputs.contract_applied }}
           READY_OK: ${{ inputs.database_outage && 'false' || 'true' }}
           HEALTH_OK: "true"
-        run: npx tsx scripts/deploy/rollback.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --target "${{ inputs.target }}"
+        run: npx tsx scripts/deploy/rollback.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --target "$ROLLBACK_TARGET"
+
+      - name: Require verified rollback outputs
+        if: steps.rollback.outcome == 'success'
+        env:
+          ROLLBACK_TESTED_SHA: ${{ steps.rollback.outputs.rollback_tested_sha }}
+          ROLLBACK_TARGET_ID: ${{ steps.rollback.outputs.rollback_target_id }}
+          ROLLBACK_ALIASES: ${{ steps.rollback.outputs.rollback_aliases }}
+        run: |
+          if [ -z "$ROLLBACK_TARGET_ID" ] || [ -z "$ROLLBACK_TESTED_SHA" ] || [ -z "$ROLLBACK_ALIASES" ]; then
+            echo "Rollback completed without verified target outputs; smoke cannot run." >&2
+            exit 1
+          fi
 
       - name: Post-rollback smoke
+        if: steps.rollback.outputs.rollback_target_id != '' && steps.rollback.outputs.rollback_tested_sha != '' && steps.rollback.outputs.rollback_aliases != ''
         env:
           APP_URL: ${{ secrets.PROD_APP_URL }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          ROLLBACK_TESTED_SHA: ${{ steps.rollback.outputs.rollback_tested_sha }}
+          ROLLBACK_TARGET_ID: ${{ steps.rollback.outputs.rollback_target_id }}
+          ROLLBACK_ALIASES: ${{ steps.rollback.outputs.rollback_aliases }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
-        run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+        run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --tested-sha "$ROLLBACK_TESTED_SHA" --deployment-id "$ROLLBACK_TARGET_ID" --allowed-hosts "$ROLLBACK_ALIASES" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
 
       - name: Write evidence
         if: always()

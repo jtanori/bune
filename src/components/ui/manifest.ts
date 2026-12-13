@@ -1449,7 +1449,7 @@ export const componentManifest: ComponentManifestEntry[] = [
     layer: "organism",
     file: "src/components/catalog/catalog-import-wizard.tsx",
     purpose:
-      "Admin catalog import: file input, read-only create/update preview with row-level issues, a deactivation confirmation, and a transactional commit with stock/media changes.",
+      "Admin catalog import: presigned direct-to-storage upload (with <=4 MB multipart fallback), read-only create/update preview with row-level issues, a deactivation confirmation, and a transactional commit with stock/media changes.",
     whenToUse: "The /admin/products/import route.",
     whenNotToUse: "Storefront catalog browsing or single-product forms.",
     status: "stable",

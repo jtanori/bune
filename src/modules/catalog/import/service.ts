@@ -71,7 +71,7 @@ export async function previewCatalogImport(input: {
   };
 }
 
-async function findCommittedImport(
+export async function findCommittedImport(
   database: CatalogDb | CatalogTx,
   input: {
     actorId: string;
@@ -111,6 +111,15 @@ async function findCommittedImport(
   };
 }
 
+export function recoverCommittedImport(input: {
+  actorId: string;
+  fileHash: string;
+  format: ImportFormat | null;
+  previewId: string;
+}): Promise<ImportCommitResult | null> {
+  return findCommittedImport(db, input);
+}
+
 /**
  * Commits a classified catalog in one transaction. A same-preview retry
  * recovers the audit counts instead of writing twice; the plan hash rejects a
@@ -127,6 +136,10 @@ export async function commitCatalogImport(input: {
   expectedPlanHash?: string;
   /** Required when the plan deactivates variants. */
   confirmDeactivations?: boolean;
+  /** Transport metadata recorded in the audit row. */
+  transport?: "presigned" | "multipart";
+  /** SHA-256 hash of the presigned object key (never the raw key). */
+  objectKeyHash?: string;
 }): Promise<ImportCommitResult> {
   const fileHash = hashImportFile(input.text);
   const parsed = parseImportFile(input);
@@ -235,6 +248,8 @@ export async function commitCatalogImport(input: {
           format,
           previewId: input.previewId,
           planHash: currentPlanHash,
+          ...(input.transport ? { transport: input.transport } : {}),
+          ...(input.objectKeyHash ? { objectKeyHash: input.objectKeyHash } : {}),
           ...counts,
         },
       });

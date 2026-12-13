@@ -151,6 +151,14 @@ else
 fi
 if curl -sf http://localhost:9002/minio/health/live >/dev/null 2>&1; then
   pass "minio reachable (http://localhost:9002)"
+  if docker compose ps -a --services 2>/dev/null | grep -qx "minio-init"; then
+    MINIO_INIT_STATE="$(docker compose ps -a --format '{{.State}}' minio-init 2>/dev/null | head -n 1 || true)"
+    if [ "$MINIO_INIT_STATE" = "exited" ]; then
+      pass "minio-init lifecycle setup completed (commerce-deliverables)"
+    else
+      skip "minio-init state: ${MINIO_INIT_STATE:-unknown} (run: npx tsx scripts/storage/init-imports-lifecycle.ts)"
+    fi
+  fi
 else
   fail "minio not reachable (http://localhost:9002)"
   port_owner 9002

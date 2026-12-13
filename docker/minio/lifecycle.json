@@ -1,0 +1,17 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-catalog-imports-24h",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "imports/"
+      },
+      "Expiration": {
+        "Days": 1
+      },
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 1
+      }
+    }
+  ]
+}

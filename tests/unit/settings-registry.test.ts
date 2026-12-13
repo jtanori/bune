@@ -148,6 +148,37 @@ describe("settings registry (ISS-182)", () => {
     expect(service).not.toContain("this.budget.");
   });
 
+  /**
+   * ISS-229: "is this provider local?" had three answers in three files. The unit
+   * truth table pins the helper; this pins the *call sites*, because the defect was
+   * never a wrong answer inside one function — it was two functions disagreeing, and
+   * a fourth copy is how it would come back.
+   */
+  it("keeps local-provider detection in one module", () => {
+    const read = (relative: string) => fs.readFileSync(path.join(REPO_ROOT, relative), "utf8");
+    // Comments explain the history (and name the hosts); only code counts here.
+    const stripComments = (source: string) =>
+      source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+    const helper = read("src/modules/ai-deliverables/local-endpoint.ts");
+    expect(helper).toContain("host.docker.internal");
+
+    const policy = read("src/modules/settings/policy.ts");
+    const llmConfig = read("src/modules/ai-deliverables/llm-config.ts");
+    const adapter = read("src/modules/ai-deliverables/adapters/openai.ts");
+
+    for (const source of [policy, llmConfig, adapter].map(stripComments)) {
+      expect(source).not.toContain("host.docker.internal");
+      expect(source).not.toMatch(/localhost|127\.0\.0\.1/);
+      expect(source).not.toMatch(/process\.env\.LLM_API_KEY/);
+    }
+
+    // …and every caller asks it.
+    expect(policy).toContain("getEffectiveLlmConfig");
+    expect(llmConfig).toContain("resolveProviderCredentialState");
+    expect(adapter).toContain("resolveProviderCredentialState");
+  });
+
   it("does not read the generated-deliverables flag from the environment at runtime", () => {
     const source = readAllSource();
     const reads = source.match(/process\.env\.MODULE_GENERATED_DELIVERABLES/g) ?? [];
@@ -171,6 +202,35 @@ describe("settings registry (ISS-182)", () => {
         expect(es.has(key!), `${key} missing from messages/es-MX.json`).toBe(true);
       }
     }
+  });
+
+  /**
+   * ISS-229 follow-up: `llm.alertEmail` is stored, promoted and editable, but no
+   * runtime code reads it — the cost alert is an audit row plus a log line. The UI
+   * must therefore not promise delivery. This pins the honesty to the copy, which is
+   * where an operator would otherwise be misled.
+   */
+  it("does not promise cost-alert email delivery it cannot perform", () => {
+    const read = (file: string) =>
+      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, file), "utf8")) as {
+        Settings: Record<string, string>;
+      };
+    const en = read("messages/en.json").Settings;
+    const es = read("messages/es-MX.json").Settings;
+
+    expect(en.llmAlertEmailLabel).toMatch(/not sent yet/i);
+    expect(en.llmAlertEmailHelp).toMatch(/recorded only/i);
+    expect(es.llmAlertEmailLabel).toMatch(/no se envía/i);
+    expect(es.llmAlertEmailHelp).toMatch(/solo se guarda/i);
+
+    // …and the reader really is absent: no source file may call an email transport
+    // with this setting. If someone wires it, this test should be deleted with the
+    // copy change, deliberately.
+    const service = fs.readFileSync(
+      path.join(REPO_ROOT, "src/modules/ai-deliverables/service.ts"),
+      "utf8",
+    );
+    expect(service).not.toMatch(/alertEmail/i);
   });
 
   it("keeps the exhaustive copy map in step with the registry", () => {

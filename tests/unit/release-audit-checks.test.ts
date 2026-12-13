@@ -248,6 +248,114 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
     expect(disabled.find((entry) => entry.check === "llm-budget")).toBeUndefined();
   });
 
+  /**
+   * ISS-229: the audit used to say an unset key "falls back to deterministic
+   * output", which is false — the module is refused. A keyless local provider is a
+   * supported shape, but it is a `warn` in a *production* audit, not a clean pass,
+   * and it is listed separately so the release report names it.
+   */
+  it("distinguishes a local provider from a missing key", () => {
+    const local = checkEnvContract({
+      ...validEnv,
+      LLM_API_KEY: undefined,
+      LLM_BASE_URL: "http://host.docker.internal:11434/v1",
+    });
+    const localCheck = local.find((entry) => entry.check === "llm-config")!;
+    expect(localCheck.status).toBe("warn");
+    expect(localCheck.detail).toContain("local provider");
+
+    const warning = local.find((entry) => entry.check === "llm-local-provider")!;
+    expect(warning.severity).toBe("warn");
+    expect(warning.status).toBe("warn");
+    expect(isBlockingFailure(local)).toBe(false);
+
+    const remote = checkEnvContract({ ...validEnv, LLM_API_KEY: undefined });
+    const remoteCheck = remote.find((entry) => entry.check === "llm-config")!;
+    expect(remoteCheck.status).toBe("warn");
+    expect(remoteCheck.detail).toContain("missing_provider_key");
+    expect(remote.find((entry) => entry.check === "llm-local-provider")).toBeUndefined();
+  });
+
+  it("does not certify a cleartext remote endpoint that carries a key", () => {
+    // The runtime refuses this configuration before `fetch`, so the audit reporting
+    // "fully configured" would contradict the code it audits.
+    const refused = checkEnvContract({
+      ...validEnv,
+      LLM_API_KEY: "sk-live",
+      LLM_MODEL: "gpt-4o-mini",
+      LLM_BASE_URL: "http://llm.example.com/v1",
+    });
+    const refusedCheck = refused.find((entry) => entry.check === "llm-config")!;
+    expect(refusedCheck.status).toBe("warn");
+    expect(refusedCheck.detail).toContain("cleartext");
+    // A warning, not a blocker: the storefront still runs on template output.
+    expect(isBlockingFailure(refused)).toBe(false);
+
+    // The same endpoint over https is genuinely fine, and must not warn.
+    const secure = checkEnvContract({
+      ...validEnv,
+      LLM_API_KEY: "sk-live",
+      LLM_MODEL: "gpt-4o-mini",
+      LLM_BASE_URL: "https://llm.example.com/v1",
+    });
+    expect(secure.find((entry) => entry.check === "llm-config")!.status).toBe("pass");
+
+    // Keyless local http keeps its existing wording and is not called cleartext.
+    const local = checkEnvContract({
+      ...validEnv,
+      LLM_API_KEY: undefined,
+      LLM_BASE_URL: "http://localhost:11434/v1",
+    });
+    expect(local.find((entry) => entry.check === "llm-config")!.detail).toContain("local provider");
+  });
+
+  it("does not call a public host with 'localhost' in it a local provider", () => {
+    for (const baseUrl of [
+      "https://localhost.evil.example.com/v1",
+      "http://localhost@evil.example.com/v1",
+    ]) {
+      const checks = checkEnvContract({
+        ...validEnv,
+        LLM_API_KEY: undefined,
+        LLM_BASE_URL: baseUrl,
+      });
+      const llmCheck = checks.find((entry) => entry.check === "llm-config")!;
+      expect(llmCheck.status).toBe("warn");
+      expect(llmCheck.detail).not.toContain("local provider");
+      expect(checks.find((entry) => entry.check === "llm-local-provider")).toBeUndefined();
+    }
+  });
+
+  /**
+   * CodeRabbit #239: the check read `LLM_API_KEY` alone and reported
+   * `missing_provider_key` for a configuration the resolver accepts through its
+   * documented legacy alias. An audit that contradicts the code it audits is worse
+   * than no audit.
+   */
+  it("honours the legacy OPENAI_API_KEY alias instead of reporting a missing key", () => {
+    const checks = checkEnvContract({
+      ...validEnv,
+      LLM_API_KEY: undefined,
+      OPENAI_API_KEY: "sk-legacy-alias",
+    });
+    const llmCheck = checks.find((entry) => entry.check === "llm-config")!;
+    expect(llmCheck.status).toBe("pass");
+    expect(llmCheck.detail).not.toContain("missing_provider_key");
+  });
+
+  it("describes keyless local generation as possible, not as unconditional", () => {
+    // The warning fires for keyed and keyless local providers alike, so it must not
+    // assert that generation runs without a credential when one was supplied.
+    const checks = checkEnvContract({
+      ...validEnv,
+      LLM_API_KEY: "proxy-requires-a-key",
+      LLM_BASE_URL: "http://127.0.0.1:11434/v1",
+    });
+    const warning = checks.find((entry) => entry.check === "llm-local-provider")!;
+    expect(warning.detail).toContain("can run without a credential");
+    expect(warning.detail).not.toContain("runs without a credential");
+  });
+
   it("warns without blocking when only optional integrations are absent", () => {
     const checks = checkEnvContract({
       ...validEnv,

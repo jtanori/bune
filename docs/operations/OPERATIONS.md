@@ -284,21 +284,75 @@ Production deploys only from a published `v*` GitHub Release or a manual dispatc
 tag/SHA reachable from `main`. A plain push to `main` does not deploy. The release
 workflow is the sole production deploy path.
 
-| Stage                  | Command                                                                  | Evidence                                          |
-| ---------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
-| Exact-SHA CI           | `npx tsx scripts/deploy/ci-assert.ts`                                    | `ci.json`                                         |
-| Preflight              | `npx tsx scripts/deploy/preflight.ts`                                    | `preflight.json`                                  |
-| Backup                 | `npx tsx scripts/deploy/backup.ts`                                       | `state.json` backup id                            |
-| Expand migration       | `npm run db:migrate`                                                     | applied count + journal hash                      |
-| Legal seed + readiness | `npm run db:seed:legal` then `npx tsx scripts/check-legal-compliance.ts` | `legal-compliance.md` (also checked in preflight) |
-| Exact-SHA deploy       | `npx tsx scripts/deploy/vercel.ts`                                       | deployment id/URL                                 |
-| Smoke                  | `npx tsx scripts/deploy/smoke.ts`                                        | `smoke.json`                                      |
-| Evidence               | `npx tsx scripts/deploy/evidence.ts`                                     | `reports/releases/<tag>.json/.md`                 |
+| Stage                        | Command                                                                                  | Evidence                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Exact-SHA CI                 | `npx tsx scripts/deploy/ci-assert.ts`                                                    | `ci.json`                                                        |
+| Preflight                    | `npx tsx scripts/deploy/preflight.ts`                                                    | `preflight.json`                                                 |
+| Backup                       | `npx tsx scripts/deploy/backup.ts`                                                       | `state.json` backup id                                           |
+| Expand migration             | `npm run db:migrate`                                                                     | applied count + journal hash                                     |
+| Legal seed + readiness       | `npm run db:seed:legal` then `npx tsx scripts/check-legal-compliance.ts`                 | `legal-compliance.md` (also checked in preflight)                |
+| Exact-SHA deploy + promotion | `npx tsx scripts/deploy/vercel.ts`                                                       | deployment ID/SHA, previous target, verified aliases/hosts       |
+| Smoke                        | `npx tsx scripts/deploy/smoke.ts` with deployment ID/SHA, verified aliases, and base URL | `smoke.json` with tested deployment/SHA and final response hosts |
+| Evidence                     | `npx tsx scripts/deploy/evidence.ts`                                                     | `reports/releases/<tag>.json/.md`                                |
 
 Release order is fixed: six gates → exact-SHA CI assertion → preflight → backup →
 expand migration → insert-only legal seed → applied-count check → legal compliance
-check → Vercel API deploy → smoke → evidence. The
+check → exact-SHA Vercel deploy → verified production-target promotion/aliases → smoke → evidence. The
 applied-migration check never runs before the migration.
+
+Release and rollback smoke require `--deployment-id`, `--tested-sha`, `--allowed-hosts`, and Vercel read credentials so the exact target is checked before and after probes. Maintenance-mode contract smoke remains separate because it does not promote a deployment. The rollback drill's `--preview` mode is deliberately separate and makes no production-target claim.
+
+The Vercel deploy step selects a rollback target that owns every configured
+production hostname: the active target if it owns them, otherwise the newest READY
+production deployment whose aliases own them. If no such deployment exists, the release
+stops before creating a candidate; it never uses an unaliased active target as the
+rollback. It validates the candidate project/SHA/production target and READY state,
+sends at most one promotion request unless the candidate and all aliases are already
+verified, then polls the project production target and aliases for every configured
+public hostname. A timed-out or lost promotion response is reconciled through reads only;
+release smoke is not run unless the candidate and aliases are verified. If deployment
+creation returns an unknown outcome, do not rerun/dispatch the release until the
+operator reconciles Vercel deployments for that tag/SHA; the local state guard cannot
+act as a cross-run lock. Drift observed by a read is treated as concurrent change
+and not overwritten. Vercel does not provide a compare-and-swap precondition for the
+promotion request, so a dashboard or other writer can still race after that read; the
+workflow cannot prevent or undo that stale write. Serialize all production writers
+operationally and reconcile the active target after any ambiguous result.
+
+Before backup or migration, the release preflight asserts
+`autoAssignCustomDomains=true` and `gitProviderOptions.createDeployments="disabled"`.
+The first is required so an explicit promotion or rollback moves the configured custom
+hosts; the second is the actual anti-bypass control for Git pushes. Both values are
+recorded in release evidence. Do not use `autoAssignCustomDomains=false` as the
+anti-bypass lever. If `autoAssignCustomDomains` is disabled, promotion moves the target
+pointer but not the custom domains, and the release must fail before mutating.
+
+The release also runs `deploy:bucket-cors:check` before deploying the catalog-import UI:
+the bucket must allow `POST` only from the configured production origins, with `*` form
+headers and `ETag` exposed. Apply or repair it with
+`npm run deploy:bucket-cors:apply -- --env-file .env.production`; `docker/minio/cors.json`
+is an illustrative reference, not the production source of truth.
+
+The localhost smoke guard matches URL forms (`http(s)://localhost`, `//localhost`,
+`localhost:port`, `127.0.0.1` with scheme/port), not the bare word in operator prose.
+
+Rollback follows the same fail-closed rule: it verifies that the current target still
+matches the release's candidate, the rollback deployment is READY and belongs to the
+project, and the target/aliases match before rollback smoke. Before sending the rollback
+mutation, it requires the target to own every configured host or `autoAssignCustomDomains=true`;
+otherwise it fails without mutation. A failed post-mutation verification is recorded as
+`rollback-unverified` and quarantined for manual reconciliation. The manual rollback
+workflow downloads the exact tag's release-evidence artifact to recover that state;
+if the artifact is missing or expired, it refuses to proceed. Artifact selection is
+bound to the exact release tag/SHA and the current Vercel production target; legacy
+or promotion-unverified snapshots require an explicit target and live target
+reconciliation. The CLI cannot make Vercel's read-then-promote sequence atomic, so
+operators must prevent out-of-band Vercel target or alias changes during releases and
+rollbacks. For this solo team, schedule each release or rollback as a single-operator
+production change window: do not promote from the Vercel dashboard or another workflow
+while it is in progress. Afterward, reconcile the live target and aliases before ending
+the window. Ambiguous rollback outcomes are not retried; the delivery freeze remains
+until an operator reconciles the live target and evidence. Smoke records the expected deployment ID/SHA, rechecks the exact SHA and active target/aliases immediately before and after its probes, and checks each final response host after redirects against the verified aliases, in addition to its existing health and route checks.
 
 `ci-assert.ts` requires completed/success check-runs for the exact promoted SHA
 (Full System Verification, Schema drift, Migration phase, Migration rehearsal).
@@ -354,10 +408,13 @@ booking release must include both journal entries and see only booking 0021 pend
 SKU migration or any other migration is still pending, the app-first preflight blocks; do not
 use contract catch-up to bypass this order.
 
-That release backs up, skips migrations, deploys the exact tag, and must pass normal smoke
-checks before the contract job can start. A fresh database or already-applied booking 0021
-also blocks the app-first path. Ordinary releases still fail closed on pending contracts;
-`npm run db:migrate` retains its contract guard.
+That release backs up, skips migrations, deploys the exact tag, and must pass the app-first
+smoke before the contract job can start. App-first smoke is the only deferred-contract mode:
+it requires `0021_booking_valid_time_range` to be the sole pending migration and expects the
+applied count one behind the tag journal (for example `22/23 applied`). Normal smoke and
+contract-mode smoke remain strictly fully applied. A fresh database or already-applied
+booking 0021 also blocks the app-first path. Ordinary releases still fail closed on pending
+contracts; `npm run db:migrate` retains its contract guard.
 
 The contract job requires a second protected-environment approval. Before approving it,
 set `MAINTENANCE_MODE=true`, redeploy, and verify the workflow's maintenance check; it checks

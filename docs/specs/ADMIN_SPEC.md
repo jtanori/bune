@@ -44,10 +44,14 @@ database. Regression guard: `tests/integration/admin-actions.test.ts`.
   and archive state, per-product stock badge with low-stock highlight, links to edit.
 - **Product import** (`/admin/products/import`): `catalog:manage` plus
   `inventory:manage` when the file creates inventory or changes stock;
-  CSV/TSV/JSON/NDJSON preview and a transactional create/update commit. Existing
-  slug/SKU rows update, omitted variants are deactivated only after an explicit
-  confirmation, and unknown categories, SKU conflicts, invalid rows, and a
-  stale plan hash block the commit; see `docs/domains/catalog-inventory.md`.
+  uploads directly to private object storage via `POST /api/v1/admin/products/import/upload`
+  (10 MB cap, 10-minute presigned POST policy) and passes `{ objectKey }` for
+  CSV/TSV/JSON/NDJSON preview and transactional create/update commit, falling
+  back to `multipart/form-data` automatically only for files `<= 4 MB` when
+  storage is unavailable. Existing slug/SKU rows update, omitted variants are
+  deactivated only after an explicit confirmation, and unknown categories, SKU
+  conflicts, invalid rows, and a stale plan hash block the commit; see
+  `docs/domains/catalog-inventory.md`.
 - **Product create** (`/admin/products/new`): `catalog:manage` is checked before the
   category query and again in the action. The form submits type and category, a single
   variant with initial stock, and optional JSON attributes, metadata, images and

@@ -126,6 +126,7 @@ export function buildDrillSteps(args: DrillArgs): DrillStep[] {
         args.sha,
         "--base-url",
         args.previewUrl,
+        "--preview",
       ],
       env: { RELEASE_STATE_DIR: drillStateDir() },
     },

@@ -32,6 +32,9 @@
     "privacy:retention": "tsx scripts/privacy-retention.ts",
     "admin:create": "npx tsx scripts/create-admin.ts",
     "deploy:plan": "npx tsx scripts/migrations/plan.ts --json",
+    "deploy:verify-settings": "npx tsx scripts/deploy/verify-production-settings.ts",
+    "deploy:bucket-cors:check": "npx tsx scripts/deploy/bucket-cors.ts --check",
+    "deploy:bucket-cors:apply": "npx tsx scripts/deploy/bucket-cors.ts --apply",
     "deploy:ci": "npx tsx scripts/deploy/ci-assert.ts",
     "deploy:preflight": "npx tsx scripts/deploy/preflight.ts",
     "deploy:backup": "npx tsx scripts/deploy/backup.ts",
@@ -62,6 +65,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",
+    "@aws-sdk/s3-presigned-post": "^3.1189.0",
     "@aws-sdk/s3-request-presigner": "^3.1182.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

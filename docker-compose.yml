@@ -24,8 +24,8 @@ services:
     container_name: commerce-mailpit
     restart: unless-stopped
     ports:
-      - "1026:1025"   # SMTP capture
-      - "8026:8025"   # Web UI
+      - "1026:1025" # SMTP capture
+      - "8026:8025" # Web UI
 
   minio:
     image: bitnamilegacy/minio:2025.5.24-debian-12-r5
@@ -34,12 +34,34 @@ services:
     environment:
       MINIO_ROOT_USER: commerce
       MINIO_ROOT_PASSWORD: commerce-dev
-      MINIO_DEFAULT_BUCKETS: commerce
+      MINIO_DEFAULT_BUCKETS: "commerce,commerce-deliverables"
+      MINIO_API_CORS_ALLOW_ORIGIN: "http://localhost:3000,http://127.0.0.1:3000"
     ports:
-      - "9002:9000"   # S3 API
-      - "9003:9001"   # Console
+      - "9002:9000" # S3 API
+      - "9003:9001" # Console
     volumes:
       - commerce-minio:/bitnami/minio/data
+
+  minio-init:
+    image: bitnamilegacy/minio:2025.5.24-debian-12-r5
+    container_name: commerce-minio-init
+    depends_on:
+      - minio
+    restart: "no"
+    volumes:
+      - ./docker/minio:/config:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        for i in $(seq 1 30); do
+          if mc alias set local http://minio:9000 commerce commerce-dev >/dev/null 2>&1; then
+            break
+          fi
+          sleep 1
+        done
+        mc mb --ignore-existing local/commerce-deliverables
+        mc ilm rule import local/commerce-deliverables < /config/lifecycle.json
 
 volumes:
   commerce-pgdata:
