@@ -297,6 +297,27 @@ jobs:
             echo "Preflight verified that every pending expand precedes the deferred booking contract 0021. This release applies expands but not the contract. The reusable contract workflow is gated on successful exact-SHA deployment and smoke."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: N-1 migration compatibility
+        env:
+          APP_FIRST_PREVIOUS_TAG: ${{ steps.target.outputs.previous_tag }}
+        run: |
+          PREVIOUS="$APP_FIRST_PREVIOUS_TAG"
+          if [ "${APPLICATION_FIRST_CONTRACT}" != "true" ]; then
+            PREVIOUS="$(git describe --tags --abbrev=0 --match 'v*' "${RELEASE_SHA}^" 2>/dev/null || true)"
+          fi
+          if [ -z "$PREVIOUS" ]; then
+            echo "N-1 check skipped: no previous v* tag reachable from ${RELEASE_SHA}^"
+            exit 0
+          fi
+          MODE=()
+          if [ "${APPLICATION_FIRST_CONTRACT}" = "true" ]; then MODE+=(--contract); fi
+          npx tsx scripts/deploy/n1-check.ts \
+            --current "${RELEASE_TAG}" \
+            --previous "$PREVIOUS" \
+            --tag "${RELEASE_TAG}" \
+            --sha "${RELEASE_SHA}" \
+            "${MODE[@]}"
+
       - name: Backup before migration or app-first release
         id: backup
         env:
@@ -310,20 +331,31 @@ jobs:
         if: steps.preflight.outputs.defer_contract_migrations == 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
-          MIGRATE_EXPAND_ONLY: "true"
         run: |
+          # Older candidates have no expand-only mode; they can only defer an
+          # already-pending contract, so they must not run migrations.
+          if ! grep -q 'MIGRATE_EXPAND_ONLY' src/infrastructure/db/migrate.ts; then
+            echo "release candidate predates expand-only migrations; skipping migration"
+            exit 0
+          fi
           if [ -z "${DATABASE_URL_UNPOOLED}" ]; then
             echo "PROD_DATABASE_URL_UNPOOLED is required" >&2
             exit 1
           fi
           unset DATABASE_URL
-          npm run db:migrate
+          MIGRATE_EXPAND_ONLY=true npm run db:migrate
 
       - name: Verify applied expands and the deferred contract
         if: steps.preflight.outputs.defer_contract_migrations == 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: |
+          # Candidates without the expand-only runner also lack this check and
+          # applied no migrations, matching the previous behavior.
+          if ! grep -q -- '--defer-contract' scripts/check-migration-safety.ts; then
+            echo "release candidate predates deferred-contract verification; skipping"
+            exit 0
+          fi
           unset DATABASE_URL
           npx tsx scripts/check-migration-safety.ts --defer-contract
 
@@ -358,27 +390,6 @@ jobs:
         run: |
           unset DATABASE_URL
           npx tsx scripts/check-migration-safety.ts
-
-      - name: N-1 migration compatibility
-        env:
-          APP_FIRST_PREVIOUS_TAG: ${{ steps.target.outputs.previous_tag }}
-        run: |
-          PREVIOUS="$APP_FIRST_PREVIOUS_TAG"
-          if [ "${APPLICATION_FIRST_CONTRACT}" != "true" ]; then
-            PREVIOUS="$(git describe --tags --abbrev=0 --match 'v*' "${RELEASE_SHA}^" 2>/dev/null || true)"
-          fi
-          if [ -z "$PREVIOUS" ]; then
-            echo "N-1 check skipped: no previous v* tag reachable from ${RELEASE_SHA}^"
-            exit 0
-          fi
-          MODE=()
-          if [ "${APPLICATION_FIRST_CONTRACT}" = "true" ]; then MODE+=(--contract); fi
-          npx tsx scripts/deploy/n1-check.ts \
-            --current "${RELEASE_TAG}" \
-            --previous "$PREVIOUS" \
-            --tag "${RELEASE_TAG}" \
-            --sha "${RELEASE_SHA}" \
-            "${MODE[@]}"
 
       - name: Legal compliance gate (post-migration)
         env:

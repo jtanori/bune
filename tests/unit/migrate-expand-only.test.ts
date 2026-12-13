@@ -2,7 +2,10 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { selectExpandOnlyEntries } from "../../src/infrastructure/db/migrate";
+import {
+  selectExpandOnlyEntries,
+  shouldRefuseExpandOnly,
+} from "../../src/infrastructure/db/migrate";
 
 const roots: string[] = [];
 
@@ -66,6 +69,18 @@ describe("Unit: expand-only migration selection", () => {
     ]);
     expect(() => selectExpandOnlyEntries(readJournal(root), root, 0)).toThrow(
       /cannot cross contract/,
+    );
+  });
+
+  it("fails closed on an ambiguous database with no recorded migrations", () => {
+    expect(shouldRefuseExpandOnly({ expandOnly: true, applied: 0, freshEmpty: false })).toBe(true);
+    // A verified fresh install still applies the whole chain as its schema.
+    expect(shouldRefuseExpandOnly({ expandOnly: true, applied: 0, freshEmpty: true })).toBe(false);
+    expect(shouldRefuseExpandOnly({ expandOnly: true, applied: 21, freshEmpty: false })).toBe(
+      false,
+    );
+    expect(shouldRefuseExpandOnly({ expandOnly: false, applied: 0, freshEmpty: false })).toBe(
+      false,
     );
   });
 });

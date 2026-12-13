@@ -407,7 +407,7 @@ booking contract; pass the previous released tag as `--previous-tag`. If another
 pending, an expand follows the contract, or the database is fresh, the app-first preflight
 blocks; do not use contract catch-up to bypass this order.
 
-That release backs up, skips migrations, deploys the exact tag, and must pass the app-first
+That release backs up, applies pending expand migrations, defers the booking contract, deploys the exact tag, and must pass the app-first
 smoke before the contract job can start. App-first smoke is the only deferred-contract mode:
 it requires `0021_booking_valid_time_range` to be the sole pending migration and expects the
 applied count one behind the tag journal (for example `22/23 applied`). Normal smoke and

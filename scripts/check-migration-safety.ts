@@ -355,12 +355,28 @@ export async function runMigrationSafety(
 
   try {
     const applied = await countAppliedMigrations(databaseUrl);
-    const deferred = options.deferContract
-      ? journal.entries.filter(
-          (entry) => entry.idx >= applied && phases.get(entry.tag) === "contract",
-        ).length
-      : 0;
-    checks.push(checkAppliedMigrations(applied, journal.entries.length, deferred));
+    if (options.deferContract) {
+      // The deferral is a property of the journal, not of the observed count:
+      // the last entry must still be the deferred contract, and exactly that
+      // one entry must remain unapplied. Deriving it from `applied` would
+      // report success when the contract was already applied.
+      const last = journal.entries[journal.entries.length - 1];
+      const lastPhase = last ? phases.get(last.tag) : undefined;
+      if (lastPhase !== "contract") {
+        checks.push(
+          check(
+            "migration-applied",
+            "block",
+            "fail",
+            "defer-contract requires the last journal entry to be a contract migration",
+          ),
+        );
+      } else {
+        checks.push(checkAppliedMigrations(applied, journal.entries.length, 1));
+      }
+    } else {
+      checks.push(checkAppliedMigrations(applied, journal.entries.length));
+    }
   } catch (error) {
     // Raw driver errors can contain connection hosts; keep them out of the
     // uploaded report artifact and log to stderr only.

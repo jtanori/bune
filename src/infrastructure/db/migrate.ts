@@ -70,6 +70,14 @@ export function selectExpandOnlyEntries(
   };
 }
 
+export function shouldRefuseExpandOnly(args: {
+  expandOnly: boolean;
+  applied: number;
+  freshEmpty: boolean;
+}): boolean {
+  return args.expandOnly && args.applied === 0 && !args.freshEmpty;
+}
+
 /** Write a temporary migrations folder containing only the selected entries. */
 function writeMigrationSubset(root: string, journal: Journal, entries: Journal["entries"]): string {
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "drizzle-expand-only-"));
@@ -143,6 +151,20 @@ export async function runMigrations(): Promise<void> {
 
     if (expandOnly && allowContract) {
       throw new Error(`${EXPAND_ONLY_OPT_IN} cannot be combined with ${CONTRACT_MIGRATION_OPT_IN}`);
+    }
+    if (
+      shouldRefuseExpandOnly({
+        expandOnly,
+        applied,
+        freshEmpty,
+      })
+    ) {
+      // Preflight rejects this state, but a direct invocation must fail closed:
+      // an existing database with no recorded migrations is ambiguous, and the
+      // full chain would apply the contract without approval.
+      throw new Error(
+        "expand-only requires an existing database with applied migrations; refusing an ambiguous empty journal",
+      );
     }
 
     if (!expandOnly) {
