@@ -87,12 +87,17 @@ Local E2E uses a disposable `commerce_bune_test` database; `scripts/setup.sh` cr
 npm run setup
 
 # Manual alternative: set the target explicitly. db:seed no longer defaults
-# to a database, and E2E uses E2E_DATABASE_URL rather than DATABASE_URL.
+# to a database, and migrations resolve DATABASE_URL_UNPOOLED first.
 export DATABASE_URL=postgres://commerce:commerce@localhost:5434/commerce_bune
+export DATABASE_URL_UNPOOLED="$DATABASE_URL"
 npm run db:migrate
 npm run db:seed
-npx tsx scripts/seed.ts
 npm run db:seed:legal # explicit demo settings/legal drafts required for checkout
+npx tsx scripts/seed.ts # storefront/E2E fixtures (collaborator, booking)
+
+# The manual block only touches the development database. Run `npm run setup`
+# once to create/migrate/seed the disposable `commerce_bune_test` database that
+# `npm run test:e2e` uses (E2E_DATABASE_URL).
 ```
 
 ### Two commerce seeders, different fixtures
