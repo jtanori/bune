@@ -201,6 +201,9 @@ token map, stack-fit and deviation register expected before a pack is implemente
   route and limits the provider allowlist, without pinning mode or density. `THEME_PACKS=none`
   starts a pack-free process; check both that and the Bune default after changing shared controls.
 - `src/themes/generated/themes.css` contains every bundled preset/pack block, with `color-scheme`.
+- Keep Montserrat sources relative in `src/app/globals.css`; absolute `/fonts/` URLs bypass the
+  build hash. After changing fonts, build and run `npx playwright test tests/e2e/storefront-lite-fonts.spec.ts`
+  on the local Bune app. Check a returning visitor with the [previous font cache](../planning/BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison) too.
 - Tailwind maps `rgb(var(--token-rgb) / <alpha-value>)`, so `bg-surface-card/80` works.
 - There is **no inline `<style>`** and **no theme script**. This is CSP-safe and flash-free.
 - Precedence: pack tokens > preset tokens > default preset. Slot/screen overrides are

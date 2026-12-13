@@ -22,6 +22,12 @@ import { displayVariantLateral, productCoverLateral } from "./product-display";
 import { ProductTypeSchema, type ProductType } from "./types";
 import { productImagePublicPath } from "./image-upload";
 
+// Match String.trim() on legacy titles before LIMIT. PostgreSQL's default trim
+// only removes ASCII spaces and its regex whitespace class depends on locale.
+const TITLE_WHITESPACE =
+  "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a" +
+  "\u2028\u2029\u202f\u205f\u3000\ufeff";
+
 /** Same display variant, eligibility and stock for the picker, transactional save and storefront. */
 function eligibleProducts(database: Database | DrizzleTx, filter?: SQL) {
   const variant = displayVariantLateral(database);
@@ -46,7 +52,8 @@ function eligibleProducts(database: Database | DrizzleTx, filter?: SQL) {
         gt(variant.availableStock, 0),
         gte(variant.priceInCents, 0),
         inArray(variant.currency, CurrencyCodeSchema.options),
-        sql`${products.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND trim(${products.title}) <> ''`,
+        sql`${products.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
+        sql`btrim(${products.title}, ${TITLE_WHITESPACE}) <> ''`,
       ),
     )
     .as("eligible");

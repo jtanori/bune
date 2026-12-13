@@ -54,11 +54,14 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Composition:** The legacy root `ThemePreset.layout` field and its page-visibility/style values were removed by ISS-200. Presets provide visual tokens only; they do not hide or reorder page regions. Use a `CommerceScreensPack` or typed slot override to customize a region while preserving route and business behavior.
 - **Layout tokens:** The §3.3 container, gutter, header-height, and z-index values live separately in `ThemePreset.layoutTokens`. They style a surface; they do not configure which sections render.
 - **Live data:** `force-dynamic`. The route reads the validated `storefront.heroProductId` separately
-  from cached policy settings. One SQL statement ranks active, stocked display variants before
-  limiting, including their first owned upload. A UUID outside the grid costs at most one additional
-  product statement and never reorders the grid. A missing, invalid or unavailable pin resolves to
-  the first card or `null`. A separate bounded list of up to 12 active categories feeds the screen
-  contract only; it is not a banner or picker data source. See [offer rules](../domains/catalog-inventory.md#home-offers-bune-lite).
+  from cached policy settings. One SQL statement excludes blank titles and ranks active, stocked
+  display variants before limiting, including their first owned upload. A UUID outside the grid
+  costs at most one additional product statement and never reorders the grid. A missing, invalid
+  or unavailable pin resolves to the first card or `null`. If only the pin query fails,
+  `getHeroProductId` warns and uses Automatic without changing the selection. This does not hide
+  catalog failures or supply defaults to the admin editor. A separate bounded list of up to 12
+  active categories feeds the screen contract only; it is not a banner or picker data source.
+  See [offer rules](../domains/catalog-inventory.md#home-offers-bune-lite).
 - **Grid money:** one currency (MXN when eligible, else first eligible code ascending), no FX.
   Compare-at minus price, floored at zero, then newest product and descending ID. Non-sale items
   can fill remaining slots; no false savings label or compare-at. Catalog sort semantics below

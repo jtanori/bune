@@ -1,12 +1,45 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
-import { SEEDED_ADMIN_EMAIL, SEEDED_ADMIN_PASSWORD } from "./helpers/accounts";
-import { assertLocalTestDatabase } from "./helpers/db-target";
+import { expect, type Page } from "@playwright/test";
+import type { Sql } from "postgres";
+import { hashPassword } from "@/modules/identity/password";
+import { test } from "./helpers/storefront-lite-app";
 import { waitForStreamedContent } from "./helpers/streaming";
 
 const configuration = "/en/admin/settings/configuration";
 const pin = "storefront.heroProductId";
+
+function product(name: string, price: number, was: number | null, stock = 8) {
+  const id = randomUUID();
+  return { id, slug: `lite-${name}-${id}`, title: `Lite ${name}`, price, was, stock };
+}
+
+async function addOffers(db: Sql, items: ReturnType<typeof product>[]) {
+  await db.begin(async (tx) => {
+    for (const item of items) {
+      await tx`insert into products (id, title, slug, description)
+        values (${item.id}, ${item.title}, ${item.slug}, ${`Description of ${item.slug}`})`;
+      const [variant] = await tx`insert into product_variants
+        (product_id, sku, name, price_in_cents, compare_at_price_in_cents, currency)
+        values (${item.id}, ${item.slug}, 'Default', ${item.price}, ${item.was}, 'MXN') returning id`;
+      await tx`insert into inventory_levels (variant_id, total_stock, available_stock)
+        values (${variant!.id}, ${item.stock}, ${item.stock})`;
+    }
+  });
+}
+
+async function signInAdmin(page: Page, db: Sql) {
+  const id = randomUUID();
+  const email = `lite-${id}@example.test`;
+  const secret = randomUUID();
+  const hash = await hashPassword(secret);
+  await db`insert into users (id, email, role, password_hash) values (${id}, ${email}, 'admin', ${hash})`;
+  await page.goto("/en/login");
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(secret);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/\/en\/admin/);
+  return id;
+}
 
 async function search(page: Page, query: string) {
   await page.getByRole("searchbox", { name: "Search by product name or slug" }).fill(query);
@@ -18,23 +51,10 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
   page,
   browser,
   baseURL,
+  db,
+  uploadKeys,
 }) => {
-  for (const target of [baseURL!, process.env.S3_ENDPOINT ?? "http://localhost:9002"]) {
-    expect(["localhost", "127.0.0.1", "[::1]"]).toContain(new URL(target).hostname);
-  }
-  const db = postgres(assertLocalTestDatabase("storefront-lite.spec.ts"), {
-    max: 2,
-    onnotice: () => {},
-  });
   const visitor = await browser.newPage({ baseURL }); // independent of the admin's session/router cache
-  const prefix = `lite-${randomUUID().slice(0, 8)}`;
-  const product = (name: string, price: number, was: number | null) => ({
-    slug: `${prefix}-${name}`,
-    title: `Lite ${name} ${prefix}`,
-    id: randomUUID(),
-    price,
-    was,
-  });
   const top = product("best", 90000, 100000); // 10% saves more than the second product's 90%.
   const manual = product("manual", 8000, null);
   const picks = [
@@ -65,16 +85,10 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     await expect(cards.first().locator("data")).toHaveAttribute("data-currency", "MXN");
   }
   try {
-    // Do not overwrite a human's selection, even on a local database.
     expect((await previous()) ?? "auto").toBe("auto");
-    await db.begin(async (tx) => {
-      for (const item of picks) {
-        await tx`insert into products (id,title,slug,description) values (${item.id},${item.title},${item.slug},${`Description of ${item.slug}`})`;
-        const [variant] =
-          await tx`insert into product_variants (product_id,sku,name,price_in_cents,compare_at_price_in_cents,currency) values (${item.id},${item.slug},'Default',${item.price},${item.was},'MXN') returning id`;
-        await tx`insert into inventory_levels (variant_id,total_stock,available_stock) values (${variant!.id}, 8, 8)`;
-      }
-    });
+    expect(await db`select id from products limit 1`).toHaveLength(0);
+    expect(await uploadKeys()).toEqual([]);
+    await addOffers(db, picks);
     await visit("en", top.slug);
     await expect(hero.locator("h1")).toHaveText(top.title);
     await expect(hero.locator("s")).toBeVisible();
@@ -84,11 +98,7 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     await expect(visitor.getByTestId("newsletter-consent")).toHaveJSProperty("required", true);
     await expect(visitor.locator("main details[open]")).toHaveCount(0);
 
-    await page.goto("/en/login");
-    await page.locator('input[name="email"]').fill(SEEDED_ADMIN_EMAIL);
-    await page.locator('input[name="password"]').fill(SEEDED_ADMIN_PASSWORD);
-    await page.locator('button[type="submit"]').click();
-    await page.waitForURL(/\/en\/admin/);
+    const actor = await signInAdmin(page, db);
     // Follow the same path available to a non-owner admin, not a deep link.
     await expect(page.getByTestId("nav-setup")).toHaveCount(0);
     await page.getByTestId("nav-group-operations").locator("summary").click();
@@ -99,9 +109,23 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     await expect(page.getByTestId("settings-form").locator(`[name="${pin}"]`)).toHaveCount(0);
     await search(page, manual.slug);
     await choices.selectOption(manual.id);
-    await page.getByTestId("hero-save").click();
+    const [save] = await Promise.all([
+      page.waitForRequest(
+        (r) => r.method() === "POST" && new URL(r.url()).pathname === configuration,
+      ),
+      page.getByTestId("hero-save").click(),
+    ]);
     await expect(page.getByTestId("hero-saved")).toBeVisible();
     expect(await previous()).toBe(manual.id);
+    // Replay the original submission, including its old expected value, before a reset.
+    const changes = () =>
+      db`select id from admin_audit_log where actor_user_id = ${actor} and entity_id = ${pin}`;
+    expect(await changes()).toHaveLength(1);
+    const retry = await page.request.fetch(save);
+    expect(retry.status()).toBe(200);
+    expect(await retry.text()).toContain('"code":"saved"');
+    expect(await previous()).toBe(manual.id);
+    expect(await changes()).toHaveLength(1);
     await search(page, top.slug);
     await expect(choices).toHaveValue(manual.id); // pin outside the current search
     await visit("es-MX", manual.slug);
@@ -114,7 +138,7 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     // A new upload is visible without resaving the feature. Send a real 16x12 PNG
     // through the authenticated API; never put test keys or presigned URLs in the page.
     const uploads = `/api/v1/admin/products/${manual.id}/images`;
-    const alt = `Photo ${prefix}`;
+    const alt = `Photo ${manual.slug}`;
     const upload = await page.request.post(uploads, {
       data: Buffer.from(
         "iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAGElEQVQokWPQCC4iCTGMaggeDSUNbGEAAPkxscEHcm9oAAAAAElFTkSuQmCC",
@@ -123,17 +147,18 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
       headers: { "content-type": "image/png", "x-alt-text": alt },
     });
     expect(upload.status()).toBe(201);
+    expect(await uploadKeys()).toEqual([expect.stringMatching(`^products/${manual.id}/`)]);
     const { data: image } = await upload.json();
+    const photoPath = `/api/v1/products/${manual.id}/images/${image.id}`;
+    const renamed = `${manual.slug}-renamed`;
     try {
-      const renamed = `${manual.slug}-renamed`;
+      expect((await visitor.request.get(photoPath)).status()).toBe(200);
       await db`update products set slug=${renamed},title='New product name' where id=${manual.id}`;
       await visit("en", renamed);
       await expect(hero.locator("h1")).toHaveText("New product name");
       const photo = hero.getByRole("img", { name: alt });
       await expect(photo).toBeVisible();
-      expect(decodeURIComponent((await photo.getAttribute("src"))!)).toContain(
-        `/api/v1/products/${manual.id}/images/${image.id}`,
-      );
+      expect(decodeURIComponent((await photo.getAttribute("src"))!)).toContain(photoPath);
       await expect
         .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
         .toBeGreaterThan(0);
@@ -144,6 +169,10 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     } finally {
       expect((await page.request.delete(`${uploads}/${image.id}`)).status()).toBe(204);
     }
+    expect(await uploadKeys()).toEqual([]);
+    expect((await visitor.request.get(photoPath)).status()).toBe(404);
+    await visit("en", renamed);
+    await expect(hero.locator("img")).toHaveCount(0);
     await db`update products set is_archived=true where id=${manual.id}`;
     await visit("en", top.slug);
     await page.reload();
@@ -152,6 +181,7 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     await page.getByTestId("hero-save").click();
     await expect(page.getByTestId("hero-saved")).toBeVisible();
     expect(await previous()).toBe("auto");
+    expect(await changes()).toHaveLength(2);
     await visit("es-MX", top.slug);
 
     await page.goto("/es-MX");
@@ -165,11 +195,104 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     await expect(account).toBeFocused();
     await expect(menu).not.toBeAttached();
   } finally {
-    // On a failed run clear only this test's own pin, never another editor's changes.
-    await db`update app_settings set value=value-${pin}::text where key='configuration' and value->>${pin}::text=${manual.id}`;
-    await db`delete from products where id in ${db(picks.map((p) => p.id))}`;
-    await db.end();
     await visitor.close();
+    await db`delete from products where id in ${db(picks.map((p) => p.id))}`;
+  }
+});
+
+test("Lite: distinguish no featured offers from an empty catalog", async ({ page, db }) => {
+  const camera = product("camera", 90000, null, 0);
+  const check = async (state: "empty" | "sold out" | "blank title") => {
+    for (const locale of ["en", "es-MX"]) {
+      await page.goto(`/${locale}`);
+      await waitForStreamedContent(page);
+      const hero = page.getByTestId("home-hero");
+      await expect(hero.locator("h1")).toHaveText(
+        locale === "en" ? "Explore Bune.mx" : "Descubre Bune.mx",
+      );
+      await expect(hero.locator("data, img")).toHaveCount(0);
+      await expect(hero.getByRole("link")).toHaveAttribute("href", `/${locale}/catalog`);
+      const empty = page.getByTestId("featured-grid-empty");
+      await expect(empty).toContainText(
+        locale === "en" ? "No featured products right now" : "Sin productos destacados por ahora",
+      );
+      await expect(page.locator('[data-slot="product-card"]')).toHaveCount(0);
+      if (state === "blank title") continue; // General catalog visibility is independent of promotion.
+      await empty.getByRole("link").click();
+      await expect(page).toHaveURL(`/${locale}/catalog`);
+      if (state === "sold out") {
+        const card = page.locator(
+          `[data-slot="product-card"][href="/${locale}/products/${camera.slug}"]`,
+        );
+        await expect(card).toContainText(locale === "en" ? "Out of stock" : "Agotado");
+        await expect(page.getByTestId("catalog-empty")).toHaveCount(0);
+      } else {
+        await expect(page.getByTestId("catalog-empty")).toBeVisible();
+      }
+    }
+  };
+  await check("empty");
+  try {
+    await addOffers(db, [camera]);
+    await check("sold out");
+    await db`update products set title=${"\t \u00a0\n"} where id=${camera.id}`;
+    await db`update inventory_levels set total_stock=2, available_stock=2
+      where variant_id in (select id from product_variants where product_id=${camera.id})`;
+    await check("blank title");
+  } finally {
+    await db`delete from products where id = ${camera.id}`;
+  }
+});
+
+test("Lite: use automatic offers during a settings outage without a writable default", async ({
+  page,
+  db,
+  browser,
+  baseURL,
+}) => {
+  const top = product("camera", 90000, 100000);
+  const manual = product("lens", 8000, null);
+  const visitor = await browser.newPage({ baseURL });
+  const show = async (locale: string, title: string) => {
+    expect((await visitor.goto(`/${locale}`))?.status()).toBe(200);
+    await waitForStreamedContent(visitor);
+    await expect(visitor.getByTestId("home-hero").locator("h1")).toHaveText(title);
+    await expect(visitor.getByTestId("featured-grid").locator("h3")).toHaveText([
+      top.title,
+      manual.title,
+    ]);
+  };
+  try {
+    await addOffers(db, [top, manual]);
+    await signInAdmin(page, db);
+    await page.goto(configuration);
+    const choices = page.getByRole("combobox", { name: "Home page featured product" });
+    await choices.selectOption(manual.id);
+    await page.getByTestId("hero-save").click();
+    await expect(page.getByTestId("hero-saved")).toBeVisible();
+    await show("en", manual.title);
+
+    // Test-owned DB only. Even a warmed cache is not a safe editor snapshot.
+    await db`alter table app_settings rename to lite_settings_offline`;
+    try {
+      await page.reload();
+      await expect(page.locator('[data-slot="admin-state"][data-state="error"]')).toBeVisible();
+      await expect(page.getByTestId("hero-form")).toHaveCount(0);
+      await expect(page.getByTestId("settings-form")).toHaveCount(0);
+      for (const locale of ["en", "es-MX"]) await show(locale, top.title);
+    } finally {
+      await db`alter table lite_settings_offline rename to app_settings`;
+    }
+    await page.reload();
+    await expect(choices).toHaveValue(manual.id);
+    await expect(page.getByTestId("hero-save")).toBeEnabled();
+    await show("es-MX", manual.title);
+    await choices.selectOption("auto");
+    await page.getByTestId("hero-save").click();
+    await expect(page.getByTestId("hero-saved")).toBeVisible();
+  } finally {
+    await visitor.close();
+    await db`delete from products where id in (${top.id}, ${manual.id})`;
   }
 });
 

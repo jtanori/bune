@@ -1059,3 +1059,15 @@ neutral failure state: `ProductPhoto` is shared across the hero, cards and PDP. 
   composition wrappers. No migration-pending entries. This is a static inventory, not WCAG proof.
 - See the [Lite handoff](./BUNE-RETAIL-STOREFRONT-PLAN.md) for runtime tests, review limits and the
   production gate. `THEME_PACKS=none` is explicit pack-off, not an undo of shared UI or data reads.
+
+## 25. Bune Lite — font cache and empty states (runner date 2026-12-13)
+
+- `src/app/globals.css` now resolves all five local Montserrat weights through the build. The
+  [warm-cache comparison](./BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison)
+  measured 76 fallback glyphs before and zero after per 78-character sample in each locale.
+  `BrandLogo` still uses live text. Its catalog entry now records the inherited typeface and size
+  tokens. No new component, token, font binary or remote loader in this follow-up.
+- The [Lite browser checks](../../tests/e2e/storefront-lite.spec.ts) exercise the existing hero
+  and grid when no title is usable, settings are unavailable or nothing is in stock. An empty
+  featured section need not mean an empty catalog. [Copy and merchant review](./BUNE-RETAIL-STOREFRONT-PLAN.md#additional-review-checks)
+  remain open; these results do not approve storefront claims.

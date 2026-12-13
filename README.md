@@ -12,16 +12,21 @@ A modular monolith e-commerce & consultation booking starter built on **Next.js 
 
 **Home product:** Admin → Operations → Configuration → Business → **Home page featured product**.
 Search by name or slug, choose one in-stock product and save, or choose Automatic. Both locales
-read that selection and current product details without a redeploy. Use the product editor to
-upload its photo. Without a usable selection the hero uses the first grid item. The grid ranks
-up to four products by **amount saved** against the display variant's compare-at price, not percent.
-It compares one currency (MXN preferred if available) and does not set or convert checkout currency.
+read the selection and current product details without a redeploy. Use the product editor to
+upload its photo. If the selection is missing, unavailable or temporarily unreadable, the hero
+uses the first grid item without changing the saved selection. If no products qualify, it links
+to the catalog. The admin editor requires a fresh settings read before it offers either form.
+
+The grid excludes blank titles and ranks up to four products by **amount saved** against the
+display variant's compare-at price, not percent. It compares one currency (MXN preferred if
+available) and does not set or convert checkout currency.
 
 **Release blocked:** [currency mismatch (F01)](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#upstream-currency-dependency),
 cart drawer synchronization (F02) and orders for inactive variants (R04) remain open in Bune.
 The [Lite checklist](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#pending-lite-fixes) separates
-upstream fixes and plans from work still required here. The [Gemini creative library](docs/planning/BUNE-GEMINI-CREATIVE-PLAN.md)
-is a proposal for after Lite is verified in production, not a current feature.
+upstream work from [local verification after Bune #28](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#local-verification-record).
+The [Gemini creative library](docs/planning/BUNE-GEMINI-CREATIVE-PLAN.md) is a proposal for after
+Lite is verified in production, not a current feature.
 
 **Design-system status:** all 14 storefront slots and all ten built-in `CommerceScreen` defaults are
 wired. Only `LandingScreen` and `CatalogScreen` have bundled screen-pack overrides. The component

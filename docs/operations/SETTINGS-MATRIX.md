@@ -52,8 +52,11 @@ The **Home page featured product** has its own search, selector and Save button.
 shared between locales. Search results are not the source of truth: the server checks eligibility
 again on save and on every fresh home request. No editor-provided URL, copy, price or photo is
 stored here. A stale reference is marked unavailable and can be replaced or cleared, but the public hero
-falls back to the first ranked product (or a catalog link) until it is valid again. See the
-[admin contract](../specs/ADMIN_SPEC.md#home-page-featured-product-bune-lite).
+falls back to the first ranked product (or a catalog link) until it is valid again. If the public
+pin query fails, `getHeroProductId` uses `auto` for that request only. It retries on every new
+request, but emits a `storefront.hero` warning just once per process until a read succeeds.
+The [editor](../specs/ADMIN_SPEC.md#home-page-featured-product-bune-lite) requires a fresh
+configuration read, never that fallback.
 
 ### Operations
 

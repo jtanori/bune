@@ -39,13 +39,14 @@ A preset is visual configuration only. It may not hide/reorder page regions or c
 consent, checkout, inventory, booking, authorization, or legal behavior. Use the typed slot and screen
 registries for region/surface replacements.
 
-### 1.1 What is shipped (Bune Lite working tree, 2026-12-11)
+### 1.1 What is shipped (Bune Lite working tree)
 
 | Piece                             | State                                                                                                                                                       |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Token presets                     | 3 core presets (`minimal-mono`, `warm-editorial`, `cyber-modern`) + 2 bundled pack presets (`atelier-sample`, `bune-retail`)                                |
 | Semantic colors                   | 64 required tokens per mode, light **and** dark; every one emits a raw variable and an `-rgb` companion                                                     |
 | Generated CSS                     | `src/themes/generated/themes.css`, deterministic, 92,087 bytes / 10,643 bytes gzip; `theme:check` green                                                     |
+| Bune typography                   | Five local Montserrat faces; `src/app/globals.css` uses relative sources so Next emits content-hashed `/_next/static/media/` URLs                           |
 | Contrast                          | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts`                                                                       |
 | Storefront slots                  | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>`                                                                                       |
 | Screen contracts                  | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template and integration contract coverage                                    |
@@ -445,6 +446,7 @@ other capability denials: admin), data queries, scoped pagination and frozen pro
 
 `catalog:check` is Gate 2b in `scripts/verify.sh` and Gate 2c in CI. The design-system audit
 and `theme:check` are Gate 2c locally and 2d in CI. Gate 6b runs pack-free, slot and screen
-modes in separate servers. Run `tests/e2e/storefront-lite.spec.ts` with the Bune deployment for
-the live product selection and compact navigation/consent journeys. Static checks alone do not
-constitute visual approval.
+modes in separate servers. With the Bune default, `tests/e2e/storefront-lite.spec.ts` checks live
+product selection, fallback, compact navigation and consent in an isolated app. In Chromium,
+`tests/e2e/storefront-lite-fonts.spec.ts` checks the built asset paths and actual glyphs for both
+locales. Static checks alone do not constitute visual approval.

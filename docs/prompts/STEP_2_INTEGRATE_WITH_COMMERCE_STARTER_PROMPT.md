@@ -31,6 +31,8 @@ SHARED PREAMBLE — read before anything else
    routes, not mode or density. Use `THEME_PACKS=none` for the unpinned fallback. Keep the
    route's live product/automatic top offer, single-currency savings order, owned photo fallback
    and separate consent links. No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
+   Keep local Montserrat URLs content-hashed by the build. Check rendered letters, digits and
+   Spanish accents in both locales; loading a font file alone does not verify coverage.
 
 You are an expert full-stack engineer integrating an existing `./commerce-screens/` pack into the
 Commerce Starter monolith.

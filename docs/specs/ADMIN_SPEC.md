@@ -49,9 +49,13 @@ locales; product details and photos are edited in the catalog, not here.
 `saveSettingsAction` accepts one `storefront.heroProductId` and one `expectedHeroProductId` for a
 hero edit, never mixed keys. The settings service checks the actor, UUID or `auto`, expected value
 under the configuration row lock and product eligibility in the transaction. Disjoint first saves
-merge; retries of the same valid selection add no audit entry. A conflicting edit needs a reload.
-The storefront resolves a fresh projection, not the entire settings object. A cache failure after
-commit is a refresh warning, not a failed write. See [home offers](../domains/catalog-inventory.md#home-offers-bune-lite).
+merge; an immediate retry of the same valid selection adds no audit entry. A conflicting edit
+needs a reload. **Known limit:** the guard compares values, not revisions. A delayed replay after
+another editor resets the selection can undo the reset ([F03](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md#required-regression-checks)).
+
+The editor reads `getResolvedSettings({ fresh: true })`. If that fails, neither settings form is
+available. Only the public home can substitute Automatic for a failed pin read. A cache failure
+after commit is a refresh warning, not a failed write. See [home offers](../domains/catalog-inventory.md#home-offers-bune-lite).
 
 ## Surfaces (ISS-117 Phase 1 — shipped)
 

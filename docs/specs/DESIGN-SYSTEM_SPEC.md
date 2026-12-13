@@ -198,6 +198,11 @@ Plus `selection-bg`, `selection-fg`.
 | Leading      | `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed`                                                                                                                                                            |
 | Prose        | `prose-max-width`                                                                                                                                                                                                               |
 
+A preset names font families; the app owns the files. Self-host licensed faces with relative
+`@font-face` sources in `src/app/globals.css` so the production build versions immutable assets.
+Changing bytes behind the same immutable URL can leave returning visitors on an old subset.
+Check rendered glyphs in every supported locale, not just `document.fonts.ready`.
+
 #### Spacing
 
 | Group     | Tokens                                                                                                                                                           |

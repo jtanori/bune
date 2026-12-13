@@ -31,6 +31,8 @@ SHARED PREAMBLE — read before anything else
    routes, not mode or density. Use `THEME_PACKS=none` for the unpinned fallback. Keep the
    route's live product/automatic top offer, single-currency savings order, owned photo fallback
    and separate consent links. No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
+   Keep local Montserrat URLs content-hashed by the build. Check rendered letters, digits and
+   Spanish accents in both locales; loading a font file alone does not verify coverage.
 
 You are re-running the design-system audit. It is a static, reproducible measurement of the
 distance between the repository's theming/component claims and its code. It is NOT a visual review

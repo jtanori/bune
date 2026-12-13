@@ -53,9 +53,12 @@ ISS-115 semantics (implemented):
 `modules/catalog/product-display.ts` defines the display variant used by catalog and landing:
 active first, then earliest `created_at`, then lowest variant ID. The PDP orders its initial
 selection the same way without discarding other variants. `modules/catalog/featured.ts` additionally
-requires a non-archived product with a title and kebab-case slug, an active display variant, a
-nonnegative price in a supported currency and positive available stock. Do not substitute a cheaper
-or better-stocked secondary variant. The admin picker, save validation and fresh public read agree.
+requires a non-archived product with a nonblank title and kebab-case slug, an active display variant,
+a nonnegative price in a supported currency and positive available stock. Do not substitute a
+cheaper or better-stocked secondary variant. `eligibleProducts` excludes legacy titles that would
+be empty after JavaScript `trim()` (including tabs, newlines and nonbreaking spaces). This SQL
+predicate runs before picker pagination, pin validation and ranking limits. It does not edit the
+title, unpublish the product from the catalog or validate shared product writes.
 
 For the home grid only, group by currency (prefer `storePolicy.featuredCurrency`, currently MXN;
 otherwise take the first eligible code ascending). Rank by the positive difference between compare-at
@@ -81,7 +84,9 @@ The Lite hero, card and default PDP gallery take the first **owned** upload
 (`products/<same productId>/…`, `sort_order ASC, id ASC`), its public path and alt text. No
 external URL is sent to the image optimizer. Missing or failed images render a neutral placeholder.
 The existing public image API and SEO metadata still support legacy URLs; use the admin upload
-control for media intended to appear on the page.
+control for media intended to appear on the page. A new page can omit a withdrawn upload even
+while a cached image URL still works. The [Lite cache check](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md#additional-review-checks)
+distinguishes origin removal from image optimizer expiry.
 
 Uploads require `catalog:manage`, re-check the declared MIME against magic numbers, enforce the 5 MiB
 file limit and the 10-image per-product cap, and read the request body through a bounded stream before

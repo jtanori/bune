@@ -578,6 +578,14 @@ to the actual shipping, account, contact and return routes. The two example bann
   and Spanish accents. After `document.fonts.ready`, Chromium's `CSS.getPlatformFontsForNode`
   reported a custom Montserrat face for the h1, navigation, card title and lead action text.
   A fallback rendered the arrow glyph. These are actual glyph observations, not just a CSS stack.
+- **Returning visitors.** Warm the five `77ba4d5` fonts on one origin with the one-year immutable
+  policy in `vercel.json`. Without clearing the cache or intercepting requests, serve the repaired
+  files at the same URLs, then load Lite on that origin. In Chromium 158, changing the bytes alone
+  caused no new requests and left 76 of 78 sample glyphs on fallback at each weight. The relative
+  CSS sources produced five new `/_next/static/media/` requests. All 52 ASCII letters, 10 digits
+  and 16 Spanish characters rendered in Montserrat at each weight in `en` and `es-MX`.
+  [The browser regression](../../tests/e2e/storefront-lite-fonts.spec.ts) checks the built URLs
+  and rendered sample; the warm-cache comparison was a separate local probe.
 - **Media and content.** A stable public image route supplies the first owned product upload.
   The comparison used four temporary generated product photos and test records in an isolated
   catalog, **not** store inventory. Missing or failed uploads show the neutral package mark.

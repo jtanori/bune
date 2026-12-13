@@ -197,6 +197,8 @@ withdrawn IDs must fail closed at the origin. A creative lookup failure must lea
   approved locale default, then existing metadata without invented imagery. Keep real product
   imagery authoritative on product pages. Pass a stable absolute, revisioned public URL to
   `buildPageMetadata`; preserve canonical, hreflang and JSON-LD. Test anonymous crawler access.
+  Coordinate with the [default OG image](./seo-plans/ISS-225-default-og-image.md) and
+  [product image](./seo-plans/ISS-228-image-designation.md) plans before adding a fallback.
   Keep `/status` metadata independent of creative storage and DB reads.
 - **Hero:** wait for [#25](https://github.com/jtanori/bune/issues/25) to reconcile the fixed
   localized-settings brief with the proposed resource-backed hero. Support full bleed or theme
@@ -211,9 +213,11 @@ withdrawn IDs must fail closed at the origin. A creative lookup failure must lea
 Proposed default: expire only **abandoned, unreferenced** drafts 48 hours after their last activity.
 In a transaction claim deletion and exclude new references; skip active jobs, reviews, saved
 library items, live assignments, retained rollback versions and holds. Delete only owned objects,
-retry partial failures and record completion. Do not interpret an ambiguous storage error as a
-missing object. Withdrawal is separate: stop serving at origin, invalidate controlled caches and
-record the limits of recalling already downloaded or third-party-cached images.
+retry partial failures and record completion. Keep drafts outside `imports/`: the
+[catalog import lifecycle](../../docker/minio/lifecycle.json) expires that prefix independently of
+creative references. `getObjectInfo` now separates not-found results from storage outages. Keep
+that distinction. Withdrawal is separate: stop serving at origin, invalidate controlled caches
+and record the limits of recalling already downloaded or third-party-cached images.
 
 ## Adversarial review
 
@@ -233,11 +237,11 @@ Lite blockers. Paths below are relative to `src/` unless noted; the sketch has n
 | G3. Validate a bounded creative brief           | blocker | `app/api/v1/_lib/auth.ts:30–47`, `modules/auth/permissions.ts:24–57`                                         | The sample trusts client styles and defaults an unknown slot to hero. Reject unauthorized or malformed requests before spend and resolve media IDs on the server.                              |
 | G4. Reserve spend and enqueue once              | blocker | `modules/jobs/service.ts:12–38`, `modules/ai-deliverables/cost-controls.ts:12–37`                            | Two simultaneous clicks can both pass a balance check. Global enqueue can commit outside the reservation. Make the unique intent, locked budget and job atomic.                                |
 | G5. Prevent duplicate paid calls                | blocker | `modules/jobs/service.ts:45–97,115–152`, `modules/jobs/worker.ts:69–76`, `app/actions/portal.ts:387–424`     | A 300-second reclaim or manual retry can replay a paid call; completion checks job ID alone. Fence attempts, persist dispatch/results and reconcile uncertain charges.                         |
-| G6. Keep drafts private and validate bytes      | blocker | `modules/storage/service.ts:59–95`, `modules/catalog/image-upload.ts:197–218`                                | First inline data may not be a PNG. A public draft leaks before review and local disk is not shared storage. Bound and decode bytes into private storage.                                      |
+| G6. Keep drafts private and validate bytes      | blocker | `modules/storage/service.ts:167–182,208–277`, `modules/catalog/image-upload.ts:197–218`                      | First inline data may not be a PNG. A public draft leaks before review and local disk is not shared storage. Bound and decode bytes into private storage.                                      |
 | G7. Review the actual composition               | major   | `components/sections/hero-section.tsx:73–151`                                                                | A 16:9 desktop image can crop the subject or collide with Spanish copy on mobile. Require responsive previews and review of the actual crops.                                                  |
-| G8. Publish and roll back explicitly            | blocker | `modules/settings/service.ts:218–235`, `modules/compliance/editor.ts:86–94`, `app/actions/settings.ts:78–89` | A → B → A defeats value-only comparison. A late retry can undo a reset. Use revision checks, operation identity and a separate refresh warning.                                                |
+| G8. Publish and roll back explicitly            | blocker | `modules/settings/service.ts:235–252`, `modules/compliance/editor.ts:86–94`, `app/actions/settings.ts:78–89` | A → B → A defeats value-only comparison. A late retry can undo a reset. Use revision checks, operation identity and a separate refresh warning.                                                |
 | G9. Resolve only public assignments             | major   | `app/[locale]/page.tsx:33–48,139–149`, `modules/seo/metadata.ts:56–98`, `app/[locale]/layout.tsx:67–92`      | A signed URL expires for crawlers; loading defaults globally couples status to the DB. Resolve versioned public images only on eligible routes and test fallback.                              |
-| G10. Retire unused art safely                   | major   | `modules/storage/service.ts:116–145`, `app/api/jobs/process/route.ts:18–65`, `vercel.json:1–18` (repo root)  | A time-only sweep can delete a just-published asset. HEAD errors collapse to null and no schedule is declared here. Claim unreferenced rows, distinguish errors and prove scheduled execution. |
+| G10. Retire unused art safely                   | major   | `modules/storage/service.ts:299–332`, `app/api/jobs/process/route.ts:18–65`, `vercel.json:1–18` (repo root)  | A time-only sweep can delete a just-published asset. HEAD distinguishes outages from missing objects, but no schedule is declared here. Claim unreferenced rows and prove scheduled execution. |
 
 **Scope check:** no parallel page builder, per-slot Gemini clients, arbitrary prompt playground,
 new queue service, discount engine or AI-generated business claims. The [product contract](../product/PRODUCT-CONTRACT.md)

@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { findHeroChoice } from "@/modules/catalog/featured";
 import { db, type Database } from "@/infrastructure/db/client";
 import { adminAuditLog, appSettings } from "@/infrastructure/db/schema";
+import { createLogger } from "@/infrastructure/logging/logger";
 import { can } from "@/modules/auth/permissions";
 import type { CurrentUser } from "@/modules/auth/service";
 import {
@@ -75,13 +76,28 @@ export const getStoredConfiguration = async (): Promise<SettingValues> => {
   }
 };
 
-/** Read just the pin for each fresh home request, independent of the shared 60s settings cache. */
+const heroLogger = createLogger("storefront.hero");
+let heroOutageReported = false;
+
+/** Public home only. Never use the fallback as the editor's observed selection. */
 export async function getHeroProductId(database = db): Promise<string> {
-  const [row] = await database
-    .select({ selection: sql<unknown>`${appSettings.value} -> ${HERO_PRODUCT_KEY}::text` })
-    .from(appSettings)
-    .where(eq(appSettings.key, CONFIGURATION_KEY));
-  return heroProductSchema.safeParse(row?.selection).data ?? "auto";
+  let selection: unknown;
+  try {
+    const [row] = await database
+      .select({ selection: sql<unknown>`${appSettings.value} -> ${HERO_PRODUCT_KEY}::text` })
+      .from(appSettings)
+      .where(eq(appSettings.key, CONFIGURATION_KEY));
+    selection = row?.selection;
+  } catch {
+    // Suppress repeated diagnostics, not reads. Never log SQL, settings or the pin.
+    if (!heroOutageReported) {
+      heroOutageReported = true;
+      heroLogger.warn("Featured product selection unavailable; using automatic ranking");
+    }
+    return "auto";
+  }
+  heroOutageReported = false;
+  return heroProductSchema.safeParse(selection).data ?? "auto";
 }
 
 /** Editors need a fresh snapshot. Don't let a failed read present defaults as saved state. */

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, like } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { and, eq, like, sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDisposableDatabase } from "../helpers/disposable-database";
+import type { DrizzleTx } from "@/infrastructure/db/client";
 import {
   adminAuditLog,
   appSettings,
@@ -166,6 +167,29 @@ describe("Bune Lite · live offers", () => {
     });
   });
 
+  it("excludes legacy blank titles before picking, validating a pin and limiting the grid", async () => {
+    const real = [];
+    for (const name of ["a", "b", "c", "d"]) {
+      real.push(await product(name, { was: 2000 - real.length }));
+    }
+    const title = "Cámara  portátil";
+    await db.update(products).set({ title }).where(eq(products.id, real[0]!.id));
+
+    const blanks = ["", "  ", "\t", "\r\n", "\u00a0", " \n\t\u00a0", "\u2007\u202f", "\ufeff"];
+    for (const [index, blank] of blanks.entries()) {
+      const { id } = await product(`blank-${index}`, { was: 99999 }, index + 1);
+      await db.update(products).set({ title: blank }).where(eq(products.id, id));
+      expect(await findHeroChoice(id, db)).toBeUndefined();
+      await expect(save(id)).rejects.toMatchObject({ code: "invalid" });
+      const { hero, grid } = await loadHomeProducts(id, db);
+      expect(hero?.title).toBe(title);
+      expect(grid.map((item) => item.id)).toEqual(real.map((item) => item.id));
+    }
+    expect((await listHeroChoices("blank", 1, db)).choices).toEqual([]);
+    expect((await listHeroChoices("", 1, db)).choices).toHaveLength(4);
+    expect(await audits()).toEqual([]);
+  });
+
   it("projects only owned covers ordered by position and ID, not storage keys, external URLs or metadata", async () => {
     const { id } = await product("cover");
     const [first, second] = [randomUUID(), randomUUID()].sort();
@@ -204,6 +228,69 @@ describe("Bune Lite · live offers", () => {
     for (const q of ["lite-sample-25", "%_", "100%_off"]) {
       expect((await listHeroChoices(q, 1, db)).choices).toEqual([await findHeroChoice(id, db)]);
     }
+  });
+});
+
+describe.each(["archive", "stock depletion"])("Bune Lite · hero save vs %s", (change) => {
+  async function withdraw(tx: DrizzleTx, item: Awaited<ReturnType<typeof product>>) {
+    if (change === "archive") {
+      await tx.update(products).set({ isArchived: true }).where(eq(products.id, item.id));
+    } else {
+      await tx
+        .update(inventoryLevels)
+        .set({ totalStock: 0, availableStock: 0 })
+        .where(eq(inventoryLevels.variantId, item.variantId));
+    }
+  }
+
+  it("honors the pin until the catalog edit commits, then falls back without rewriting it", async () => {
+    const top = await product("top", { was: 2000 });
+    const pin = await product("pin");
+    await db.transaction(async (editor) => {
+      await withdraw(editor, pin);
+      // A different session still sees the last committed, eligible product.
+      await save(pin.id);
+      const during = await loadHomeProducts(await getHeroProductId(db), db);
+      expect(during.hero?.id).toBe(pin.id);
+    });
+    const stored = await getHeroProductId(db);
+    expect(stored).toBe(pin.id);
+    const fresh = await loadHomeProducts(stored, db);
+    expect(fresh.hero?.id).toBe(top.id);
+    expect(fresh.grid.map((p) => p.id)).toEqual([top.id]);
+    expect(await audits()).toHaveLength(1);
+  });
+
+  it("rejects a pending save if the catalog edit commits before validation", async () => {
+    const top = await product("top", { was: 2000 });
+    const pin = await product("pin");
+    await db.insert(appSettings).values({ key: CONFIGURATION_KEY, value: {} });
+    const { pending } = await db.transaction(async (editor) => {
+      const [lock] = await editor
+        .select({ pid: sql<number>`pg_backend_pid()` })
+        .from(appSettings)
+        .where(eq(appSettings.key, CONFIGURATION_KEY))
+        .for("update");
+      // Observe the waiting session rather than guessing the order with sleeps.
+      // Drain the save only after releasing the configuration lock at commit.
+      const pending = Promise.allSettled([save(pin.id)]);
+      await expect
+        .poll(
+          async () => {
+            const waiters = await fixture.client`select pid from pg_stat_activity
+            where datname = current_database() and ${lock!.pid}::int = any(pg_blocking_pids(pid))`;
+            return waiters.length;
+          },
+          { timeout: 4000 },
+        )
+        .toBe(1);
+      await withdraw(editor, pin);
+      return { pending };
+    });
+    expect(await pending).toMatchObject([{ status: "rejected", reason: { code: "invalid" } }]);
+    expect(await getHeroProductId(db)).toBe("auto");
+    expect((await loadHomeProducts("auto", db)).hero?.id).toBe(top.id);
+    expect(await audits()).toEqual([]);
   });
 });
 
@@ -278,6 +365,39 @@ describe("Bune Lite · audited configuration", () => {
     await expect(save("auto")).rejects.toMatchObject({ code: "conflict" });
     expect(await audits()).toHaveLength(1);
     expect(await getHeroProductId(db)).toBe(winner);
+  });
+
+  it("reports each pin outage once, uses Automatic without writing, then reads the saved pin", async () => {
+    const top = await product("top", { was: 2000 });
+    const pin = await product("pin");
+    await save(pin.id);
+    expect(await getHeroProductId(db)).toBe(pin.id);
+    vi.stubEnv("LOG_LEVEL", "warn");
+    const log = vi.spyOn(process.stderr, "write");
+    try {
+      for (const outage of [1, 2]) {
+        // Only this test's disposable settings table is unavailable. Catalog reads still work.
+        await fixture.client`alter table app_settings rename to lite_settings_offline`;
+        try {
+          expect(await getHeroProductId(db)).toBe("auto");
+          expect((await loadHomeProducts(await getHeroProductId(db), db)).hero?.id).toBe(top.id);
+        } finally {
+          await fixture.client`alter table lite_settings_offline rename to app_settings`;
+        }
+        expect(await getHeroProductId(db)).toBe(pin.id);
+        const warnings = log.mock.calls
+          .map(([chunk]) => String(chunk))
+          .filter((line) => line.includes('"scope":"storefront.hero"'));
+        expect(warnings).toHaveLength(outage);
+        expect(warnings[0]).toContain('"level":"warn"');
+        expect(warnings[0]).not.toMatch(/app_settings|select |configuration|postgres/i);
+        expect(warnings[0]).not.toContain(pin.id);
+      }
+      expect(await audits()).toHaveLength(1);
+    } finally {
+      log.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("reads fresh product details, falls back on lost availability/deletion and ignores corrupt JSON values", async () => {
