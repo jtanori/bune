@@ -82,8 +82,16 @@ Local E2E uses a disposable `commerce_bune_test` database; `scripts/setup.sh` cr
 ### 3. Run Migrations & Seed Data
 
 ```bash
+# One-command path: starts infra, migrates/seeds the dev DB, and prepares
+# the disposable E2E database (commerce_bune_test).
+npm run setup
+
+# Manual alternative: set the target explicitly. db:seed no longer defaults
+# to a database, and E2E uses E2E_DATABASE_URL rather than DATABASE_URL.
+export DATABASE_URL=postgres://commerce:commerce@localhost:5434/commerce_bune
 npm run db:migrate
 npm run db:seed
+npx tsx scripts/seed.ts
 npm run db:seed:legal # explicit demo settings/legal drafts required for checkout
 ```
 

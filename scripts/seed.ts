@@ -12,11 +12,26 @@ import {
 import { hashPassword } from "../src/modules/identity/password";
 import { assertDemoSeedAllowed } from "../src/infrastructure/db/production-guard";
 import { eq } from "drizzle-orm";
+import { LOCAL_DATABASE_URL } from "../src/infrastructure/db/urls";
 
 async function seed() {
   console.log("[Seed] Starting idempotent database seed...");
 
   const isClean = process.argv.includes("--clean");
+  if (isClean) {
+    const target = process.env.DATABASE_URL;
+    if (!target) {
+      console.error("[Seed] --clean requires an explicit DATABASE_URL for a disposable database.");
+      process.exit(1);
+    }
+    if (target === LOCAL_DATABASE_URL && !process.argv.includes("--allow-preserved")) {
+      console.error(
+        "[Seed] --clean refuses LOCAL_DATABASE_URL (the preserved development database); " +
+          "pass --allow-preserved only if you intend to erase it.",
+      );
+      process.exit(1);
+    }
+  }
   assertDemoSeedAllowed("[Seed]", { clean: isClean });
   if (isClean) {
     console.log("[Seed] --clean flag passed: clearing booking, catalog, and user data...");

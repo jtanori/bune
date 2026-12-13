@@ -54,8 +54,19 @@ routine setup step. Identify and verify both sides:
    `docker inspect commerce-db`; `SELECT current_database()` must return `commerce_bune`.
 2. **Quiesce writers.** Stop the app and any E2E/integration run that writes to the source.
    Do not dump while a writer is active; later writes would be missing from the destination.
-3. **Snapshot and restore.** `pg_dump -U commerce -d commerce_bune --no-owner --no-privileges`
-   into the new `bune-db`; keep the source container and `commerce-pgdata` volume untouched.
+3. **Snapshot and restore.** Dump the source on port 5433 and restore into an empty
+   destination on 5434, stopping at the first error:
+
+   ```bash
+   pg_dump -h localhost -p 5433 -U commerce -d commerce_bune \
+     --no-owner --no-privileges -f commerce_bune.sql
+   psql "$DATABASE_URL_UNPOOLED" -v ON_ERROR_STOP=1 --single-transaction -f commerce_bune.sql
+   ```
+
+   The destination must be empty before the restore. If setup already migrated or seeded
+   it, drop and recreate `commerce_bune` in `bune-db` first. Keep the source container and
+   `commerce-pgdata` volume untouched.
+
 4. **Verify before accepting.** Compare source/destination `users`, `products`, `orders`, and
    `drizzle.__drizzle_migrations` counts; run migrations with an explicit
    `DATABASE_URL_UNPOOLED` for the destination and re-check the count. Setup seeds only a

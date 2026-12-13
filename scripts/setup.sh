@@ -114,6 +114,7 @@ if ls drizzle/*.sql >/dev/null 2>&1; then
     DATABASE_URL="$TEST_DB_URL" DATABASE_URL_UNPOOLED="$TEST_DB_URL" npm run db:migrate
     DATABASE_URL="$TEST_DB_URL" DATABASE_URL_UNPOOLED="$TEST_DB_URL" npm run db:seed
     DATABASE_URL="$TEST_DB_URL" DATABASE_URL_UNPOOLED="$TEST_DB_URL" npm run db:seed:legal
+    DATABASE_URL="$TEST_DB_URL" DATABASE_URL_UNPOOLED="$TEST_DB_URL" npx tsx scripts/seed.ts
   else
     warn "migrations SKIPPED: a runtime or migration DATABASE_URL is not the local compose default"
     warn "local setup migrates only the local docker database (localhost:5434)"
