@@ -220,11 +220,12 @@ release tag; do not assume `v0.1.0` is free.
 
 ### 4.8 Local Docker isolation
 
-Docker is local development tooling, not part of the fork. The checked-in
-compose file hardcodes project `commerce-starter`, containers `commerce-db` /
-`commerce-mailpit` / `commerce-minio`, ports `5433`/`1026`/`8026`/`9002`/`9003`,
-and named volumes. A second clone does **not** get separate containers
-automatically.
+Docker is local development tooling, not part of the fork. This fork's compose
+uses project `bune`, container `bune-db`, database `commerce_bune`, host port
+`5434`, and volume `bune-pgdata`, so it does not share PostgreSQL with the
+upstream `commerce`/5433 stack. Mailpit (`commerce-mailpit` on 1026/8026) and
+MinIO (`commerce-minio` on 9002/9003) still use shared names and ports; do not run
+both stacks' Mailpit/MinIO at the same time.
 
 Before `docker compose up -d`:
 
