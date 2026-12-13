@@ -121,18 +121,18 @@ function offerOrder(
  * limit. A store with only one currency needs no configuration. PostgreSQL's
  * greatest ignores NULL; a missing or non-higher "was" price contributes zero.
  */
-export async function loadFeaturedProducts(
-  limit = 4,
-  database: Database = db,
-  productId?: string,
-): Promise<FeaturedProduct[]> {
-  const eligible = eligibleProducts(database, productId ? eq(products.id, productId) : undefined);
-  const ranked = database
+async function loadOffers(limit: number, database: Database, pin?: string) {
+  const eligible = eligibleProducts(database);
+  const top = database
     .select()
     .from(eligible)
     .orderBy(...offerOrder(eligible))
-    .limit(limit)
-    .as("ranked");
+    .limit(limit);
+  // UNION after LIMIT keeps an eligible pin in the same statement snapshot
+  // without displacing an offer or duplicating a pin already in the grid.
+  const ranked = (
+    pin ? top.union(database.select().from(eligible).where(eq(eligible.id, pin))) : top
+  ).as("ranked");
   // Fetch descriptions and the first upload only for this bounded window, in
   // the same statement. Preserve ordering explicitly across the outer joins.
   const cover = productCoverLateral(database);
@@ -154,21 +154,22 @@ export async function loadFeaturedProducts(
     .innerJoin(products, eq(products.id, ranked.id))
     .leftJoinLateral(cover, sql`true`)
     .orderBy(...offerOrder(ranked));
-  return rows
-    .filter((row) => row.currency === rows[0]?.currency)
-    .map(({ imageId, ...row }) => ({
-      ...row,
-      productType: ProductTypeSchema.safeParse(row.productType).data,
-      currency: row.currency as CurrencyCode,
-      thumbnailUrl: imageId ? productImagePublicPath(row.id, imageId) : null,
-    }));
+  const offers: FeaturedProduct[] = rows.map(({ imageId, ...row }) => ({
+    ...row,
+    productType: ProductTypeSchema.safeParse(row.productType).data,
+    currency: row.currency as CurrencyCode,
+    thumbnailUrl: imageId ? productImagePublicPath(row.id, imageId) : null,
+  }));
+  const grid = offers.slice(0, limit).filter((row) => row.currency === offers[0]?.currency);
+  const selected = pin ? offers.find((row) => row.id === pin) : undefined;
+  return { grid, hero: selected ?? grid[0] ?? null };
+}
+
+export async function loadFeaturedProducts(limit = 4, database: Database = db) {
+  return (await loadOffers(limit, database)).grid;
 }
 
 export async function loadHomeProducts(selection: string, database: Database = db) {
-  const grid = await loadFeaturedProducts(4, database);
   const pin = z.uuid().toLowerCase().safeParse(selection).data;
-  const selected = !pin
-    ? undefined
-    : (grid.find((row) => row.id === pin) ?? (await loadFeaturedProducts(1, database, pin))[0]);
-  return { grid, hero: selected ?? grid[0] ?? null };
+  return loadOffers(4, database, pin);
 }

@@ -28,10 +28,10 @@ import { createLogger } from "@/infrastructure/logging/logger";
 
 const logger = createLogger("theme");
 
-export const metadata: Metadata = {
-  title: brandConfig.name,
-  description: brandConfig.tagline,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Navigation");
+  return { title: brandConfig.name, description: t("footerTagline") };
+}
 
 interface RootLayoutProps {
   children: React.ReactNode;

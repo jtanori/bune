@@ -133,7 +133,7 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
       blocking(
         checkEnvContract({
           ...validEnv,
-          DATABASE_URL: "postgres://commerce:commerce@localhost:5433/commerce",
+          DATABASE_URL: "postgres://commerce:commerce@localhost:5434/commerce_bune",
         }),
         "database-url",
       )?.status,
@@ -579,6 +579,13 @@ describe("Unit: release audit migration safety (REL-AC-04)", () => {
     expect(checkAppliedMigrations(1, 2).status).toBe("fail");
     expect(checkAppliedMigrations(2, 2).status).toBe("pass");
     expect(checkAppliedMigrations(3, 2).status).toBe("warn");
+  });
+
+  it("requires every expand and still-pending contract under application-first", () => {
+    expect(checkAppliedMigrations(22, 23, 1).status).toBe("pass");
+    expect(checkAppliedMigrations(21, 23, 1).status).toBe("fail");
+    // The contract was applied despite being deferred.
+    expect(checkAppliedMigrations(23, 23, 1).status).toBe("fail");
   });
 });
 

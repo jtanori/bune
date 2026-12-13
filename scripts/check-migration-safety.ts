@@ -204,7 +204,29 @@ export function checkMigrationPhases(files: MigrationSqlFile[]): AuditCheck {
 }
 
 /** The database must have applied every journaled migration. */
-export function checkAppliedMigrations(appliedCount: number, journalCount: number): AuditCheck {
+export function checkAppliedMigrations(
+  appliedCount: number,
+  journalCount: number,
+  deferredContracts = 0,
+): AuditCheck {
+  const expected = journalCount - deferredContracts;
+  if (deferredContracts > 0) {
+    // Application-first release: every expand must be applied and every
+    // contract must still be pending. Either direction is a failed assumption.
+    return appliedCount === expected
+      ? check(
+          "migration-applied",
+          "block",
+          "pass",
+          `${expected}/${journalCount} applied; ${deferredContracts} contract migration(s) deliberately deferred`,
+        )
+      : check(
+          "migration-applied",
+          "block",
+          "fail",
+          `expected ${expected} applied migrations with ${deferredContracts} contract(s) deferred, found ${appliedCount}`,
+        );
+  }
   if (appliedCount < journalCount) {
     return check(
       "migration-applied",
@@ -275,8 +297,14 @@ async function countAppliedMigrations(databaseUrl: string): Promise<number> {
   }
 }
 
-export async function runMigrationSafety(root: string, options: { noDb?: boolean } = {}) {
+export async function runMigrationSafety(
+  root: string,
+  options: { noDb?: boolean; deferContract?: boolean } = {},
+) {
   const { journal, sqlFiles, snapshotFiles } = readMigrationFiles(root);
+  const phases = new Map(
+    sqlFiles.map((file) => [file.name.replace(/\.sql$/, ""), parseMigrationPhase(file.content)]),
+  );
   const checks: AuditCheck[] = [
     checkJournalConsistency(journal, sqlFiles, snapshotFiles),
     checkMigrationPhases(sqlFiles),
@@ -327,7 +355,28 @@ export async function runMigrationSafety(root: string, options: { noDb?: boolean
 
   try {
     const applied = await countAppliedMigrations(databaseUrl);
-    checks.push(checkAppliedMigrations(applied, journal.entries.length));
+    if (options.deferContract) {
+      // The deferral is a property of the journal, not of the observed count:
+      // the last entry must still be the deferred contract, and exactly that
+      // one entry must remain unapplied. Deriving it from `applied` would
+      // report success when the contract was already applied.
+      const last = journal.entries[journal.entries.length - 1];
+      const lastPhase = last ? phases.get(last.tag) : undefined;
+      if (lastPhase !== "contract") {
+        checks.push(
+          check(
+            "migration-applied",
+            "block",
+            "fail",
+            "defer-contract requires the last journal entry to be a contract migration",
+          ),
+        );
+      } else {
+        checks.push(checkAppliedMigrations(applied, journal.entries.length, 1));
+      }
+    } else {
+      checks.push(checkAppliedMigrations(applied, journal.entries.length));
+    }
   } catch (error) {
     // Raw driver errors can contain connection hosts; keep them out of the
     // uploaded report artifact and log to stderr only.
@@ -347,7 +396,10 @@ export async function runMigrationSafety(root: string, options: { noDb?: boolean
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const root = hasFlag("--root") ? rootFromArgv() : process.cwd();
-  runMigrationSafety(root, { noDb: hasFlag("--no-db") })
+  runMigrationSafety(root, {
+    noDb: hasFlag("--no-db"),
+    deferContract: hasFlag("--defer-contract"),
+  })
     .then((checks) => finishChecker("Migration safety", checks))
     .catch((error) => {
       console.error("[migration-safety] unexpected error:", error);

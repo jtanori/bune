@@ -25,6 +25,14 @@ BASE_URL="http://localhost:${PORT}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
+# Unlike Playwright's webServer, this script launches Next itself. Use the
+# fixture guard before launch: exported E2E_DATABASE_URL or commerce_bune_test,
+# never the development DATABASE_URL from the shell or .env.local.
+APP_DB="$(node --require tsx/cjs -p 'require("./tests/e2e/helpers/db-target").assertLocalTestDatabase("themed E2E")')"
+export E2E_DATABASE_URL="$APP_DB"
+export DATABASE_URL="$APP_DB"
+export DATABASE_URL_UNPOOLED="$APP_DB"
+
 if [ ! -d .next ]; then
   echo "error: run 'npm run build' first (this script does not build)" >&2
   exit 1

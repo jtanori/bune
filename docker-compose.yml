@@ -1,20 +1,20 @@
-name: commerce-starter
+name: bune
 
 services:
   db:
     image: postgres:16-alpine
-    container_name: commerce-db
+    container_name: bune-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: commerce
       POSTGRES_PASSWORD: commerce
-      POSTGRES_DB: commerce
+      POSTGRES_DB: commerce_bune
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
-      - commerce-pgdata:/var/lib/postgresql/data
+      - bune-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U commerce -d commerce"]
+      test: ["CMD-SHELL", "pg_isready -U commerce -d commerce_bune"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -64,5 +64,5 @@ services:
         mc ilm rule import local/commerce-deliverables < /config/lifecycle.json
 
 volumes:
-  commerce-pgdata:
+  bune-pgdata:
   commerce-minio:

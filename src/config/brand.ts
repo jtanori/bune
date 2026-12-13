@@ -10,7 +10,7 @@ export interface BrandConfig {
 
 export const brandConfig: BrandConfig = {
   name: "Bune.mx",
-  tagline: "Televisores y electrónica",
+  tagline: "Tienda en línea",
   email: "contacto@bune.mx",
   phone: "+526381281004",
   address: "México",

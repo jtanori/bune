@@ -24,7 +24,12 @@ export function CookiePreferencesModal() {
     dialog.showModal();
     return () => {
       dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      // Saving from the banner removes its trigger in the same commit.
+      const target =
+        trigger instanceof HTMLElement && trigger !== document.body && trigger.isConnected
+          ? trigger
+          : document.getElementById("footer-cookie-preferences");
+      target?.focus();
     };
   }, [isPreferencesOpen, preferences]);
 

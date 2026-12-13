@@ -1071,3 +1071,15 @@ neutral failure state: `ProductPhoto` is shared across the hero, cards and PDP. 
   and grid when no title is usable, settings are unavailable or nothing is in stock. An empty
   featured section need not mean an empty catalog. [Copy and merchant review](./BUNE-RETAIL-STOREFRONT-PLAN.md#additional-review-checks)
   remain open; these results do not approve storefront claims.
+
+## 26. Bune Lite — interaction and phone recheck after #36 (runner date 2026-12-13)
+
+- The static token pairs did not catch a pressed foreground on the wrong surface. The new
+  [rendered checks](../../tests/e2e/storefront-lite-visual.spec.ts) sample the story and footer
+  preference actions, including `:active:not(:hover)` and keyboard focus. Minimum observed text
+  14.91:1, focus ring 18.10:1 after local overrides. Not a site-wide accessibility audit.
+- [Keyboard and copy checks](../../tests/e2e/storefront-lite.spec.ts) cover banner removal on Save,
+  focus return, neutral metadata and the full catalog link. Merchant approval is still required.
+- [Geometry and contrast](./BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison):
+  separate saving and image, stacked phone controls and footer groups, no new tokens, component
+  variants or audit exceptions in this batch. Manifest and generated catalog updated together.

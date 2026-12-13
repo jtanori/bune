@@ -3,10 +3,10 @@ import { isLocalDatabaseUrl } from "@/infrastructure/db/production-guard";
 /**
  * The database an E2E spec is about to write fixtures into.
  *
- * Gate 4 and Gate 6 share one database, and the specs that seed rows assume it
- * is the disposable local one. `DATABASE_URL` is the same variable CI and
- * `.env.local` point at production-classified endpoints, so a run with the
- * wrong environment exported would delete and insert real catalog rows.
+ * Keep the local default aligned with playwright.config.ts. Themed Next and
+ * fixture writers both use this guard. Only an exported E2E_DATABASE_URL can
+ * replace the default; CI explicitly uses the same disposable DB as Gate 4.
+ * Never inherit a developer's runtime or migration target.
  *
  * `isProductionClassified()` is the wrong predicate here: it treats
  * `NODE_ENV=production` as production, and the E2E suite legitimately runs
@@ -14,7 +14,9 @@ import { isLocalDatabaseUrl } from "@/infrastructure/db/production-guard";
  * is about the target, so the target is what gets classified.
  */
 export function assertLocalTestDatabase(spec: string): string {
-  const url = process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5433/commerce";
+  const url =
+    process.env.E2E_DATABASE_URL ??
+    "postgres://commerce:commerce@localhost:5434/commerce_bune_test";
   const rejects = rejectReason(url);
   if (rejects) {
     throw new Error(`${spec}: refusing to seed fixtures into ${rejects}.`);
@@ -27,7 +29,7 @@ export function assertLocalTestDatabase(spec: string): string {
  *
  * A multi-host URL defeats a naive host check: `postgres.js` accepts
  * `host1,host2` and falls through to the next host when the first refuses, so
- * `postgres://localhost:5433,db.example.test:5432/prod` passes a regex that
+ * `postgres://localhost:5434,db.example.test:5432/prod` passes a regex that
  * merely finds `localhost` somewhere in the host list — and the fixture
  * cleanup would then DELETE matching rows on the remote host. Every host in a
  * multi-host URL therefore has to be local for the target to be trusted, and
@@ -53,7 +55,7 @@ export function rejectReason(url: string): string | null {
   }
 
   if (!isLocalDatabaseUrl(url)) {
-    return `a non-local database (${redact(url)}); point DATABASE_URL at the disposable local test database`;
+    return `a non-local database (${redact(url)}); point E2E_DATABASE_URL at the disposable local test database`;
   }
   return null;
 }

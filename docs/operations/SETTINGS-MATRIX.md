@@ -56,7 +56,9 @@ falls back to the first ranked product (or a catalog link) until it is valid aga
 pin query fails, `getHeroProductId` uses `auto` for that request only. It retries on every new
 request, but emits a `storefront.hero` warning just once per process until a read succeeds.
 The [editor](../specs/ADMIN_SPEC.md#home-page-featured-product-bune-lite) requires a fresh
-configuration read, never that fallback.
+configuration read, never that fallback. The selection read is independent of the [single catalog
+snapshot](../domains/catalog-inventory.md#home-offers-bune-lite) for the hero and grid. This
+read-side guarantee is not protection against delayed write replay after reset (F03).
 
 ### Operations
 

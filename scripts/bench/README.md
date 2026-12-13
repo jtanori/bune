@@ -20,10 +20,10 @@ rail, not a substitute for checking the URL yourself.
 createdb commerce_pagination_bench
 
 # Migrations use DATABASE_URL. Point it at the dedicated database for this step.
-DATABASE_URL=postgres://commerce:commerce@localhost:5433/commerce_pagination_bench \
+DATABASE_URL=postgres://commerce:commerce@localhost:5434/commerce_pagination_bench \
   npm run db:migrate
 
-export BENCH_DATABASE_URL=postgres://commerce:commerce@localhost:5433/commerce_pagination_bench
+export BENCH_DATABASE_URL=postgres://commerce:commerce@localhost:5434/commerce_pagination_bench
 ```
 
 ## Run
@@ -96,14 +96,14 @@ deletes and re-creates only prefixed `bench-` catalog rows in that database.
 # POSTGRES_URL_NON_POOLING > DATABASE_URL (src/infrastructure/db/urls.ts), so a
 # shell that already exports one of those would migrate *that* database. Bind
 # every alias to the benchmark database for this one command.
-BENCH=postgres://commerce:commerce@localhost:5433/commerce_catalog_bench
+BENCH=postgres://commerce:commerce@localhost:5434/commerce_catalog_bench
 # `createdb` reads libpq defaults (PGHOST/PGPORT/PGUSER), not BENCH, so pass the
 # endpoint explicitly or it creates the database on a different cluster.
-createdb -h localhost -p 5433 -U commerce commerce_catalog_bench
+createdb -h localhost -p 5434 -U commerce commerce_catalog_bench
 env DATABASE_URL="$BENCH" DATABASE_URL_UNPOOLED="$BENCH" DIRECT_DATABASE_URL="$BENCH" \
   POSTGRES_URL_NON_POOLING="$BENCH" npm run db:migrate
 
-export BENCH_DATABASE_URL=postgres://commerce:commerce@localhost:5433/commerce_catalog_bench
+export BENCH_DATABASE_URL=postgres://commerce:commerce@localhost:5434/commerce_catalog_bench
 
 # Seed 10,000 products (20,000 variants), then measure.
 npx tsx scripts/bench/storefront-catalog.ts --seed --scale=10000

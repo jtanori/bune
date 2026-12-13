@@ -3,9 +3,6 @@ import { hashPassword } from "../../modules/identity/password";
 import { assertDemoSeedAllowed } from "./production-guard";
 import { postgresJsConnectionString } from "./urls";
 
-const connectionString =
-  process.env.DATABASE_URL || "postgres://commerce:commerce@localhost:5433/commerce";
-
 // Deterministic IDs so re-seeding is idempotent and tests can reference rows.
 const IDS = {
   admin: "11111111-1111-4111-8111-111111111111",
@@ -20,6 +17,10 @@ const IDS = {
 } as const;
 
 export async function runSeeds(): Promise<void> {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("[db:seed] DATABASE_URL is required; refusing to seed a default database.");
+  }
   assertDemoSeedAllowed("[db:seed]");
   console.log("[db:seed] connecting to database...");
   const sql = postgres(postgresJsConnectionString(connectionString), {

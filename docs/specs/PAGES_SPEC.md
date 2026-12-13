@@ -50,13 +50,20 @@ Every public and customer-facing route is wrapped in the localized root shell:
 - **Required Empty State (state 4 — first launch):** With no eligible products the `FeaturedGrid`
   region keeps its heading and renders `Home.featuredEmptyTitle` / `featuredEmptyHint` with a
   `Home.featuredEmptyCta` link to the catalog, rather than an empty grid
-  (`data-testid="featured-grid-empty"`).
+  (`data-testid="featured-grid-empty"`). This says **no featured products**, not **no products**.
+  Sold-out products may remain in the catalog. The hero fallback, home metadata, inherited locale
+  description, About and footer do not advertise specific inventory or link to a fixed category.
+- **Responsive and keyboard behavior:** keep the saving below the photo. Below `sm`, stack FAQ,
+  signup controls and footer groups; do not remove the legal identity or move policy links into
+  labels. Escape and Close discard edits and return focus to the opener. Save from the disappearing
+  banner returns focus to the persistent footer preferences button; otherwise keep the opener.
 - **Composition:** The legacy root `ThemePreset.layout` field and its page-visibility/style values were removed by ISS-200. Presets provide visual tokens only; they do not hide or reorder page regions. Use a `CommerceScreensPack` or typed slot override to customize a region while preserving route and business behavior.
 - **Layout tokens:** The §3.3 container, gutter, header-height, and z-index values live separately in `ThemePreset.layoutTokens`. They style a surface; they do not configure which sections render.
 - **Live data:** `force-dynamic`. The route reads the validated `storefront.heroProductId` separately
   from cached policy settings. One SQL statement excludes blank titles and ranks active, stocked
-  display variants before limiting, including their first owned upload. A UUID outside the grid
-  costs at most one additional product statement and never reorders the grid. A missing, invalid
+  display variants before limiting. It adds any eligible pin after that limit and fetches the
+  descriptions and covers in the same statement. Even an out-of-grid pin uses the same catalog
+  snapshot without reordering the grid or requiring another product query. A missing, invalid
   or unavailable pin resolves to the first card or `null`. If only the pin query fails,
   `getHeroProductId` warns and uses Automatic without changing the selection. This does not hide
   catalog failures or supply defaults to the admin editor. A separate bounded list of up to 12

@@ -10,11 +10,12 @@ export function CookiePreferencesButton({ footerLabel }: { footerLabel?: string 
   const { openPreferences } = useCookieConsent();
   return (
     <Button
+      id={footerLabel ? "footer-cookie-preferences" : undefined}
       onClick={openPreferences}
       variant={footerLabel ? "link" : "primary"}
       className={
         footerLabel
-          ? "h-auto whitespace-normal px-0 py-1 text-2xs font-semibold text-fg-inverse no-underline hover:text-fg-inverse hover:underline focus-visible:ring-fg-inverse focus-visible:ring-offset-surface-inverse"
+          ? "h-auto whitespace-normal px-0 py-1 text-2xs font-semibold text-fg-inverse no-underline hover:text-fg-inverse hover:underline active:text-fg-inverse active:underline focus-visible:ring-fg-inverse focus-visible:ring-offset-surface-inverse"
           : "text-xs font-semibold"
       }
     >

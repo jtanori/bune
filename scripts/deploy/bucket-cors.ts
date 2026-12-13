@@ -176,6 +176,19 @@ function loadEnvFile(file: string): void {
   }
 }
 
+/**
+ * The application defaults to path style unless it is explicitly disabled
+ * (`S3_FORCE_PATH_STYLE=false`), so the verifier must resolve it the same way.
+ * Neon object storage and MinIO both need path style: virtual-hosted style
+ * puts the bucket in the hostname, which the wildcard certificate does not
+ * cover.
+ */
+export function resolveForcePathStyle(
+  value: string | undefined = process.env.S3_FORCE_PATH_STYLE,
+): boolean {
+  return value !== "false";
+}
+
 function createClient(): { client: S3Client; bucket: string } {
   const endpoint = process.env.S3_ENDPOINT;
   const bucket = process.env.S3_BUCKET_NAME;
@@ -192,7 +205,7 @@ function createClient(): { client: S3Client; bucket: string } {
       endpoint,
       region: process.env.S3_REGION || "us-east-1",
       credentials: { accessKeyId, secretAccessKey },
-      forcePathStyle: String(process.env.S3_FORCE_PATH_STYLE).toLowerCase() === "true",
+      forcePathStyle: resolveForcePathStyle(),
     }),
   };
 }

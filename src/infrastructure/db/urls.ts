@@ -9,7 +9,7 @@
  * release-audit scripts load it outside the app runtime.
  */
 
-export const LOCAL_DATABASE_URL = "postgres://commerce:commerce@localhost:5433/commerce";
+export const LOCAL_DATABASE_URL = "postgres://commerce:commerce@localhost:5434/commerce_bune";
 
 function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();

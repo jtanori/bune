@@ -47,7 +47,7 @@ export function BrandStory() {
         <Button
           asChild
           variant="outline"
-          className="border-fg-inverse/80 text-fg-inverse hover:bg-surface-page hover:text-fg-default"
+          className="border-fg-inverse/80 bg-surface-inverse text-fg-inverse transition-none hover:border-fg-inverse hover:bg-surface-page hover:text-fg-default active:bg-surface-selected active:text-fg-default focus-visible:ring-fg-inverse focus-visible:ring-offset-surface-inverse"
         >
           <Link href={`/${locale}/about`}>
             {t("storyCta")} <span aria-hidden="true">→</span>

@@ -12,11 +12,46 @@ import {
 import { hashPassword } from "../src/modules/identity/password";
 import { assertDemoSeedAllowed } from "../src/infrastructure/db/production-guard";
 import { eq } from "drizzle-orm";
+import { LOCAL_DATABASE_URL } from "../src/infrastructure/db/urls";
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+/** True when `raw` resolves to the same local database as LOCAL_DATABASE_URL. */
+function isPreservedLocalTarget(raw: string): boolean {
+  try {
+    const target = new URL(raw);
+    const preserved = new URL(LOCAL_DATABASE_URL);
+    return (
+      LOOPBACK_HOSTS.has(target.hostname.toLowerCase()) &&
+      LOOPBACK_HOSTS.has(preserved.hostname.toLowerCase()) &&
+      target.port === preserved.port &&
+      target.pathname === preserved.pathname
+    );
+  } catch {
+    return false;
+  }
+}
 
 async function seed() {
   console.log("[Seed] Starting idempotent database seed...");
 
   const isClean = process.argv.includes("--clean");
+  if (isClean) {
+    const target = process.env.DATABASE_URL;
+    if (!target) {
+      console.error("[Seed] --clean requires an explicit DATABASE_URL for a disposable database.");
+      process.exit(1);
+    }
+    // Compare identity, not spelling: 127.0.0.1 and localhost reach the same
+    // preserved database, so a raw-string comparison is not a guard.
+    if (isPreservedLocalTarget(target) && !process.argv.includes("--allow-preserved")) {
+      console.error(
+        "[Seed] --clean refuses the preserved development database " +
+          "(localhost:5434/commerce_bune); pass --allow-preserved only if you intend to erase it.",
+      );
+      process.exit(1);
+    }
+  }
   assertDemoSeedAllowed("[Seed]", { clean: isClean });
   if (isClean) {
     console.log("[Seed] --clean flag passed: clearing booking, catalog, and user data...");
@@ -74,10 +109,7 @@ async function seed() {
       },
     });
 
-  await db
-    .insert(appSettings)
-    .values({ key: "owner_governance", value: {} })
-    .onConflictDoNothing();
+  await db.insert(appSettings).values({ key: "owner_governance", value: {} }).onConflictDoNothing();
 
   // 2. Seed Collaborator User & Profile
   const collabPasswordHash = await hashPassword("CollaboratorPassword123!");
@@ -101,7 +133,11 @@ async function seed() {
     .returning();
 
   if (!collabUser) {
-    const [existingCollab] = await db.select().from(users).where(eq(users.email, "collaborator@example.com")).limit(1);
+    const [existingCollab] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, "collaborator@example.com"))
+      .limit(1);
     collabUser = existingCollab!;
   }
 
@@ -112,7 +148,7 @@ async function seed() {
         userId: collabUser.id,
         displayName: "Dr. Alex Rivera",
         bio: "Senior Cloud Architect specializing in distributed system reliability.",
-          isAcceptingBookings: true,
+        isAcceptingBookings: true,
         createdAt: new Date(),
         updatedAt: new Date(),
       })
@@ -172,7 +208,11 @@ async function seed() {
     .returning();
 
   if (!hoodie) {
-    const [found] = await db.select().from(products).where(eq(products.slug, "minimalist-wool-hoodie")).limit(1);
+    const [found] = await db
+      .select()
+      .from(products)
+      .where(eq(products.slug, "minimalist-wool-hoodie"))
+      .limit(1);
     hoodie = found!;
   }
 
@@ -216,7 +256,8 @@ async function seed() {
     .values({
       slug: "1-on-1-architecture-consultation",
       title: "1-on-1 Architecture Consultation",
-      description: "Deep-dive session with a principal architect to review infrastructure and resilience.",
+      description:
+        "Deep-dive session with a principal architect to review infrastructure and resilience.",
       productType: "booking",
       isArchived: false,
       // ISS-113 demo data: deliberately lacks `material` so catalog attribute
@@ -229,7 +270,11 @@ async function seed() {
     .returning();
 
   if (!bookingProduct) {
-    const [found] = await db.select().from(products).where(eq(products.slug, "1-on-1-architecture-consultation")).limit(1);
+    const [found] = await db
+      .select()
+      .from(products)
+      .where(eq(products.slug, "1-on-1-architecture-consultation"))
+      .limit(1);
     bookingProduct = found!;
   }
 

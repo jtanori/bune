@@ -200,6 +200,10 @@ token map, stack-fit and deviation register expected before a pack is implemente
   from the deployment and validated cookies. `bune-retail` pins the preset on every localized
   route and limits the provider allowlist, without pinning mode or density. `THEME_PACKS=none`
   starts a pack-free process; check both that and the Bune default after changing shared controls.
+- For inverse surfaces override both foreground and background for each interaction, or explicitly
+  retain a compatible pair. Test `:active` after moving off the control as well as while hovering.
+  Run `npx playwright test tests/e2e/storefront-lite*.spec.ts` with the [Lite fixtures](./SANDBOX-TOOLCHAINS.md#bune-lite-storefront-checks).
+  Check focus after the opener disappears, phone stacking and that savings never cover the photo.
 - `src/themes/generated/themes.css` contains every bundled preset/pack block, with `color-scheme`.
 - Keep Montserrat sources relative in `src/app/globals.css`; absolute `/fonts/` URLs bypass the
   build hash. After changing fonts, build and run `npx playwright test tests/e2e/storefront-lite-fonts.spec.ts`

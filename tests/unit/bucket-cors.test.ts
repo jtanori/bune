@@ -4,6 +4,7 @@ import {
   buildBucketCorsPolicy,
   configuredBucketOrigins,
   evaluateBucketCors,
+  resolveForcePathStyle,
 } from "../../scripts/deploy/bucket-cors";
 
 const origins = ["https://www.bretu.dev", "https://bretu.dev"];
@@ -37,6 +38,15 @@ describe("Unit: bucket CORS policy builder", () => {
     expect(() => configuredBucketOrigins("https://www.bretu.dev/admin")).toThrow(/bare HTTPS/);
     expect(() => configuredBucketOrigins("https://www.bretu.dev:8443")).toThrow(/bare HTTPS/);
     expect(() => configuredBucketOrigins()).toThrow(/At least one production origin/);
+  });
+});
+
+describe("Unit: bucket CORS path style", () => {
+  it("defaults to path style like the application", () => {
+    expect(resolveForcePathStyle(undefined)).toBe(true);
+    expect(resolveForcePathStyle("true")).toBe(true);
+    expect(resolveForcePathStyle("")).toBe(true);
+    expect(resolveForcePathStyle("false")).toBe(false);
   });
 });
 

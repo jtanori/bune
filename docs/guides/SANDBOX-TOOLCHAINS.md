@@ -40,7 +40,7 @@ sandbox, where `npx playwright install` and Docker are not available.
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Test website                          | `npm run dev` for development; for E2E `npm run build` then `npm run test:e2e` (Playwright starts `npm run start`). Check `http://localhost:3000/api/health`.                       | Section 4 covers a manually started production build and its Playwright configuration. Rebuild after changes.                                                                      |
 | Browser                               | Install Playwright Chromium normally (`npx playwright install chromium`); run `npm run test:e2e`.                                                                                   | Section 1 uses an npm-distributed Chromium and a local config when the normal download is blocked; record the browser/version and differences from CI.                             |
-| PostgreSQL                            | Compose `db` on host port 5433; `docker compose exec -T db pg_isready -U commerce -d commerce`. Setup runs migrations/seeds only against its guarded local target.                  | Sections 2–3 run real embedded PostgreSQL and prepare a disposable database. Migrate/seed only after verifying the URL and ownership.                                              |
+| PostgreSQL                            | Compose `db` on host port 5434; `docker compose exec -T db pg_isready -U commerce -d commerce_bune`. Setup runs migrations/seeds only against its guarded local target.             | Sections 2–3 run real embedded PostgreSQL and prepare a disposable database. Migrate/seed only after verifying the URL and ownership.                                              |
 | Email                                 | Compose Mailpit HTTP UI/API on 8026 and SMTP capture on 1026; check `curl -fsS http://localhost:8026/api/v1/info`. The app's non-production mail path uses HTTP, not SMTP.          | Section 5's HTTP-only stub supports a limited API; it does **not** test Mailpit or SMTP delivery. Production provider behavior requires a suitable real provider test environment. |
 | Object storage                        | Compose MinIO S3 API on 9002, console on 9003; check `curl -fsS http://localhost:9002/minio/health/live`.                                                                           | Section 5's s3rver is S3-compatible for exercised paths, not MinIO or cloud-provider parity.                                                                                       |
 | Jobs, webhooks and external providers | Inspect the issue, tests, `.env.example`, and relevant integration/operations docs for prerequisites, credentials and safe provider test modes; run only authorized test workflows. | No general substitute is promised here. Record missing coverage and obtain real integration or CI evidence rather than treating mocks as provider proof.                           |
@@ -218,11 +218,11 @@ export PGBIN=/tmp/pgtest/node_modules/@embedded-postgres/linux-x64/native/bin
 
 $PGBIN/initdb -D /tmp/pgdata -U commerce --auth=trust --encoding=UTF8
 $PGBIN/pg_ctl -D /tmp/pgdata \
-  -o "-p 5433 -k /tmp" -l /tmp/pg.log start
+  -o "-p 5434 -k /tmp" -l /tmp/pg.log start
 $PGBIN/pg_ctl -D /tmp/pgdata status     # confirm it is up
 ```
 
-`-k /tmp` sets the unix-socket directory; `-p 5433` matches the port the repo
+`-k /tmp` sets the unix-socket directory; `-p 5434` matches the port the repo
 already uses for Postgres, so existing `DATABASE_URL` values keep working.
 
 ### Create the database without `psql`
@@ -231,8 +231,8 @@ already uses for Postgres, so existing `DATABASE_URL` values keep working.
 cd /tmp/pgtest && npm i postgres && node -e '
 (async () => {
   const mod = require("postgres");
-  const sql = (mod.default ?? mod)("postgres://commerce@localhost:5433/postgres");
-  await sql.unsafe("CREATE DATABASE commerce").catch(() => {});
+  const sql = (mod.default ?? mod)("postgres://commerce@localhost:5434/postgres");
+  await sql.unsafe("CREATE DATABASE commerce_bune").catch(() => {});
   const r = await sql.unsafe("SELECT version()");
   console.log(r[0].version.split(",")[0]);   // PostgreSQL 19.0 on x86_64…
   await sql.end();
@@ -246,7 +246,7 @@ in a CJS context.
 ### Environment for the app
 
 ```bash
-export DATABASE_URL=postgres://commerce@localhost:5433/commerce
+export DATABASE_URL=postgres://commerce@localhost:5434/commerce_bune
 export DATABASE_URL_UNPOOLED=$DATABASE_URL
 export BETTER_AUTH_SECRET=local-dev-secret-for-e2e-verification-only
 ```
@@ -338,7 +338,7 @@ the start of any session where it is missing:
 
 ```bash
 cat > /tmp/ci-env.sh <<'SH'
-export DATABASE_URL=postgres://commerce@localhost:5433/commerce
+export DATABASE_URL=postgres://commerce@localhost:5434/commerce_bune
 export DATABASE_URL_UNPOOLED=$DATABASE_URL
 export S3_ENDPOINT=http://127.0.0.1:9002
 export S3_REGION=us-east-1
@@ -523,18 +523,23 @@ port 3000. The mail test exercises Mailpit's HTTP API, not SMTP. Stop both proce
 
 ### Bune Lite storefront checks
 
-Point both runtime and migration URLs at the same verified, migrated local test store with legal
-fixtures. Do not attach to a remote server. The SQL role needs `CREATEDB`. Use local HTTP,
-path-style S3 with permission to create, list and remove test buckets and objects. Leave
-`THEME_PACKS` unset. After `npm run build`, the repository config starts the default app on 3000.
+For a standalone test store, explicitly export `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and
+`E2E_DATABASE_URL` to the same verified, migrated, disposable local database with legal fixtures.
+Playwright and the themed runner use the **exported** E2E URL or `commerce_bune_test` on 5434,
+not `.env.local` or the preserved `commerce_bune` runtime URL. Do not attach to a remote server.
+The SQL role needs `CREATEDB`. Use local HTTP, path-style S3 with permission to create, list
+and remove test buckets and objects.
+Leave `THEME_PACKS` unset. After `npm run build`, the repository config starts the default app on 3000.
 
-- `tests/e2e/storefront-lite.spec.ts` uses `helpers/storefront-lite-app.ts` and the existing
+- `tests/e2e/storefront-lite.spec.ts` and `storefront-lite-visual.spec.ts` use
+  `helpers/storefront-lite-app.ts` and the existing
   `tests/helpers/legal-app.ts` fixture. Each worker gets a separate migrated database, Next build
   copy, cache, port and random `bune-lite-*` bucket. The test creates its own admin and signs in.
   Do not run the settings outage or cleanup SQL against the shared store. Normal teardown removes
   the worker's resources, including uploads left behind by an interrupted assertion.
 - `tests/e2e/storefront-lite-fonts.spec.ts` uses the default app and Chromium to check both locales.
-  To exercise repeat runs, use `npx playwright test tests/e2e/storefront-lite*.spec.ts --repeat-each=2 --retries=0`.
+  To exercise concurrent runs, use `npx playwright test tests/e2e/storefront-lite*.spec.ts --repeat-each=2 --workers=2 --retries=0`.
+  Compare shared settings, catalog, sessions, audit rows and bucket contents before and after.
 
 `npm run test:e2e:theme:screens` uses port 3100 for separate `none`, `atelier-sample` and
 `editorial-reference` processes. Free both ports before `npm run verify`. Report the services
@@ -584,7 +589,7 @@ LD_LIBRARY_PATH=/tmp/libs/lib /tmp/chromium --version      # Chromium 158.0.8127
 mkdir -p /tmp/pgtest && cd /tmp/pgtest && npm init -y && npm i @embedded-postgres/linux-x64
 B=/tmp/pgtest/node_modules/@embedded-postgres/linux-x64/native/bin
 $B/initdb -D /tmp/pgdata -U commerce --auth=trust
-$B/pg_ctl -D /tmp/pgdata -o "-p 5433 -k /tmp" -l /tmp/pg.log start
+$B/pg_ctl -D /tmp/pgdata -o "-p 5434 -k /tmp" -l /tmp/pg.log start
 
 # E2E (always both variables)
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts

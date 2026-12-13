@@ -61,7 +61,10 @@ For a bundled pack, name it in `themePacks` or `THEME_PACKS`, not just `activeTh
 
 For Bune Lite, change the single home product at `/{locale}/admin/settings/configuration` →
 Business, not in the theme or environment. Search, choose and save separately from the tier form.
-Automatic follows the first savings-ranked item. Check public photos, prices, stock, legal links,
+Automatic follows the first savings-ranked item. The pin and grid use one catalog snapshot. Check
+an empty store and one with only sold-out products: both link to the full catalog, but only the
+former has no products there. Keep metadata and `src/config/navigation.ts` independent of sample
+categories. Check public photos, prices, stock, legal links,
 store currency through checkout and [the release checklist](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md).
 
 To import a pack instead of using a bundled preset, follow

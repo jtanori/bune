@@ -591,7 +591,31 @@ to the actual shipping, account, contact and return routes. The two example bann
   catalog, **not** store inventory. Missing or failed uploads show the neutral package mark.
   Long names wrap; unusually long titles grow the row. The hero description is a three-line
   excerpt at most. The PDP remains the source for full text, variants and ordering.
+- **Interaction recheck after #36.** [Chromium checks](../../tests/e2e/storefront-lite-visual.spec.ts)
+  sample computed opaque text against the painted padding, plus focus ring against both the
+  offset and surrounding surface. Holding the pointer down and moving off the control exposed
+  contrast as low as 1.09:1 on the story link and 1.72:1 on footer preferences. The story now
+  pairs each state locally; the footer retains the inverse foreground. No Button default changed
+  in this batch. Escape and Close restore the opener. Saving from the disappearing banner focuses
+  footer preferences; Shift+Tab and Tab still reach the accessibility link and return.
+- **Phone recheck.** Below 640 px, stack FAQ, signup and footer groups. At 320 and 390 px the
+  input and button each measured 248 and 318 px wide respectively. At 768, 1024 and 1440 px the
+  controls shared a row and the footer used four columns. Light/comfortable and dark/compact
+  Spanish checks used a 240-character unbroken name, long description, 16×12 test upload and a
+  missing image object. No root overflow. At 320 px the saving had overlapped the photo box by
+  44 px. It now sits in its own row 8 px below it, within the existing hero media height.
+  These are layout fixtures, not approved store imagery.
 - **Limits.** [Local measurements and rollout](./BUNE-RETAIL-STOREFRONT-PLAN.md#2-landing-comparison)
   record the actual differences. Recheck with merchant media and real copy. The reference's short
   height does not take priority over readable names, true savings, consent, or statutory identity.
   S2/S3 were checked for shared styling only, not implemented as full redesigns.
+
+Rendered contrast ratios after correction (Chromium 158, English). Pressed includes both with and
+without hover. Text threshold 4.5:1; ring threshold 3:1. These are samples of two controls only.
+
+| Control | Mode | Normal | Hover | Pressed | Focus text | Ring |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Story | Light | 18.93 | 18.93 | 17.40 | 18.93 | 18.93 |
+| Story | Dark | 18.10 | 18.10 | 14.91 | 18.10 | 18.10 |
+| Footer preferences | Light | 18.93 | 18.93 | 18.93 | 18.93 | 18.93 |
+| Footer preferences | Dark | 18.10 | 18.10 | 18.10 | 18.10 | 18.10 |

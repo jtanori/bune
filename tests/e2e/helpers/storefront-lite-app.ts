@@ -6,7 +6,9 @@ import {
   ListObjectsV2Command,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { expect, type Page } from "@playwright/test";
 import type { Sql } from "postgres";
+import { hashPassword } from "@/modules/identity/password";
 import { test as isolated } from "../../helpers/legal-app";
 import { assertLocalTestDatabase } from "./db-target";
 
@@ -74,3 +76,58 @@ export const test = isolated.extend<{ db: Sql }, { uploadKeys: () => Promise<str
     { scope: "worker", auto: true },
   ],
 });
+
+export function product(name: string, price: number, was: number | null, stock = 8) {
+  const id = randomUUID();
+  return { id, slug: `lite-${name}-${id}`, title: `Lite ${name}`, price, was, stock };
+}
+
+export async function addOffers(db: Sql, items: ReturnType<typeof product>[]) {
+  await db.begin(async (tx) => {
+    for (const item of items) {
+      await tx`insert into products (id, title, slug, description)
+        values (${item.id}, ${item.title}, ${item.slug}, ${`Description of ${item.slug}`})`;
+      const [variant] = await tx`insert into product_variants
+        (product_id, sku, name, price_in_cents, compare_at_price_in_cents, currency)
+        values (${item.id}, ${item.slug}, 'Default', ${item.price}, ${item.was}, 'MXN') returning id`;
+      await tx`insert into inventory_levels (variant_id, total_stock, available_stock)
+        values (${variant!.id}, ${item.stock}, ${item.stock})`;
+    }
+  });
+}
+
+export async function signInAdmin(page: Page, db: Sql) {
+  const id = randomUUID();
+  const email = `lite-${id}@example.test`;
+  const secret = randomUUID();
+  const hash = await hashPassword(secret);
+  await db`insert into users (id, email, role, password_hash) values (${id}, ${email}, 'admin', ${hash})`;
+  await page.goto("/en/login");
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(secret);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/\/en\/admin/);
+  return id;
+}
+
+export async function uploadPhoto(page: Page, item: ReturnType<typeof product>) {
+  const uploads = `/api/v1/admin/products/${item.id}/images`;
+  const alt = `Photo ${item.slug}`;
+  const upload = await page.request.post(uploads, {
+    data: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAGElEQVQokWPQCC4iCTGMaggeDSUNbGEAAPkxscEHcm9oAAAAAElFTkSuQmCC",
+      "base64",
+    ),
+    headers: { "content-type": "image/png", "x-alt-text": alt },
+  });
+  expect(upload.status()).toBe(201);
+  const { data: image } = await upload.json();
+  const photoPath = `/api/v1/products/${item.id}/images/${image.id}`;
+  return {
+    alt,
+    photoPath,
+    remove: async () => {
+      expect((await page.request.delete(`${uploads}/${image.id}`)).status()).toBe(204);
+    },
+  };
+}

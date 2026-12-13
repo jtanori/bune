@@ -28,11 +28,13 @@ test.describe("Admin configuration E2E (ISS-182)", () => {
     // The module switch is present and defaults to Off, never pre-checked.
     const row = page.locator('[data-testid="setting-row-module.generatedDeliverables"]');
     await expect(row).toBeVisible();
-    await expect(row.locator('[data-testid="setting-toggle-module.generatedDeliverables"]')).toHaveValue(
-      /false|true/,
-    );
+    await expect(
+      row.locator('[data-testid="setting-toggle-module.generatedDeliverables"]'),
+    ).toHaveValue(/false|true/);
     // Provenance is always stated, wherever the value came from.
-    await expect(row.locator('[data-testid="setting-source-module.generatedDeliverables"]')).not.toBeEmpty();
+    await expect(
+      row.locator('[data-testid="setting-source-module.generatedDeliverables"]'),
+    ).not.toBeEmpty();
 
     // The developer tier is disclosure-gated.
     await page.click('[data-testid="config-tier-developer"]');
@@ -44,7 +46,9 @@ test.describe("Admin configuration E2E (ISS-182)", () => {
   test("saves a budget change and applies it on the next request", async ({ page }) => {
     await page.goto("/en/admin/settings/configuration", { waitUntil: "domcontentloaded" });
 
-    const budget = page.locator('[data-testid="setting-row-llm.dailyTokenBudget"] input[name="llm.dailyTokenBudget"]');
+    const budget = page.locator(
+      '[data-testid="setting-row-llm.dailyTokenBudget"] input[name="llm.dailyTokenBudget"]',
+    );
     await budget.fill("31337");
     await page.click('[data-testid="settings-save"]');
     await expect(page.locator('[data-testid="settings-saved"]')).toBeVisible({ timeout: 15000 });
@@ -55,7 +59,9 @@ test.describe("Admin configuration E2E (ISS-182)", () => {
     const row = page.locator('[data-testid="setting-row-llm.dailyTokenBudget"]');
     await expect(row).toHaveAttribute("data-source", "stored");
     await expect(
-      page.locator('[data-testid="setting-row-llm.dailyTokenBudget"] input[name="llm.dailyTokenBudget"]'),
+      page.locator(
+        '[data-testid="setting-row-llm.dailyTokenBudget"] input[name="llm.dailyTokenBudget"]',
+      ),
     ).toHaveValue("31337");
 
     // And the spending view reflects it without any redeploy in between.
@@ -66,7 +72,9 @@ test.describe("Admin configuration E2E (ISS-182)", () => {
     // Restore the seeded default so later specs and suites see a clean store.
     await page.goto("/en/admin/settings/configuration", { waitUntil: "domcontentloaded" });
     await page
-      .locator('[data-testid="setting-row-llm.dailyTokenBudget"] input[name="llm.dailyTokenBudget"]')
+      .locator(
+        '[data-testid="setting-row-llm.dailyTokenBudget"] input[name="llm.dailyTokenBudget"]',
+      )
       .fill("50000");
     await page.click('[data-testid="settings-save"]');
     await expect(page.locator('[data-testid="settings-saved"]')).toBeVisible({ timeout: 15000 });
@@ -110,7 +118,9 @@ test.describe("Admin configuration E2E (ISS-182)", () => {
 
   test("rejects an out-of-range value and does not persist it", async ({ page }) => {
     // The alert threshold lives on the operations tier.
-    await page.goto("/en/admin/settings/configuration?tier=operations", { waitUntil: "domcontentloaded" });
+    await page.goto("/en/admin/settings/configuration?tier=operations", {
+      waitUntil: "domcontentloaded",
+    });
     await page
       .locator('[data-testid="setting-row-llm.costAlertPct"] input[name="llm.costAlertPct"]')
       .fill("150");

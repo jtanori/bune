@@ -18,13 +18,12 @@
     "footerCompany": "Company",
     "footerLegal": "Legal & Privacy",
     "manageCookies": "Manage Cookie Preferences",
-    "footerTagline": "Televisions and electronics",
+    "footerTagline": "Online store",
     "footerCopyright": "© {year} {brand}. All rights reserved.",
     "footerLinks": {
       "allProducts": "All Products",
       "apparel": "Apparel",
       "digitalGoods": "Digital Goods",
-      "televisions": "Televisions",
       "myAccount": "My Account",
       "shoppingCart": "Shopping Cart",
       "aboutUs": "About Us",
@@ -44,7 +43,7 @@
   "Home": {
     "heroBadge": "Featured product",
     "heroTitle": "Explore Bune.mx",
-    "heroSubtitle": "Explore our catalog of televisions and electronics.",
+    "heroSubtitle": "Browse the catalog for product details, prices and availability.",
     "shopCollection": "Explore catalog",
     "trustTitle": "Shopping help",
     "trust1Title": "Shipping",
@@ -89,7 +88,7 @@
     "saveAmount": "Save {amount}",
     "viewProduct": "View product",
     "featuredOffers": "Biggest savings",
-    "metaTitle": "Televisions and electronics"
+    "metaTitle": "Online store"
   },
   "Catalog": {
     "title": "Product Catalog",
@@ -875,7 +874,7 @@
     "lastUpdated": "Last Updated",
     "onThisPage": "On this page",
     "aboutTitle": "About Bune.mx",
-    "aboutSubtitle": "Bune.mx is an online store for televisions and electronics in Mexico.",
+    "aboutSubtitle": "Learn how to check availability and contact Bune.mx about your order.",
     "aboutMissionTitle": "Find the right product",
     "aboutMissionBody": "Search the catalog by name or category. Open a product to see its description, options and current price.",
     "aboutValuesTitle": "Shopping at Bune.mx",

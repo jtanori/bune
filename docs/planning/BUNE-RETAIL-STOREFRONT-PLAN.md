@@ -6,9 +6,10 @@ and bespoke PDP/contact redesigns are not Lite prerequisites. Keep Stage 2 on ho
 
 **Release blocked; no production deployment.** Three [commerce blockers](#pending-lite-fixes) remain in
 Bune: [currency mismatch (F01)](#upstream-currency-dependency), cart synchronization (F02) and
-orders for inactive variants (R04). The [Bune-only batch](#bune-only-regression-batch) verified
-F04, R01, R02, R07 and the Lite read side of F06 locally. The [booking fixture fix](#local-verification-record)
-is now in the draft via Bune #28. None of these changes clears the commerce blockers.
+orders for inactive variants (R04). The [current Bune batch](#bune-only-review-batch-after-36)
+addresses the catalog snapshot, unsupported copy, interaction states, focus and phone layout.
+It preserves the [earlier regressions](#bune-only-regression-batch) and the booking fixture fix
+from Bune #28. Neither batch clears the commerce blockers or the [payment and integration risks](#integration-preview).
 
 ## 1. Lite contract
 
@@ -96,6 +97,10 @@ content.
 
 ### Lite measurements
 
+**Earlier four-product comparison, before the phone and hero adjustments after #36.** See the
+[updated geometry checks](./BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison)
+for the new long-content fixture. Do not compare the two document heights as if the contents matched.
+
 Production-mode Next server on 3000, Chromium 158, 1×, logged out, essential cookies only,
 `es-MX`, light/comfortable. A separate disposable database had four in-stock MXN products with
 owned test uploads. Automatic selected the headphones (2,499 vs 3,699 pesos). The four savings
@@ -114,6 +119,12 @@ at y=582. The cards are 269 px tall vs ≈222 in S1: a reserved photo area, actu
 labels and a 40 px action take priority over the reference height. Story starts at y=838, FAQ at
 954, signup at 1139 and footer at 1257. No extra banner gap. These are observations, not size rules.
 
+**Rechecked after #36.** A separate `es-MX` light/comfortable comparison used four short titles
+(“Audífonos Bluetooth” first), the same savings and real uploads of a solid 16×12 test PNG, **not**
+merchant media. At 1024 px the hero was 320 px high with two headline lines. The first photo
+started at y=582; all four card actions started at y=757. Columns at 320/390/768/1024/1440 were
+1/2/2/4/4. The 320 and 390 px page heights were 3761 and 2897 respectively. No root overflow.
+
 Repeat in a separate test catalog via [the admin product editor](../specs/ADMIN_SPEC.md). Upload
 representative images and use short titles. Wait for streaming, `document.fonts.ready` and image
 decode. Measure `getBoundingClientRect()` for `[data-testid=home-hero]`, `[data-slot=product-card]`
@@ -130,11 +141,12 @@ advanced Bune `main` to `a001a65` with [core f600c19](https://github.com/jtanori
 The draft took **Bune's base** at `1b559c8`, not a separate starter upgrade. The generated component
 catalog was rebuilt from the combined manifest, preserving the import wizard and Lite entries.
 
-[Shared fixes #275](https://github.com/jtanori/com/issues/275) and
-[currency #276](https://github.com/jtanori/com/issues/276) are open.
-[Core PR #280](https://github.com/jtanori/com/pull/280) was reviewed at `fd168b1`, **not merged**.
-Fourteen of its 89 paths also change in the full Lite draft; none change in this follow-up alone.
-That is a review list, not a prediction of merge conflicts.
+This batch incorporates Bune `main` through [#36](https://github.com/jtanori/bune/pull/36)
+(`c45bd6e`), including local DB isolation (#31), path-style CORS (#32) and release safeguards
+(#34/#36). The [successful base release](https://github.com/jtanori/bune/actions/runs/49069912308)
+was **not** a Lite deployment. [Shared fixes #275](https://github.com/jtanori/com/issues/275),
+[currency #276](https://github.com/jtanori/com/issues/276) and [categories #282](https://github.com/jtanori/com/issues/282)
+remain open. Neither proposed upstream PR is in this batch. See the [updated preview](#integration-preview).
 
 **Do not duplicate the shared fixes.** The revised #275 now includes HIGH-06 through HIGH-09,
 the F02 checks under HIGH-02 and the shared R05 checks. Use core for those fixes and F01.
@@ -150,7 +162,7 @@ Bune SHA and regression results. Keep the Lite-specific work below even when the
 | F05 · Image IDs           | **Planned** · #275 HIGH-07 extends the storage work shipped in [#148]              | Check existing mixed-case keys on the Lite hero, cards and gallery.         |
 | F06 · Blank titles        | **Planned** · #275 HIGH-08 covers shared writes and the core featured query        | Lite reads verified. Retest shared writes after integration.                |
 | R03 · Country input       | **Planned** · #275 HIGH-09 ([F-S05], not R-03)                                     | Verify rejection and field recovery in both locales.                        |
-| R05 · Storefront facts    | **Shared work planned** · #275 HIGH-04/MED-04; [#146] shipped empty states         | Check Bune's copy, stock, links, media and merchant approval.               |
+| R05 · Storefront facts    | **Shared work planned** · #275 HIGH-04/MED-04; [#146] shipped empty states         | Neutral copy and links verified; merchant and policy review pending.        |
 | F03 · Stale hero saves    | **Related plan** · #275 HIGH-03 covers shared settings conflicts                   | Prevent stale saves after a hero reset. Verify retries and audit entries.   |
 | F04 · Font caching        | **Bune only** · #275 defers branded fonts                                          | Verified locally: five hashed URLs, including a warm-cache test.            |
 | R01 · Hero races          | **Bune only**                                                                      | Verified locally: both commit orders for archive and stock depletion.       |
@@ -166,6 +178,69 @@ Bune SHA and regression results. Keep the Lite-specific work below even when the
 [#83]: https://github.com/jtanori/com/issues/83
 [#176]: https://github.com/jtanori/com/issues/176
 [#5]: https://github.com/jtanori/com/issues/5#issuecomment-7375457533
+
+#### Integration preview
+
+**Text comparison only, not an upgrade.** Using core `f600c19` as the ancestor, compare the
+candidate with each upstream head separately. Count shared paths against Bune `c45bd6e` for
+Lite alone, then against core for the whole fork. Run `git merge-file -p <Bune> <ancestor> <PR>`
+on temporary copies of the shared files. Counts below supersede the old `fd168b1` comparison.
+
+| Open upstream PR | Paths | Shared with Lite / whole fork | Flagged files / regions | Hosted result at reviewed head |
+| --- | ---: | ---: | ---: | --- |
+| [#280](https://github.com/jtanori/com/pull/280) · `f836d2e` | 147 | 30 / 36 | 14 / 26 | [Gate 6 failed](https://github.com/jtanori/com/actions/runs/49085284677/job/150989190996); changes requested |
+| [#283](https://github.com/jtanori/com/pull/283) · `b47c3ff` | 83 | 12 / 17 | 2 / 8 | [Gate 3 failed](https://github.com/jtanori/com/actions/runs/49105085268/job/151051743738); changes requested |
+
+- **Currency:** flags the generated catalog, page and theming specs, both message files, localized
+  layout, home, cart and checkout, product card slot, promo bar, policy, catalog browse and slot
+  contracts. Rebuild the catalog from the integrated manifest. Preserve the theme pin, consent,
+  hero projections and legal identity. Target the correct disposable DB: #280's workflow SQL
+  uses `commerce`, not Bune's `commerce_bune`. A clean textual merge does not make that safe.
+- **Categories:** the revised head flags the localized home page (seven regions) and
+  `tests/e2e/product-visibility-no-redeploy.spec.ts` (one). Keep active categories before the limit,
+  localized names and the empty banner slot. Test both category selection and savings-based placement
+  in the configured currency. [The upstream theme fixture](https://github.com/jtanori/com/blob/b47c3ff99335104a476f611da7c1c8de55b77b11/tests/e2e/theme-override.spec.ts#L47-L73)
+  now assigns a category. Lite's `tests/e2e/helpers/storefront-lite-app.ts:88` and
+  `tests/integration/storefront-featured.test.ts:78,165` still omit it and would fail under
+  [the NOT NULL contract](https://github.com/jtanori/com/blob/b47c3ff99335104a476f611da7c1c8de55b77b11/drizzle/0024_require_product_category.sql#L20-L27).
+  Review the reactivation of referenced categories before publishing.
+- **Migration order:** the two upstream PRs share 39 paths, including snapshots and the journal.
+  Both propose migrations 0023 and 0024 with different meanings. Require one ordered, released
+  migration chain upstream.
+- **Payment checks before acceptance:** Bune's `modules/payments/stripe.ts:133–153` and
+  `modules/payments/service.ts:242–260` can interpret session completion as payment without
+  requiring paid status. The same risk appears in [#280's adapter](https://github.com/jtanori/com/blob/f836d2e6b4824f3c691a36667943c940228d887f/src/modules/payments/stripe.ts#L220-L250).
+  Also reconcile [booking cancellation](https://github.com/jtanori/com/blob/f836d2e6b4824f3c691a36667943c940228d887f/src/modules/booking/service.ts#L608-L648)
+  against concurrent settlement in #280. These are static findings, not a diagnosis of a CI
+  failure, payment sandbox results or permission to modify shared services here.
+- **Bune follow-ups, not in this batch:** BUNE-09 (F03) needs the settings revision from HIGH-03;
+  BUNE-10 must adopt configured currency before the rank limit after #280, not infer it from locale;
+  BUNE-11 (R06) needs an owner-approved withdrawal window and cache tests; BUNE-12 needs owner
+  approval for the mark, legal identity, claims and actual product media. Repeat the preview and
+  regression checks against released code, not either proposal.
+
+#### Bune-only review batch after #36
+
+Scope for [draft #27](https://github.com/jtanori/bune/pull/27), following `6416e33`:
+
+- **BUNE-07:** incorporate Bune `main` (`c45bd6e`). Preserve the deployment pin, explicit `none`,
+  mode/density, local E2E database selection and the base's release safeguards.
+- **BUNE-01:** read the grid and any eligible manual hero from one PostgreSQL snapshot. Exercise
+  concurrent restock, withdrawal, archive and price changes without altering L4 or adding N+1 reads.
+- **BUNE-02:** use neutral English and Mexican Spanish copy on the fallback, in metadata, About and
+  the footer. Remove the static TV destination. Distinguish no offers from no published products.
+- **BUNE-03/04/05:** check both inverse actions in normal, hover, pressed and keyboard focus states;
+  restore focus on preferences dismissal and save, including when the banner disappears; stack
+  footer groups and newsletter controls on phones. Preserve legal identity and explicit consent.
+- **BUNE-06/08:** extend isolated regressions and record the base sync, open upstream dependencies
+  and verification evidence. No shared commerce, category, settings-write or Stage 2 implementation.
+
+Use the [sandbox procedure](../guides/SANDBOX-TOOLCHAINS.md#bune-lite-storefront-checks) without
+Docker: Node 20, disposable PostgreSQL 16 on 55434 (runtime, direct and E2E URLs), standalone
+MinIO 19002 and Mailpit HTTP 8026, production Next on 3000/3100 and Chromium 158. Run the affected
+Vitest and Playwright suites, audits, then `npm run verify` and hosted CI. Confirm no worker data
+leaks. These checks cannot certify Compose, SMTP, live payments or owner approval.
+See [results after #36](#draft-after-bune-36).
 
 #### Bune-only regression batch
 
@@ -264,7 +339,9 @@ Record a fix or explicit decision for each before sign-off. R04 is now a [blocke
       withdrawal allowed a valid pin and one audit; after commit a fresh read fell back without
       rewriting it. When the withdrawal committed before validation, the waiting save returned
       `invalid`, left Automatic intact and added no audit. The tests observed `pg_blocking_pids`,
-      not a fixed delay (`modules/settings/service.ts:224–245`, `modules/catalog/featured.ts:167–174`).
+      not a fixed delay (`modules/settings/service.ts:224–245`, `modules/catalog/featured.ts:124–175`).
+      BUNE-01 separately covers a catalog edit **during** a public read. The setting lookup remains
+      independent; the two product projections share one statement.
 - [x] **R02 · Hero read failure:** only the public pin lookup falls back to Automatic and logs a
       generic warning once per continuous outage per process. The next request reads again.
       With settings unavailable the warmed editor showed an error and neither form; the saved
@@ -275,12 +352,13 @@ Record a fix or explicit decision for each before sign-off. R04 is now a [blocke
       codes before creating an order. Preserve valid fields and show a localized field error
       (`app/[locale]/checkout/page.tsx:56–86,133–139`, `app/actions/commerce.ts:141–149`,
       `modules/orders/types.ts:3–10`). This is separate from F01.
-- [ ] **R05 · Truthful storefront:** in both languages the catalog link distinguished an empty
-      store from a sold-out item. **Failed copy check:** the empty and sold-out hero mentioned
-      TVs. Metadata still did so with Camera and Lens in stock. The `televisores` footer link had
-      zero results in all three cases (`app/[locale]/page.tsx:33–41,86–91`, `config/navigation.ts:29–30`,
-      `messages/*.json:47` at repo root). Use neutral copy, condition or remove unsupported links
-      and obtain merchant review of claims, stock, photos and legal publication.
+- [ ] **R05 · Truthful storefront:** the earlier copy check failed: even a sold-out store
+      advertised TVs, and the footer category returned zero results. **BUNE-02 verified locally**
+      in both languages: neutral fallback, metadata, About and footer with no static TV link.
+      The unfiltered catalog distinguishes no products from an out-of-stock product
+      (`config/navigation.ts:26–31`, `app/[locale]/page.tsx:33–41,86–91`,
+      `tests/e2e/storefront-lite.spec.ts` at repo root). Still obtain merchant review of claims,
+      stock, photos and legal publication. Shared policy checks are not replaced by neutral copy.
 - [ ] **R06 · Media withdrawal:** warm the public URL and the hero's `currentSrc`, archive, restore,
       then delete the upload. In the local build fresh pages removed the reference and the origin
       returned 404 after both withdrawals. The same optimized URL still returned the identical WebP
@@ -321,6 +399,77 @@ before selling MXN products; multiplying or relabelling the amount in a theme is
 - [ ] Attach the Bune SHA, regression results and redacted sandbox evidence. Recheck F02 and R04 separately.
 
 ### Local verification record
+
+#### Draft after Bune #36
+
+**BUNE-07 · base sync.** `6416e33` and `c45bd6e` shared six changed paths from `a001a65`.
+Only `tests/e2e/theme-token-contract.spec.ts` conflicted. Kept the deployment pin, conflicting
+cookie, mode/density and explicit `none` assertions. The [pre-fix baseline](./BASELINE.md) passed
+all nine stages with a test DB explicitly set. A separate shell check caught two failures that
+setup masked: without an exported E2E URL, the stock env template stopped Gate 6b at `grep`;
+exporting only the runtime URL could send Next to a different DB from the fixtures.
+`scripts/theming/e2e-packs.sh` now resolves the worker guard before launching the server.
+
+**Reproduction.** Use the [standalone setup](../guides/SANDBOX-TOOLCHAINS.md#bune-lite-storefront-checks)
+above. Use only a dedicated test store. Keep `THEME_PACKS` unset for the default build.
+
+```sh
+npx vitest run tests/integration/{storefront-featured,catalog-storefront,settings-configuration}.test.ts --reporter=verbose
+npx vitest run tests/unit/{e2e-db-target,db-urls,theme-activation}.test.ts tests/integration/storefront-featured.test.ts --reporter=verbose
+npm run build
+npx playwright test tests/e2e/storefront-lite*.spec.ts --repeat-each=2 --workers=2 --retries=0 --reporter=list
+DATABASE_URL=postgres://127.0.0.1:1/unreachable DATABASE_URL_UNPOOLED=postgres://127.0.0.1:1/other npm run test:e2e:theme:screens
+```
+
+- **BUNE-01:** the four [snapshot tests](../../tests/integration/storefront-featured.test.ts)
+  failed before the change. With the reader paused after snapshot acquisition, a second session
+  committed a restock, depletion, archive or price cut. The updated query returned the pre-edit
+  grid and hero in one statement; the next request saw the edit. First group above: **66/66**;
+  second group: **43/43**, including 20 Lite cases. Counts overlap. An uppercase in-grid UUID at
+  the tie boundary does not duplicate a card. The settings write/replay limit remains.
+- **BUNE-02–06:** [journeys](../../tests/e2e/storefront-lite.spec.ts), [visual checks](../../tests/e2e/storefront-lite-visual.spec.ts)
+  and [fonts](../../tests/e2e/storefront-lite-fonts.spec.ts) passed **18/18**, two workers, no retries.
+  Reproduced the unsupported English metadata, focus loss on Save, low pressed contrast and
+  overlapping saving before correction. [Measurements](./BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison)
+  include the five widths, long Spanish copy, actual upload and unavailable object. Before/after
+  fingerprints matched for shared settings, audits, users, sessions, products, variants, images,
+  inventory and default bucket listings. No worker databases, app directories or buckets remained.
+- **BUNE-07/08:** a temporary shell probe stopped before startup. The stock template and runtime-only
+  export resolved to `commerce_bune_test`, the explicit local override won, and a nonlocal URL was
+  rejected. The last command used real services with the explicit test URL and deliberately
+  unreachable runtime/direct URLs. **16 passed**, three pack-specific skips, unchanged control data.
+
+**Final local gate · Verified.** `npm run verify` exited **0** on the batch above, runner
+`2026-12-13 11:35:50–11:40:13 UTC`. Only documentation changed after this gate. Same Node 20.20.2,
+PostgreSQL 16.16, MinIO, Mailpit HTTP and Chromium 158 as the [baseline](./BASELINE.md). Each
+stage ran once. The two generated reports matched with nine PASS rows; restored the historical
+report. Unlike the isolated Lite repeat, the full suite wrote to the disposable test store
+(products: 36 → 69; objects in the default bucket: 6 → 12). No Lite worker database, app directory
+or bucket remained.
+
+| Gate | Local result |
+| --- | --- |
+| 1, 2, 2b, 2c | Typecheck, lint, catalog and generated theme CSS passed. Design audit: no new errors, two size warnings. |
+| 3, 4 | 1,956 unit tests in 155 files; 533 integration tests in 74 files, including 20 Lite cases. |
+| 5, 6 | Production build. Chromium: 118 passed including all nine Lite tests, three pack-specific skips. |
+| 6b | `none` 13 passed, `atelier-sample` 1 passed / 2 skipped, `editorial-reference` 2 passed / 1 skipped. The pack cases ran in their applicable modes. No retries reported. |
+
+`npm run audit:settings` and `npm run evidence:check` passed with ten unclassified reads and ten
+local provenance warnings respectively (nine tracked records plus one untracked review document).
+`npm run theme:import -- src/themes/packs/bune-retail/index.tsx` validated v1.1.0. The ordinary
+`npm run doctor` **failed** six checks even with the alternate services: Docker CLI and daemon,
+`.env.local`, both standard PostgreSQL probes and MinIO 9002. Mailpit 8026 responded. No Compose,
+SMTP, authorized payment sandbox, owner review, production smoke or rollback claim.
+
+**Adversarial checks outside the passing suites · Failed.** On the new batch in another migrated,
+test-owned PostgreSQL database the F01 guest line was MXN 249900 and the cart USD 249900. F02
+synthetic removal still raised `22P02` and retained the line. R04 still produced `pending_payment`
+with 2 available / 1 reserved both before and after add; zero payment rows. Two sessions reproduced
+F03 (`1 → 1 → 2 → 3`, unrelated setting unchanged). F05's mixed-case key yielded no cover;
+F06's shared create/update schemas accepted a whitespace title and R03's address schema accepted
+`12`. A separate R06 browser recheck returned origin 404/200/404 on archive/restore/delete, but
+identical bytes at the warmed optimized URL (`200 HIT`, `max-age=14400`) throughout. These are
+local service, schema and cache checks, not live charges or production evidence.
 
 #### Draft after Bune #28
 
@@ -443,8 +592,9 @@ Before approval, close F01–F06 and R04 with Bune regression evidence, resolve 
 [review checks](#additional-review-checks) and repeat the adversarial review on the actual release
 diff. Include new files; a comparison of commits omits uncommitted changes. C01/C02 do not gate Lite.
 
-1. Follow the [sandbox guide](../guides/SANDBOX-TOOLCHAINS.md). Prefer Docker PostgreSQL 5433,
-   MinIO 9002 and Mailpit 8026/1026. Record the actual services used for each run. Do not use
+1. Follow the [sandbox guide](../guides/SANDBOX-TOOLCHAINS.md). Prefer Docker PostgreSQL 16
+   on **5434** (`commerce_bune` for development, `commerce_bune_test` for local E2E), MinIO 9002
+   and Mailpit 8026/1026. Record the actual services used for each run. Do not use
    S3rver to certify upload policies or the HTTP stub to certify Mailpit. Use a production Next
    build on 3000 and check `/api/health`.
 2. Start with an isolated seeded test store, Automatic selected and no provider credentials.
@@ -493,9 +643,9 @@ No fake resources or discount engine. Revisit S2/S3 only after the landing revie
 file or Compose services). The [sandbox alternative](../guides/SANDBOX-TOOLCHAINS.md) for this
 inspection used disposable PostgreSQL 16.16 on 55436, local migrations and standard seeds,
 `npm run build` and Playwright-managed `npm run start` on 3000 with Chromium 158. No production data
-or credentials. For implementation use the verified local test DB (normally 5433), Mailpit 8026/1026
-and MinIO 9002 for notification/storage paths. No new provider is needed. Browser measurements do
-not verify those integrations.
+or credentials. At that baseline the normal PostgreSQL port was 5433, with Mailpit 8026/1026
+and MinIO 9002. See the [current port and test DB](#release-checklist). No new provider is needed.
+Browser measurements do not verify those integrations.
 
 The existing pack import, generated CSS check, catalog check, design-system audit (zero new errors,
 two surface-size warnings) and build passed. The expanded selection below passed **497 tests** in 15

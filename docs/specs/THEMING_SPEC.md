@@ -47,7 +47,7 @@ registries for region/surface replacements.
 | Semantic colors                   | 64 required tokens per mode, light **and** dark; every one emits a raw variable and an `-rgb` companion                                                     |
 | Generated CSS                     | `src/themes/generated/themes.css`, deterministic, 92,087 bytes / 10,643 bytes gzip; `theme:check` green                                                     |
 | Bune typography                   | Five local Montserrat faces; `src/app/globals.css` uses relative sources so Next emits content-hashed `/_next/static/media/` URLs                           |
-| Contrast                          | 33 required pairs per preset per mode, enforced by `tests/unit/design-tokens.test.ts`                                                                       |
+| Contrast                          | 33 token pairs per preset/mode in `tests/unit/design-tokens.test.ts`; Bune story and footer action states also sampled in Chromium                            |
 | Storefront slots                  | 14 declared `StorefrontSlotName`s, all rendered through `<StoreSlot>`                                                                                       |
 | Screen contracts                  | 10 keys, all wired through `<CommerceScreen>`; all 10 have a built-in default template and integration contract coverage                                    |
 | Bundled **screen pack** overrides | **2 of 10** (`LandingScreen`, `CatalogScreen` in `editorial-reference`); additional pack coverage is optional and separate from default-screen completeness |
@@ -177,7 +177,8 @@ actually changes.
   5.3.1), 11–56 px sizes, 10 px controls, 12 px cards, 16 px overlays, pills, 52 px header and
   1440 px outer rail. See [visual decisions](../planning/BUNE-RETAIL-VISUAL-SPEC.md#112-design-board-and-role-mapping).
 - **Media:** the product upload and accessible text arrive via `HeroSlotProps.image`. Decorative
-  folds use the current preset. Never replace a missing product photo with the old TV campaign.
+  folds use the current preset. Reserve a separate row for a valid saving. Never replace a missing
+  product photo with the old TV campaign or imply inventory in a no-offer state.
 
 ---
 
@@ -447,6 +448,8 @@ other capability denials: admin), data queries, scoped pagination and frozen pro
 `catalog:check` is Gate 2b in `scripts/verify.sh` and Gate 2c in CI. The design-system audit
 and `theme:check` are Gate 2c locally and 2d in CI. Gate 6b runs pack-free, slot and screen
 modes in separate servers. With the Bune default, `tests/e2e/storefront-lite.spec.ts` checks live
-product selection, fallback, compact navigation and consent in an isolated app. In Chromium,
+product selection, bilingual fallback and metadata, compact navigation and consent focus return in
+an isolated app. `tests/e2e/storefront-lite-visual.spec.ts` checks the two inverse controls and
+Spanish layouts at 320, 390, 768, 1024 and 1440 px; it does not certify every pack. In Chromium,
 `tests/e2e/storefront-lite-fonts.spec.ts` checks the built asset paths and actual glyphs for both
 locales. Static checks alone do not constitute visual approval.

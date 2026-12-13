@@ -22,13 +22,13 @@ Resolution order for migrations (`src/infrastructure/db/urls.ts`):
 2. `DIRECT_DATABASE_URL`
 3. `POSTGRES_URL_NON_POOLING`
 4. `DATABASE_URL`
-5. local compose default (`postgres://commerce:commerce@localhost:5433/commerce`)
+5. local compose default (`postgres://commerce:commerce@localhost:5434/commerce_bune`)
 
 Never run a migration through the pooled endpoint. `scripts/check-migration-safety.ts`
 warns when the resolved migration URL is pooled.
 
 Local development is unchanged: `DATABASE_URL` points at the Docker database on port
-5433, and `DATABASE_URL_UNPOOLED` may stay empty.
+5434, and `DATABASE_URL_UNPOOLED` may stay empty.
 
 ## Commands
 
@@ -43,6 +43,41 @@ default. It refuses to migrate a remote/Neon database from local setup.
 
 `tsx` scripts do not auto-load `.env.local`. To migrate a remote database deliberately,
 export `DATABASE_URL_UNPOOLED` in the shell (or run through the release workflow).
+
+### Local fork database handoff (5433 `commerce_bune` → 5434 `bune-db`)
+
+Moving the fork from the shared upstream stack to its own volume is a data handoff, not a
+routine setup step. Identify and verify both sides:
+
+1. **Identify the source.** Confirm the source container/volume and that the source
+   database is the fork's `commerce_bune`, not upstream's `commerce`:
+   `docker inspect commerce-db`; `SELECT current_database()` must return `commerce_bune`.
+2. **Quiesce writers.** Stop the app and any E2E/integration run that writes to the source.
+   Do not dump while a writer is active; later writes would be missing from the destination.
+3. **Snapshot and restore.** Dump the source on port 5433 and restore into an empty
+   destination on 5434, stopping at the first error:
+
+   ```bash
+   pg_dump -h localhost -p 5433 -U commerce -d commerce_bune \
+     --no-owner --no-privileges -f commerce_bune.sql
+   psql "$DATABASE_URL_UNPOOLED" -v ON_ERROR_STOP=1 --single-transaction -f commerce_bune.sql
+   ```
+
+   The destination must be empty before the restore. If setup already migrated or seeded
+   it, drop and recreate `commerce_bune` in `bune-db` first. Keep the source container and
+   `commerce-pgdata` volume untouched.
+
+4. **Verify before accepting.** Compare source/destination `users`, `products`, `orders`, and
+   `drizzle.__drizzle_migrations` counts; run migrations with an explicit
+   `DATABASE_URL_UNPOOLED` for the destination and re-check the count. Setup seeds only a
+   fresh database; the legal seed is idempotent.
+5. **Recovery.** If verification fails, stop the `bune` stack and point `.env.local` back at
+   `localhost:5433/commerce_bune`; the old container/volume still holds the source. Do not
+   delete the old volume until the destination has been accepted and exercised.
+
+Local E2E uses a separate disposable `commerce_bune_test` database (`E2E_DATABASE_URL`);
+`setup.sh` creates, migrates, and seeds it. E2E must never write into the preserved
+development database.
 
 ## Expand/contract policy
 
@@ -128,9 +163,9 @@ See `docs/adr/ADR-021-cicd-deployment.md` and ISS-128 for the full release contr
 
 ### Booking 0021 application-first cutover
 
-Migration `0021_booking_valid_time_range` remains an intentionally journaled contract migration. Main also contains the separate expand migration `0021_product_variant_sku_lower_unique` at journal index 21; the booking migration retains its tag and is journal entry 22. The numeric prefix in these migration tags is not the journal index. First complete an ordinary release from a product-only tag that applies the SKU expand migration, then use that successful release tag as `--previous-tag` for the booking cutover. The booking release must be based on a journal containing both entries, with the product migration already applied so booking 0021 is the **only** pending entry.
+Migration `0021_booking_valid_time_range` remains an intentionally journaled contract migration. Main also contains the separate expand migration `0021_product_variant_sku_lower_unique` at journal index 21; the booking migration retains its tag and is journal entry 22. The numeric prefix in these migration tags is not the journal index.
 
-For an existing database where `0021_booking_valid_time_range` is the **only** pending journal entry, the protected Production Release workflow has a manual application-first mode: it verifies the exact pending plan, backs up, skips all migrations, deploys the exact compatible tag, and requires the app-first post-deploy smoke to pass. That smoke is the only mode that accepts a deferred contract: it requires booking 0021 to be the sole pending migration and asserts the applied count is exactly one behind the tag journal (for example `22/23 applied`). Normal smoke and contract-mode smoke remain strictly fully applied. The app-first mode remains fail-closed if the database is fresh, if the product expand or any other migration is still pending, or if booking 0021 is already applied. The ordinary release path still blocks on a pending contract migration, and `db:migrate` is not bypassed. Do not use contract catch-up as a shortcut for this sequence.
+The protected Production Release workflow has a manual application-first mode for an existing database whose only pending **contract** is booking 0021 and whose pending expands all precede it. It verifies that plan, backs up, applies the pending expand migrations with `MIGRATE_EXPAND_ONLY=true` (drizzle runs against a temporary journal cut off before the first pending contract), checks that exactly the expected count is applied, deploys the exact compatible tag, and requires the app-first post-deploy smoke to pass. The contract is not applied. That smoke is the only mode that accepts a deferred contract: it requires booking 0021 to be the sole pending migration (so the expands are already applied) and asserts the applied count is exactly one behind the tag journal (for example `22/23 applied`). Normal smoke and contract-mode smoke remain strictly fully applied. The app-first mode remains fail-closed if the database is fresh, if another contract is pending, if an expand sits after the contract, or if booking 0021 is already applied. The ordinary release path still blocks on a pending contract migration, and `db:migrate` without the expand-only opt-in is not bypassed. Do not use contract catch-up as a shortcut for this sequence.
 
 After that first release succeeds, the same workflow calls the protected contract workflow.
 It waits for a second production-environment approval, verifies maintenance mode before and

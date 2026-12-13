@@ -29,8 +29,11 @@ SHARED PREAMBLE — read before anything else
    you did not run is never a PASS.
 7. Bune Lite: `bune-retail` is selected alone by default and pins the preset across localized
    routes, not mode or density. Use `THEME_PACKS=none` for the unpinned fallback. Keep the
-   route's live product/automatic top offer, single-currency savings order, owned photo fallback
-   and separate consent links. No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
+   route's live hero and grid from one catalog snapshot, single-currency savings order and
+   owned photo fallback. Keep savings off photos. No eligible offer does not mean an empty
+   catalog: use neutral copy and an unfiltered link. Check inverse actions when pressed and
+   focused, focus after consent Save, separate policy links and stacked phone signup/footer.
+   No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
    Keep local Montserrat URLs content-hashed by the build. Check rendered letters, digits and
    Spanish accents in both locales; loading a font file alone does not verify coverage.
 

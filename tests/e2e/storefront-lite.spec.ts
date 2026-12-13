@@ -1,45 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import type { Sql } from "postgres";
-import { hashPassword } from "@/modules/identity/password";
-import { test } from "./helpers/storefront-lite-app";
+import { test, addOffers, product, signInAdmin, uploadPhoto } from "./helpers/storefront-lite-app";
 import { waitForStreamedContent } from "./helpers/streaming";
 
 const configuration = "/en/admin/settings/configuration";
 const pin = "storefront.heroProductId";
-
-function product(name: string, price: number, was: number | null, stock = 8) {
-  const id = randomUUID();
-  return { id, slug: `lite-${name}-${id}`, title: `Lite ${name}`, price, was, stock };
-}
-
-async function addOffers(db: Sql, items: ReturnType<typeof product>[]) {
-  await db.begin(async (tx) => {
-    for (const item of items) {
-      await tx`insert into products (id, title, slug, description)
-        values (${item.id}, ${item.title}, ${item.slug}, ${`Description of ${item.slug}`})`;
-      const [variant] = await tx`insert into product_variants
-        (product_id, sku, name, price_in_cents, compare_at_price_in_cents, currency)
-        values (${item.id}, ${item.slug}, 'Default', ${item.price}, ${item.was}, 'MXN') returning id`;
-      await tx`insert into inventory_levels (variant_id, total_stock, available_stock)
-        values (${variant!.id}, ${item.stock}, ${item.stock})`;
-    }
-  });
-}
-
-async function signInAdmin(page: Page, db: Sql) {
-  const id = randomUUID();
-  const email = `lite-${id}@example.test`;
-  const secret = randomUUID();
-  const hash = await hashPassword(secret);
-  await db`insert into users (id, email, role, password_hash) values (${id}, ${email}, 'admin', ${hash})`;
-  await page.goto("/en/login");
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(secret);
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL(/\/en\/admin/);
-  return id;
-}
 
 async function search(page: Page, query: string) {
   await page.getByRole("searchbox", { name: "Search by product name or slug" }).fill(query);
@@ -133,23 +97,13 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
     await expect(hero).toContainText(`Description of ${manual.slug}`);
     await expect(hero.locator("s")).toHaveCount(0);
     await expect(hero.locator("img")).toHaveCount(0); // no sample photo for missing media
+    await expect(hero.getByTestId("product-photo-placeholder")).toBeVisible();
     await expect(hero.locator("data")).toHaveAttribute("value", String(manual.price));
 
     // A new upload is visible without resaving the feature. Send a real 16x12 PNG
     // through the authenticated API; never put test keys or presigned URLs in the page.
-    const uploads = `/api/v1/admin/products/${manual.id}/images`;
-    const alt = `Photo ${manual.slug}`;
-    const upload = await page.request.post(uploads, {
-      data: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAGElEQVQokWPQCC4iCTGMaggeDSUNbGEAAPkxscEHcm9oAAAAAElFTkSuQmCC",
-        "base64",
-      ),
-      headers: { "content-type": "image/png", "x-alt-text": alt },
-    });
-    expect(upload.status()).toBe(201);
+    const { alt, photoPath, remove } = await uploadPhoto(page, manual);
     expect(await uploadKeys()).toEqual([expect.stringMatching(`^products/${manual.id}/`)]);
-    const { data: image } = await upload.json();
-    const photoPath = `/api/v1/products/${manual.id}/images/${image.id}`;
     const renamed = `${manual.slug}-renamed`;
     try {
       expect((await visitor.request.get(photoPath)).status()).toBe(200);
@@ -167,7 +121,7 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
       await expect(visitor.locator("h1")).toHaveText("New product name");
       await expect(visitor.getByRole("img", { name: alt })).toBeVisible();
     } finally {
-      expect((await page.request.delete(`${uploads}/${image.id}`)).status()).toBe(204);
+      await remove();
     }
     expect(await uploadKeys()).toEqual([]);
     expect((await visitor.request.get(photoPath)).status()).toBe(404);
@@ -202,11 +156,45 @@ test("Lite: pin a product outside the top four, follow live changes and restore 
 
 test("Lite: distinguish no featured offers from an empty catalog", async ({ page, db }) => {
   const camera = product("camera", 90000, null, 0);
+  const hero = page.getByTestId("home-hero");
+  const visit = async (locale: string) => {
+    await page.goto(`/${locale}`);
+    await waitForStreamedContent(page);
+    const title = locale === "en" ? "Online store" : "Tienda en línea";
+    const subtitle =
+      locale === "en"
+        ? "Browse the catalog for product details, prices and availability."
+        : "Consulta el catálogo para ver detalles, precios y disponibilidad.";
+    await expect(page).toHaveTitle(`Bune.mx | ${title}`);
+    for (const attribute of [
+      'name="description"',
+      'property="og:description"',
+      'name="twitter:description"',
+    ]) {
+      await expect(page.locator(`meta[${attribute}]`)).toHaveAttribute("content", subtitle);
+    }
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toContainText(title);
+    await expect(footer).not.toContainText(/televis|\btvs?\b|electronics|electrónica/i);
+    await expect(footer.locator('a[href*="category=televisores"]')).toHaveCount(0);
+    for (const route of [
+      "catalog",
+      "status",
+      "privacy",
+      "terms",
+      "cookies",
+      "shipping",
+      "refunds",
+      "accessibility",
+    ]) {
+      await expect(footer.locator(`a[href="/${locale}/${route}"]`)).toBeVisible();
+    }
+    return subtitle;
+  };
   const check = async (state: "empty" | "sold out" | "blank title") => {
     for (const locale of ["en", "es-MX"]) {
-      await page.goto(`/${locale}`);
-      await waitForStreamedContent(page);
-      const hero = page.getByTestId("home-hero");
+      const subtitle = await visit(locale);
+      await expect(hero).toContainText(subtitle);
       await expect(hero.locator("h1")).toHaveText(
         locale === "en" ? "Explore Bune.mx" : "Descubre Bune.mx",
       );
@@ -235,9 +223,30 @@ test("Lite: distinguish no featured offers from an empty catalog", async ({ page
   try {
     await addOffers(db, [camera]);
     await check("sold out");
-    await db`update products set title=${"\t \u00a0\n"} where id=${camera.id}`;
     await db`update inventory_levels set total_stock=2, available_stock=2
       where variant_id in (select id from product_variants where product_id=${camera.id})`;
+    for (const locale of ["en", "es-MX"]) {
+      await visit(locale);
+      await expect(hero.locator("h1")).toHaveText(camera.title);
+      await expect(page.getByTestId("sale-badge")).toHaveCount(0);
+      await page.locator(`main a[href="/${locale}/about"]`).click();
+      await expect(page).toHaveURL(`/${locale}/about`);
+      await waitForStreamedContent(page);
+      const about = page.locator("main h1 + p");
+      await expect(about).toContainText(locale === "en" ? "availability" : "disponibilidad");
+      await expect(about).not.toContainText(/televis|\btvs?\b|electronics|electrónica/i);
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+        "content",
+        await about.innerText(),
+      );
+      // A route with no page metadata inherits the localized shell, not a product claim.
+      await page.goto(`/${locale}/login`);
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+        "content",
+        locale === "en" ? "Online store" : "Tienda en línea",
+      );
+    }
+    await db`update products set title=${"\t \u00a0\n"} where id=${camera.id}`;
     await check("blank title");
   } finally {
     await db`delete from products where id = ${camera.id}`;
@@ -305,15 +314,39 @@ test("Lite: compact navigation, preferences, FAQ and explicit newsletter consent
   const trigger = page.getByTestId("cookie-banner").getByRole("button", { name: "Preferencias" });
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Preferencias de Cookies" });
-  await expect(dialog.getByRole("button", { name: "Cerrar preferencias" })).toBeFocused();
-  await dialog.getByRole("checkbox").first().check();
+  const close = dialog.getByRole("button", { name: "Cerrar preferencias" });
+  const save = dialog.getByRole("button", { name: "Guardar Preferencias" });
+  const analytics = dialog.getByRole("checkbox").first();
+  const footer = page.getByRole("contentinfo");
+  const preferences = footer.getByRole("button", { name: "Preferencias de Cookies" });
+  await expect(close).toBeFocused();
+  await analytics.press("Space");
+  await expect(analytics).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await trigger.press("Enter");
-  await expect(dialog.getByRole("checkbox").first()).not.toBeChecked();
-  await dialog.getByRole("button", { name: "Guardar Preferencias" }).press("Enter");
+  await expect(analytics).not.toBeChecked();
+  await close.press("Enter");
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await save.press("Enter");
   await expect(dialog).not.toBeAttached();
   await expect(page.getByTestId("cookie-banner")).not.toBeAttached();
+  await expect(preferences).toBeFocused();
+  await expect(preferences).toBeInViewport();
+  await page.keyboard.press("Shift+Tab");
+  await expect(footer.getByRole("link", { name: "Accesibilidad" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(preferences).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(analytics).not.toBeChecked();
+  await analytics.press("Space");
+  await save.press("Enter");
+  await expect(preferences).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(analytics).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(preferences).toBeFocused();
   const nav = page.getByRole("button", { name: "Menú" });
   await nav.press("Enter");
   await expect(page.locator("header nav:visible a[aria-current=page]")).toHaveAttribute(
@@ -341,4 +374,15 @@ test("Lite: compact navigation, preferences, FAQ and explicit newsletter consent
   await checkbox.press("Space");
   await expect(checkbox).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+
+  // A persistent opener other than the footer must win over the fallback.
+  await page.goto("/es-MX/cookies");
+  await waitForStreamedContent(page);
+  const policyTrigger = page
+    .locator("main")
+    .getByRole("button", { name: /Preferencias de Cookies/ });
+  await policyTrigger.press("Enter");
+  await expect(analytics).toBeChecked();
+  await save.press("Enter");
+  await expect(policyTrigger).toBeFocused();
 });

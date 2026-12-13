@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, like, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDisposableDatabase } from "../helpers/disposable-database";
+import * as schema from "@/infrastructure/db/schema";
 import type { DrizzleTx } from "@/infrastructure/db/client";
 import {
   adminAuditLog,
@@ -120,6 +123,11 @@ describe("Bune Lite · live offers", () => {
     const manual = await loadHomeProducts(pin.id, db);
     expect(manual.hero).toMatchObject({ id: pin.id, priceInCents: 1000 });
     expect(manual.grid).toEqual(grid);
+    // An in-grid pin must not count twice or shift the tie at the cutoff.
+    expect(await loadHomeProducts(tie1.id.toUpperCase(), db)).toEqual({
+      grid,
+      hero: grid.find((row) => row.id === tie1.id),
+    });
     expect((await loadHomeProducts("not-a-uuid", db)).hero).toEqual(hero);
   });
 
@@ -231,6 +239,74 @@ describe("Bune Lite · live offers", () => {
   });
 });
 
+async function waitForBlockedSession(blocker: number) {
+  await expect
+    .poll(
+      async () => {
+        const waiting = await fixture.client`select pid from pg_stat_activity
+        where datname = current_database() and ${blocker}::int = any(pg_blocking_pids(pid))`;
+        return waiting.length;
+      },
+      { timeout: 4000 },
+    )
+    .toBe(1);
+}
+
+it.each(["restock", "depletion", "archive", "price cut"])(
+  "reads the grid and out-of-grid pin in one snapshot during a concurrent %s",
+  async (change) => {
+    const restock = change === "restock";
+    const pin = await product("pin", { stock: restock ? 0 : 2, was: 1100 });
+    if (!restock) {
+      for (const name of ["a", "b", "c", "d"]) await product(name, { was: 1500 });
+    }
+    const before = await loadHomeProducts(pin.id, db);
+    expect(before.grid).toHaveLength(restock ? 0 : 4);
+    expect(before.grid.some((row) => row.id === pin.id)).toBe(false);
+    expect(before.hero?.id).toBe(restock ? undefined : pin.id);
+
+    // The reader's temporary view pauses its first SELECT *after* PostgreSQL
+    // takes the snapshot. OFFSET 0 keeps the planner from pushing stock filters
+    // ahead of the barrier. The editor writes the underlying tables normally.
+    const statements: string[] = [];
+    const reader = postgres(fixture.url, {
+      max: 1,
+      debug: (_, query) => statements.push(query),
+    });
+    try {
+      await reader`create temporary view products as
+        select p.* from public.products p cross join (select pg_advisory_xact_lock(27)) barrier offset 0`;
+      statements.length = 0;
+      const { pending } = await fixture.client.begin(async (editor) => {
+        const [lock] = await editor`select pg_backend_pid() as pid, pg_advisory_xact_lock(27)`;
+        const pending = Promise.allSettled([loadHomeProducts(pin.id, drizzle(reader, { schema }))]);
+        await waitForBlockedSession(lock!.pid);
+        if (change === "archive") {
+          await editor`update products set is_archived=true where id=${pin.id}`;
+        } else if (change === "price cut") {
+          await editor`update product_variants set price_in_cents=100 where id=${pin.variantId}`;
+        } else {
+          const stock = restock ? 2 : 0;
+          await editor`update inventory_levels set total_stock=${stock}, available_stock=${stock}
+            where variant_id=${pin.variantId}`;
+        }
+        return { pending };
+      });
+      expect(await pending).toEqual([{ status: "fulfilled", value: before }]);
+      expect(statements).toHaveLength(1);
+    } finally {
+      await reader.end({ timeout: 2 });
+    }
+    const fresh = await loadHomeProducts(pin.id, db);
+    expect(fresh.hero).toEqual(fresh.grid[0]);
+    if (restock || change === "price cut") {
+      expect(fresh.hero).toMatchObject({ id: pin.id, priceInCents: restock ? 1000 : 100 });
+    } else {
+      expect(fresh.grid).toEqual(before.grid);
+    }
+  },
+);
+
 describe.each(["archive", "stock depletion"])("Bune Lite · hero save vs %s", (change) => {
   async function withdraw(tx: DrizzleTx, item: Awaited<ReturnType<typeof product>>) {
     if (change === "archive") {
@@ -274,16 +350,7 @@ describe.each(["archive", "stock depletion"])("Bune Lite · hero save vs %s", (c
       // Observe the waiting session rather than guessing the order with sleeps.
       // Drain the save only after releasing the configuration lock at commit.
       const pending = Promise.allSettled([save(pin.id)]);
-      await expect
-        .poll(
-          async () => {
-            const waiters = await fixture.client`select pid from pg_stat_activity
-            where datname = current_database() and ${lock!.pid}::int = any(pg_blocking_pids(pid))`;
-            return waiters.length;
-          },
-          { timeout: 4000 },
-        )
-        .toBe(1);
+      await waitForBlockedSession(lock!.pid);
       await withdraw(editor, pin);
       return { pending };
     });

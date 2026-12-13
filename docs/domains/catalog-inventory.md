@@ -64,9 +64,15 @@ For the home grid only, group by currency (prefer `storePolicy.featuredCurrency`
 otherwise take the first eligible code ascending). Rank by the positive difference between compare-at
 and current price in minor units, newest product and descending ID. Missing, equal or lower
 comparisons are worth zero; those rows can fill remaining slots without a sale label. Order in SQL
-before taking four; never fill across a currency boundary. The bounded window retrieves the cover
-and description in the same statement. The manual feature can be outside this group; it never
-reorders the grid. No currency conversion or coupon, cart pricing, payment or catalog-sort changes.
+before taking four; never fill across a currency boundary. `loadHomeProducts` also accepts a
+manual selection outside that group. After the limit, `loadOffers` unions in the eligible pin,
+retrieves descriptions and first owned uploads for at most five products, and repeats the same
+ordering, all in **one** PostgreSQL statement. An in-grid pin appears once. The first four rows
+in the leading currency (or fewer) still determine the grid. A concurrent stock, archive or price
+change cannot affect just one of the two projections. The [tests](../../tests/integration/storefront-featured.test.ts)
+pause the read after snapshot acquisition, commit the edit and check both that result and a fresh read.
+The earlier settings lookup is independent. No currency conversion or coupon, cart pricing,
+payment or catalog-sort changes.
 See [cart currency preflight](./payments.md#cart-currency-preflight) before offering non-USD items.
 
 ## Product image storage contract (ISS-218)

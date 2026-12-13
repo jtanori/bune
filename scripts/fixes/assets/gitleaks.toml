@@ -16,7 +16,7 @@ description = "Documented local-dev credentials and their test-fixture values."
 regexes = [
   # docker-compose Postgres / MinIO defaults.
   '''commerce-dev''',
-  '''postgres://commerce:commerce@localhost:(5433|5432)/commerce''',
+  '''postgres://commerce:commerce@localhost:(5434|5433|5432)/(commerce_bune|commerce)''',
   # CI-only fakes so the webhook signature path runs with a known key
   # (ISS-120/ISS-122). Not valid against Stripe or Conekta.
   '''whsec_test_ci_secret''',

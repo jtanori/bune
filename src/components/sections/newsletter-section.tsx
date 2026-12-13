@@ -98,7 +98,7 @@ export function NewsletterSection() {
                 />
               </div>
               <NativeHiddenInput name="source" value="footer" />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <Input
                   type="email"
                   name="email"
@@ -108,7 +108,7 @@ export function NewsletterSection() {
                   placeholder={t("newsletterPlaceholder")}
                   aria-label={t("newsletterPlaceholder")}
                   aria-invalid={isError}
-                  className="min-w-0 flex-[1_1_10rem]"
+                  className="min-w-0 sm:flex-[1_1_10rem]"
                 />
                 <Button
                   type="submit"

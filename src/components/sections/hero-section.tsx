@@ -138,8 +138,8 @@ export function HeroSection({
           </div>
         </div>
         {(price || image) && (
-          <div className="relative h-52 min-w-0 md:h-64 lg:h-72 xl:h-80">
-            <div className="relative h-full w-full drop-shadow-xl">
+          <div className="flex h-52 min-w-0 flex-col gap-2 md:h-64 lg:h-72 xl:h-80">
+            <div className="relative min-h-0 w-full flex-1 drop-shadow-xl">
               <ProductPhoto
                 src={image?.src}
                 alt={image?.alt ?? ""}
@@ -148,7 +148,7 @@ export function HeroSection({
               />
             </div>
             {savingsLabel && (
-              <span className="absolute bottom-2 right-0 inline-flex items-center gap-2 rounded-control bg-surface-card px-3 py-2 text-xs font-bold text-fg-default shadow-sm">
+              <span className="inline-flex max-w-full shrink-0 items-center gap-2 self-end rounded-control bg-surface-card px-3 py-2 text-xs font-bold text-fg-default shadow-sm">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"

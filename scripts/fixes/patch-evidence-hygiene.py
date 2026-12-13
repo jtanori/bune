@@ -13,7 +13,7 @@ Findings from the evidence review on PR #72/#73:
           which revision/runner produced them.
   G-EH03  Nothing prevents a future capture from committing a live local
           connection string (`reports/baseline/env-after-01r8.txt` already
-          contains `postgres://commerce:commerce@localhost:5433/commerce` —
+          contains `postgres://commerce:commerce@localhost:5434/commerce_bune` —
           harmless now, a leak the day someone captures a Neon URL).
   G-EH04  No documented rule for what evidence may contain (reviewer notes,
           tokens, PII) — which is what made the ISS-126 bundle ambiguous.
@@ -97,7 +97,7 @@ bundle trustworthy and safe to publish.
 | Verbatim reviewer/collaborator commentary | mixes opinion into evidence, goes stale | review |
 | Agent/assistant narration ("I ran…", "as an AI…") | not reproducible | review |
 
-Synthetic fixtures (`buyer@merchant.test`, `postgres://commerce:commerce@localhost:5433`)
+Synthetic fixtures (`buyer@merchant.test`, `postgres://commerce:commerce@localhost:5434`)
 are fine — they are the repo's own documented local defaults.
 
 ## Naming
@@ -149,7 +149,7 @@ const ANSI = /\\x1b\\[[0-9;?]*[a-zA-Z]/;
 const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\\/\\/[^\\s/@:]+:[^\\s/@]+@/i;
 /**
  * The repo's own documented local defaults are not secrets: docker-compose
- * defines commerce:commerce on localhost:5433. Everything else is blocked,
+ * defines commerce:commerce on localhost:5434. Everything else is blocked,
  * including any remote host, so a captured Neon URL fails the gate.
  */
 const LOCAL_FIXTURE = /(?:postgres(?:ql)?|redis):\\/\\/[^\\s/@:]+:[^\\s/@]+@(?:localhost|127\\.0\\.0\\.1|db)(?::\\d+)?\\//gi;

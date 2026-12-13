@@ -15,8 +15,12 @@ Search by name or slug, choose one in-stock product and save, or choose Automati
 read the selection and current product details without a redeploy. Use the product editor to
 upload its photo. If the selection is missing, unavailable or temporarily unreadable, the hero
 uses the first grid item without changing the saved selection. If no products qualify, it links
-to the catalog. The admin editor requires a fresh settings read before it offers either form.
+to the unfiltered catalog. A sold-out catalog is not necessarily empty. Keep fallback copy and
+metadata in both `messages/` catalogs and `src/config/brand.ts` neutral; `src/config/navigation.ts`
+links to the catalog without assuming any one category exists. The admin editor requires a fresh
+settings read before it offers either form.
 
+The grid and any pinned product share one catalog snapshot, even for a pin outside the grid.
 The grid excludes blank titles and ranks up to four products by **amount saved** against the
 display variant's compare-at price, not percent. It compares one currency (MXN preferred if
 available) and does not set or convert checkout currency.
@@ -24,7 +28,7 @@ available) and does not set or convert checkout currency.
 **Release blocked:** [currency mismatch (F01)](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#upstream-currency-dependency),
 cart drawer synchronization (F02) and orders for inactive variants (R04) remain open in Bune.
 The [Lite checklist](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#pending-lite-fixes) separates
-upstream work from [local verification after Bune #28](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#local-verification-record).
+upstream work from [local verification after Bune #36](docs/planning/BUNE-RETAIL-STOREFRONT-PLAN.md#local-verification-record).
 The [Gemini creative library](docs/planning/BUNE-GEMINI-CREATIVE-PLAN.md) is a proposal for after
 Lite is verified in production, not a current feature.
 
@@ -94,16 +98,31 @@ docker compose up -d
 
 Mapped ports:
 
-- **PostgreSQL 16**: `localhost:5433` (`postgres://commerce:commerce@localhost:5433/commerce`)
+- **PostgreSQL 16**: `localhost:5434` (`postgres://commerce:commerce@localhost:5434/commerce_bune`)
 - **MinIO S3**: API `localhost:9002`, Console `http://localhost:9003` (`commerce` / `commerce-dev`)
 - **Mailpit SMTP**: SMTP `localhost:1026`, Web UI `http://localhost:8026`
+
+Local E2E uses a disposable `commerce_bune_test` database; `scripts/setup.sh` creates, migrates, and seeds it separately from the preserved development database. Playwright and the themed runner use that default, **not** `DATABASE_URL`. For an alternate disposable local DB, export `E2E_DATABASE_URL` in the shell before running the tests; setting it only in `.env.local` is not enough.
 
 ### 3. Run Migrations & Seed Data
 
 ```bash
+# One-command path: starts infra, migrates/seeds the dev DB, and prepares
+# the disposable E2E database (commerce_bune_test).
+npm run setup
+
+# Manual alternative: set the target explicitly. db:seed no longer defaults
+# to a database, and migrations resolve DATABASE_URL_UNPOOLED first.
+export DATABASE_URL=postgres://commerce:commerce@localhost:5434/commerce_bune
+export DATABASE_URL_UNPOOLED="$DATABASE_URL"
 npm run db:migrate
 npm run db:seed
 npm run db:seed:legal # explicit demo settings/legal drafts required for checkout
+npx tsx scripts/seed.ts # storefront/E2E fixtures (collaborator, booking)
+
+# The manual block only touches the development database. Run `npm run setup`
+# once to create/migrate/seed the disposable `commerce_bune_test` database that
+# `npm run test:e2e` uses (E2E_DATABASE_URL).
 ```
 
 ### Two commerce seeders, different fixtures
@@ -437,15 +456,15 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 
 ## 🐳 Local Services
 
-| Service                | URL / Address                          | Credentials                                         |
-| ---------------------- | -------------------------------------- | --------------------------------------------------- |
-| PostgreSQL 16          | `localhost:5433`                       | user `commerce`, password `commerce`, db `commerce` |
-| Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | -                                                   |
-| MinIO (S3-compatible)  | `http://localhost:9003` (API `:9002`)  | `commerce` / `commerce-dev`                         |
+| Service                | URL / Address                          | Credentials                                              |
+| ---------------------- | -------------------------------------- | -------------------------------------------------------- |
+| PostgreSQL 16          | `localhost:5434`                       | user `commerce`, password `commerce`, db `commerce_bune` |
+| Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | -                                                        |
+| MinIO (S3-compatible)  | `http://localhost:9003` (API `:9002`)  | `commerce` / `commerce-dev`                              |
 
 `docker-compose.yml` creates `commerce` and `commerce-deliverables`, configures `MINIO_API_CORS_ALLOW_ORIGIN` for `http://localhost:3000` / `http://127.0.0.1:3000`, and runs `minio-init` to apply the `imports/` lifecycle expiration rule (`docker/minio/lifecycle.json`; or run `npx tsx scripts/storage/init-imports-lifecycle.ts`).
 
-Local ports are deliberately offset from defaults (`5433`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
+Local ports are deliberately offset from defaults (`5434`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
 
 Emails sent locally are captured by Mailpit — nothing leaves your machine. In production the transport is Resend and the release gate refuses to deploy without a delivering provider, a nonblank `EMAIL_FROM`, `CONTACT_EMAIL`, and `UNSUBSCRIBE_SECRET`; sender verification must be checked separately (ISS-127, ADR-036;
 

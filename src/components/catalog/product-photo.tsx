@@ -28,6 +28,7 @@ export function ProductPhoto({ src, alt, sizes, preload = false }: ProductPhotoP
   }
   return (
     <svg
+      data-testid="product-photo-placeholder"
       aria-hidden="true"
       viewBox="0 0 180 148"
       fill="none"

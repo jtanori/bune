@@ -16,7 +16,6 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
   // Literal keys keep the i18n scanner exhaustive (no dynamic key lookups).
   const footerLinkLabels: Record<string, string> = {
     "footerLinks.allProducts": t("footerLinks.allProducts"),
-    "footerLinks.televisions": t("footerLinks.televisions"),
     "footerLinks.digitalGoods": t("footerLinks.digitalGoods"),
     "footerLinks.myAccount": t("footerLinks.myAccount"),
     "footerLinks.shoppingCart": t("footerLinks.shoppingCart"),
@@ -40,8 +39,8 @@ export function Footer({ legalIdentity }: { legalIdentity: LegalIdentity }) {
   return (
     <footer className="bg-surface-inverse text-fg-inverse [&_:focus-visible]:outline-fg-inverse">
       <div className="mx-auto max-w-page px-4 py-8 sm:px-8 lg:px-16 xl:px-20">
-        <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-          <div className="col-span-2 space-y-3 md:col-span-1">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-4">
+          <div className="min-w-0 space-y-3 sm:col-span-2 md:col-span-1">
             <BrandLogo locale={locale} inverse />
             <p className="text-xs text-fg-inverse/80">{t("footerTagline")}</p>
             <div

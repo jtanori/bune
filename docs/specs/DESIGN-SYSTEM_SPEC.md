@@ -1316,6 +1316,12 @@ Exists today (names are runnable as written):
   admin+account+auth files that stream owns, plus the admin page size budget.
 - `tests/e2e/theme-token-contract.spec.ts` — cookie-driven attributes, computed token values, no
   injected `<style>` (needs a browser).
+- `tests/e2e/storefront-lite-visual.spec.ts` — rendered inverse story and footer controls in both
+  modes. Check normal, hover, pressed with and without hover, and keyboard focus: at least 4.5:1
+  for the text and 3:1 for the focus ring against the offset and surrounding surface. The token
+  table alone cannot detect a mismatched state override. See [Lite samples](../planning/BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison).
+- `tests/e2e/storefront-lite.spec.ts` — includes focus return after cookie preferences Save removes
+  the banner and keyboard access to the separate newsletter privacy link.
 - `npm run catalog:check` — Gate 2b in `scripts/verify.sh` and a CI step.
 - `npm run audit:design-system -- --error` — Gate 2c static audit; existing debt is count-bounded in
   `scripts/audit/design-system-allowlist.json`.

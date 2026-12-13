@@ -90,7 +90,7 @@ describe("Unit: pooled/direct classification (DBM-AC-01)", () => {
   it("classifies Neon hosts without making behavior provider-dependent", () => {
     expect(isNeonDatabaseUrl(POOLED)).toBe(true);
     expect(isNeonDatabaseUrl(DIRECT)).toBe(true);
-    expect(isNeonDatabaseUrl("postgres://localhost:5433/commerce")).toBe(false);
+    expect(isNeonDatabaseUrl("postgres://localhost:5434/commerce_bune")).toBe(false);
     expect(isNeonDatabaseUrl("")).toBe(false);
   });
 
