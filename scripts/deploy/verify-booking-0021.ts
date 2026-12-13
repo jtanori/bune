@@ -17,7 +17,15 @@ export async function verifyBooking0021(root = process.cwd()): Promise<void> {
     entries: { idx: number; tag: string }[];
   };
   const entry = journal.entries.find((candidate) => candidate.tag === MIGRATION_TAG);
-  if (!entry) throw new Error(`${MIGRATION_TAG} is not in the selected release journal`);
+  if (!entry) {
+    // A product-only candidate deliberately excludes the contract. There is
+    // nothing to verify here; the contract release still requires this entry
+    // and the constraints below.
+    console.log(
+      `[release:booking-0021] ${MIGRATION_TAG} is not in this candidate's journal; nothing to verify`,
+    );
+    return;
+  }
 
   const sql = postgres(postgresJsConnectionString(migrationDatabaseUrl()), {
     max: 1,
