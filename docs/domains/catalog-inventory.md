@@ -48,6 +48,33 @@ ISS-115 semantics (implemented):
 - Reads are defensive: a stored selection whose option/value no longer exists is skipped
   (writes are gated by validation, so this only happens after merchant deletions).
 
+## Home offers (Bune Lite)
+
+`modules/catalog/product-display.ts` defines the display variant used by catalog and landing:
+active first, then earliest `created_at`, then lowest variant ID. The PDP orders its initial
+selection the same way without discarding other variants. `modules/catalog/featured.ts` additionally
+requires a non-archived product with a nonblank title and kebab-case slug, an active display variant,
+a nonnegative price in a supported currency and positive available stock. Do not substitute a
+cheaper or better-stocked secondary variant. `eligibleProducts` excludes legacy titles that would
+be empty after JavaScript `trim()` (including tabs, newlines and nonbreaking spaces). This SQL
+predicate runs before picker pagination, pin validation and ranking limits. It does not edit the
+title, unpublish the product from the catalog or validate shared product writes.
+
+For the home grid only, group by currency (prefer `storePolicy.featuredCurrency`, currently MXN;
+otherwise take the first eligible code ascending). Rank by the positive difference between compare-at
+and current price in minor units, newest product and descending ID. Missing, equal or lower
+comparisons are worth zero; those rows can fill remaining slots without a sale label. Order in SQL
+before taking four; never fill across a currency boundary. `loadHomeProducts` also accepts a
+manual selection outside that group. After the limit, `loadOffers` unions in the eligible pin,
+retrieves descriptions and first owned uploads for at most five products, and repeats the same
+ordering, all in **one** PostgreSQL statement. An in-grid pin appears once. The first four rows
+in the leading currency (or fewer) still determine the grid. A concurrent stock, archive or price
+change cannot affect just one of the two projections. The [tests](../../tests/integration/storefront-featured.test.ts)
+pause the read after snapshot acquisition, commit the edit and check both that result and a fresh read.
+The earlier settings lookup is independent. No currency conversion or coupon, cart pricing,
+payment or catalog-sort changes.
+See [cart currency preflight](./payments.md#cart-currency-preflight) before offering non-USD items.
+
 ## Product image storage contract (ISS-218)
 
 `product_images.url` is a historical column name with two permitted meanings:
@@ -58,6 +85,14 @@ ISS-115 semantics (implemented):
   storefront, Open Graph metadata, JSON-LD, or admin API.
 - **Legacy create-form images:** an absolute `http(s)` URL. It is passed through unchanged; the public
   image route redirects to it if requested directly.
+
+The Lite hero, card and default PDP gallery take the first **owned** upload
+(`products/<same productId>/…`, `sort_order ASC, id ASC`), its public path and alt text. No
+external URL is sent to the image optimizer. Missing or failed images render a neutral placeholder.
+The existing public image API and SEO metadata still support legacy URLs; use the admin upload
+control for media intended to appear on the page. A new page can omit a withdrawn upload even
+while a cached image URL still works. The [Lite cache check](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md#additional-review-checks)
+distinguishes origin removal from image optimizer expiry.
 
 Uploads require `catalog:manage`, re-check the declared MIME against magic numbers, enforce the 5 MiB
 file limit and the 10-image per-product cap, and read the request body through a bounded stream before

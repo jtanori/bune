@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** Reusable collection-point UI. Unchecked, required, no client-authored versions.
  * Links are outside labels: reading a policy must never toggle acceptance.
@@ -24,15 +25,14 @@ export function LegalConsent({
   return (
     <fieldset
       data-testid="checkout-legal-consent"
-      className="space-y-3 rounded-lg border border-zinc-200 p-4 text-sm"
+      className="space-y-3 rounded-lg border border-border-subtle p-4 text-sm"
     >
-      {demoNotice && <p className="text-amber-800">{demoNotice}</p>}
+      {demoNotice && <p className="text-status-warning-fg">{demoNotice}</p>}
       <div>
         <div className="flex items-start gap-2">
-          <input
+          <Checkbox
             id={`${idPrefix}-terms`}
-            className="mt-1"
-            type="checkbox"
+            className="mt-0.5"
             name="acceptTerms"
             required
             aria-describedby={`${idPrefix}-terms-link`}
@@ -44,17 +44,16 @@ export function LegalConsent({
           href={`/${locale}/terms`}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-6 underline"
+          className="ml-7 inline-block text-fg-link underline"
         >
           {termsLinkLabel}
         </Link>
       </div>
       <div>
         <div className="flex items-start gap-2">
-          <input
+          <Checkbox
             id={`${idPrefix}-privacy`}
-            className="mt-1"
-            type="checkbox"
+            className="mt-0.5"
             name="acceptPrivacy"
             required
             aria-describedby={`${idPrefix}-privacy-link`}
@@ -66,7 +65,7 @@ export function LegalConsent({
           href={`/${locale}/privacy`}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-6 underline"
+          className="ml-7 inline-block text-fg-link underline"
         >
           {privacyLinkLabel}
         </Link>

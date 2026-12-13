@@ -1,195 +1,182 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { useParams, useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "@/providers/cart-provider";
 import { featureFlags } from "@/config/features";
 import { can } from "@/modules/auth/permissions";
-import { AccountPopover, HeaderUser } from "@/components/account/account-popover";
+import { AccountPopover, type HeaderUser } from "@/components/account/account-popover";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/cn";
 import { BrandLogo } from "./brand-logo";
 
 export function Header({ user }: { user: HeaderUser | null }) {
   const t = useTranslations("Navigation");
-  const params = useParams();
+  const locale = useLocale();
+  const pathname = usePathname();
   const router = useRouter();
-  const locale = (params?.locale as string) || "en";
   const otherLocale = locale === "en" ? "es-MX" : "en";
   const { itemCount, openCartDrawer } = useCart();
-  const canAccessPortal = can(user?.role, "portal:access");
-
-  // One localized link list for the desktop nav and the mobile/tablet drawer.
-  // navigationConfig.headerLinks carries English fallback labels, which would
-  // leak into the Spanish drawer.
-  const navLinks = [
-    { key: "store", href: "" },
-    { key: "catalog", href: "/catalog" },
-    { key: "about", href: "/about" },
-    { key: "faq", href: "/faq" },
-    { key: "contact", href: "/contact" },
-  ] as const;
-
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [menu, setMenu] = useState<"nav" | "search" | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const searchTrigger = useRef<HTMLButtonElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSearchOpen(false);
-    router.push(`/${locale}/catalog?q=${encodeURIComponent(searchQuery.trim())}`);
-  };
+  const links = [
+    { label: t("home"), path: "" },
+    { label: t("catalog"), path: "/catalog" },
+    { label: t("about"), path: "/about" },
+    { label: t("faq"), path: "/faq" },
+    { label: t("contact"), path: "/contact" },
+    ...(can(user?.role, "portal:access") ? [{ label: t("admin"), path: "/admin" }] : []),
+  ];
+  const navigation = links.map(({ label, path }) => {
+    const href = `/${locale}${path}`;
+    const current = pathname === href;
+    return (
+      <Link
+        key={path}
+        href={href}
+        onClick={() => setMenu(null)}
+        aria-current={current ? "page" : undefined}
+        className={cn(
+          "inline-flex items-center border-b-2 py-2 text-sm font-semibold transition-colors hover:text-fg-link lg:h-full lg:text-xs xl:text-sm",
+          current ? "border-brand-accent text-fg-link" : "border-transparent text-fg-nav",
+        )}
+      >
+        {label}
+      </Link>
+    );
+  });
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-surface-card/90 backdrop-blur-md">
-      <div className="mx-auto flex h-header max-w-page items-center justify-between px-4 sm:px-page-x">
-        {/* Left: [logo/branding] */}
-        <div className="flex flex-shrink-0 items-center">
-          <BrandLogo locale={locale} />
-        </div>
-
-        {/* Center: [menu] */}
-        <nav className="hidden lg:flex lg:items-center lg:gap-6 xl:gap-8">
-          {navLinks.map((link) => (
-            <Link
-              key={link.key}
-              href={`/${locale}${link.href}`}
-              className="text-sm font-medium text-fg-muted transition-colors hover:text-fg-default"
-            >
-              {t(link.key)}
-            </Link>
-          ))}
-          {canAccessPortal && (
-            <Link
-              href={`/${locale}/admin`}
-              className="text-sm font-semibold text-status-success transition-colors hover:text-status-success"
-            >
-              {t("admin")}
-            </Link>
-          )}
-        </nav>
-
-        {/* Right: [search + locale + cart + account] */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {featureFlags.enableSearch && (
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(!isSearchOpen)}
-              className="rounded-pill p-2 text-fg-muted hover:bg-surface-hover hover:text-fg-default"
-              aria-label={t("searchButton")}
-              data-testid="search-trigger"
-            >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </button>
-          )}
-
+    <header
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !menu) return;
+        (menu === "nav" ? menuTrigger : searchTrigger).current?.focus();
+        setMenu(null);
+      }}
+      className="sticky top-0 z-sticky w-full border-b border-border-subtle bg-surface-nav/95 backdrop-blur-md"
+    >
+      <div className="mx-auto flex h-header max-w-page items-center justify-between gap-1 px-4 sm:px-8 lg:px-16 xl:px-20">
+        <BrandLogo locale={locale} />
+        <nav className="hidden h-full items-center lg:flex lg:gap-5 xl:gap-8">{navigation}</nav>
+        <div className="flex items-center sm:gap-2">
           <Link
             href={`/${otherLocale}`}
             aria-label={t("switchLocale")}
-            className="rounded-control border border-border-subtle px-2.5 py-1 text-xs font-semibold text-fg-default hover:bg-surface-hover"
+            className="rounded-control px-1 py-2 text-2xs font-semibold text-fg-muted hover:text-fg-link sm:px-2"
           >
-            {otherLocale === "en" ? "EN" : "ES-MX"}
+            {otherLocale === "en" ? (
+              "EN"
+            ) : (
+              <>
+                ES<span className="hidden sm:inline">-MX</span>
+              </>
+            )}
           </Link>
-
-          {featureFlags.enableCartDrawer ? (
-            <button
-              type="button"
-              onClick={openCartDrawer}
-              data-testid="cart-drawer-trigger"
-              className="group relative flex items-center gap-1.5 rounded-pill bg-surface-sunken px-3 py-1.5 text-xs font-semibold text-fg-default hover:bg-surface-hover"
-              aria-label={t("cart")}
+          {featureFlags.enableSearch && (
+            <IconButton
+              ref={searchTrigger}
+              onClick={() => setMenu(menu === "search" ? null : "search")}
+              aria-expanded={menu === "search"}
+              aria-label={t("searchButton")}
+              data-testid="search-trigger"
+              className="max-sm:h-8"
             >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.8}
+                  d="m21 21-5.5-5.5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"
+                />
               </svg>
-              <span className="hidden sm:inline">{t("cart")}</span>
-              {itemCount > 0 && (
-                <span className="ml-0.5 flex h-5 w-5 items-center justify-center rounded-pill bg-brand-primary text-2xs font-bold text-fg-on-brand">
-                  {itemCount}
-                </span>
-              )}
-            </button>
-          ) : (
-            <Link
-              href={`/${locale}/cart`}
-              className="rounded-control bg-brand-primary px-3 py-1.5 text-xs font-semibold text-fg-on-brand hover:bg-brand-primary-hover"
-            >
-              {t("cart")}
-            </Link>
+            </IconButton>
           )}
-
           {featureFlags.enableAccountPopover ? (
             <AccountPopover user={user} locale={locale} />
           ) : (
-            <Link href={`/${locale}/login`} className="text-sm font-medium text-fg-muted hover:text-fg-default">
+            <Link href={`/${locale}/login`} className="text-xs font-semibold text-fg-link">
               {t("login")}
             </Link>
           )}
-
-          {/* Mobile Hamburger */}
-          <button
-            type="button"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="rounded-control p-2 text-fg-muted hover:bg-surface-hover hover:text-fg-default lg:hidden"
-            aria-label="Toggle Menu"
+          {featureFlags.enableCartDrawer ? (
+            <IconButton
+              onClick={openCartDrawer}
+              data-testid="cart-drawer-trigger"
+              className="relative max-sm:h-8"
+              aria-label={itemCount > 0 ? `${t("cart")} (${itemCount})` : t("cart")}
+            >
+              <svg className="h-full w-full" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.8}
+                  d="M2 3h3l2.8 12.2a1 1 0 0 0 1 .8H18a1 1 0 0 0 1-.8L21 7H6M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z"
+                />
+              </svg>
+              {itemCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-pill bg-brand-accent px-1 text-3xs font-bold text-brand-accent-fg">
+                  {itemCount}
+                </span>
+              )}
+            </IconButton>
+          ) : (
+            <Link href={`/${locale}/cart`} className="text-xs font-semibold text-fg-link">
+              {t("cart")}
+            </Link>
+          )}
+          <IconButton
+            ref={menuTrigger}
+            onClick={() => setMenu(menu === "nav" ? null : "nav")}
+            aria-expanded={menu === "nav"}
+            className="max-sm:h-8 lg:hidden"
+            aria-label={t("menu")}
           >
-            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeWidth={2}
+                d={menu === "nav" ? "M5 5l14 14M5 19 19 5" : "M3 6h18M3 12h18M3 18h18"}
+              />
             </svg>
-          </button>
+          </IconButton>
         </div>
       </div>
-
-      {/* Expandable Search Bar */}
-      {isSearchOpen && (
-        <div className="border-t border-border-subtle bg-surface-muted px-4 py-3">
-          <form onSubmit={handleSearchSubmit} className="mx-auto flex max-w-3xl gap-2">
-            <input
+      {menu === "search" && (
+        <div className="border-t border-border-subtle bg-surface-sunken px-4 py-3">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              setMenu(null);
+              router.push(`/${locale}/catalog?q=${encodeURIComponent(searchQuery.trim())}`);
+            }}
+            className="mx-auto flex max-w-3xl gap-2"
+          >
+            <Input
               type="search"
               name="q"
+              maxLength={100}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label={t("searchPlaceholder")}
               placeholder={t("searchPlaceholder")}
-              className="flex-1 rounded-control border border-border-default bg-surface-card px-3.5 py-2 text-base text-fg-default focus:border-brand-primary focus:outline-none sm:text-sm"
+              className="min-w-0 flex-1"
               autoFocus
             />
-            <button
-              type="submit"
-              className="rounded-control bg-brand-primary px-4 py-2 text-sm font-semibold text-fg-on-brand hover:bg-brand-primary-hover"
-            >
-              {t("searchButton")}
-            </button>
+            <Button type="submit">{t("searchButton")}</Button>
           </form>
         </div>
       )}
-
-      {/* Mobile Drawer Menu */}
-      {isMobileMenuOpen && (
-        <div className="border-t border-border-subtle bg-surface-card px-4 py-4 lg:hidden">
-          <nav className="flex flex-col space-y-3">
-            {navLinks.map((link) => (
-              <Link
-                key={link.key}
-                href={`/${locale}${link.href}`}
-                className="text-sm font-medium text-fg-default hover:text-fg-default"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                {t(link.key)}
-              </Link>
-            ))}
-            {canAccessPortal && (
-              <Link
-                href={`/${locale}/admin`}
-                className="text-sm font-semibold text-status-success"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                {t("admin")}
-              </Link>
-            )}
-          </nav>
-        </div>
+      {menu === "nav" && (
+        <nav className="flex flex-col items-start border-t border-border-subtle bg-surface-nav px-4 py-3 lg:hidden">
+          {navigation}
+        </nav>
       )}
     </header>
   );

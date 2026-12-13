@@ -1,11 +1,13 @@
 # Benu Retail Theme — Detailed Implementation Plan
 
-**Status:** Proposed implementation plan; no theme or product implementation started.
+**Status:** Historical proposal for the original HTML captures. The preset and first hero now ship; see [the implementation record](./BUNE-RETAIL-VISUAL-SPEC.md#10-implementation-record-2026-12-10).
+
+**Current scope:** [Bune.mx Lite](./BUNE-RETAIL-STOREFRONT-PLAN.md). Start there for the global default, landing comparison, one product selector, savings order and production gate. A reusable banner editor and multi-slide hero are deferred. The working names, open inputs and proposed workstreams below describe the earlier brief, not a request to re-register the pack.
 **Brand spelling:** the captures alternate between `Benu` and `Bune`; the approved identity is **Bune.mx** (`bune.mx`, `src/config/brand.ts`). This file keeps its original name; the completed handoff is [`BUNE-RETAIL-VISUAL-SPEC.md`](./BUNE-RETAIL-VISUAL-SPEC.md).
 **Reference analysis:** [`ELECTRONICS-RETAIL-REFERENCE-ANALYSIS.md`](./ELECTRONICS-RETAIL-REFERENCE-ANALYSIS.md)
 **Theme process:** [`THEME-REFERENCE-WORKFLOW.md`](../guides/THEME-REFERENCE-WORKFLOW.md) · [`THEME-VISUAL-SPEC-TEMPLATE.md`](../templates/THEME-VISUAL-SPEC-TEMPLATE.md)
 **Planning basis:** current-stack capabilities and the supplied 20 reference HTML pages.
-**Implementation gate:** approved branding/assets and the rendered visual-spec review are still pending.
+**Original implementation gate:** see the [resolved inputs and accepted limits](./BUNE-RETAIL-VISUAL-SPEC.md#91-resolved-inputs-and-accepted-limits) for the subsequent decisions.
 
 ## 1. Goal and governing rule
 
@@ -237,4 +239,4 @@ Run the current supported commands (verify exact script names on the implementat
 - Design-system, a11y and regression checks pass.
 - Report status accurately: `Implemented, visual comparison pending`, `Blocked`, `Failed`, or `Visually matched` only after reviewed sign-off.
 
-**Release acceptance:** selectable theme; approved visual spec; supported-surface implementation; unchanged stack-owned functionality; no feature inferred from screenshots; all required checks pass; visual deviations accepted. **Current state:** planning only; required visual inputs and design approval are pending.
+**Release acceptance:** selectable theme; approved visual spec; supported-surface implementation; unchanged stack-owned functionality; no feature inferred from screenshots; all required checks pass; visual deviations accepted. **Follow-up:** the [Bune visual spec](./BUNE-RETAIL-VISUAL-SPEC.md) records the original scope and local Lite comparison. The [Lite storefront plan](./BUNE-RETAIL-STOREFRONT-PLAN.md) lists the remaining fixes and release gates.

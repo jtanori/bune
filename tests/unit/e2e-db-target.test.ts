@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { rejectReason } from "../e2e/helpers/db-target";
+import { describe, expect, it, vi } from "vitest";
+import { assertLocalTestDatabase, rejectReason } from "../e2e/helpers/db-target";
 
 /**
  * The E2E seeding guard (ISS-190 / #176).
@@ -12,6 +12,23 @@ import { rejectReason } from "../e2e/helpers/db-target";
  * remote host. These cases pin the refusal.
  */
 describe("e2e database target guard", () => {
+  it("uses the disposable E2E target even when the development URL is exported", () => {
+    vi.stubEnv("DATABASE_URL", "postgres://localhost:5434/commerce_bune");
+    vi.stubEnv("DATABASE_URL_UNPOOLED", "postgres://localhost:5434/other");
+    vi.stubEnv("E2E_DATABASE_URL", undefined);
+    try {
+      const target = () => assertLocalTestDatabase("themed E2E");
+      expect(target()).toBe("postgres://commerce:commerce@localhost:5434/commerce_bune_test");
+      const override = "postgres://127.0.0.1:55434/disposable";
+      vi.stubEnv("E2E_DATABASE_URL", override);
+      expect(target()).toBe(override);
+      vi.stubEnv("E2E_DATABASE_URL", "postgres://db.example.test/remote");
+      expect(target).toThrow(/non-local database.*E2E_DATABASE_URL/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("accepts the documented single-host local database", () => {
     expect(rejectReason("postgres://commerce:commerce@localhost:5434/commerce_bune")).toBeNull();
     expect(rejectReason("postgres://commerce@127.0.0.1:5434/commerce_bune")).toBeNull();

@@ -1041,3 +1041,45 @@ The pack is selectable and activates with `THEME_PACKS=bune-retail`; the default
 preset is unchanged (`minimal-mono`) so existing snapshots and E2E expectations
 are not silently rewritten. Visual comparison against the reference matrix is
 still pending (`Implemented, visual comparison pending`).
+
+## 24. Bune Lite — global system and landing (2026-12-11)
+
+The previous section is historical. This fork now pins the bundled `bune-retail` v1.1.0 preset
+through the locale layout. The pack's single override uses the shared `HeroSection` and the
+route-projected feature. Native controls, consent, statutory identity and desktop/mobile navigation
+stay in the shared shell. Reuse covered all landing roles except decoding a product upload with a
+neutral failure state: `ProductPhoto` is shared across the hero, cards and PDP. No new screen key.
+
+- `npm run audit:design-system -- --error`: no palette or `dark:` findings; 20 obsolete palette
+  exceptions removed, plus the cart and checkout raw-control waivers after reusing shared atoms.
+  No new exceptions. Remaining: 3 inline-style and 22 raw-element file findings
+  (allowlisted), 3 size findings (1 allowlisted, 2 warnings: `account-sections` and `admin-nav`).
+- `npm run theme:check`: 92,087 bytes / 10,643 gzip. `npm run catalog:build` regenerated the
+  [catalog](../specs/COMPONENT-CATALOG.md) with 92 entries, 86 tokenized, one utility and five
+  composition wrappers. No migration-pending entries. This is a static inventory, not WCAG proof.
+- See the [Lite handoff](./BUNE-RETAIL-STOREFRONT-PLAN.md) for runtime tests, review limits and the
+  production gate. `THEME_PACKS=none` is explicit pack-off, not an undo of shared UI or data reads.
+
+## 25. Bune Lite — font cache and empty states (runner date 2026-12-13)
+
+- `src/app/globals.css` now resolves all five local Montserrat weights through the build. The
+  [warm-cache comparison](./BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison)
+  measured 76 fallback glyphs before and zero after per 78-character sample in each locale.
+  `BrandLogo` still uses live text. Its catalog entry now records the inherited typeface and size
+  tokens. No new component, token, font binary or remote loader in this follow-up.
+- The [Lite browser checks](../../tests/e2e/storefront-lite.spec.ts) exercise the existing hero
+  and grid when no title is usable, settings are unavailable or nothing is in stock. An empty
+  featured section need not mean an empty catalog. [Copy and merchant review](./BUNE-RETAIL-STOREFRONT-PLAN.md#additional-review-checks)
+  remain open; these results do not approve storefront claims.
+
+## 26. Bune Lite — interaction and phone recheck after #36 (runner date 2026-12-13)
+
+- The static token pairs did not catch a pressed foreground on the wrong surface. The new
+  [rendered checks](../../tests/e2e/storefront-lite-visual.spec.ts) sample the story and footer
+  preference actions, including `:active:not(:hover)` and keyboard focus. Minimum observed text
+  14.91:1, focus ring 18.10:1 after local overrides. Not a site-wide accessibility audit.
+- [Keyboard and copy checks](../../tests/e2e/storefront-lite.spec.ts) cover banner removal on Save,
+  focus return, neutral metadata and the full catalog link. Merchant approval is still required.
+- [Geometry and contrast](./BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison):
+  separate saving and image, stacked phone controls and footer groups, no new tokens, component
+  variants or audit exceptions in this batch. Manifest and generated catalog updated together.

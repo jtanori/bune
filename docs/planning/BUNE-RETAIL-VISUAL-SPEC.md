@@ -1,6 +1,8 @@
 # Bune Retail — Visual Specification
 
-> **Status:** `Implemented, visual comparison pending` (2026-12-10). The `bune-retail` pack ships a validated preset and the ink hero slot; reference-vs-app screenshot comparison has not run.
+> **Status:** Lite implemented locally; owner review and production verification pending. The product hero replaces the ink campaign. See [§11.3](#113-lite-implementation-and-comparison).
+>
+> **2026-12-11 addendum:** [Three storefront images](#11-new-storefront-references-2026-12-11), a [design board](#112-design-board-and-role-mapping) and the [global theme and landing-first plan](./BUNE-RETAIL-STOREFRONT-PLAN.md). Use §11 for Lite. §§1–10 record the original brief and implementation, not approval of the new direction.
 >
 > **Authority:** `docs/specs/DESIGN-SYSTEM_SPEC.md` §3–§6 and `docs/specs/THEMING_SPEC.md`. The repository token contract, validators, and component catalog are authoritative; this document records evidence and decisions only.
 >
@@ -450,3 +452,170 @@ Hero copy comes from the route's message catalog (`Home.*`), not from the captur
 catalog still renders the starter headline; aligning it to Bune's approved marketing copy is a content
 task, not a theme change, and is deliberately not done here. The capture's "Benu" spelling is not
 imported anywhere.
+
+## 11. New storefront references (2026-12-11)
+
+**Observed.** Three owner-supplied 1024×1536 PNGs (S1–S3, Spanish, light appearance) and one
+1024×1024 design board (S4). These IDs are distinct from R-01…R-24. The
+[storefront plan](./BUNE-RETAIL-STOREFRONT-PLAN.md) contains the comparison, delivery sequence and
+acceptance checks. See §11.3 for local results, not production or approval.
+
+**Decision.** Use the images for hierarchy, proportions, tone and spacing, never as a list of menu
+entries, site features or facts. The owner's corrections supersede the pictured examples. Apply the
+shared design globally. Lite features one selected product or the highest-saving offer, using live
+catalog details. No carousel or category banner in Lite. Only after production verification, the
+[proposed banner editor](./BUNE-RETAIL-STOREFRONT-PLAN.md#reusable-banner-editor) should support
+multiple banners. Show at most one after the products; use electronics for the first comparison, not
+as a restriction on the tool. Omit the fashion tile and its column. Use real site sources for
+assurances and contact details. Keep the site's navigation, feature gates, consent and legal
+content. S4 is not a new token schema or a fourth page.
+
+| ID  | Attachment    | Existing route              | Visible state                                                                        | Relationship to original set                                        |
+| --- | ------------- | --------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| S1  | `image-1.png` | `/{locale}`                 | Headphones, four stocked cards, two category banners, collapsed FAQ, newsletter      | Priority over the R-01 ink TV composition for this iteration        |
+| S2  | `image-2.png` | `/{locale}/products/[slug]` | Smart TV, first image selected, sale, quantity 1, description visible, related cards | New PDP direction for R-03/04; not a new SKU or reviews requirement |
+| S3  | `image-3.png` | `/{locale}/contact`         | Blank form, checked privacy box, support cards, collapsed FAQ                        | New R-15 direction; the checkbox is a pictured state, not a default |
+| S4  | Design board  | Shared system               | Palette, type, spacing, controls, cards, trust, FAQ and brand examples               | Map to repository roles, not prescribed values, features or content |
+
+Attachment SHA-256 (in order):
+
+```text
+S1  396aebc9f6666e103b45ce56bfe57beb0a4131eaab353e0f8750008110f10129
+S2  d31f4d34d76be13f555515e4bb53603ad22111f764b33ee09b564f271e596c4b
+S3  5ff22c20cf511ce03698bbaf70d604f3a18a9ef6e3db8d156569fd914e2c9304
+S4  adbd3189c5874bc6ef66dcfad149ace38a5e0ead2ba6e4a0262c6e3fa83919a2
+```
+
+**Unknown.** Source viewport, scale, font, exact CSS, original layered art, usage rights for embedded
+assets, other breakpoints and interaction states. The four bitmaps were inspected directly, not
+rendered as websites. Originals and browser probes were in temporary analysis storage, not committed.
+Before sign-off, archive the originals and dated app captures with the owner in approved design storage
+and record the durable location here. The §9.1 archive covers the old references only.
+
+### 11.1 Rendered baseline, not a match
+
+**Observed at `77ba4d5`.** Production Next build and fresh server with `THEME_PACKS=bune-retail`,
+Chromium 158.0.8127.0, DPR 1, `es-MX`, `light` / `comfortable`, motion `no-preference`, signed out,
+“Solo Esenciales”, standard local sample data (three products). Waited for streamed content and
+`document.fonts.ready`, then recorded full-page captures, element bounds and document dimensions.
+All 12 route/viewport visits returned HTTP 200 with Bune active and no horizontal document overflow.
+Heights are CSS pixels, not goals. The seeded hoodie is a layout probe, not a TV comparison fixture.
+
+| Route                                    | 1024×1536 | 1440×900 | 768×1024 | 390×844 |
+| ---------------------------------------- | --------: | -------: | -------: | ------: |
+| `/es-MX`                                 |      4099 |     3982 |     4958 |    6274 |
+| `/es-MX/products/minimalist-wool-hoodie` |      1561 |     1417 |     1592 |    2371 |
+| `/es-MX/contact`                         |      1536 |     1403 |     1717 |    2478 |
+
+**Corrections to assumptions from §10.** At 1024 px, a second inspection of these routes and
+`/es-MX/catalog` found three issues that affect the plan:
+
+- **Rendered type:** `document.fonts.check` passed but Chromium's `CSS.getPlatformFontsForNode` on
+  the home `h1` reported 35 glyphs from DejaVu Sans Bold and only 2 from the custom face. In each
+  `public/fonts/montserrat/*.woff2`, `fontTools.ttLib.TTFont(...).getBestCmap()` contains just `A`
+  among the 52 ASCII letters and no ASCII digits. The §10.1 “Latin subset” description is not true
+  of the files inspected. Font loading alone does not prove Spanish or English coverage.
+- **Media:** `getComputedStyle(...).aspectRatio` was `auto` for `aspect-4/3` on home, catalog and
+  PDP, versus `3 / 2` for the hero's `aspect-[3/2]`. The first home placeholder measured 180×32;
+  the PDP's 540×61 container ended at y=218 while its badge reached y=230 under `overflow-hidden`.
+  This is distinct from the absence of product images in the seed.
+- **Consent:** both forms rendered an unchecked, required `input[name=consent]`. Both privacy links
+  had a containing `label` for that input, contrary to the documented `ConsentCheckbox` contract.
+  This is a DOM finding, **not** a claim that following a link granted consent. Verify the structure
+  and the keyboard/pointer behavior independently.
+
+### 11.2 Design board and role mapping
+
+**Observed.** S4 pairs cobalt and ink actions on white and tinted surfaces. It shows compact type,
+uppercase eyebrows, rounded media wells, pill badges, understated borders, soft shadows, labeled
+fields and an active underline. The accompanying CSS notes are approximate. Colored chips, stars,
+ratings, logos, checked controls, menu items and example cards are specimens, not store data.
+
+**Pre-Lite proposal, superseded where noted in §11.3.** Start with the [Bune preset](../../src/themes/packs/bune-retail/index.tsx),
+[typed contract](../../src/themes/types.ts), [Tailwind mappings](../../tailwind.config.ts) and
+[component catalog](../specs/COMPONENT-CATALOG.md). These are changes to the active system in both
+locales, not page-local overrides. Values in this table are comparison inputs, not TSX literals.
+
+| Reference intent                                                                 | Existing roles and implementation direction                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| White canvas, ink text, pale blue selected states, inset media and inverse bands | `surfacePage`, `surfaceCard`, `surfaceNav`/`fgNav`, `surfaceSelected`, `surfaceSunken`, `surfaceInverse`/`fgInverse`. Use `fgDefault` over tints unless measured. Use `borderSubtle` only for decoration, `borderDefault`/`borderInteractive` for controls.                                                                                 |
+| Cobalt, ink and outline actions                                                  | Retain `brandPrimary`/`fgOnBrand` for the ink action in light mode. Reassign Bune's current amber `brandAccent`/`brandAccentFg` pair to cobalt/white in light and light blue/ink in dark. Extend `Button` variants, not page classes. Keep `fgLink`/`fgLinkHover` and an underline for active links.                                        |
+| Stock, warnings, errors and information                                          | Use `Badge` and the matching `status*Bg`, `status*Fg` and `status*Border` sets with text. Never infer a sale, ranking, provider or stock state from a swatch.                                                                                                                                                                               |
+| Inter / Plus Jakarta Sans reference, 11–56 px hierarchy                          | Use the approved local `fontSans`/`fontDisplay` after the glyph repair in §11.1. Map tracked uppercase labels to `3xs`/`2xs`, body to `sm`/`base`, product names to `base`/`lg`, section headings to `2xl`/`3xl`, display to `4xl`–`6xl`. Use `Money` for tabular localized minor units. A font-family change needs approval and licensing. |
+| 4–80 px spacing and roughly 1280 px content                                      | Use existing spacing steps 1, 2, 3, 4, 5, 6, 8, 10, 12, 16 and 20. Try `max-w-page` (1440 outer) with 80 px wide gutters for a 1280 px inner rail. Step down to 64/32/16 px at 1024/768/390. Full-bleed art is outside the rail.                                                                                                            |
+| Rounded cards, subtle elevation, responsive controls                             | Start at `radiusCard`/`radiusControl` (12 px), `radiusPill`, `shadowXs`/`shadowSm`, `durationFast`/`durationBase`, `easeStandard`. Use contrasting `focusRing` and `focusRingOffset` colors with `ringWidth`/`ringOffset` of 2 px instead of a glow. Respect reduced motion.                                                                |
+| Compositions                                                                     | Reuse `Header`, `Footer`, `HeroSection`, `ProductCardSlot`, `FeaturedCategories`, `TrustStrip`, `FaqPreview`, `NewsletterSection`, `PdpMediaGallery`, `PdpBuyBox` and `ContactContent`. Change only presentation in the pack; see the plan for the server data and admin work.                                                              |
+
+**Pre-Lite contrast checks, not approvals.** Using the [repository calculator](../../src/themes/color-contrast.ts)
+with opaque sRGB pairs, the suggested `#1D63FF` against white is 4.91:1 and the existing link blue
+`#2563EB` is 5.17:1. Start with the latter for the light accent. `#60A5FA` against `#0B1020` is
+7.45:1 for dark. One S1-like sample `#2370FE` on white is only 4.36:1. Current light `fgMuted` on
+`surfaceSelected`/`surfaceMuted` is 4.37/4.34:1. `fgInverse` left unchanged on `surfaceHover` is
+1.05:1 in light; dark `focusRing` directly on `surfaceInverse` is 2.43:1. Change foreground and
+background together, verify offset contrast and remeasure rendered states including over art.
+The 33 standard contrast pairs per mode do not cover every such combination.
+
+### 11.3 Lite implementation and comparison
+
+**Implemented on this branch.** The `bune-retail` v1.1.0 preset is pinned across localized routes,
+not just on the landing page. Mode and density remain independent. The existing hero slot uses the
+same catalog projection as the fallback, with token-colored SVG folds and a cobalt lead action.
+`BrandLogo` keeps the configured name with a decorative initial, not an approved logo asset.
+Confirm the mark with the owner before launch. No reference photo, embedded payment logo,
+review score, delivery time or sample navigation was imported. The benefit row links
+to the actual shipping, account, contact and return routes. The two example banners are omitted.
+
+- **Contrast.** Opaque pairs, `contrastRatio` from `src/themes/color-contrast.ts`: light accent
+  `#1D5CF2`/white 5.43:1; link `#174FDA`/selected 6.09:1; muted `#475569`/sunken 7.06:1;
+  stock `#007956`/success background 5.15:1. Dark accent `#60A5FA`/ink 7.45:1; link
+  `#87BBFF`/selected 7.86:1. These samples are not a comprehensive accessibility audit.
+- **Geometry.** 52 px header token, 10 px control radius, 12 px cards, 16 px overlays. In the
+  Spanish comparison, a 48 px two-line heading, 44 px hero actions, 40 px card actions and
+  16 px gaps at 1024 px. The media wells reserve height before image decoding. Home cards use
+  7:4 product wells; the PDP uses a 4:3 frame, not the old ineffective `aspect-4/3` utility.
+- **Type.** Self-hosted Montserrat Latin normal, weights 400/500/600/700/900, from
+  `@fontsource/montserrat@5.3.1` (SIL OFL 1.1, license alongside files). Each cmap includes Latin
+  and Spanish accents. After `document.fonts.ready`, Chromium's `CSS.getPlatformFontsForNode`
+  reported a custom Montserrat face for the h1, navigation, card title and lead action text.
+  A fallback rendered the arrow glyph. These are actual glyph observations, not just a CSS stack.
+- **Returning visitors.** Warm the five `77ba4d5` fonts on one origin with the one-year immutable
+  policy in `vercel.json`. Without clearing the cache or intercepting requests, serve the repaired
+  files at the same URLs, then load Lite on that origin. In Chromium 158, changing the bytes alone
+  caused no new requests and left 76 of 78 sample glyphs on fallback at each weight. The relative
+  CSS sources produced five new `/_next/static/media/` requests. All 52 ASCII letters, 10 digits
+  and 16 Spanish characters rendered in Montserrat at each weight in `en` and `es-MX`.
+  [The browser regression](../../tests/e2e/storefront-lite-fonts.spec.ts) checks the built URLs
+  and rendered sample; the warm-cache comparison was a separate local probe.
+- **Media and content.** A stable public image route supplies the first owned product upload.
+  The comparison used four temporary generated product photos and test records in an isolated
+  catalog, **not** store inventory. Missing or failed uploads show the neutral package mark.
+  Long names wrap; unusually long titles grow the row. The hero description is a three-line
+  excerpt at most. The PDP remains the source for full text, variants and ordering.
+- **Interaction recheck after #36.** [Chromium checks](../../tests/e2e/storefront-lite-visual.spec.ts)
+  sample computed opaque text against the painted padding, plus focus ring against both the
+  offset and surrounding surface. Holding the pointer down and moving off the control exposed
+  contrast as low as 1.09:1 on the story link and 1.72:1 on footer preferences. The story now
+  pairs each state locally; the footer retains the inverse foreground. No Button default changed
+  in this batch. Escape and Close restore the opener. Saving from the disappearing banner focuses
+  footer preferences; Shift+Tab and Tab still reach the accessibility link and return.
+- **Phone recheck.** Below 640 px, stack FAQ, signup and footer groups. At 320 and 390 px the
+  input and button each measured 248 and 318 px wide respectively. At 768, 1024 and 1440 px the
+  controls shared a row and the footer used four columns. Light/comfortable and dark/compact
+  Spanish checks used a 240-character unbroken name, long description, 16×12 test upload and a
+  missing image object. No root overflow. At 320 px the saving had overlapped the photo box by
+  44 px. It now sits in its own row 8 px below it, within the existing hero media height.
+  These are layout fixtures, not approved store imagery.
+- **Limits.** [Local measurements and rollout](./BUNE-RETAIL-STOREFRONT-PLAN.md#2-landing-comparison)
+  record the actual differences. Recheck with merchant media and real copy. The reference's short
+  height does not take priority over readable names, true savings, consent, or statutory identity.
+  S2/S3 were checked for shared styling only, not implemented as full redesigns.
+
+Rendered contrast ratios after correction (Chromium 158, English). Pressed includes both with and
+without hover. Text threshold 4.5:1; ring threshold 3:1. These are samples of two controls only.
+
+| Control | Mode | Normal | Hover | Pressed | Focus text | Ring |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Story | Light | 18.93 | 18.93 | 17.40 | 18.93 | 18.93 |
+| Story | Dark | 18.10 | 18.10 | 14.91 | 18.10 | 18.10 |
+| Footer preferences | Light | 18.93 | 18.93 | 18.93 | 18.93 | 18.93 |
+| Footer preferences | Dark | 18.10 | 18.10 | 18.10 | 18.10 | 18.10 |

@@ -9,7 +9,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { Select, type SelectOption } from "@/components/ui/select";
+import { NativeHiddenInput } from "@/components/ui/hidden-input";
 
 export interface SettingsFormField {
   key: string;
@@ -20,6 +21,7 @@ export interface SettingsFormField {
   sourceLabel: string;
   invalid: boolean;
   options?: readonly string[];
+  productChoices?: SelectOption[];
   unit?: string;
   safeDefaultOff: boolean;
 }
@@ -27,6 +29,9 @@ export interface SettingsFormField {
 export interface SettingsFormLabels {
   save: string;
   saved: string;
+  refreshFailed: string;
+  conflict: string;
+  unavailable: string;
   pending: string;
   invalid: string;
   inherited: string;
@@ -44,7 +49,9 @@ export interface SettingsFormLabels {
 export function SettingsForm({
   settings,
   labels,
+  formId = "settings",
 }: {
+  formId?: string;
   settings: SettingsFormField[];
   labels: SettingsFormLabels;
 }) {
@@ -61,7 +68,7 @@ export function SettingsForm({
   }, [state, router]);
 
   return (
-    <form action={submit} className="flex flex-col gap-4" data-testid="settings-form">
+    <form action={submit} className="flex min-w-0 flex-col gap-4" data-testid={`${formId}-form`}>
       {settings.map((field) => {
         const invalid = state.status === "error" && state.fields?.includes(field.key);
         const id = `setting-${field.key}`;
@@ -100,7 +107,20 @@ export function SettingsForm({
               rejection has nothing to find. A settings value has a fallback,
               so it is never "missing" — only wrong.
             */}
-            <Field label={field.label} htmlFor={id}>
+            {field.productChoices && (
+              <NativeHiddenInput name="expectedHeroProductId" value={String(field.value)} />
+            )}
+            <Field
+              label={field.label}
+              htmlFor={id}
+              error={
+                invalid ? (
+                  <span data-testid={`setting-rejected-${field.key}`}>
+                    {state.code === "conflict" ? labels.conflict : labels.invalid}
+                  </span>
+                ) : undefined
+              }
+            >
               {(control) =>
                 typeof field.value === "boolean" ? (
                   // A select, not a checkbox: an unchecked checkbox submits
@@ -117,6 +137,15 @@ export function SettingsForm({
                     <option value="true">On</option>
                     <option value="false">Off</option>
                   </Select>
+                ) : field.productChoices ? (
+                  <Select
+                    {...control}
+                    key={String(field.value)}
+                    name={field.key}
+                    options={field.productChoices}
+                    defaultValue={String(field.value)}
+                    className="max-w-full"
+                  />
                 ) : field.options ? (
                   <Select {...control} name={field.key} defaultValue={String(field.value)}>
                     {field.options.map((option) => (
@@ -154,15 +183,6 @@ export function SettingsForm({
                 {labels.invalid}
               </p>
             )}
-            {invalid && (
-              <p
-                role="alert"
-                className="text-xs font-medium text-status-error"
-                data-testid={`setting-rejected-${field.key}`}
-              >
-                {labels.invalid}
-              </p>
-            )}
           </AdminFormSection>
         );
       })}
@@ -173,22 +193,26 @@ export function SettingsForm({
           variant="primary"
           size="sm"
           loading={pending}
-          data-testid="settings-save"
+          data-testid={`${formId}-save`}
         >
           {pending ? labels.pending : labels.save}
         </Button>
         {state.status === "success" && (
-          <span className="text-sm font-medium text-status-success" data-testid="settings-saved">
-            {labels.saved}
+          <span
+            className="text-sm font-medium text-status-success"
+            role="status"
+            data-testid={`${formId}-saved`}
+          >
+            {state.code === "refresh_failed" ? labels.refreshFailed : labels.saved}
           </span>
         )}
-        {state.status === "error" && state.code !== "invalid" && (
+        {state.status === "error" && !state.fields?.length && (
           <p
             role="alert"
             className="text-sm font-medium text-status-error"
-            data-testid="settings-error"
+            data-testid={`${formId}-error`}
           >
-            {labels.invalid}
+            {state.code === "unavailable" ? labels.unavailable : labels.invalid}
           </p>
         )}
       </div>

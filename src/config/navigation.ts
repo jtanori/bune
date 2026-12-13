@@ -24,11 +24,6 @@ export const navigationConfig: NavigationConfig = {
   ],
   footerShopLinks: [
     { label: "All Products", labelKey: "footerLinks.allProducts", href: "/catalog" },
-    {
-      label: "Televisions",
-      labelKey: "footerLinks.televisions",
-      href: "/catalog?category=televisores",
-    },
     { label: "My Account", labelKey: "footerLinks.myAccount", href: "/account" },
     { label: "Shopping Cart", labelKey: "footerLinks.shoppingCart", href: "/cart" },
   ],

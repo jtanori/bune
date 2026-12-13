@@ -29,6 +29,7 @@ export type SettingsTranslate = (key: string) => string;
  * text: the source of truth for wording is `messages/*.json`.
  */
 export const SETTING_COPY_KEYS: Readonly<Record<string, string>> = {
+  "storefront.heroProductId": "Settings.heroProductLabel",
   "module.generatedDeliverables": "Settings.moduleGeneratedDeliverablesLabel",
   "llm.dailyTokenBudget": "Settings.llmDailyTokenBudgetLabel",
   "llm.maxTokensPerOrder": "Settings.llmMaxTokensPerOrderLabel",
@@ -77,6 +78,10 @@ export function resolveSettingCopy(
  */
 export function buildSettingCopyMap(translation: SettingsTranslate): Record<string, SettingCopy> {
   return {
+    "storefront.heroProductId": {
+      label: translation("Settings.heroProductLabel"),
+      help: translation("Settings.heroProductHelp"),
+    },
     "module.generatedDeliverables": {
       label: translation("Settings.moduleGeneratedDeliverablesLabel"),
       help: translation("Settings.moduleGeneratedDeliverablesHelp"),

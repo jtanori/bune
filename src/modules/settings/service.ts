@@ -1,18 +1,27 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { findHeroChoice } from "@/modules/catalog/featured";
 import { db, type Database } from "@/infrastructure/db/client";
 import { adminAuditLog, appSettings } from "@/infrastructure/db/schema";
+import { createLogger } from "@/infrastructure/logging/logger";
 import { can } from "@/modules/auth/permissions";
 import type { CurrentUser } from "@/modules/auth/service";
 import {
   ADMIN_SETTINGS,
   ADMIN_SETTINGS_BY_KEY,
   CONFIGURATION_KEY,
+  HERO_PRODUCT_KEY,
+  heroProductSchema,
   SETTINGS_CACHE_TAG,
   type AdminSettingDefinition,
 } from "./registry";
-import { coerceSetting, resolveAdminSettings, type RawSettingState, type ResolvedSetting } from "./values";
+import {
+  coerceSetting,
+  resolveAdminSettings,
+  type RawSettingState,
+  type ResolvedSetting,
+} from "./values";
 
 /**
  * ISS-182: read/write the admin-editable configuration.
@@ -22,8 +31,8 @@ import { coerceSetting, resolveAdminSettings, type RawSettingState, type Resolve
  * `src/config/legal.ts`: a short TTL bounds a temporarily unavailable database,
  * and a single tag lets a write invalidate every reader at once.
  *
- * Reads never throw into a page. A failed read resolves to the environment
- * defaults, which is the pre-existing behaviour and therefore no worse.
+ * Cached policy reads degrade to defaults on failure. Live editors and the
+ * storefront pin read directly, without substituting cached state for a fresh read.
  */
 
 export type SettingValues = Record<string, unknown>;
@@ -67,9 +76,38 @@ export const getStoredConfiguration = async (): Promise<SettingValues> => {
   }
 };
 
-/** Fully resolved settings with their provenance, for the admin screen. */
-export const getResolvedSettings = async (): Promise<Map<string, ResolvedSetting>> => {
-  const state: RawSettingState = { stored: await getStoredConfiguration(), env: process.env };
+const heroLogger = createLogger("storefront.hero");
+let heroOutageReported = false;
+
+/** Public home only. Never use the fallback as the editor's observed selection. */
+export async function getHeroProductId(database = db): Promise<string> {
+  let selection: unknown;
+  try {
+    const [row] = await database
+      .select({ selection: sql<unknown>`${appSettings.value} -> ${HERO_PRODUCT_KEY}::text` })
+      .from(appSettings)
+      .where(eq(appSettings.key, CONFIGURATION_KEY));
+    selection = row?.selection;
+  } catch {
+    // Suppress repeated diagnostics, not reads. Never log SQL, settings or the pin.
+    if (!heroOutageReported) {
+      heroOutageReported = true;
+      heroLogger.warn("Featured product selection unavailable; using automatic ranking");
+    }
+    return "auto";
+  }
+  heroOutageReported = false;
+  return heroProductSchema.safeParse(selection).data ?? "auto";
+}
+
+/** Editors need a fresh snapshot. Don't let a failed read present defaults as saved state. */
+export const getResolvedSettings = async (options?: {
+  fresh: boolean;
+}): Promise<Map<string, ResolvedSetting>> => {
+  const state: RawSettingState = {
+    stored: options?.fresh ? await readStoredConfiguration(db) : await getStoredConfiguration(),
+    env: process.env,
+  };
   return resolveAdminSettings(state);
 };
 
@@ -100,7 +138,8 @@ export interface SettingChange {
   after: unknown;
 }
 
-export type SettingsUpdateErrorCode = "forbidden" | "unknown_setting" | "invalid" | "unavailable";
+export type SettingsUpdateErrorCode =
+  "forbidden" | "unknown_setting" | "invalid" | "conflict" | "unavailable";
 
 export class SettingsUpdateError extends Error {
   constructor(
@@ -116,6 +155,8 @@ export class SettingsUpdateError extends Error {
 export interface UpdateSettingsInput {
   actor: CurrentUser | null;
   changes: Record<string, unknown>;
+  /** Original selection rendered to the editor, not a trusted authority. */
+  expectedHeroProductId?: string;
   database?: Database;
 }
 
@@ -139,6 +180,11 @@ export async function updateSettings(input: UpdateSettingsInput): Promise<Settin
   const database = input.database ?? db;
   const keys = Object.keys(input.changes);
   if (keys.length === 0) return [];
+  const heroEdit = keys.includes(HERO_PRODUCT_KEY);
+  const expected = heroProductSchema.safeParse(input.expectedHeroProductId);
+  if (heroEdit && (keys.length !== 1 || !expected.success)) {
+    throw new SettingsUpdateError("invalid", "Invalid hero edit", [HERO_PRODUCT_KEY]);
+  }
 
   // Validate everything up front.
   const normalized = new Map<string, unknown>();
@@ -166,7 +212,15 @@ export async function updateSettings(input: UpdateSettingsInput): Promise<Settin
 
   try {
     return await database.transaction(async (tx) => {
-      // `FOR UPDATE` keeps two admins saving different tabs from losing keys.
+      // A first save has no row to lock. Materialize it conflict-safely before
+      // FOR UPDATE so simultaneous first saves also merge disjoint keys.
+      // Reset alone never needs to create a row: no row already means automatic.
+      if (normalized.get(HERO_PRODUCT_KEY) !== "auto") {
+        await tx
+          .insert(appSettings)
+          .values({ key: CONFIGURATION_KEY, value: {} })
+          .onConflictDoNothing();
+      }
       const rows = await tx
         .select({ value: appSettings.value })
         .from(appSettings)
@@ -179,20 +233,26 @@ export async function updateSettings(input: UpdateSettingsInput): Promise<Settin
       const changes: SettingChange[] = [];
       for (const [key, value] of normalized) {
         const before = stored[key];
+        if (key === HERO_PRODUCT_KEY) {
+          const current = heroProductSchema.safeParse(before).data ?? "auto";
+          if (value !== current && expected.data !== current) {
+            throw new SettingsUpdateError("conflict", "Hero selection changed", [key]);
+          }
+          if (value !== "auto" && !(await findHeroChoice(String(value), tx))) {
+            throw new SettingsUpdateError("invalid", "Product not available", [key]);
+          }
+          if (before === undefined && value === "auto") continue;
+        }
         if (before === value) continue;
         next[key] = value;
         changes.push({ key, before, after: value });
       }
       if (changes.length === 0) return [];
 
-      if (rows.length === 0) {
-        await tx.insert(appSettings).values({ key: CONFIGURATION_KEY, value: next });
-      } else {
-        await tx
-          .update(appSettings)
-          .set({ value: next, updatedAt: new Date() })
-          .where(eq(appSettings.key, CONFIGURATION_KEY));
-      }
+      await tx
+        .update(appSettings)
+        .set({ value: next, updatedAt: new Date() })
+        .where(eq(appSettings.key, CONFIGURATION_KEY));
 
       for (const change of changes) {
         await tx.insert(adminAuditLog).values({

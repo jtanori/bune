@@ -5,42 +5,42 @@
 /*
  * Bune retail theme — Montserrat (SIL OFL 1.1), self-hosted.
  * Latin subset only; loaded by the `bune-retail` preset's `fontSans` stack.
- * Source: Google Fonts (fonts.gstatic.com), vendored so no runtime request is made.
+ * Source: @fontsource/montserrat 5.3.1 (latin, normal). No remote requests.
  */
 @font-face {
   font-family: "Montserrat";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/montserrat/montserrat-400.woff2") format("woff2");
+  src: url("../../public/fonts/montserrat/montserrat-400.woff2") format("woff2");
 }
 @font-face {
   font-family: "Montserrat";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("/fonts/montserrat/montserrat-500.woff2") format("woff2");
+  src: url("../../public/fonts/montserrat/montserrat-500.woff2") format("woff2");
 }
 @font-face {
   font-family: "Montserrat";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("/fonts/montserrat/montserrat-600.woff2") format("woff2");
+  src: url("../../public/fonts/montserrat/montserrat-600.woff2") format("woff2");
 }
 @font-face {
   font-family: "Montserrat";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/montserrat/montserrat-700.woff2") format("woff2");
+  src: url("../../public/fonts/montserrat/montserrat-700.woff2") format("woff2");
 }
 @font-face {
   font-family: "Montserrat";
   font-style: normal;
   font-weight: 900;
   font-display: swap;
-  src: url("/fonts/montserrat/montserrat-900.woff2") format("woff2");
+  src: url("../../public/fonts/montserrat/montserrat-900.woff2") format("woff2");
 }
 
 /*

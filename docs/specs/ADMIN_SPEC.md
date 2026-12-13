@@ -35,6 +35,28 @@ Denied behavior: pages `redirect()` to `/${locale}/admin` (or `/login` when
 unauthenticated); server actions throw `Error("Forbidden: …")` before touching the
 database. Regression guard: `tests/integration/admin-actions.test.ts`.
 
+## Home page featured product (Bune Lite)
+
+Go to **Operations → Configuration → Business** (Operaciones → Configuración → Negocio).
+`/{locale}/admin/settings/configuration` requires `settings:manage` (admin or owner)
+before loading the picker. This page uses `notFound()` on denial; the settings service rejects
+unauthorized writes with `forbidden`. Search title/slug with `heroSearch`; `heroPage` uses the shared bounded
+page parser, 25 results and one lookahead. The saved choice stays visible outside the search window.
+An unavailable pin is disabled with a warning. Pick another item or **Automatic** and use this
+form's save button. The separate Business save excludes the pin. One selection applies to both
+locales; product details and photos are edited in the catalog, not here.
+
+`saveSettingsAction` accepts one `storefront.heroProductId` and one `expectedHeroProductId` for a
+hero edit, never mixed keys. The settings service checks the actor, UUID or `auto`, expected value
+under the configuration row lock and product eligibility in the transaction. Disjoint first saves
+merge; an immediate retry of the same valid selection adds no audit entry. A conflicting edit
+needs a reload. **Known limit:** the guard compares values, not revisions. A delayed replay after
+another editor resets the selection can undo the reset ([F03](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md#required-regression-checks)).
+
+The editor reads `getResolvedSettings({ fresh: true })`. If that fails, neither settings form is
+available. Only the public home can substitute Automatic for a failed pin read. A cache failure
+after commit is a refresh warning, not a failed write. See [home offers](../domains/catalog-inventory.md#home-offers-bune-lite).
+
 ## Surfaces (ISS-117 Phase 1 — shipped)
 
 - **Dashboard** (`/admin`): admin branch adds low-stock and failed-jobs KPIs and a
@@ -257,7 +279,8 @@ The layout groups and orders navigation by operational frequency: **Overview →
 Catalog → Sales & Bookings → Customers & Communication → Operations → Account**.
 Products and Inventory sit in Catalog immediately after Overview. Operations is
 a native `<details>` group that opens when one of its routes is active; owner
-governance stays in a labelled secondary group. Group labels and icons are
+governance stays in a labelled secondary group. Configuration is under Operations for users with
+`settings:manage`, not hidden behind `legal:manage`. Group labels and icons are
 decorative; links keep their stable `nav-*` test ids.
 
 The nav list is the only client component (`admin-nav.tsx`): it reads

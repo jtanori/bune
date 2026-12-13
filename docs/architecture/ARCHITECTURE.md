@@ -82,11 +82,14 @@ Home, catalog and PDP browse reads follow one boundary:
   `src/lib/pagination.ts` (used by the admin lists too — one policy, two footers). Routes never
   filter, sort, slice or enrich in JavaScript.
 - **Constant statements, not N+1.** Catalog pages issue **two** statements (count + page rows) plus
-  the category filter list; the home strip is **one** relational read (products + variants +
-  inventory); PDP is **one** relational read (product + every variant + inventory + images +
-  options). Measured before/after on the same database: catalog 69 → 4 and home 19 → 3 statements
+  the category filter list. Lite's `catalog/featured.ts` reads the ranked grid, eligible manual
+  product, stock, prices and covers in **one** SQL statement. The selection setting and active
+  category list are separate queries; they are not in the catalog snapshot. PDP is **one**
+  relational read (product + every variant + inventory + images + options). The original before/after
+  measurements on the same database were catalog 69 → 4 and home 19 → 3 statements
   at 33 products, and the catalog stays at 4 at 333 products where the old loop grew per row.
-  `tests/integration/catalog-storefront.test.ts` pins the counts with a `debug` client.
+  `tests/integration/catalog-storefront.test.ts` checks query counts; `storefront-featured.test.ts`
+  also counts the pinned read while another session commits a change.
 - **Display variant.** Cards price and stock from the first variant ordered `is_active DESC,
   created_at, id` (active preferred, all-inactive fallback); PDP keeps every variant. A correlated
   `left join lateral ... limit 1` is the probe.

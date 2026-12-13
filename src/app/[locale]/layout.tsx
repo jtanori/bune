@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { ThemeProvider } from "@/themes/theme-provider";
-import { activateThemePacks, getActiveThemePreset } from "@/themes/activate";
-import { resolveThemeSettings, THEME_COOKIE_NAMES } from "@/lib/theme-cookie";
+import { resolveStorefrontTheme } from "@/themes/activate";
+import { THEME_COOKIE_NAMES } from "@/lib/theme-cookie";
 import { StoreSlot } from "@/themes/slot-registry";
 import { getLegalBundle, getLegalIdentity } from "@/config/legal";
 import { brandConfig } from "@/config/brand";
@@ -28,10 +28,10 @@ import { createLogger } from "@/infrastructure/logging/logger";
 
 const logger = createLogger("theme");
 
-export const metadata: Metadata = {
-  title: "Commerce Starter",
-  description: "Production-ready modular e-commerce starter",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Navigation");
+  return { title: brandConfig.name, description: t("footerTagline") };
+}
 
 interface RootLayoutProps {
   children: React.ReactNode;
@@ -47,17 +47,12 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
     notFound();
   }
 
-  activateThemePacks();
-  const activeTheme = getActiveThemePreset();
   const cookieStore = await cookies();
-  const themeSettings = resolveThemeSettings(
-    {
-      theme: cookieStore.get(THEME_COOKIE_NAMES.theme)?.value,
-      mode: cookieStore.get(THEME_COOKIE_NAMES.mode)?.value,
-      density: cookieStore.get(THEME_COOKIE_NAMES.density)?.value,
-    },
-    activeTheme?.id ?? "minimal-mono",
-  );
+  const themeSettings = resolveStorefrontTheme({
+    theme: cookieStore.get(THEME_COOKIE_NAMES.theme)?.value,
+    mode: cookieStore.get(THEME_COOKIE_NAMES.mode)?.value,
+    density: cookieStore.get(THEME_COOKIE_NAMES.density)?.value,
+  });
   const invalidThemeSettings = Object.entries(themeSettings.invalid)
     .filter(([, invalid]) => invalid)
     .map(([setting]) => setting);
@@ -112,6 +107,7 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
         <NextIntlClientProvider messages={messages}>
           <ThemeProvider
             defaultThemeId={themeSettings.themeId}
+            availableThemes={themeSettings.availableThemes}
             defaultMode={themeSettings.mode}
             defaultDensity={themeSettings.density}
           >
@@ -144,9 +140,15 @@ export default async function RootLayout({ children, params }: RootLayoutProps) 
                 {statutory.visible && (
                   <StatutoryIdentity
                     identity={statutory.identity}
-                    label={statutory.unavailable ? tLegal("identityUnavailableTitle") : tLegal("statutoryIdentity")}
+                    label={
+                      statutory.unavailable
+                        ? tLegal("identityUnavailableTitle")
+                        : tLegal("statutoryIdentity")
+                    }
                     pending={tLegal("identityPending")}
-                    unavailableNotice={statutory.unavailable ? tLegal("identityUnavailable") : undefined}
+                    unavailableNotice={
+                      statutory.unavailable ? tLegal("identityUnavailable") : undefined
+                    }
                   />
                 )}
                 <StoreSlot name="CartDrawer" fallback={CartDrawer} slotProps={{}} />

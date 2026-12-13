@@ -71,11 +71,12 @@ Status meanings:
 - `deprecated` — do not add new uses; see `replacedBy`.
 - `planned` — not built; build the issue, not a duplicate.
 
-Current state (2026-12-08): the component manifest has 84 built entries across 81 `.tsx` files
-(21 atoms, 21 molecules, 32 organisms, 10 surfaces). Five planned-catalog notes remain: four
-standalone build candidates and one inline-only SearchField note. Sixteen legacy palette-bearing
-entries are explicitly `migration pending`; two utility-only entries and three composition-only
-wrappers are not palette debt. Manifest coverage does **not** mean the visual migration is complete.
+Bune Lite: 92 built entries across 89 `.tsx` files (23 atoms, 26 molecules, 33 organisms,
+10 surfaces). The five planned notes are four candidates and one inline-only note. No manifest
+entry remains classified as palette migration pending. This does **not** prove every state, density
+or focus contrast. Reuse `Button` (`accent` for the lead action), `Money`, `ProductCardSlot` and
+`ProductPhoto` before making another sales tile or media well. The route supplies only validated
+public fields. A missing photo is not permission to substitute another SKU or a reference image.
 The atom library (`ISS-201`) and admin/storefront compositions exist; consult the generated catalog
 for the actual status of each entry. A page-local control is allowed only for a first use and must be
 promoted (or deleted) on the second use.
@@ -196,8 +197,17 @@ token map, stack-fit and deviation register expected before a pack is implemente
 ## 6. How theming actually works
 
 - The server renders `<html data-theme="…" data-mode="light|dark|system" data-density="comfortable|compact">`
-  from cookies.
+  from the deployment and validated cookies. `bune-retail` pins the preset on every localized
+  route and limits the provider allowlist, without pinning mode or density. `THEME_PACKS=none`
+  starts a pack-free process; check both that and the Bune default after changing shared controls.
+- For inverse surfaces override both foreground and background for each interaction, or explicitly
+  retain a compatible pair. Test `:active` after moving off the control as well as while hovering.
+  Run `npx playwright test tests/e2e/storefront-lite*.spec.ts` with the [Lite fixtures](./SANDBOX-TOOLCHAINS.md#bune-lite-storefront-checks).
+  Check focus after the opener disappears, phone stacking and that savings never cover the photo.
 - `src/themes/generated/themes.css` contains every bundled preset/pack block, with `color-scheme`.
+- Keep Montserrat sources relative in `src/app/globals.css`; absolute `/fonts/` URLs bypass the
+  build hash. After changing fonts, build and run `npx playwright test tests/e2e/storefront-lite-fonts.spec.ts`
+  on the local Bune app. Check a returning visitor with the [previous font cache](../planning/BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison) too.
 - Tailwind maps `rgb(var(--token-rgb) / <alpha-value>)`, so `bg-surface-card/80` works.
 - There is **no inline `<style>`** and **no theme script**. This is CSP-safe and flash-free.
 - Precedence: pack tokens > preset tokens > default preset. Slot/screen overrides are

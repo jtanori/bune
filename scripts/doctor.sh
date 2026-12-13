@@ -80,6 +80,20 @@ if [ -f .env.local ]; then
   esac
 fi
 
+echo "== doctor: storefront theme (informational) =="
+# Describe the deployment selection without printing arbitrary environment values.
+PACKS="${THEME_PACKS-}"
+if [ -z "${THEME_PACKS+x}" ] && [ -f .env.local ]; then
+  PACKS="$(grep -m 1 '^THEME_PACKS=' .env.local | cut -d= -f2- | tr -d '\r')"
+fi
+case "$PACKS" in
+  ""|bune-retail) skip "Bune Lite default; confirm data-theme=bune-retail; product: Admin > Operations > Configuration > Business" ;;
+  none) skip "THEME_PACKS=none disables pack overrides, not shared page behavior" ;;
+  *) skip "Check THEME_PACKS after restart: Bune runs alone, unknown or conflicting names fall back to config" ;;
+esac
+
+skip "Verify both locales: when no product qualifies, the hero and footer should link to the full catalog"
+
 echo "== doctor: headless api =="
 if [ -f .env.local ]; then
   CORS_ALLOWED="$(grep -E '^CORS_ALLOWED_ORIGINS=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"

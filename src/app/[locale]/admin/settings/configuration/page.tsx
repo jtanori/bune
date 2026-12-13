@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/modules/auth/service";
 import { can } from "@/modules/auth/permissions";
 import {
   ADMIN_SETTINGS,
+  HERO_PRODUCT_KEY,
   adminSettingsByTier,
   type AdminSettingDefinition,
 } from "@/modules/settings/registry";
@@ -14,12 +15,15 @@ import { AdminTemplate } from "@/components/surfaces/admin/admin-template";
 import { AdminFormSection } from "@/components/surfaces/admin/admin-form-section";
 import { AdminTabNav } from "@/components/surfaces/admin/admin-tab-nav";
 import { Alert } from "@/components/ui/alert";
+import { AdminFilterBar } from "@/components/surfaces/admin/admin-filter-bar";
+import { findHeroChoice, listHeroChoices } from "@/modules/catalog/featured";
+import { pageNumber, paginationFooter } from "../../_pagination";
 
 export const dynamic = "force-dynamic";
 
 interface ConfigurationPageProps {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ tier?: string }>;
+  searchParams: Promise<{ tier?: string; heroSearch?: string; heroPage?: string }>;
 }
 
 const TIERS = ["business", "operations", "developer"] as const;
@@ -29,14 +33,6 @@ const TIER_LABEL_KEY = {
   operations: "tierOperations",
   developer: "tierDeveloper",
 } as const;
-
-function sourceLabel(source: "stored" | "env" | "fallback"): string {
-  return source === "stored"
-    ? "set in admin"
-    : source === "env"
-      ? "env default"
-      : "built-in default";
-}
 
 /**
  * ISS-182: admin configuration.
@@ -62,7 +58,7 @@ export default async function ConfigurationPage({ params, searchParams }: Config
   // `Settings.Settings.<slug>Label` and miss every message.
   const tRoot = await getTranslations({ locale });
   const copyByKey = buildSettingCopyMap((key) => tRoot(key));
-  const resolved = await getResolvedSettings();
+  const resolved = await getResolvedSettings({ fresh: true });
   const settings: readonly AdminSettingDefinition[] = adminSettingsByTier(tier);
 
   const describe = (definition: AdminSettingDefinition) => {
@@ -79,13 +75,91 @@ export default async function ConfigurationPage({ params, searchParams }: Config
       help: copy.help,
       value: entry?.value ?? definition.fallback,
       source: entry?.source ?? "fallback",
-      sourceLabel: sourceLabel(entry?.source ?? "fallback"),
+      sourceLabel:
+        entry?.source === "stored"
+          ? t("sourceAdmin")
+          : entry?.source === "env"
+            ? t("sourceEnv")
+            : t("sourceDefault"),
       invalid: entry?.invalid ?? false,
       options: definition.options,
       unit: definition.unit,
       safeDefaultOff: definition.safeDefaultOff ?? false,
     };
   };
+
+  const labels = {
+    save: t("save"),
+    saved: t("saved"),
+    pending: t("pending"),
+    invalid: t("invalid"),
+    inherited: t("inherited"),
+    explain: t("explainPrefix"),
+    conflict: t("conflict"),
+    unavailable: t("unavailable"),
+    refreshFailed: t("refreshFailed"),
+  };
+
+  // Keep this independent of the tier save. Searching (or a stale product) must
+  // not change any other setting, and a budget save must not overwrite a pin.
+  const hero = settings.find(({ key }) => key === HERO_PRODUCT_KEY);
+  let heroEditor = null;
+  if (hero) {
+    const field = describe(hero);
+    const selected = String(field.value);
+    const term = typeof query.heroSearch === "string" ? query.heroSearch.trim().slice(0, 255) : "";
+    const page = pageNumber(query.heroPage);
+    const { choices, hasNext } = await listHeroChoices(term, page);
+    const visible = choices.some(({ id }) => id === selected);
+    const pin = selected !== "auto" && !visible ? await findHeroChoice(selected) : undefined;
+    const stale = selected !== "auto" && !visible && !pin;
+    const options = [
+      { value: "auto", label: t("heroAutomatic") },
+      ...(stale ? [{ value: selected, label: t("heroUnavailable"), disabled: true }] : []),
+      ...(pin ? [pin, ...choices] : choices).map(({ id, title, slug }) => ({
+        value: id,
+        label: `${title} · ${slug}`,
+      })),
+    ];
+    const path = `/${locale}/admin/settings/configuration`;
+    heroEditor = (
+      <section
+        aria-label={field.label}
+        className="grid min-w-0 grid-cols-1 gap-3 border-b border-border-subtle pb-6"
+      >
+        <AdminFilterBar
+          controls={[
+            { kind: "search", name: "heroSearch", label: t("heroSearch"), defaultValue: term },
+          ]}
+          submitLabel={t("search")}
+          resetLabel={t("resetSearch")}
+          resetHref={term || page > 1 ? path : undefined}
+        />
+        {choices.length === 0 && (
+          <p role="status" className="text-sm text-fg-muted">
+            {t("heroEmpty")}
+          </p>
+        )}
+        {(hasNext || page > 1) &&
+          (await paginationFooter(
+            locale,
+            path,
+            { heroSearch: term },
+            page,
+            hasNext,
+            "heroPage",
+            field.label,
+          ))}
+        {stale && <Alert tone="warning">{t("heroUnavailable")}</Alert>}
+        <SettingsForm
+          key={`${page}:${term}`}
+          formId="hero"
+          settings={[{ ...field, productChoices: options }]}
+          labels={{ ...labels, save: t("heroSave"), invalid: t("heroInvalid") }}
+        />
+      </section>
+    );
+  }
 
   return (
     <AdminTemplate
@@ -112,16 +186,10 @@ export default async function ConfigurationPage({ params, searchParams }: Config
         </span>
       )}
 
+      {heroEditor}
       <SettingsForm
-        settings={settings.map(describe)}
-        labels={{
-          save: t("save"),
-          saved: t("saved"),
-          pending: t("pending"),
-          invalid: t("invalid"),
-          inherited: t("inherited"),
-          explain: t("explainPrefix"),
-        }}
+        settings={settings.filter(({ key }) => key !== HERO_PRODUCT_KEY).map(describe)}
+        labels={labels}
       />
 
       <AdminFormSection title={t("whereSettingsLive")} description={t("whereSettingsLiveDetail")}>

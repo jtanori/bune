@@ -39,31 +39,34 @@ Edit the focused config modules: `src/config/brand.ts`, `src/config/policy.ts` (
 returns policy), `src/config/features.ts`, `src/config/navigation.ts`, and `src/config/theme.ts`.
 `src/config/store.config.ts` remains a compatibility aggregate for downstream templates.
 
-Set the active theme preset in `src/config/theme.ts`:
-~~~ts
+The shipped `themePacks: ["bune-retail"]` pins Bune on all localized routes. Leave `THEME_PACKS`
+unset/blank for this deployment, or explicitly set it to `bune-retail`. It is selected once per
+server process, not per page. Do not combine Bune with another pack. Check the actual remote
+value: a blank deployment template does **not** clear a previous override. `THEME_PACKS=none`
+turns off pack registrations after restart; it does not disable valid preset cookies or undo the
+shared retail components. See [THEMING_SPEC §5](../specs/THEMING_SPEC.md).
+
+To run a core preset as the unpinned default instead, clear the deployment override and use:
+
+```ts
 export const activeThemeConfig = {
-  activeTheme: "warm-editorial", // "minimal-mono" | "warm-editorial" | "cyber-modern"
-  /** Bundled packs activated at server start; THEME_PACKS env overrides this for tests. */
+  activeTheme: "warm-editorial",
   themePacks: [] as string[],
 };
-~~~
-The preset must be in the generated bundle and the closed cookie allowlist before it can be selected —
-see [`THEMING_SPEC.md` §4](../specs/THEMING_SPEC.md). There is no runtime-preview flag: previewing a
-theme means selecting an allowlisted ID (the switch is server-rendered, not a dev-mode overlay).
+```
 
-**`atelier-sample` is a pack, not a core preset.** Its preset is registered only when the pack is
-activated, so selecting it as the *default* requires naming it in both fields:
+For a bundled pack, name it in `themePacks` or `THEME_PACKS`, not just `activeTheme`.
+`getActiveThemePreset()` uses the first selected pack preset, otherwise the configured core fallback
+(`minimal-mono` here). Validate both the fresh HTML attributes and the registered slots.
 
-~~~ts
-export const activeThemeConfig = {
-  activeTheme: "atelier-sample",
-  themePacks: ["atelier-sample"],
-};
-~~~
-With `themePacks: []` the sample preset is never registered and `getActiveThemePreset()` returns
-`minimal-mono`; because it returns a *valid* preset, the layout's invalid-config warning does not fire —
-the fallback is silent. Select the pack, then confirm the rendered `data-theme` is `atelier-sample`.
-Every other bundled preset is always registered and needs only `activeTheme`.
+For Bune Lite, change the single home product at `/{locale}/admin/settings/configuration` →
+Business, not in the theme or environment. Search, choose and save separately from the tier form.
+Automatic follows the first savings-ranked item. The pin and grid use one catalog snapshot. Check
+an empty store and one with only sold-out products: both link to the full catalog, but only the
+former has no products there. Keep metadata and `src/config/navigation.ts` independent of sample
+categories. Check public photos, prices, stock, legal links,
+store currency through checkout and [the release checklist](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md).
+
 To import a pack instead of using a bundled preset, follow
 [`THEME_IMPORT_PROMPT.md`](../prompts/THEME_IMPORT_PROMPT.md); `theme:import` validates but does not
 register, so bundling is the reviewed step.
@@ -160,7 +163,7 @@ await processUpcomingBookingReminders(); // Sends -24h and -1h Jitsi reminder em
 
 ## 5. Pre-Deployment Verification Checklist
 
-Before deploying any customized theme or integration to production, run the 6-gate verification suite:
+Before deploying any customized theme or integration to production, run all nine stages of the verification suite:
 
 ~~~bash
 bash scripts/verify.sh
@@ -168,7 +171,10 @@ bash scripts/verify.sh
 
 1. **Gate 1 (`npm run typecheck`)**: Ensures zero TypeScript strict-mode or `noUncheckedIndexedAccess` violations.
 2. **Gate 2 (`npm run lint`)**: Enforces ESLint rules across all components and server actions.
-3. **Gate 3 (`npm run test:unit`)**: Verifies pricing math, slot generation, state machine cutoffs, theming tokens, and 100% `en`/`es-MX` translation key parity.
-4. **Gate 4 (`npm run test:integration`)**: Verifies live PostgreSQL transactions, concurrency row locking, collaborator operational privacy, S3 storage, and Mailpit SMTP delivery.
-5. **Gate 5 (`npm run build`)**: Compiles the production Next.js 16 bundle.
-6. **Gate 6 (`npx playwright test`)**: Runs end-to-end browser journeys across Storefront, Cart, Checkout, Admin Inventory, and 1-on-1 Consultation Bookings.
+3. **Gate 2b (`npm run catalog:check`)**: Checks component catalog freshness.
+4. **Gate 2c (`npm run audit:design-system -- --error` and `npm run theme:check`)**: Checks design rules, generated CSS and size budget.
+5. **Gate 3 (`npm run test:unit`)**: Verifies pricing math, slot generation, state machine cutoffs, theming tokens and `en`/`es-MX` translation key parity.
+6. **Gate 4 (`npm run test:integration`)**: Exercises PostgreSQL transactions, row locking, collaborator privacy, S3-compatible storage and the local email adapter. Record the actual services used; an HTTP stub is not SMTP delivery evidence.
+7. **Gate 5 (`npm run build`)**: Compiles the production Next.js 16 bundle.
+8. **Gate 6 (`npx playwright test`)**: Runs browser journeys including storefront, cart, checkout and admin.
+9. **Gate 6b (`npm run test:e2e:theme:screens`)**: Starts separate servers for pack-free, slot and screen overrides.

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { HeroSection } from "@/components/sections/hero-section";
 import type { ThemePack } from "../../pack-loader";
 import type { HeroSlotProps } from "../../slot-contracts";
 import type { ThemeColorTokens, ThemeComponentGeometryTokens, ThemePreset } from "../../types";
@@ -6,22 +6,16 @@ import type { ThemeColorTokens, ThemeComponentGeometryTokens, ThemePreset } from
 /**
  * Bune retail theme pack.
  *
- * Evidence: docs/planning/BUNE-RETAIL-VISUAL-SPEC.md (approved 2026-12-10).
- * Source values come from the compiled reference stylesheet; dark values are
- * derived and validated against all 33 required contrast pairs in both modes.
- *
- * Color roles follow the observed usage, not the source variable names:
- * filled actions are ink (#0b1020), blue is a link/emphasis color, and amber is
- * reserved for ratings. The source link blue (#3b82f6, 3.68:1) and hairline
- * (#e2e8f0, 1.23:1) cannot satisfy the link (4.5:1) and boundary (3:1) rules,
- * so the link is darkened one step and hairlines use `borderSubtle`.
+ * The Lite palette pairs ink everyday controls with cobalt highlights on
+ * light surfaces and a lighter accent on ink in dark mode. S1/S4 observations
+ * and visual review status: docs/planning/BUNE-RETAIL-VISUAL-SPEC.md §11.
  */
 
 const buneLight: ThemeColorTokens = {
   surfacePage: "#ffffff",
   surfaceCard: "#ffffff",
   surfaceElevated: "#ffffff",
-  surfaceSunken: "#f8fafc",
+  surfaceSunken: "#f5f7fa",
   surfaceMuted: "#f1f5f9",
   surfaceInverse: "#0b1020",
   surfaceOverlay: "#ffffff",
@@ -30,21 +24,21 @@ const buneLight: ThemeColorTokens = {
   surfaceDisabled: "#f1f5f9",
   surfaceNav: "#ffffff",
   fgDefault: "#0b1020",
-  fgMuted: "#64748b",
-  fgSubtle: "#94a3b8",
+  fgMuted: "#475569",
+  fgSubtle: "#59687d",
   fgInverse: "#ffffff",
   fgOnBrand: "#ffffff",
   fgOnStatus: "#ffffff",
-  fgLink: "#2563eb",
-  fgLinkHover: "#1d4ed8",
+  fgLink: "#174fda",
+  fgLinkHover: "#123eaf",
   fgDisabled: "#94a3b8",
   fgNav: "#0b1020",
   brandPrimary: "#0b1020",
   brandPrimaryHover: "#1f2937",
   brandPrimaryActive: "#000000",
   brandPrimaryFg: "#ffffff",
-  brandAccent: "#f59e0b",
-  brandAccentFg: "#0b1020",
+  brandAccent: "#1d5cf2",
+  brandAccentFg: "#ffffff",
   actionSecondary: "#f1f5f9",
   actionSecondaryFg: "#0b1020",
   actionGhostHover: "#f1f5f9",
@@ -97,12 +91,12 @@ const buneDark: ThemeColorTokens = {
   surfaceDisabled: "#1a2336",
   surfaceNav: "#0b1020",
   fgDefault: "#f8fafc",
-  fgMuted: "#94a3b8",
-  fgSubtle: "#64748b",
+  fgMuted: "#afbdd2",
+  fgSubtle: "#a1afc6",
   fgInverse: "#0b1020",
   fgOnBrand: "#0b1020",
   fgOnStatus: "#0b1020",
-  fgLink: "#60a5fa",
+  fgLink: "#87bbff",
   fgLinkHover: "#93c5fd",
   fgDisabled: "#475569",
   fgNav: "#f8fafc",
@@ -110,7 +104,7 @@ const buneDark: ThemeColorTokens = {
   brandPrimaryHover: "#ffffff",
   brandPrimaryActive: "#e2e8f0",
   brandPrimaryFg: "#0b1020",
-  brandAccent: "#fbbf24",
+  brandAccent: "#60a5fa",
   brandAccentFg: "#0b1020",
   actionSecondary: "#1a2336",
   actionSecondaryFg: "#f8fafc",
@@ -197,7 +191,7 @@ const buneRetailPreset = {
     fontDisplay: 'Montserrat, "Montserrat Fallback", Arial, Helvetica, sans-serif',
     fontMono:
       'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-    headingTracking: "-0.02em",
+    headingTracking: "-0.04em",
     headingWeight: "700",
     fontSize: {
       "3xs": "11px",
@@ -228,7 +222,7 @@ const buneRetailPreset = {
       "6xl": "1.06",
     },
     fontWeight: { regular: "400", medium: "500", semibold: "600", bold: "700" },
-    tracking: { tight: "-0.02em", normal: "0em", wide: "0.025em", wider: "0.05em" },
+    tracking: { tight: "-0.03em", normal: "0em", wide: "0.04em", wider: "0.1em" },
     leading: { tight: "1.15", snug: "1.3", normal: "1.5", relaxed: "1.65" },
     proseMaxWidth: "68ch",
   },
@@ -268,7 +262,7 @@ const buneRetailPreset = {
     radiusXl: "20px",
     radius2xl: "24px",
     radiusFull: "9999px",
-    radiusControl: "12px",
+    radiusControl: "10px",
     radiusCard: "12px",
     radiusOverlay: "16px",
     radiusPill: "9999px",
@@ -302,7 +296,7 @@ const buneRetailPreset = {
     containerWide: "1440px",
     containerFull: "100%",
     gutterX: "40px",
-    headerHeight: "72px",
+    headerHeight: "52px",
     zSticky: 40,
     zOverlay: 50,
     zModal: 60,
@@ -314,69 +308,12 @@ const buneRetailPreset = {
   },
 } satisfies ThemePreset;
 
-/**
- * Ink hero band from the approved home capture: copy column + 3:2 image,
- * pill badge, ink fill with white type. Copy arrives from the route's message
- * catalog through `HeroSlotProps`, so no string is hardcoded here.
- */
-const BuneHero = (props: HeroSlotProps) => (
-  <section
-    className="relative overflow-hidden bg-brand-primary text-brand-primary-fg"
-    data-slot="hero"
-  >
-    <div className="mx-auto grid w-full max-w-page grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-10 lg:py-20">
-      <div>
-        {props.badge && (
-          <span className="inline-flex items-center rounded-pill border border-brand-primary-fg/20 bg-brand-primary-fg/10 px-3 py-1.5 text-2xs font-semibold uppercase tracking-wide">
-            {props.badge}
-          </span>
-        )}
-        {props.title && (
-          <h1 className="mt-5 text-4xl font-bold tracking-heading sm:text-5xl lg:text-6xl">
-            {props.title}
-          </h1>
-        )}
-        {props.subtitle && (
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-brand-primary-fg/80">
-            {props.subtitle}
-          </p>
-        )}
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          {props.ctaHref && (
-            <a
-              href={props.ctaHref}
-              className="inline-flex items-center justify-center rounded-md bg-surface-page px-5 py-3 text-sm font-semibold text-fg-default transition-colors hover:bg-surface-muted"
-            >
-              {props.ctaText}
-            </a>
-          )}
-          {props.secondaryCtaHref && (
-            <a
-              href={props.secondaryCtaHref}
-              className="inline-flex items-center justify-center rounded-md border border-brand-primary-fg/30 px-5 py-3 text-sm font-semibold text-brand-primary-fg transition-colors hover:bg-brand-primary-fg/10"
-            >
-              {props.secondaryCtaText}
-            </a>
-          )}
-        </div>
-      </div>
-      <div className="relative aspect-[3/2] overflow-hidden rounded-xl border border-brand-primary-fg/15">
-        <Image
-          src="/images/theme/bune/hero-tv-cinematic.jpg"
-          alt=""
-          fill
-          priority
-          sizes="(min-width: 1024px) 50vw, 100vw"
-          className="object-cover"
-        />
-      </div>
-    </div>
-  </section>
-);
+/** Content comes from the server-owned hero projection, not the pack. */
+const BuneHero = (props: HeroSlotProps) => <HeroSection {...props} variant="retail" />;
 
 export const buneRetailThemePack: ThemePack = {
   name: "bune-retail",
-  version: "1.0.0",
+  version: "1.1.0",
   description:
     "Bune.mx electronics retail theme: ink actions, Montserrat, dense type, hairline cards, pill accents.",
   author: "Bune.mx",

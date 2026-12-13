@@ -198,6 +198,11 @@ Plus `selection-bg`, `selection-fg`.
 | Leading      | `leading-tight`, `leading-snug`, `leading-normal`, `leading-relaxed`                                                                                                                                                            |
 | Prose        | `prose-max-width`                                                                                                                                                                                                               |
 
+A preset names font families; the app owns the files. Self-host licensed faces with relative
+`@font-face` sources in `src/app/globals.css` so the production build versions immutable assets.
+Changing bytes behind the same immutable URL can leave returning visitors on an old subset.
+Check rendered glyphs in every supported locale, not just `document.fonts.ready`.
+
 #### Spacing
 
 | Group     | Tokens                                                                                                                                                           |
@@ -541,17 +546,18 @@ export default {
 
 ### 3.5 Mode and runtime contract
 
-`<html>` carries three attributes, rendered by the server from cookies:
+`<html>` carries three attributes, rendered by the server from deployment configuration and
+allowlisted cookies. The Bune deployment pins only the preset, globally (not just on home):
 
 ```html
-<html lang="en" data-theme="minimal-mono" data-mode="light" data-density="comfortable"></html>
+<html lang="en" data-theme="bune-retail" data-mode="light" data-density="comfortable"></html>
 ```
 
-| Attribute      | Values                    | Resolution                                                                                                                  |
-| -------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `data-theme`   | a known preset/pack id    | Server reads `theme` cookie; falls back to `activeThemeConfig.activeTheme`; unknown → default + warning.                    |
-| `data-mode`    | `light`, `dark`, `system` | Server reads `mode` cookie; **default `light`**. `system` is an explicit value; CSS resolves it via `prefers-color-scheme`. |
-| `data-density` | `comfortable`, `compact`  | Server reads `density` cookie; default `comfortable`; admin surfaces may set compact.                                       |
+| Attribute      | Values                    | Resolution                                                                                                                          |
+| -------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `data-theme`   | a known preset/pack id    | Bune pin first; otherwise `commerce_theme` cookie, then selected preset or core fallback.                                           |
+| `data-mode`    | `light`, `dark`, `system` | Server reads `commerce_theme_mode`; **default `light`**. `system` is an explicit value; CSS resolves it via `prefers-color-scheme`. |
+| `data-density` | `comfortable`, `compact`  | Server reads `commerce_theme_density`; default `comfortable`; admin surfaces may set compact.                                       |
 
 **No inline `<style>` and no inline theme script.** The generated CSS contains all presets, and `color-scheme` is declared per block. This is CSP-safe (ISS-161) and flash-free (no FOUC), because the server renders the correct attributes in the first HTML byte.
 
@@ -593,24 +599,28 @@ interface ThemeContextValue {
   mode: "light" | "dark" | "system";
   density: "comfortable" | "compact";
   availableThemes: Array<{ id: string; name: string }>;
-  setTheme(id: string): void; // writes data-theme + cookie
+  setThemeId(id: string): void; // writes data-theme + cookie only for an available preset
   setMode(mode: "light" | "dark" | "system"): void;
   setDensity(density: "comfortable" | "compact"): void;
 }
 ```
 
-It **must not** generate CSS, read `localStorage` during render, or hold the only copy of the active theme. The server cookie is the source of truth; `localStorage` may be a dev fallback only.
+It **must not** generate CSS, read `localStorage` during render, or hold the only copy of the active theme. The server resolution is authoritative. A pinned deployment supplies only its own preset in
+`availableThemes`; conflicting cookies never change the pin. Mode and density are independent.
+`THEME_PACKS=none` restores the unpinned allowlist and pack-free defaults after restart.
 
 ### 3.6 Build pipeline
 
-1. `src/themes/presets.ts` exports typed presets (source of truth for bundled themes).
-2. `src/themes/packs/*/tokens.ts` exports pack presets.
+1. `src/themes/presets.ts` exports the three core presets.
+2. `src/themes/preset-catalog.ts` combines them with presets exported by the bundled packs.
 3. `scripts/generate-theme-css.ts` validates every preset and writes `src/themes/generated/themes.css`.
 4. The root layout imports `globals.css` and `themes.css` once.
 5. `npm run theme:check` (equivalent to `npm run theme:css -- --check`) fails if the generated file is stale or exceeds its gzip budget.
-6. `npm run theme:import -- <pack>` validates, registers, and regenerates.
+6. `npm run theme:import -- <path>` validates only. Register the pack explicitly and regenerate
+   with `npm run theme:css` (§6.3).
 
-**Budgets:** generated CSS ≤ 15 KB gzip for the 3 bundled themes; each additional pack ≤ 5 KB; no runtime theme CSS request.
+**Budget:** 15 KiB gzip for the three core presets plus 5 KiB per additional pack preset, checked
+on the combined output. No runtime theme CSS request.
 
 ### 3.7 Contrast and completeness
 
@@ -622,8 +632,8 @@ Every preset/pack must satisfy:
 - UI/large-text pairs ≥ 3:1 (`border-default`/`surface-page`, `focus-ring`/`surface-page`, `border-interactive`/`surface-page`);
 - status pairs validated for each status;
 - automated in `tests/unit/design-tokens.test.ts` (`REQUIRED_THEME_CONTRAST_PAIRS`, **33 pairs**) for
-  every bundled preset in both modes; a failing pair fails the unit suite. A _pack_ is checked when it
-  is validated (`validateThemePreset` / `theme:import`), not by the bundled-preset test.
+  every bundled preset in both modes, including the two pack presets. Validate a new pack before
+  bundling with `theme:import`.
 
 **What must become a token**
 
@@ -670,7 +680,7 @@ mirror the molecule/organism layer names.
 
 ```ts
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "outline" | "ghost" | "destructive" | "link";
+  variant?: "primary" | "accent" | "secondary" | "outline" | "ghost" | "destructive" | "link";
   size?: "sm" | "md" | "lg" | "icon";
   loading?: boolean;
   asChild?: boolean;
@@ -732,6 +742,11 @@ implementation makes a decision this section left open, it is recorded here:
 | `Money` and §4.8           | The formatter lives in `src/lib/money.ts` because an atom may not import `@/modules/*`; `@/modules/pricing/calculator` re-exports it so there is still exactly one implementation.                                                                                                                                                               |
 | `cn()` and token utilities | `cn()` extends tailwind-merge with the §3.4 value families; stock tailwind-merge does not know `shadow-overlay`, `max-w-prose`, or `h-control-md`, and would emit both sides of a conflict.                                                                                                                                                      |
 | Molecule placement         | `EmptyState`, `ErrorState`, and `PageHeader` are molecules by §2.1, so the manifest records `layer: "molecule"` even though their files are in `ui/`. The layer is metadata, not a directory; molecules and organisms use the existing domain or surface folder that owns the role.                                                              |
+
+`Button`'s `accent` variant pairs `brandAccent` with `brandAccentFg`; the regular primary
+continues to use `brandPrimary` with `fgOnBrand`. Use `ProductPhoto` for a contained public product
+upload in a positioned, sized media well. Do not encode catalog selection in an image component
+or a pack. Use `Money` for current/comparison amounts and one accessible action per card.
 
 ### 4.3 Molecules
 
@@ -1005,7 +1020,7 @@ remaining region lists below are the **contracted target for pack authors**, not
 | Surface             | Regions (in order)                                                      |
 | ------------------- | ----------------------------------------------------------------------- |
 | Storefront template | `main` page-content region; route-owned state/content                   |
-| Landing             | `hero`, `featured`, `categories`, `trust`, `story`, `faq`, `newsletter` |
+| Landing             | `hero`, `trust`, `featured`, `categories`, `story`, `faq`, `newsletter` |
 | Catalog             | `header`, `toolbar`, `filters`, `grid`, `pagination`, `empty`           |
 | Product detail      | `media`, `buybox`, `details`, `booking`, `related`                      |
 | Cart                | `lines`, `summary`, `empty`, `checkout-cta`                             |
@@ -1162,8 +1177,8 @@ portal slot keys are future work; adding them is a spec change plus a validator 
 - Slot keys must be members of `StorefrontSlotName`; an unknown key is an error.
 - A pack that ships slot components should also ship its `preset`, or it inherits someone else's tokens.
 - Bundled today: `atelier-sample` (preset + `HeroSection`, `ProductCard`) and `bune-retail`
-  (preset + `HeroSection`). Both are selectable through `THEME_PACKS`; naming a pack also makes its
-  preset the default.
+  (preset + `HeroSection`). Bune is selected alone by default. For alternate deployments, change
+  `THEME_PACKS` at server start. Do not combine Bune with another pack.
 
 ### 6.2 What a theme can and cannot change
 
@@ -1172,7 +1187,7 @@ portal slot keys are future work; adding them is a spec change plus a validator 
 | Colors, typography, radii, elevation, motion, spacing rhythm, containers, density defaults | Information architecture, region order, page routes     |
 | Component variants via token values (e.g., control radius/height)                          | Business rules, authz, pricing, inventory, booking      |
 | Slot/screen implementations through the registry                                           | Legal content, consent requirements, statutory identity |
-| Fonts declared in the pack manifest                                                        | Arbitrary remote CSS/JS, inline scripts, CSP bypasses   |
+| Font stacks in `preset.typography`, using licensed fonts loaded by the app                 | Arbitrary remote CSS/JS, inline scripts, CSP bypasses   |
 | Copy only through the app’s i18n/config layer                                              | Hardcoded policy text in a component                    |
 
 ### 6.3 Validation and activation
@@ -1189,7 +1204,7 @@ portal slot keys are future work; adding them is a spec change plus a validator 
    `BUNDLED_THEME_OPTIONS` (`types.ts`).
 3. `npm run theme:css` regenerates the CSS; `theme:check` fails if stale or over the gzip budget.
 4. Server activation reads `activeThemeConfig.themePacks` / `THEME_PACKS` — a **bundled name**, not a
-   disk path. An unknown name is ignored without a warning today; do not depend on it failing loudly.
+   disk path. An unknown name in `THEME_PACKS` warns and falls back to the configured list.
 5. Precedence: pack tokens > preset tokens > default preset. Slot/screen overrides are last-registered-wins, validated.
 6. Unknown/invalid **cookie** value → validated default + a server warning; never a blank page.
    Unknown **configured** `activeTheme` is different: `getActiveThemePreset()` resolves through
@@ -1301,6 +1316,12 @@ Exists today (names are runnable as written):
   admin+account+auth files that stream owns, plus the admin page size budget.
 - `tests/e2e/theme-token-contract.spec.ts` — cookie-driven attributes, computed token values, no
   injected `<style>` (needs a browser).
+- `tests/e2e/storefront-lite-visual.spec.ts` — rendered inverse story and footer controls in both
+  modes. Check normal, hover, pressed with and without hover, and keyboard focus: at least 4.5:1
+  for the text and 3:1 for the focus ring against the offset and surrounding surface. The token
+  table alone cannot detect a mismatched state override. See [Lite samples](../planning/BUNE-RETAIL-VISUAL-SPEC.md#113-lite-implementation-and-comparison).
+- `tests/e2e/storefront-lite.spec.ts` — includes focus return after cookie preferences Save removes
+  the banner and keyboard access to the separate newsletter privacy link.
 - `npm run catalog:check` — Gate 2b in `scripts/verify.sh` and a CI step.
 - `npm run audit:design-system -- --error` — Gate 2c static audit; existing debt is count-bounded in
   `scripts/audit/design-system-allowlist.json`.
@@ -1411,7 +1432,7 @@ the spec wins and the code is the finding.
 | Visual regression          | Playwright screenshots for top 8 surfaces after the token contract stabilizes        | Sprint 3                    |
 | Charts                     | Recharts or visx + chart tokens; no library CSS                                      | First dashboard chart       |
 | Per-tenant branding        | Not in the current model; needs a data model + CSS delivery design                   | Multi-store requirement     |
-| Font loading               | `next/font` for bundled fonts; pack manifest declares families; no remote CSS        | Theme pack with custom font |
+| Font loading               | Use local `@font-face` as in Bune; the pack has no font loader or remote CSS         | Theme pack with custom font |
 | DTCG export                | Add a `tokens.json` export when a design tool pipeline exists                        | Figma/design-tool request   |
 
 The **component catalog** (`COMPONENT-CATALOG.md`), **contributor guide**

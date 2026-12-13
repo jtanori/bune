@@ -56,7 +56,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     .select({ id: productImages.id, url: productImages.url })
     .from(productImages)
     .where(eq(productImages.productId, product.id))
-    .orderBy(productImages.sortOrder);
+    .orderBy(productImages.sortOrder, productImages.id);
 
   return buildPageMetadata({
     locale,
@@ -83,10 +83,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
     priceInCents: firstVariant?.priceInCents ?? 0,
     currency: firstVariant?.currency ?? "USD",
     productType: product.productType as PdpSlotProps["product"]["productType"],
-    images: images.map((image) => ({
-      url: productImageUrl(product.id, image.id, image.url),
-      altText: image.altText ?? product.title,
-    })),
+    // UI slots only receive owned uploads. The existing SEO contract also
+    // supports legacy URL records, but those must not become optimized images.
+    images: images
+      .filter((image) => image.url.startsWith(`products/${product.id}/`))
+      .map((image) => ({
+        url: productImageUrl(product.id, image.id, image.url),
+        altText: image.altText ?? product.title,
+      })),
   };
 
   const mediaGallery = (

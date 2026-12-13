@@ -4,6 +4,24 @@ Purpose: distinguish pre-existing failures from failures introduced by later
 changes. Any new failure must be attributable; any failure recorded here must
 not be silently absorbed by later work.
 
+## Bune Lite #27 · before the local fixes after #36 (runner 2026-12-13 UTC)
+
+- `6416e33` plus Bune `main` `c45bd6e`, before the new application/test changes. Only the theme
+  token spec conflicted. Kept the draft's pin and pack-free assertions. No upstream PR was applied.
+- `./scripts/setup.sh` and `npm run doctor` exited 1. No Docker CLI/daemon, `.env.local`,
+  Compose PostgreSQL container or listener on 5434, Mailpit 8026 or MinIO 9002 at initial check.
+  No env file created. `npm ci --no-audit --no-fund` installed 496 packages with Node 20.20.2.
+- Used [standalone services](../guides/SANDBOX-TOOLCHAINS.md#standalone-test-services-for-presigned-uploads-and-mail-capture):
+  disposable PostgreSQL 16.16 on 55434 (migrations, both seeds, legal defaults), Mailpit v1.27.10
+  HTTP 8026 and MinIO `RELEASE.2024-10-02T17-50-41Z` on 19002. The stock lifecycle initializer
+  failed with `MissingContentMD5` on this older server. Provisioned and read back the same enabled
+  one-day `imports/` rule with an explicit Content-MD5 using a separate local client. No repository
+  change, stub, or claim that the initializer or elapsed expiration passed here.
+- `npm run verify` exited 0, 11:06:21–11:11:25 UTC, nine stages: 1,955 unit, 529 integration,
+  production build, 115 default + 16 themed Chromium 158 passes (three pack-specific skips in
+  each suite, exercised in the matching mode). Ports 3000/3100, video off. This is the pre-fix
+  baseline, not the [new batch's evidence](./BUNE-RETAIL-STOREFRONT-PLAN.md#local-verification-record).
+
 ## ISS-190 current-branch baseline (`aed0b68`, 2026-12-09)
 
 - Active branch: `arena/aa07484b-com`, clean at issue start, based on

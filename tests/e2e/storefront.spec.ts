@@ -7,7 +7,7 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
   }) => {
     // 1. Visit Rich Landing Page
     await page.goto("/en");
-    await expect(page).toHaveTitle(/Commerce/i);
+    await expect(page).toHaveTitle(/Bune\.mx/i);
 
     // Dismiss cookie banner if visible
     const acceptCookies = page.getByTestId("cookie-accept-all");
@@ -41,6 +41,10 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
     await page.goto("/en/cart");
     const checkoutLink = page.locator('a[href*="/checkout"]').first();
     await expect(checkoutLink).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(page.getByRole("spinbutton", { name: /Update quantity/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   });
 
   test("renders public institutional & legal pages and submits contact form", async ({ page }) => {
@@ -94,13 +98,16 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
 
   for (const theme of ["minimal-mono", "bune-retail"] as const) {
     for (const width of [390, 768, 1024, 1280]) {
-      test(`fits ${theme} at ${width}px without horizontal overflow`, async ({ page, baseURL }) => {
+      test(`fits the ${theme} cookie at ${width}px without horizontal overflow`, async ({
+        page,
+        baseURL,
+      }) => {
         // The header action cluster (search, locale, cart, account, menu) used to
         // widen the document once the desktop nav appeared at 768 px, and the cart
         // label plus the full sign-in button overflowed at 390 px. Both are visible
         // as horizontal scrolling, so assert the document width itself. Each theme
-        // is measured separately: the token switch changes font metrics and the
-        // breakpoint content, so one theme does not prove the other.
+        // cookie is measured separately. Gate 6b repeats these checks with the
+        // deployment pin off, so both sets of font metrics still run.
         await page.setViewportSize({ width, height: 844 });
         await page
           .context()
@@ -110,7 +117,12 @@ test.describe("Storefront Purchasing Journey & Cart Drawer E2E", () => {
         for (const path of ["/es-MX", "/es-MX/catalog"]) {
           await page.goto(path, { waitUntil: "domcontentloaded" });
           await waitForStreamedContent(page);
-          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          const pinned =
+            !process.env.THEME_PACKS?.trim() || process.env.THEME_PACKS === "bune-retail";
+          await expect(page.locator("html")).toHaveAttribute(
+            "data-theme",
+            pinned ? "bune-retail" : theme,
+          );
           const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
           );

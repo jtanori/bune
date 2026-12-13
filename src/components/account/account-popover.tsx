@@ -24,6 +24,7 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
   const t = useTranslations("Auth");
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -37,31 +38,26 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
 
   if (!user) {
     return (
-      <>
-        <Button asChild variant="primary" size="sm" className="hidden xl:inline-flex">
-          <Link href={`/${locale}/login`}>{t("signInButton")}</Link>
-        </Button>
-        <Link
-          href={`/${locale}/login`}
-          aria-label={t("signInButton")}
-          className="inline-flex h-control-md aspect-square items-center justify-center rounded-control border border-border-subtle text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-default xl:hidden"
+      <Link
+        href={`/${locale}/login`}
+        aria-label={t("signInButton")}
+        className="inline-flex h-control-md aspect-square items-center justify-center rounded-control text-fg-default transition-colors hover:bg-surface-hover hover:text-fg-link max-sm:h-8"
+      >
+        <svg
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
         >
-          <svg
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-            />
-          </svg>
-        </Link>
-      </>
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+          />
+        </svg>
+      </Link>
     );
   }
 
@@ -69,24 +65,36 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="relative" ref={popoverRef}>
-      <button
-        type="button"
+    <div
+      className="relative"
+      ref={popoverRef}
+      onKeyDown={(event) => {
+        if (isOpen && event.key === "Escape") {
+          event.stopPropagation();
+          setIsOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
+    >
+      <Button
+        ref={triggerRef}
+        variant="ghost"
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="Account menu"
+        aria-label={t("accountLink")}
+        aria-expanded={isOpen}
         data-testid="account-popover-trigger"
-        className="flex items-center gap-2 rounded-pill border-control border-border-subtle p-1 text-fg-muted transition-colors duration-fast hover:bg-surface-hover hover:text-fg-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+        className="h-auto rounded-pill border-border-subtle p-1 text-fg-muted hover:bg-surface-hover hover:text-fg-default"
       >
         <span className="flex h-avatar-sm w-avatar-sm items-center justify-center rounded-pill bg-surface-inverse text-xs font-semibold text-fg-inverse">
           {initial}
         </span>
-      </button>
+      </Button>
 
       {isOpen && (
         <div
           data-testid="account-popover-menu"
           className={cn(
-            "absolute right-0 z-overlay mt-2 w-60 rounded-overlay border-control border-border-subtle",
+            "absolute right-0 z-overlay mt-2 w-60 max-w-[calc(100vw-6rem)] rounded-overlay border-control border-border-subtle",
             "bg-surface-elevated py-2 shadow-overlay",
           )}
         >
@@ -123,12 +131,13 @@ export function AccountPopover({ user, locale }: AccountPopoverProps) {
           </div>
           <div className="border-t-control border-border-subtle pt-1">
             <form action={logoutAction}>
-              <button
+              <Button
                 type="submit"
-                className="block w-full px-page-x py-2 text-left text-sm text-status-error hover:bg-surface-hover"
+                variant="ghost"
+                className="w-full justify-start px-page-x text-status-error-fg"
               >
                 {t("logout")}
-              </button>
+              </Button>
             </form>
           </div>
         </div>

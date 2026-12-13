@@ -40,7 +40,9 @@ variables live in Vercel; deploy/migration credentials live in the protected Git
 ## Outbound Payment Endpoints
 
 Payment adapters create payment sessions server-side with native `fetch`; no provider SDKs are
-installed.
+installed. Their currency comes from the order, not the theme, locale or featured-products
+preference. See [cart currency preflight](../domains/payments.md#cart-currency-preflight) before
+any catalog rollout. A successful unconfigured checkout does not prove provider currency parity.
 
 | Provider    | Endpoint                                           | Request encoding                    | Auth / required headers                                                              | Idempotency       | Required env var      |
 | ----------- | -------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------ | ----------------- | --------------------- |

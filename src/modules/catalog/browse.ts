@@ -9,10 +9,10 @@
  * | Call                  | Statements                                   |
  * | --------------------- | -------------------------------------------- |
  * | `loadCatalogPage`     | 2 (count + rows), + 1 for the category list  |
- * | `loadFeaturedProducts`| 1 (relational read: products + variants + inventory) |
+ * | `loadFeaturedProducts`| 1 (ranked by saving, including cover)         |
  *
  * Display variant (decision 5): the first variant ordered by
- * `is_active DESC, created_at ASC, id ASC`. Active is preferred, but a product
+ * `is_active DESC, created_at ASC, id ASC`. Catalog prefers active, but a product
  * whose variants are all inactive still renders with that variant's
  * price/stock rather than vanishing or showing `0`. PDP deliberately keeps
  * every variant; inactive-variant correctness is ISS-192.
@@ -23,7 +23,7 @@
  */
 import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, type Database } from "@/infrastructure/db/client";
-import { categories, inventoryLevels, products, productVariants } from "@/infrastructure/db/schema";
+import { categories, products } from "@/infrastructure/db/schema";
 import type { CurrencyCode } from "@/modules/pricing/types";
 import {
   STOREFRONT_PAGE_SIZE,
@@ -31,6 +31,8 @@ import {
   type CatalogFilters,
 } from "./browse-filters";
 import { searchPattern } from "@/lib/pagination";
+import { displayVariantLateral, productCoverLateral } from "./product-display";
+import { productImagePublicPath } from "./image-upload";
 
 /** One rendered catalog row: product identity + display-variant money/stock. */
 export interface CatalogRow {
@@ -40,6 +42,9 @@ export interface CatalogRow {
   description: string | null;
   productType: string;
   categorySlug: string;
+  hasDisplayVariant: boolean;
+  thumbnailUrl: string | null;
+  thumbnailAlt: string | null;
   priceInCents: number;
   currency: CurrencyCode;
   compareAtPriceInCents: number | null;
@@ -56,37 +61,6 @@ export interface CatalogPageResult {
 
 export interface CatalogPageQuery extends CatalogFilters {
   pageSize?: number;
-}
-
-/**
- * The correlated display-variant subquery. `inventory_levels` is keyed by
- * `variant_id`, so the inner left join yields at most one inventory row.
- *
- * A correlated subquery rather than `DISTINCT ON` over the whole table: the
- * outer query only probes it for the <= page-size rows the plan actually
- * reaches, so the lateral never materializes a variant index for the catalog.
- */
-function displayVariantLateral(db: Database = defaultDb) {
-  return db
-    .select({
-      productId: productVariants.productId,
-      priceInCents: productVariants.priceInCents,
-      compareAtPriceInCents: productVariants.compareAtPriceInCents,
-      currency: productVariants.currency,
-      availableStock: sql<number>`coalesce(${inventoryLevels.availableStock}, 0)`.as(
-        "available_stock",
-      ),
-    })
-    .from(productVariants)
-    .leftJoin(inventoryLevels, eq(inventoryLevels.variantId, productVariants.id))
-    .where(eq(productVariants.productId, products.id))
-    .orderBy(
-      desc(productVariants.isActive),
-      asc(productVariants.createdAt),
-      asc(productVariants.id),
-    )
-    .limit(1)
-    .as("display_variant");
 }
 
 /** Predicates shared by the row query and the count query. */
@@ -227,9 +201,12 @@ export async function loadCatalogPage(
         .offset(offset)
         .as("page_ids");
 
+  const cover = productCoverLateral(db);
   const rows = await db
     .select({
       id: products.id,
+      imageId: cover.id,
+      thumbnailAlt: cover.alt,
       slug: products.slug,
       title: products.title,
       description: products.description,
@@ -246,6 +223,7 @@ export async function loadCatalogPage(
     .innerJoin(products, eq(products.id, pageIds.id))
     .leftJoin(categories, eq(categories.id, products.categoryId))
     .leftJoinLateral(displayVariant, sql`true`)
+    .leftJoinLateral(cover, sql`true`)
     .orderBy(...orderFor(filters.sort, displayVariant));
 
   return {
@@ -256,6 +234,9 @@ export async function loadCatalogPage(
       description: row.description,
       productType: row.productType,
       categorySlug: row.categorySlug ?? "",
+      hasDisplayVariant: row.priceInCents !== null,
+      thumbnailUrl: row.imageId ? productImagePublicPath(row.id, row.imageId) : null,
+      thumbnailAlt: row.thumbnailAlt,
       priceInCents: row.priceInCents ?? 0,
       currency: (row.currency ?? "USD") as CurrencyCode,
       compareAtPriceInCents: row.compareAtPriceInCents ?? null,
@@ -267,58 +248,5 @@ export async function loadCatalogPage(
   };
 }
 
-export interface FeaturedProduct {
-  id: string;
-  slug: string;
-  title: string;
-  description: string | null;
-  productType: string;
-  priceInCents: number;
-  currency: CurrencyCode;
-  compareAtPriceInCents: number | null;
-  availableStock: number;
-}
-
-/**
- * Home "featured" strip: newest-first, one relational read.
- *
- * The variants are ordered by the same display-variant rule as the catalog, so
- * a card's price and the catalog's price can never disagree; the page uses the
- * first entry. All variants come along in the same row set — no per-product
- * follow-up query.
- */
-export async function loadFeaturedProducts(
-  limit = 8,
-  db: Database = defaultDb,
-): Promise<FeaturedProduct[]> {
-  const rows = await db.query.products.findMany({
-    where: eq(products.isArchived, false),
-    orderBy: [desc(products.createdAt), desc(products.id)],
-    limit,
-    with: {
-      variants: {
-        orderBy: [
-          desc(productVariants.isActive),
-          asc(productVariants.createdAt),
-          asc(productVariants.id),
-        ],
-        with: { inventoryLevel: true },
-      },
-    },
-  });
-
-  return rows.map((product) => {
-    const variant = product.variants[0];
-    return {
-      id: product.id,
-      slug: product.slug,
-      title: product.title,
-      description: product.description,
-      productType: product.productType,
-      priceInCents: variant?.priceInCents ?? 0,
-      currency: (variant?.currency ?? "USD") as CurrencyCode,
-      compareAtPriceInCents: variant?.compareAtPriceInCents ?? null,
-      availableStock: variant?.inventoryLevel?.availableStock ?? 0,
-    };
-  });
-}
+// Existing catalog consumers and the query-count benchmark import this entry point.
+export { loadFeaturedProducts, type FeaturedProduct } from "./featured";

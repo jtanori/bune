@@ -6,10 +6,9 @@ sandbox, where `npx playwright install` and Docker are not available.
 > **Why this file exists.** This setup was re-derived from scratch more than
 > five times across sessions, each time costing 30–60 minutes and usually one
 > wrong hypothesis ("the cookie is broken", "the app 500s") before the actual
-> cause was found. Every command below was verified in this repository's
-> environment, from a clean sandbox, on 2026-12-05. If you are about to
-> reproduce an E2E or integration failure locally, start here instead of
-> rediscovering it.
+> cause was found. The original browser and database recipes were verified
+> from a clean sandbox on 2026-12-05. For the current Lite checks see the
+> [latest local results](../planning/BUNE-RETAIL-STOREFRONT-PLAN.md#local-verification-record).
 >
 > **The rule this file encodes:** a failed `playwright install` or a missing
 > `psql` is an _environment setup problem_, not a reason to weaken a test, skip
@@ -422,9 +421,9 @@ env -u BETTER_AUTH_SECRET ORDER_PROOF_SECRET=<ci-value> \
 
 ## 5. Local Mailpit HTTP and S3-compatible test stubs
 
-Docker is unavailable here, but the focused integration and E2E paths can use
-small local substitutes. These are **test stubs**, not full Mailpit or MinIO
-instances and not production-service validation.
+Without Docker, try [standalone test services](#standalone-test-services-for-presigned-uploads-and-mail-capture)
+first. If those binaries are unavailable, the **test stubs** below can help with focused checks.
+They are not full Mailpit or MinIO instances and do not validate production services.
 
 ### Start the stubs
 
@@ -484,6 +483,68 @@ npm run test:integration
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test \
   --config=playwright.local.config.ts --retries=0
 ```
+
+### Standalone test services for presigned uploads and mail capture
+
+When Docker is unavailable, prefer real local services over the stubs. The Lite follow-up used
+[MinIO `RELEASE.2025-06-13T11-33-47Z`](https://github.com/minio/minio/releases/tag/RELEASE.2025-06-13T11-33-47Z)
+and [Mailpit `v1.27.10`](https://github.com/axllent/mailpit/releases/tag/v1.27.10) on Linux x64.
+Verify downloads against the publisher's release SHA-256 **before** running them. Keep executables
+and private data outside the checkout. These are test versions, not production recommendations.
+
+With free ports, disposable credentials and the other [CI variables](../../.github/workflows/ci.yml)
+set, use the following environment in the service and test shells. Do not source the S3rver
+credentials or use a shared bucket. The nonstandard port keeps MinIO separate from the stub.
+
+```bash
+export S3_ENDPOINT=http://127.0.0.1:19002 S3_REGION=us-east-1 S3_FORCE_PATH_STYLE=true
+export S3_BUCKET_NAME=commerce-deliverables MAILPIT_URL=http://127.0.0.1:8026
+
+# Terminal 1: set S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY to local test values only.
+MINIO_TEST_DATA=$(mktemp -d) || exit 1
+MINIO_ROOT_USER="${S3_ACCESS_KEY_ID:?}" MINIO_ROOT_PASSWORD="${S3_SECRET_ACCESS_KEY:?}" \
+  MINIO_BROWSER=off MINIO_UPDATE=off \
+  MINIO_API_CORS_ALLOW_ORIGIN=http://localhost:3000,http://127.0.0.1:3000 \
+  minio server --address 127.0.0.1:19002 --console-address 127.0.0.1:19003 "$MINIO_TEST_DATA"
+
+# Terminal 2: HTTP capture; no external relay.
+mailpit --listen 127.0.0.1:8026 --smtp 127.0.0.1:1026 --disable-version-check --smtp-disable-rdns
+
+# Test shell: same local test credentials. The initializer writes the imports/ lifecycle rule.
+curl -fsS "$S3_ENDPOINT/minio/health/live"
+curl -fsS "$MAILPIT_URL/api/v1/info"
+npx tsx scripts/storage/init-imports-lifecycle.ts
+npx vitest run tests/integration/{email,storage,catalog-import-upload}.test.ts
+```
+
+Run `tests/e2e/admin-product-import.spec.ts` after a production build to verify browser POSTs from
+port 3000. The mail test exercises Mailpit's HTTP API, not SMTP. Stop both processes after the run.
+`npm run doctor` still checks Compose and port 9002, not the override above.
+
+### Bune Lite storefront checks
+
+For a standalone test store, explicitly export `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and
+`E2E_DATABASE_URL` to the same verified, migrated, disposable local database with legal fixtures.
+Playwright and the themed runner use the **exported** E2E URL or `commerce_bune_test` on 5434,
+not `.env.local` or the preserved `commerce_bune` runtime URL. Do not attach to a remote server.
+The SQL role needs `CREATEDB`. Use local HTTP, path-style S3 with permission to create, list
+and remove test buckets and objects.
+Leave `THEME_PACKS` unset. After `npm run build`, the repository config starts the default app on 3000.
+
+- `tests/e2e/storefront-lite.spec.ts` and `storefront-lite-visual.spec.ts` use
+  `helpers/storefront-lite-app.ts` and the existing
+  `tests/helpers/legal-app.ts` fixture. Each worker gets a separate migrated database, Next build
+  copy, cache, port and random `bune-lite-*` bucket. The test creates its own admin and signs in.
+  Do not run the settings outage or cleanup SQL against the shared store. Normal teardown removes
+  the worker's resources, including uploads left behind by an interrupted assertion.
+- `tests/e2e/storefront-lite-fonts.spec.ts` uses the default app and Chromium to check both locales.
+  To exercise concurrent runs, use `npx playwright test tests/e2e/storefront-lite*.spec.ts --repeat-each=2 --workers=2 --retries=0`.
+  Compare shared settings, catalog, sessions, audit rows and bucket contents before and after.
+
+`npm run test:e2e:theme:screens` uses port 3100 for separate `none`, `atelier-sample` and
+`editorial-reference` processes. Free both ports before `npm run verify`. Report the services
+actually used. The verification report quotes commands as literal Markdown; do not re-execute
+gates while logging their results.
 
 ### Verified coverage and limits
 

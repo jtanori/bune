@@ -14,7 +14,10 @@ import { assertLocalTestDatabase } from "./helpers/db-target";
 const PREFIX = "e2e-theme-paging-";
 
 test.describe("Theming override (THEME_PACKS active)", () => {
-  test.skip(!process.env.THEME_PACKS, "requires THEME_PACKS=<pack> at server start");
+  test.skip(
+    !process.env.THEME_PACKS || process.env.THEME_PACKS === "none",
+    "requires THEME_PACKS=<pack> at server start",
+  );
 
   test("renders the registered hero slot override", async ({ page }) => {
     // Hero slots come from slot packs; a screens pack replaces whole screens

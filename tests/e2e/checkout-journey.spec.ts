@@ -21,6 +21,24 @@ test.describe("Full Checkout & Order Confirmation E2E", () => {
     await checkoutLink.click();
     await page.waitForURL(/\/en\/checkout/);
 
+    // The store must never fill in a demonstration buyer's email or address.
+    for (const label of [
+      "Email Address",
+      "Full Name",
+      "Street Address",
+      "City",
+      "State / Province",
+      "Postal Code",
+      "Country",
+    ]) {
+      const field = page.getByLabel(label, { exact: true });
+      await expect(field).toHaveValue("");
+      await expect(field).toHaveJSProperty("required", true);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
     // Required fields must be filled or native validation blocks submission
     await page.fill('input[name="email"]', "e2e-buyer@example.com");
     await page.fill('input[name="fullName"]', "E2E Buyer");

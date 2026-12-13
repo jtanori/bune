@@ -128,7 +128,20 @@ const boundedFloat = (min: number, max: number) =>
     .transform((value) => (typeof value === "number" ? value : Number.parseFloat(value.trim())))
     .pipe(z.number().min(min).max(max));
 
+/** Shared by both locales. An explicit value can clear a pin through the scalar settings form. */
+export const HERO_PRODUCT_KEY = "storefront.heroProductId";
+export const heroProductSchema = z.union([z.literal("auto"), z.uuid().toLowerCase()]);
+
 export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
+  {
+    key: HERO_PRODUCT_KEY,
+    tier: "business",
+    home: "admin-setting",
+    labelKey: "Settings.heroProductLabel",
+    helpKey: "Settings.heroProductHelp",
+    schema: heroProductSchema,
+    fallback: "auto",
+  },
   {
     key: "module.generatedDeliverables",
     envVar: "MODULE_GENERATED_DELIVERABLES",
@@ -301,6 +314,16 @@ export const ADMIN_SETTINGS: readonly AdminSettingDefinition[] = [
 // ---------------------------------------------------------------------------
 
 export const CONFIG_VARS: readonly ConfigVarSettingDefinition[] = [
+  {
+    key: "theme.packs",
+    envVar: "THEME_PACKS",
+    home: "config-var",
+    tier: "developer",
+    labelKey: null,
+    helpKey: null,
+    reason:
+      "Select bundled presets and slot overrides once per deployment, including the DB-free status shell.",
+  },
   {
     // ISS-127 / ADR-036: the transport is a deployment property, not a business
     // policy. It decides which third party sees customer mail and cannot be

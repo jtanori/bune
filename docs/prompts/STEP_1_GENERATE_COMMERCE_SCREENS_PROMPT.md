@@ -27,6 +27,15 @@ SHARED PREAMBLE — read before anything else
    (unverified) / Failed / Blocked. `npm run verify` is the completion gate; if Docker or a
    browser is missing, run every gate that can run and require the branch's CI run — a stage
    you did not run is never a PASS.
+7. Bune Lite: `bune-retail` is selected alone by default and pins the preset across localized
+   routes, not mode or density. Use `THEME_PACKS=none` for the unpinned fallback. Keep the
+   route's live hero and grid from one catalog snapshot, single-currency savings order and
+   owned photo fallback. Keep savings off photos. No eligible offer does not mean an empty
+   catalog: use neutral copy and an unfiltered link. Check inverse actions when pressed and
+   focused, focus after consent Save, separate policy links and stacked phone signup/footer.
+   No banner or carousel editor in Lite. See PAGES_SPEC §3.1.
+   Keep local Montserrat URLs content-hashed by the build. Check rendered letters, digits and
+   Spanish accents in both locales; loading a font file alone does not verify coverage.
 
 You are an expert frontend and design-systems engineer. You are producing a Commerce Screens Pack
 for this repository, matching this project's aesthetic using Commerce Starter's contracts.
