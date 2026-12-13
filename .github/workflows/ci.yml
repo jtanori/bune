@@ -9,6 +9,7 @@ on:
 
 env:
   DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
+  E2E_DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
   S3_ENDPOINT: http://localhost:9002
   S3_REGION: us-east-1
   S3_ACCESS_KEY_ID: commerce
@@ -238,11 +239,13 @@ jobs:
       - name: Verify applied count and annotations
         env:
           DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
+          E2E_DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
         run: npx tsx scripts/check-migration-safety.ts
 
       - name: Verify booking 0021 constraints
         env:
           DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
+          E2E_DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
         run: npx tsx scripts/deploy/verify-booking-0021.ts
 
   # Audit G-S01: block commits that contain credentials. Runs on every push/PR.

@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Admin Backoffice Inventory Adjustment E2E", () => {
-  test("authenticates as admin, navigates to inventory, and updates stock level", async ({ page }) => {
+  test("authenticates as admin, navigates to inventory, and updates stock level", async ({
+    page,
+  }) => {
     // 1. Log in as admin
     await page.goto("/en/login", { waitUntil: "domcontentloaded" });
     await page.fill('input[name="email"]', "admin@example.com");

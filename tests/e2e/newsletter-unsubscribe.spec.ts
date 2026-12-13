@@ -108,9 +108,7 @@ test.describe("Newsletter unsubscribe (ISS-127)", () => {
     const encoded = Buffer.from(payload, "utf8").toString("base64url");
     const signature = createHmac("sha256", SECRET).update(payload, "utf8").digest("base64url");
 
-    await page.goto(
-      `/es-MX/unsubscribe?token=${encodeURIComponent(`${encoded}.${signature}`)}`,
-    );
+    await page.goto(`/es-MX/unsubscribe?token=${encodeURIComponent(`${encoded}.${signature}`)}`);
     // The Spanish route proves the localized copy is wired, not only the state.
     await expect(page.getByTestId("unsubscribe-expired")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("unsubscribe-expired")).toContainText(/caducado/i);

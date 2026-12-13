@@ -54,6 +54,7 @@ jobs:
     env:
       # Ephemeral verification stack. Production steps override these.
       DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
+      E2E_DATABASE_URL: postgres://commerce:commerce@localhost:5434/commerce_bune
       S3_ENDPOINT: http://localhost:9002
       S3_REGION: us-east-1
       S3_ACCESS_KEY_ID: commerce

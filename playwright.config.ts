@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const e2eDatabaseUrl =
+  process.env.E2E_DATABASE_URL ?? "postgres://commerce:commerce@localhost:5434/commerce_bune_test";
+
 export default defineConfig({
   testDir: "./tests/e2e",
   // Multi-route journeys (institutional pages + checkout) need more than the 30s default.
@@ -26,6 +29,10 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run start",
+    env: {
+      DATABASE_URL: e2eDatabaseUrl,
+      DATABASE_URL_UNPOOLED: e2eDatabaseUrl,
+    },
     url: "http://localhost:3000/api/health",
     reuseExistingServer: !process.env.CI,
     timeout: 120000,

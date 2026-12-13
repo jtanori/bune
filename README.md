@@ -77,6 +77,8 @@ Mapped ports:
 - **MinIO S3**: API `localhost:9002`, Console `http://localhost:9003` (`commerce` / `commerce-dev`)
 - **Mailpit SMTP**: SMTP `localhost:1026`, Web UI `http://localhost:8026`
 
+Local E2E uses a disposable `commerce_bune_test` database; `scripts/setup.sh` creates, migrates, and seeds it separately from the preserved development database.
+
 ### 3. Run Migrations & Seed Data
 
 ```bash
@@ -413,11 +415,11 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 
 ## 🐳 Local Services
 
-| Service                | URL / Address                          | Credentials                                         |
-| ---------------------- | -------------------------------------- | --------------------------------------------------- |
+| Service                | URL / Address                          | Credentials                                              |
+| ---------------------- | -------------------------------------- | -------------------------------------------------------- |
 | PostgreSQL 16          | `localhost:5434`                       | user `commerce`, password `commerce`, db `commerce_bune` |
-| Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | -                                                   |
-| MinIO (S3-compatible)  | `http://localhost:9003` (API `:9002`)  | `commerce` / `commerce-dev`                         |
+| Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | -                                                        |
+| MinIO (S3-compatible)  | `http://localhost:9003` (API `:9002`)  | `commerce` / `commerce-dev`                              |
 
 `docker-compose.yml` creates `commerce` and `commerce-deliverables`, configures `MINIO_API_CORS_ALLOW_ORIGIN` for `http://localhost:3000` / `http://127.0.0.1:3000`, and runs `minio-init` to apply the `imports/` lifecycle expiration rule (`docker/minio/lifecycle.json`; or run `npx tsx scripts/storage/init-imports-lifecycle.ts`).
 

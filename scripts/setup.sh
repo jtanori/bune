@@ -71,15 +71,49 @@ if ls drizzle/*.sql >/dev/null 2>&1; then
     DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:migrate
 
     # Never overwrite an existing local database's users/passwords. Seed only a
-    # fresh database; preserved fork data stays as it is.
-    USERS="$(docker compose exec -T db psql -U commerce -d commerce_bune -tAc 'select count(*) from users' 2>/dev/null | tr -d '[:space:]' || true)"
-    if [ "${USERS:-0}" = "0" ]; then
-      info "applying development seeds (empty database)"
-      DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:seed
-      DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:seed:legal
-    else
-      info "seeds skipped: database already has ${USERS} user(s); existing data preserved"
+    # fresh database; preserved fork data stays as it is. A failed count must
+    # abort, not be mistaken for an empty database.
+    if ! USERS="$(docker compose exec -T db psql -U commerce -d commerce_bune -tAc 'select count(*) from users' 2>/dev/null | tr -d '[:space:]')"; then
+      err "could not read the local user count; refusing to seed"
+      exit 1
     fi
+    case "$USERS" in
+      ""|*[!0-9]*)
+        err "unexpected local user count '${USERS}'; refusing to seed"
+        exit 1
+        ;;
+    esac
+
+    if [ "$USERS" = "0" ]; then
+      info "applying demo seeds (empty database)"
+      DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:seed
+    else
+      info "demo seeds skipped: database already has ${USERS} user(s); existing credentials preserved"
+      if ! PRODUCTS="$(docker compose exec -T db psql -U commerce -d commerce_bune -tAc 'select count(*) from products' 2>/dev/null | tr -d '[:space:]')"; then
+        PRODUCTS=""
+      fi
+      if [ "${PRODUCTS:-0}" = "0" ]; then
+        warn "catalog is empty; the first demo seed may have been interrupted."
+        warn "run 'npm run db:seed' manually only if resetting demo credentials is acceptable."
+      fi
+    fi
+
+    # Legal settings are idempotent (onConflictDoNothing) and required for
+    # checkout even on a preserved database.
+    info "applying legal seed (idempotent)"
+    DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:seed:legal
+
+    # Local E2E must never write into the preserved development database.
+    TEST_DB_NAME="commerce_bune_test"
+    TEST_DB_URL="postgres://commerce:commerce@localhost:5434/${TEST_DB_NAME}"
+    if ! docker compose exec -T db psql -U commerce -d postgres -tAc "select 1 from pg_database where datname='${TEST_DB_NAME}'" | grep -q 1; then
+      info "creating disposable E2E database ${TEST_DB_NAME}"
+      docker compose exec -T db psql -U commerce -d postgres -v ON_ERROR_STOP=1 -c "create database ${TEST_DB_NAME}"
+    fi
+    info "preparing disposable E2E database (${TEST_DB_NAME})"
+    DATABASE_URL="$TEST_DB_URL" DATABASE_URL_UNPOOLED="$TEST_DB_URL" npm run db:migrate
+    DATABASE_URL="$TEST_DB_URL" DATABASE_URL_UNPOOLED="$TEST_DB_URL" npm run db:seed
+    DATABASE_URL="$TEST_DB_URL" DATABASE_URL_UNPOOLED="$TEST_DB_URL" npm run db:seed:legal
   else
     warn "migrations SKIPPED: a runtime or migration DATABASE_URL is not the local compose default"
     warn "local setup migrates only the local docker database (localhost:5434)"

@@ -36,7 +36,8 @@ test("setup remains owner-only and renders its disclaimer", async ({ page }) => 
 
 test("admin creates a product with extended fields", async ({ page }) => {
   const sql = postgres(
-    process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5434/commerce_bune",
+    process.env.E2E_DATABASE_URL ??
+      "postgres://commerce:commerce@localhost:5434/commerce_bune_test",
   );
   const suffix = randomUUID();
   const slug = `e2e-create-${suffix}`;

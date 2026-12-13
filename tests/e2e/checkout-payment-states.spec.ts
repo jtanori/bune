@@ -74,7 +74,7 @@ test.describe("Checkout payment states (ISS-105 client half)", () => {
     // is not configured instead of a silent success.
     expect(page.url()).toContain("payment=payment_not_configured");
     await expect(page.getByTestId("payment-notice")).toContainText(
-      "Online payment is not configured"
+      "Online payment is not configured",
     );
   });
 });

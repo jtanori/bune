@@ -7,7 +7,8 @@ import {
   SEEDED_COLLABORATOR_PASSWORD,
 } from "./helpers/accounts";
 
-const DB_URL = process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5434/commerce_bune";
+const DB_URL =
+  process.env.E2E_DATABASE_URL ?? "postgres://commerce:commerce@localhost:5434/commerce_bune_test";
 
 /** Keep the shared E2E database deterministic and isolated per test. */
 async function setPreference(email: string, enabled: boolean): Promise<void> {

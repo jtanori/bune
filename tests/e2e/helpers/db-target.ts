@@ -14,7 +14,9 @@ import { isLocalDatabaseUrl } from "@/infrastructure/db/production-guard";
  * is about the target, so the target is what gets classified.
  */
 export function assertLocalTestDatabase(spec: string): string {
-  const url = process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5434/commerce_bune";
+  const url =
+    process.env.E2E_DATABASE_URL ??
+    "postgres://commerce:commerce@localhost:5434/commerce_bune_test";
   const rejects = rejectReason(url);
   if (rejects) {
     throw new Error(`${spec}: refusing to seed fixtures into ${rejects}.`);
