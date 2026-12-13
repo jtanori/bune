@@ -243,10 +243,10 @@ export function evaluatePendingExpand(
 }
 
 /**
- * The application-first booking cutover is deliberately limited to the one
- * journaled contract migration in this release. It may deploy code on an
- * existing database without applying migrations only when 0021 is the sole
- * pending journal entry; all ordinary and fresh-install paths remain unchanged.
+ * The application-first booking cutover deploys code before the contract. It
+ * may also apply pending expand migrations first, as long as the booking
+ * contract is the only pending contract and every expand precedes it; expands
+ * that sit after the contract cannot be applied without crossing it.
  */
 export function evaluateApplicationFirstContractRelease(
   plan: Pick<MigrationPlan, "applied" | "pending" | "expand" | "contract">,
@@ -270,21 +270,24 @@ export function evaluateApplicationFirstContractRelease(
   if (options.freshEmpty || plan.applied === 0) {
     return fail("application-first mode requires an existing database with applied migrations");
   }
+  const booking = "0021_booking_valid_time_range";
+  const otherContracts = plan.contract.filter((tag) => tag !== booking);
   if (
-    plan.pending.length !== 1 ||
-    plan.pending[0] !== "0021_booking_valid_time_range" ||
-    plan.contract.length !== 1 ||
-    plan.contract[0] !== "0021_booking_valid_time_range" ||
-    plan.expand.length > 0
+    otherContracts.length > 0 ||
+    !plan.contract.includes(booking) ||
+    plan.pending.at(-1) !== booking
   ) {
     return fail(
-      `application-first mode requires 0021_booking_valid_time_range as the only pending migration; pending: ${plan.pending.join(", ") || "(none)"}`,
+      `application-first mode requires ${booking} as the only pending contract and as the last pending migration; pending: ${plan.pending.join(", ") || "(none)"}`,
     );
   }
+  const expands = plan.expand.length;
   return {
     status: "pass",
     detail:
-      "existing database verified; only booking contract migration 0021 is pending and will remain unapplied for this release",
+      expands > 0
+        ? `existing database verified; ${expands} pending expand migration(s) apply before the deferred booking contract ${booking}`
+        : "existing database verified; only booking contract migration 0021 is pending and will remain unapplied for this release",
     deferContractMigrations: true,
   };
 }

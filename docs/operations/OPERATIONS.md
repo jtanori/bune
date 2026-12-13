@@ -4,7 +4,7 @@
 
 | Service             | Host port   | Notes                                            |
 | ------------------- | ----------- | ------------------------------------------------ |
-| PostgreSQL 16       | 5434        | db `commerce_bune`, user/password `commerce`          |
+| PostgreSQL 16       | 5434        | db `commerce_bune`, user/password `commerce`     |
 | MinIO API / Console | 9002 / 9003 | credentials `commerce` / `commerce-dev`          |
 | Mailpit SMTP / UI   | 1026 / 8026 | captures all local mail; HTTP API `/api/v1/send` |
 
@@ -400,13 +400,12 @@ npm run deploy:booking-0021-cutover -- \
 The launcher refuses concurrent release/cutover runs, dispatches the application-first
 release on `main`, and waits for the protected release and contract jobs in order. The
 release preflight allows this mode only when an existing database has
-`0021_booking_valid_time_range` as its **sole** pending journal entry. Main also contains
-`0021_product_variant_sku_lower_unique` (expand) at journal index 21; booking retains its
-contract tag at journal index 22. First complete an ordinary product-only release that applies
-the SKU expand migration, then pass that successful release tag as `--previous-tag`. The
-booking release must include both journal entries and see only booking 0021 pending. If the
-SKU migration or any other migration is still pending, the app-first preflight blocks; do not
-use contract catch-up to bypass this order.
+`0021_booking_valid_time_range` as its **only** pending contract, that contract is the last
+pending journal entry, and any pending expands precede it. The release applies those expands
+(including `0021_product_variant_sku_lower_unique` at journal index 21), then defers the
+booking contract; pass the previous released tag as `--previous-tag`. If another contract is
+pending, an expand follows the contract, or the database is fresh, the app-first preflight
+blocks; do not use contract catch-up to bypass this order.
 
 That release backs up, skips migrations, deploys the exact tag, and must pass the app-first
 smoke before the contract job can start. App-first smoke is the only deferred-contract mode:

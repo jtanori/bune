@@ -123,7 +123,22 @@ describe("Unit: booking 0021 application-first release gate", () => {
     ).toMatchObject({ status: "pass", deferContractMigrations: true });
   });
 
-  it("rejects a fresh database, no pending contract, other contracts, and pending expand migrations", () => {
+  it("applies pending expands that precede the deferred 0021 contract", () => {
+    const plan = {
+      ...eligible,
+      pending: ["0021_product_variant_sku_lower_unique", "0021_booking_valid_time_range"],
+      expand: ["0021_product_variant_sku_lower_unique"],
+    };
+    expect(
+      evaluateApplicationFirstContractRelease(plan, {
+        dryRun: false,
+        contractOnly: false,
+        freshEmpty: false,
+      }),
+    ).toMatchObject({ status: "pass", deferContractMigrations: true });
+  });
+
+  it("rejects a fresh database, no pending contract, other contracts, and expands after the contract", () => {
     for (const plan of [
       { ...eligible, applied: 0 },
       { ...eligible, pending: [], contract: [] },
@@ -134,8 +149,8 @@ describe("Unit: booking 0021 application-first release gate", () => {
       },
       {
         ...eligible,
-        pending: ["0017_expand", "0021_booking_valid_time_range"],
-        expand: ["0017_expand"],
+        pending: ["0021_booking_valid_time_range", "0022_late_expand"],
+        expand: ["0022_late_expand"],
       },
     ]) {
       expect(

@@ -11,6 +11,7 @@ import { inspectFreshDatabase, isFreshEmptyState } from "./fresh-database";
 const DATABASE_URL = migrationDatabaseUrl();
 const MIGRATION_LOCK_NAME = "commerce_schema_migrations";
 const CONTRACT_MIGRATION_OPT_IN = "ALLOW_CONTRACT_MIGRATIONS";
+const EXPAND_ONLY_OPT_IN = "MIGRATE_EXPAND_ONLY";
 
 /** Only disposable/local targets may run a contract migration without opt-in. */
 export function isLocalDatabaseUrl(url: string): boolean {
@@ -22,23 +23,74 @@ export function isLocalDatabaseUrl(url: string): boolean {
   }
 }
 
+interface Journal {
+  version?: string;
+  dialect?: string;
+  entries: { idx: number; tag: string; [key: string]: unknown }[];
+}
+
+function readJournal(root: string): Journal {
+  return JSON.parse(
+    fs.readFileSync(path.join(root, "drizzle", "meta", "_journal.json"), "utf8"),
+  ) as Journal;
+}
+
+function isContractEntry(entry: { tag: string }, root: string): boolean {
+  const file = path.join(root, "drizzle", `${entry.tag}.sql`);
+  if (!fs.existsSync(file)) return false;
+  return /--\s*migration-phase:\s*contract\b/i.test(fs.readFileSync(file, "utf8"));
+}
+
 /**
- * Contract migrations must not be applied by the ordinary migration command.
- * They are reserved for the separately approved contract workflow, while local
- * rehearsals may still run them.
+ * Apply pending expand migrations but stop before the first pending contract.
+ * Expands that sit after a contract cannot be applied without crossing it, so
+ * that layout is rejected rather than silently reordered.
  */
+export function selectExpandOnlyEntries(
+  journal: Journal,
+  root: string,
+  applied: number,
+): { entries: Journal["entries"]; deferred: string[] } {
+  const pending = journal.entries.filter((entry) => entry.idx >= applied);
+  const firstContract = pending.findIndex((entry) => isContractEntry(entry, root));
+  if (firstContract === -1) return { entries: journal.entries, deferred: [] };
+
+  const firstContractIdx = pending[firstContract]!.idx;
+  const late = pending.slice(firstContract + 1).filter((entry) => !isContractEntry(entry, root));
+  if (late.length > 0) {
+    throw new Error(
+      `expand-only migration cannot cross contract ${pending[firstContract]!.tag}; ` +
+        `later expand(s) would be skipped: ${late.map((entry) => entry.tag).join(", ")}`,
+    );
+  }
+
+  return {
+    entries: journal.entries.filter((entry) => entry.idx < firstContractIdx),
+    deferred: pending.slice(firstContract).map((entry) => entry.tag),
+  };
+}
+
+/** Write a temporary migrations folder containing only the selected entries. */
+function writeMigrationSubset(root: string, journal: Journal, entries: Journal["entries"]): string {
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "drizzle-expand-only-"));
+  fs.mkdirSync(path.join(dir, "meta"), { recursive: true });
+  for (const entry of entries) {
+    fs.copyFileSync(
+      path.join(root, "drizzle", `${entry.tag}.sql`),
+      path.join(dir, `${entry.tag}.sql`),
+    );
+  }
+  fs.writeFileSync(
+    path.join(dir, "meta", "_journal.json"),
+    `${JSON.stringify({ ...journal, entries }, null, 2)}\n`,
+  );
+  return dir;
+}
+
 export function pendingContractMigrations(root: string = process.cwd(), applied = 0): string[] {
-  const drizzleDir = path.join(root, "drizzle");
-  const journal = JSON.parse(
-    fs.readFileSync(path.join(drizzleDir, "meta", "_journal.json"), "utf8"),
-  ) as { entries: { idx: number; tag: string }[] };
-  return journal.entries
-    .filter((entry) => entry.idx >= applied)
-    .filter((entry) => {
-      const file = path.join(drizzleDir, `${entry.tag}.sql`);
-      if (!fs.existsSync(file)) return false;
-      return /--\s*migration-phase:\s*contract\b/i.test(fs.readFileSync(file, "utf8"));
-    })
+  return readJournal(root)
+    .entries.filter((entry) => entry.idx >= applied)
+    .filter((entry) => isContractEntry(entry, root))
     .map((entry) => entry.tag);
 }
 
@@ -86,22 +138,49 @@ export async function runMigrations(): Promise<void> {
     }
     const contractPending = pendingContractMigrations(process.cwd(), applied);
     const freshEmpty = applied === 0 ? isFreshEmptyState(await inspectFreshDatabase(sql)) : false;
-    if (
-      shouldBlockContractMigration({
-        pending: contractPending,
-        isLocal: isLocalDatabaseUrl(DATABASE_URL),
-        freshEmpty,
-        allowContract: process.env[CONTRACT_MIGRATION_OPT_IN] === "true",
-      })
-    ) {
-      throw new Error(
-        `Pending contract migration(s) require the approved contract workflow: ${contractPending.join(", ")}`,
-      );
+    const allowContract = process.env[CONTRACT_MIGRATION_OPT_IN] === "true";
+    const expandOnly = process.env[EXPAND_ONLY_OPT_IN] === "true";
+
+    if (expandOnly && allowContract) {
+      throw new Error(`${EXPAND_ONLY_OPT_IN} cannot be combined with ${CONTRACT_MIGRATION_OPT_IN}`);
     }
-    if (freshEmpty && contractPending.length > 0) {
-      console.log(
-        "[db:migrate] fresh database: applying contract migrations as part of the initial schema",
-      );
+
+    if (!expandOnly) {
+      if (
+        shouldBlockContractMigration({
+          pending: contractPending,
+          isLocal: isLocalDatabaseUrl(DATABASE_URL),
+          freshEmpty,
+          allowContract,
+        })
+      ) {
+        throw new Error(
+          `Pending contract migration(s) require the approved contract workflow: ${contractPending.join(", ")}`,
+        );
+      }
+      if (freshEmpty && contractPending.length > 0) {
+        console.log(
+          "[db:migrate] fresh database: applying contract migrations as part of the initial schema",
+        );
+      }
+    }
+
+    if (expandOnly && applied > 0 && contractPending.length > 0) {
+      // Application-first release: apply only what can precede the contract,
+      // then let the protected contract workflow cross it.
+      const journal = readJournal(process.cwd());
+      const selection = selectExpandOnlyEntries(journal, process.cwd(), applied);
+      const folder = writeMigrationSubset(process.cwd(), journal, selection.entries);
+      try {
+        console.log(
+          `[db:migrate] expand-only: applying ${selection.entries.length - applied} pending expand migration(s); deferring ${selection.deferred.join(", ")}`,
+        );
+        await migrate(drizzle(sql), { migrationsFolder: folder });
+      } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
+      }
+      console.log("[db:migrate] expand migrations applied successfully; contract deferred");
+      return;
     }
 
     console.log("[db:migrate] applying pending drizzle migrations...");

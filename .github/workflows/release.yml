@@ -22,7 +22,7 @@ on:
         required: false
         type: string
       application_first_contract:
-        description: "Deploy compatible code while only booking migration 0021 remains pending, then run its protected contract workflow"
+        description: "Apply pending expand migrations, deploy compatible code while booking migration 0021 remains deferred, then run its protected contract workflow"
         required: false
         type: boolean
         default: false
@@ -294,7 +294,7 @@ jobs:
           {
             echo "## Booking 0021 application-first release"
             echo ""
-            echo "Preflight verified that 0021 is the sole pending journal entry. This release will not run database migrations. The reusable contract workflow is gated on successful exact-SHA deployment and smoke."
+            echo "Preflight verified that every pending expand precedes the deferred booking contract 0021. This release applies expands but not the contract. The reusable contract workflow is gated on successful exact-SHA deployment and smoke."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Backup before migration or app-first release
@@ -305,6 +305,27 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: npx tsx scripts/deploy/backup.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
+      - name: Apply pending expand migrations (application-first)
+        if: steps.preflight.outputs.defer_contract_migrations == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          MIGRATE_EXPAND_ONLY: "true"
+        run: |
+          if [ -z "${DATABASE_URL_UNPOOLED}" ]; then
+            echo "PROD_DATABASE_URL_UNPOOLED is required" >&2
+            exit 1
+          fi
+          unset DATABASE_URL
+          npm run db:migrate
+
+      - name: Verify applied expands and the deferred contract
+        if: steps.preflight.outputs.defer_contract_migrations == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+        run: |
+          unset DATABASE_URL
+          npx tsx scripts/check-migration-safety.ts --defer-contract
 
       - name: Apply pending migrations
         if: steps.preflight.outputs.defer_contract_migrations != 'true'
