@@ -118,7 +118,7 @@ describe("ISS-165: evidence hygiene checker", () => {
     write(
       root,
       "reports/ok.txt",
-      "DATABASE_URL=postgres://commerce:commerce@localhost:5433/commerce\n",
+      "DATABASE_URL=postgres://commerce:commerce@localhost:5434/commerce_bune\n",
     );
     expect(scanEvidence(root).find((c) => c.check === "evidence-no-credentials")?.status).toBe(
       "pass",

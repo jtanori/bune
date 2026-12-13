@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { SEEDED_ADMIN_EMAIL, SEEDED_ADMIN_PASSWORD } from "./helpers/accounts";
 
-const DB_URL = process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5433/commerce";
+const DB_URL = process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5434/commerce_bune";
 
 async function login(page: Page): Promise<void> {
   await page.goto("/en/login", { waitUntil: "load" });

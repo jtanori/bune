@@ -36,7 +36,7 @@ bundle trustworthy and safe to publish.
 | Verbatim reviewer/collaborator commentary outside a `## Review` section | mixes opinion into evidence, goes stale | review + checker (empty section) |
 | Agent/assistant narration ("I ran…", "as an AI…") | not reproducible | review |
 
-Synthetic fixtures (`buyer@merchant.test`, `postgres://commerce:commerce@localhost:5433`)
+Synthetic fixtures (`buyer@merchant.test`, `postgres://commerce:commerce@localhost:5434`)
 are fine — they are the repo's own documented local defaults.
 
 ## How to capture

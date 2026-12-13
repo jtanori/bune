@@ -4,7 +4,7 @@ import { assertDemoSeedAllowed } from "./production-guard";
 import { postgresJsConnectionString } from "./urls";
 
 const connectionString =
-  process.env.DATABASE_URL || "postgres://commerce:commerce@localhost:5433/commerce";
+  process.env.DATABASE_URL || "postgres://commerce:commerce@localhost:5434/commerce_bune";
 
 // Deterministic IDs so re-seeding is idempotent and tests can reference rows.
 const IDS = {

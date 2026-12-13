@@ -4,7 +4,7 @@
 
 | Service             | Host port   | Notes                                            |
 | ------------------- | ----------- | ------------------------------------------------ |
-| PostgreSQL 16       | 5433        | db `commerce`, user/password `commerce`          |
+| PostgreSQL 16       | 5434        | db `commerce_bune`, user/password `commerce`          |
 | MinIO API / Console | 9002 / 9003 | credentials `commerce` / `commerce-dev`          |
 | Mailpit SMTP / UI   | 1026 / 8026 | captures all local mail; HTTP API `/api/v1/send` |
 
@@ -614,15 +614,15 @@ change so the audit matches runtime.
 
 ## Troubleshooting
 
-- `CONNECT_TIMEOUT localhost:5433` at server boot is a known transient with the Docker port proxy; retry the
+- `CONNECT_TIMEOUT localhost:5434` at server boot is a known transient with the Docker port proxy; retry the
   request/E2E run before investigating. If it persists, check `docker compose ps` and the db healthcheck.
 - `EADDRINUSE :3000` means a dev/prod server is already running; stop it before `npm run start`/Playwright.
 - MinIO health: `curl http://localhost:9002/minio/health/live`; Mailpit: `curl http://localhost:8026/api/v1/info`.
 
 ## Backups (local)
 
-PostgreSQL data lives in the `commerce-pgdata` Docker volume; MinIO in `commerce-minio`. For a portable dump:
-`docker compose exec -T db pg_dump -U commerce commerce > backup.sql`. Never automate destructive resets
+PostgreSQL data lives in the `bune-pgdata` Docker volume; MinIO in `commerce-minio`. For a portable dump:
+`docker compose exec -T db pg_dump -U commerce commerce_bune > backup.sql`. Never automate destructive resets
 without an explicit development-environment guard.
 
 ## Email, newsletter, and contact runbooks (ISS-127)

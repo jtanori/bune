@@ -41,7 +41,7 @@ sandbox, where `npx playwright install` and Docker are not available.
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Test website                          | `npm run dev` for development; for E2E `npm run build` then `npm run test:e2e` (Playwright starts `npm run start`). Check `http://localhost:3000/api/health`.                       | Section 4 covers a manually started production build and its Playwright configuration. Rebuild after changes.                                                                      |
 | Browser                               | Install Playwright Chromium normally (`npx playwright install chromium`); run `npm run test:e2e`.                                                                                   | Section 1 uses an npm-distributed Chromium and a local config when the normal download is blocked; record the browser/version and differences from CI.                             |
-| PostgreSQL                            | Compose `db` on host port 5433; `docker compose exec -T db pg_isready -U commerce -d commerce`. Setup runs migrations/seeds only against its guarded local target.                  | Sections 2–3 run real embedded PostgreSQL and prepare a disposable database. Migrate/seed only after verifying the URL and ownership.                                              |
+| PostgreSQL                            | Compose `db` on host port 5434; `docker compose exec -T db pg_isready -U commerce -d commerce_bune`. Setup runs migrations/seeds only against its guarded local target.                  | Sections 2–3 run real embedded PostgreSQL and prepare a disposable database. Migrate/seed only after verifying the URL and ownership.                                              |
 | Email                                 | Compose Mailpit HTTP UI/API on 8026 and SMTP capture on 1026; check `curl -fsS http://localhost:8026/api/v1/info`. The app's non-production mail path uses HTTP, not SMTP.          | Section 5's HTTP-only stub supports a limited API; it does **not** test Mailpit or SMTP delivery. Production provider behavior requires a suitable real provider test environment. |
 | Object storage                        | Compose MinIO S3 API on 9002, console on 9003; check `curl -fsS http://localhost:9002/minio/health/live`.                                                                           | Section 5's s3rver is S3-compatible for exercised paths, not MinIO or cloud-provider parity.                                                                                       |
 | Jobs, webhooks and external providers | Inspect the issue, tests, `.env.example`, and relevant integration/operations docs for prerequisites, credentials and safe provider test modes; run only authorized test workflows. | No general substitute is promised here. Record missing coverage and obtain real integration or CI evidence rather than treating mocks as provider proof.                           |
@@ -219,11 +219,11 @@ export PGBIN=/tmp/pgtest/node_modules/@embedded-postgres/linux-x64/native/bin
 
 $PGBIN/initdb -D /tmp/pgdata -U commerce --auth=trust --encoding=UTF8
 $PGBIN/pg_ctl -D /tmp/pgdata \
-  -o "-p 5433 -k /tmp" -l /tmp/pg.log start
+  -o "-p 5434 -k /tmp" -l /tmp/pg.log start
 $PGBIN/pg_ctl -D /tmp/pgdata status     # confirm it is up
 ```
 
-`-k /tmp` sets the unix-socket directory; `-p 5433` matches the port the repo
+`-k /tmp` sets the unix-socket directory; `-p 5434` matches the port the repo
 already uses for Postgres, so existing `DATABASE_URL` values keep working.
 
 ### Create the database without `psql`
@@ -232,7 +232,7 @@ already uses for Postgres, so existing `DATABASE_URL` values keep working.
 cd /tmp/pgtest && npm i postgres && node -e '
 (async () => {
   const mod = require("postgres");
-  const sql = (mod.default ?? mod)("postgres://commerce@localhost:5433/postgres");
+  const sql = (mod.default ?? mod)("postgres://commerce@localhost:5434/postgres");
   await sql.unsafe("CREATE DATABASE commerce").catch(() => {});
   const r = await sql.unsafe("SELECT version()");
   console.log(r[0].version.split(",")[0]);   // PostgreSQL 19.0 on x86_64…
@@ -247,7 +247,7 @@ in a CJS context.
 ### Environment for the app
 
 ```bash
-export DATABASE_URL=postgres://commerce@localhost:5433/commerce
+export DATABASE_URL=postgres://commerce@localhost:5434/commerce_bune
 export DATABASE_URL_UNPOOLED=$DATABASE_URL
 export BETTER_AUTH_SECRET=local-dev-secret-for-e2e-verification-only
 ```
@@ -339,7 +339,7 @@ the start of any session where it is missing:
 
 ```bash
 cat > /tmp/ci-env.sh <<'SH'
-export DATABASE_URL=postgres://commerce@localhost:5433/commerce
+export DATABASE_URL=postgres://commerce@localhost:5434/commerce_bune
 export DATABASE_URL_UNPOOLED=$DATABASE_URL
 export S3_ENDPOINT=http://127.0.0.1:9002
 export S3_REGION=us-east-1
@@ -528,7 +528,7 @@ LD_LIBRARY_PATH=/tmp/libs/lib /tmp/chromium --version      # Chromium 158.0.8127
 mkdir -p /tmp/pgtest && cd /tmp/pgtest && npm init -y && npm i @embedded-postgres/linux-x64
 B=/tmp/pgtest/node_modules/@embedded-postgres/linux-x64/native/bin
 $B/initdb -D /tmp/pgdata -U commerce --auth=trust
-$B/pg_ctl -D /tmp/pgdata -o "-p 5433 -k /tmp" -l /tmp/pg.log start
+$B/pg_ctl -D /tmp/pgdata -o "-p 5434 -k /tmp" -l /tmp/pg.log start
 
 # E2E (always both variables)
 LD_LIBRARY_PATH=/tmp/libs/lib npx playwright test --config=playwright.local.config.ts

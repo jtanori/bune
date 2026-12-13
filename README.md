@@ -73,7 +73,7 @@ docker compose up -d
 
 Mapped ports:
 
-- **PostgreSQL 16**: `localhost:5433` (`postgres://commerce:commerce@localhost:5433/commerce`)
+- **PostgreSQL 16**: `localhost:5434` (`postgres://commerce:commerce@localhost:5434/commerce_bune`)
 - **MinIO S3**: API `localhost:9002`, Console `http://localhost:9003` (`commerce` / `commerce-dev`)
 - **Mailpit SMTP**: SMTP `localhost:1026`, Web UI `http://localhost:8026`
 
@@ -415,13 +415,13 @@ Metadata contract details: `docs/specs/PAGES_SPEC.md` §6.
 
 | Service                | URL / Address                          | Credentials                                         |
 | ---------------------- | -------------------------------------- | --------------------------------------------------- |
-| PostgreSQL 16          | `localhost:5433`                       | user `commerce`, password `commerce`, db `commerce` |
+| PostgreSQL 16          | `localhost:5434`                       | user `commerce`, password `commerce`, db `commerce_bune` |
 | Mailpit (SMTP capture) | `http://localhost:8026` (SMTP `:1026`) | -                                                   |
 | MinIO (S3-compatible)  | `http://localhost:9003` (API `:9002`)  | `commerce` / `commerce-dev`                         |
 
 `docker-compose.yml` creates `commerce` and `commerce-deliverables`, configures `MINIO_API_CORS_ALLOW_ORIGIN` for `http://localhost:3000` / `http://127.0.0.1:3000`, and runs `minio-init` to apply the `imports/` lifecycle expiration rule (`docker/minio/lifecycle.json`; or run `npx tsx scripts/storage/init-imports-lifecycle.ts`).
 
-Local ports are deliberately offset from defaults (`5433`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
+Local ports are deliberately offset from defaults (`5434`, `1026/8026`, `9002/9003`) so this project can coexist with other local Docker stacks. If you change them, update `docker-compose.yml`, `.env.example` (and `.env.local`), and `scripts/doctor.sh` together.
 
 Emails sent locally are captured by Mailpit — nothing leaves your machine. In production the transport is Resend and the release gate refuses to deploy without a delivering provider, a nonblank `EMAIL_FROM`, `CONTACT_EMAIL`, and `UNSUBSCRIBE_SECRET`; sender verification must be checked separately (ISS-127, ADR-036;
 

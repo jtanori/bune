@@ -36,7 +36,7 @@ fi
 # 4. Wait for postgres
 info "waiting for postgres"
 for i in $(seq 1 30); do
-  if docker compose exec -T db pg_isready -U commerce -d commerce >/dev/null 2>&1; then
+  if docker compose exec -T db pg_isready -U commerce -d commerce_bune >/dev/null 2>&1; then
     info "postgres is ready"
     break
   fi
@@ -56,7 +56,7 @@ npm install
 if ls drizzle/*.sql >/dev/null 2>&1; then
   # Check every URL the migration helper may resolve. A remote runtime or
   # migration URL must never be migrated by this local setup script (ISS-123).
-  LOCAL_DB="postgres://commerce:commerce@localhost:5433/commerce"
+  LOCAL_DB="postgres://commerce:commerce@localhost:5434/commerce_bune"
   LOCAL_DB_OK=1
   for VAR in DATABASE_URL DATABASE_URL_UNPOOLED DIRECT_DATABASE_URL POSTGRES_URL_NON_POOLING; do
     VALUE="$(grep -E "^${VAR}=" .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
@@ -73,7 +73,7 @@ if ls drizzle/*.sql >/dev/null 2>&1; then
     npm run db:seed:legal
   else
     warn "migrations SKIPPED: a runtime or migration DATABASE_URL is not the local compose default"
-    warn "local setup migrates only the local docker database (localhost:5433)"
+    warn "local setup migrates only the local docker database (localhost:5434)"
     warn "to migrate a different database deliberately, run: npm run db:migrate"
   fi
 else
@@ -92,6 +92,6 @@ echo
 info "setup complete. Next commands:"
 echo "  npm run dev      # start the app  -> http://localhost:3000"
 echo "  npm run verify   # run the verification suite (writes reports/)"
-echo "  PostgreSQL       -> localhost:5433 (user commerce / db commerce)"
+echo "  PostgreSQL       -> localhost:5434 (user commerce / db commerce_bune)"
 echo "  Mailpit UI       -> http://localhost:8026"
 echo "  MinIO console    -> http://localhost:9003 (commerce / commerce-dev)"

@@ -26,7 +26,7 @@ const ANSI = /\x1b\[[0-9;?]*[a-zA-Z]/;
 const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/@:]+:[^\s/@]+@/i;
 /**
  * The repo's own documented local defaults are not secrets: docker-compose
- * defines commerce:commerce on localhost:5433. Everything else is blocked,
+ * defines commerce:commerce on localhost:5434. Everything else is blocked,
  * including any remote host, so a captured Neon URL fails the gate.
  */
 const LOCAL_FIXTURE =
