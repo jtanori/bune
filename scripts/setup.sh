@@ -66,11 +66,20 @@ if ls drizzle/*.sql >/dev/null 2>&1; then
   done
 
   if [ "$LOCAL_DB_OK" = "1" ]; then
+    DB_URL="$LOCAL_DB"
     info "running migrations (local database verified)"
-    npm run db:migrate
-    info "applying development seeds"
-    npm run db:seed
-    npm run db:seed:legal
+    DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:migrate
+
+    # Never overwrite an existing local database's users/passwords. Seed only a
+    # fresh database; preserved fork data stays as it is.
+    USERS="$(docker compose exec -T db psql -U commerce -d commerce_bune -tAc 'select count(*) from users' 2>/dev/null | tr -d '[:space:]' || true)"
+    if [ "${USERS:-0}" = "0" ]; then
+      info "applying development seeds (empty database)"
+      DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:seed
+      DATABASE_URL="$DB_URL" DATABASE_URL_UNPOOLED="$DB_URL" npm run db:seed:legal
+    else
+      info "seeds skipped: database already has ${USERS} user(s); existing data preserved"
+    fi
   else
     warn "migrations SKIPPED: a runtime or migration DATABASE_URL is not the local compose default"
     warn "local setup migrates only the local docker database (localhost:5434)"

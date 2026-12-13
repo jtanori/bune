@@ -22,13 +22,13 @@ Resolution order for migrations (`src/infrastructure/db/urls.ts`):
 2. `DIRECT_DATABASE_URL`
 3. `POSTGRES_URL_NON_POOLING`
 4. `DATABASE_URL`
-5. local compose default (`postgres://commerce:commerce@localhost:5433/commerce`)
+5. local compose default (`postgres://commerce:commerce@localhost:5434/commerce_bune`)
 
 Never run a migration through the pooled endpoint. `scripts/check-migration-safety.ts`
 warns when the resolved migration URL is pooled.
 
 Local development is unchanged: `DATABASE_URL` points at the Docker database on port
-5433, and `DATABASE_URL_UNPOOLED` may stay empty.
+5434, and `DATABASE_URL_UNPOOLED` may stay empty.
 
 ## Commands
 
