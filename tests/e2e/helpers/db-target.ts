@@ -14,7 +14,9 @@ import { isLocalDatabaseUrl } from "@/infrastructure/db/production-guard";
  * is about the target, so the target is what gets classified.
  */
 export function assertLocalTestDatabase(spec: string): string {
-  const url = process.env.DATABASE_URL ?? "postgres://commerce:commerce@localhost:5433/commerce";
+  const url =
+    process.env.E2E_DATABASE_URL ??
+    "postgres://commerce:commerce@localhost:5434/commerce_bune_test";
   const rejects = rejectReason(url);
   if (rejects) {
     throw new Error(`${spec}: refusing to seed fixtures into ${rejects}.`);
@@ -27,7 +29,7 @@ export function assertLocalTestDatabase(spec: string): string {
  *
  * A multi-host URL defeats a naive host check: `postgres.js` accepts
  * `host1,host2` and falls through to the next host when the first refuses, so
- * `postgres://localhost:5433,db.example.test:5432/prod` passes a regex that
+ * `postgres://localhost:5434,db.example.test:5432/prod` passes a regex that
  * merely finds `localhost` somewhere in the host list — and the fixture
  * cleanup would then DELETE matching rows on the remote host. Every host in a
  * multi-host URL therefore has to be local for the target to be trusted, and

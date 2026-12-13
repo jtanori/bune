@@ -69,7 +69,7 @@ async function readiness() {
 
 describe("Unit: /api/ready reports the LLM check without touching the settings store", () => {
   it("reports an unconfigured provider as not_configured", async () => {
-    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5433/commerce";
+    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5434/commerce_bune";
     clearLlmEnv();
 
     const body = await readiness();
@@ -77,7 +77,7 @@ describe("Unit: /api/ready reports the LLM check without touching the settings s
   });
 
   it("reports a fully configured provider as ok", async () => {
-    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5433/commerce";
+    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5434/commerce_bune";
     clearLlmEnv();
     process.env.LLM_API_KEY = "sk-test";
     process.env.LLM_BASE_URL = "https://api.openai.com/v1";
@@ -88,7 +88,7 @@ describe("Unit: /api/ready reports the LLM check without touching the settings s
   });
 
   it("reports a local provider as ok with no key", async () => {
-    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5433/commerce";
+    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5434/commerce_bune";
     clearLlmEnv();
     process.env.LLM_BASE_URL = "http://host.docker.internal:11434/v1";
 
@@ -107,7 +107,7 @@ describe("Unit: /api/ready reports the LLM check without touching the settings s
   });
 
   it("keeps the database check authoritative for readiness", async () => {
-    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5433/commerce";
+    process.env.DATABASE_URL = "postgres://commerce:commerce@localhost:5434/commerce_bune";
     clearLlmEnv();
 
     const body = await readiness();

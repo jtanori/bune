@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Environment diagnostics. Reports PASS / FAIL / SKIP per check.
 # FAIL = required for local development. SKIP = not yet applicable or optional.
-# Port map (docker-compose.yml): db 5433, mailpit 1026/8026, minio 9002/9003.
+# Port map (docker-compose.yml): db 5434, mailpit 1026/8026, minio 9002/9003.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -57,10 +57,10 @@ echo "== doctor: environment =="
 if [ -f .env.local ]; then
   DBURL="$(grep -E '^DATABASE_URL=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
   case "$DBURL" in
-    postgres://commerce:commerce@localhost:5433/commerce)
-      pass "DATABASE_URL matches the local compose default (localhost:5433)" ;;
+    postgres://commerce:commerce@localhost:5434/commerce_bune)
+      pass "DATABASE_URL matches the local compose default (localhost:5434)" ;;
     postgres://*@localhost:5432*|postgres://*@127.0.0.1:5432*|postgresql://*@localhost:5432*|postgresql://*@127.0.0.1:5432*)
-      fail "DATABASE_URL points at localhost:5432 - that port belongs to another project on this machine (evidence: reports/baseline/port-conflicts.txt); the local compose database listens on 5433" ;;
+      fail "DATABASE_URL points at localhost:5432 - that port belongs to another project on this machine (evidence: reports/baseline/port-conflicts.txt); the local compose database listens on 5434" ;;
     *-pooler*|*:6432*|*pgbouncer=true*)
       pass "DATABASE_URL is a pooled runtime endpoint (remote; password not printed)"
       MIGURL="$(grep -E '^DATABASE_URL_UNPOOLED=' .env.local 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/[[:space:]]*$//')"
@@ -132,16 +132,16 @@ else
 fi
 
 echo "== doctor: connectivity =="
-if docker compose exec -T db pg_isready -U commerce -d commerce >/dev/null 2>&1; then
+if docker compose exec -T db pg_isready -U commerce -d commerce_bune >/dev/null 2>&1; then
   pass "postgres accepting connections (container)"
 else
   fail "postgres not accepting connections (container)"
 fi
-if tcp_open 127.0.0.1 5433; then
-  pass "postgres reachable on host port 5433"
+if tcp_open 127.0.0.1 5434; then
+  pass "postgres reachable on host port 5434"
 else
-  fail "postgres not reachable on host port 5433"
-  port_owner 5433
+  fail "postgres not reachable on host port 5434"
+  port_owner 5434
 fi
 if curl -sf http://localhost:8026/api/v1/info >/dev/null 2>&1; then
   pass "mailpit reachable (http://localhost:8026)"

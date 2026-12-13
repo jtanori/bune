@@ -22,13 +22,13 @@ Resolution order for migrations (`src/infrastructure/db/urls.ts`):
 2. `DIRECT_DATABASE_URL`
 3. `POSTGRES_URL_NON_POOLING`
 4. `DATABASE_URL`
-5. local compose default (`postgres://commerce:commerce@localhost:5433/commerce`)
+5. local compose default (`postgres://commerce:commerce@localhost:5434/commerce_bune`)
 
 Never run a migration through the pooled endpoint. `scripts/check-migration-safety.ts`
 warns when the resolved migration URL is pooled.
 
 Local development is unchanged: `DATABASE_URL` points at the Docker database on port
-5433, and `DATABASE_URL_UNPOOLED` may stay empty.
+5434, and `DATABASE_URL_UNPOOLED` may stay empty.
 
 ## Commands
 
@@ -43,6 +43,41 @@ default. It refuses to migrate a remote/Neon database from local setup.
 
 `tsx` scripts do not auto-load `.env.local`. To migrate a remote database deliberately,
 export `DATABASE_URL_UNPOOLED` in the shell (or run through the release workflow).
+
+### Local fork database handoff (5433 `commerce_bune` → 5434 `bune-db`)
+
+Moving the fork from the shared upstream stack to its own volume is a data handoff, not a
+routine setup step. Identify and verify both sides:
+
+1. **Identify the source.** Confirm the source container/volume and that the source
+   database is the fork's `commerce_bune`, not upstream's `commerce`:
+   `docker inspect commerce-db`; `SELECT current_database()` must return `commerce_bune`.
+2. **Quiesce writers.** Stop the app and any E2E/integration run that writes to the source.
+   Do not dump while a writer is active; later writes would be missing from the destination.
+3. **Snapshot and restore.** Dump the source on port 5433 and restore into an empty
+   destination on 5434, stopping at the first error:
+
+   ```bash
+   pg_dump -h localhost -p 5433 -U commerce -d commerce_bune \
+     --no-owner --no-privileges -f commerce_bune.sql
+   psql "$DATABASE_URL_UNPOOLED" -v ON_ERROR_STOP=1 --single-transaction -f commerce_bune.sql
+   ```
+
+   The destination must be empty before the restore. If setup already migrated or seeded
+   it, drop and recreate `commerce_bune` in `bune-db` first. Keep the source container and
+   `commerce-pgdata` volume untouched.
+
+4. **Verify before accepting.** Compare source/destination `users`, `products`, `orders`, and
+   `drizzle.__drizzle_migrations` counts; run migrations with an explicit
+   `DATABASE_URL_UNPOOLED` for the destination and re-check the count. Setup seeds only a
+   fresh database; the legal seed is idempotent.
+5. **Recovery.** If verification fails, stop the `bune` stack and point `.env.local` back at
+   `localhost:5433/commerce_bune`; the old container/volume still holds the source. Do not
+   delete the old volume until the destination has been accepted and exercised.
+
+Local E2E uses a separate disposable `commerce_bune_test` database (`E2E_DATABASE_URL`);
+`setup.sh` creates, migrates, and seeds it. E2E must never write into the preserved
+development database.
 
 ## Expand/contract policy
 

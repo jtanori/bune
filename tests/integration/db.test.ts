@@ -6,7 +6,10 @@ import { eq } from "drizzle-orm";
 describe("Database Real Integration Test (PostgreSQL)", () => {
   it("connects to real database and returns database name", async () => {
     const result = await sql`SELECT current_database() as db_name, current_user as user_name`;
-    expect(result[0]?.db_name).toBe("commerce");
+    const configured = process.env.DATABASE_URL
+      ? new URL(process.env.DATABASE_URL).pathname.replace(/^\//, "")
+      : "commerce_bune";
+    expect(result[0]?.db_name).toBe(configured);
     expect(result[0]?.user_name).toBe("commerce");
   });
 

@@ -133,7 +133,7 @@ describe("Unit: release audit env-contract severity matrix (REL-AC-01/02)", () =
       blocking(
         checkEnvContract({
           ...validEnv,
-          DATABASE_URL: "postgres://commerce:commerce@localhost:5433/commerce",
+          DATABASE_URL: "postgres://commerce:commerce@localhost:5434/commerce_bune",
         }),
         "database-url",
       )?.status,

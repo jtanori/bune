@@ -107,9 +107,7 @@ test.describe("Contact inbox (ISS-167)", () => {
     await page.goto(`/en/admin/contact?status=all&q=${encodeURIComponent(subject)}`, {
       waitUntil: "domcontentloaded",
     });
-    const detailHref = await page
-      .getByRole("link", { name: subject })
-      .getAttribute("href");
+    const detailHref = await page.getByRole("link", { name: subject }).getAttribute("href");
     expect(detailHref).toBeTruthy();
     await page.goto(detailHref!);
     await expect(page.getByTestId("admin-contact-detail")).toBeVisible();
@@ -134,9 +132,7 @@ test.describe("Contact inbox (ISS-167)", () => {
       label: SEEDED_ADMIN_EMAIL,
     });
     await assignment.getByRole("button", { name: "Save assignment" }).click();
-    await expect(page.getByTestId("contact-detail-updated")).toContainText(
-      "Assignment updated.",
-    );
+    await expect(page.getByTestId("contact-detail-updated")).toContainText("Assignment updated.");
 
     const tags = page.getByTestId("contact-tags-form");
     await tags.locator('input[name="tags"]').fill(tag);
@@ -157,7 +153,10 @@ test.describe("Contact inbox (ISS-167)", () => {
       waitUntil: "domcontentloaded",
     });
     await waitForHydration(page);
-    await page.getByRole("checkbox", { name: /Select message/ }).first().check();
+    await page
+      .getByRole("checkbox", { name: /Select message/ })
+      .first()
+      .check();
     await page.locator('#contact-bulk-form select[name="action"]').selectOption("read");
     await page.locator('#contact-bulk-form button[type="submit"]').click();
     await expect(page.getByTestId("contact-updated")).toContainText("Updated 1");

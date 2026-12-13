@@ -7,13 +7,13 @@ import {
   ProductionGuardError,
 } from "@/infrastructure/db/production-guard";
 
-const LOCAL = "postgres://commerce:commerce@localhost:5433/commerce";
+const LOCAL = "postgres://commerce:commerce@localhost:5434/commerce_bune";
 const REMOTE = "postgres://app:pass@ep-cool-pooler.us-east-1.aws.neon.tech/commerce";
 
 describe("isLocalDatabaseUrl loopback forms", () => {
   it("treats every loopback literal, IPv6 included, as local", () => {
     for (const host of ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]) {
-      const url = `postgres://commerce:commerce@${host}:5433/commerce`;
+      const url = `postgres://commerce:commerce@${host}:5434/commerce_bune`;
       expect(isProductionClassified(url, {}), url).toBe(false);
     }
   });

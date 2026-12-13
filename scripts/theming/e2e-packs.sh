@@ -24,6 +24,22 @@ BASE_URL="http://localhost:${PORT}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
+# The spec seeds its fixtures through E2E_DATABASE_URL. The server it drives
+# must read the same database, or a local setup with a disposable E2E database
+# would page through the development data and never see the fixtures. CI points
+# both at the same database, so this is a no-op there.
+APP_DB="${E2E_DATABASE_URL:-${DATABASE_URL:-}}"
+# Running the script by hand does not load .env.local (Next.js does, inside the
+# server child), so read the same values here to keep app and fixtures aligned.
+if [ -z "$APP_DB" ] && [ -f .env.local ]; then
+  APP_DB="$(grep -E '^E2E_DATABASE_URL=' .env.local | head -n 1 | cut -d= -f2- | tr -d '\r')"
+  APP_DB="${APP_DB:-$(grep -E '^DATABASE_URL=' .env.local | head -n 1 | cut -d= -f2- | tr -d '\r')}"
+fi
+if [ -n "$APP_DB" ]; then
+  export DATABASE_URL="$APP_DB"
+  export DATABASE_URL_UNPOOLED="$APP_DB"
+fi
+
 if [ ! -d .next ]; then
   echo "error: run 'npm run build' first (this script does not build)" >&2
   exit 1
