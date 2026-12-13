@@ -593,3 +593,28 @@ no analytics/marketing cookies exist to gate); newsletter `source` always
   nothing client-side.
 - Cookie consent is granular (banner + preferences modal) even if it
   currently gates nothing.
+
+### 2026-12-11 addendum — SEO re-audit (`50ea5f1`)
+
+Re-run of §2.5 against a real PostgreSQL 16 runtime. The owning document for the
+SEO re-audit is [`SEO-AUDIT.md`](./SEO-AUDIT.md); findings are referenced, not
+restated (procedure §5).
+
+- **F-SEO02 (sitemap) — Addressed.** 28 URLs, 56 hreflang entries, 6 `lastmod`,
+  correct exclusions.
+- **F-SEO01 (metadata) — Partially addressed.** Home/about/contact/FAQ + PDP +
+  catalog + status now emit their own metadata; the six legal pages and
+  cart/login/register still return the layout default title and no canonical.
+  Remaining scope owned by **F-SEO06**.
+- **F-SEO03 (FAQPage/Organization) — Partially addressed.** FAQPage shipped and
+  verified; `Organization`/`WebSite` JSON-LD was never built → **F-SEO07**.
+- **F-SEO04 (OG images) — Advanced.** Product images exist and PDP emits
+  `og:image`; home/catalog/institutional pages still have none → **F-SEO08**.
+- **New — F-SEO05 (H):** a missing product URL returns **HTTP 200** (soft-404),
+  caused by `products/[slug]/loading.tsx` streaming before `notFound()`.
+- **New — no admin SEO surface:** product editor has details/images/prompts
+  only, no SEO columns, no `seo.*` settings.
+- **New (second pass) —** categories have no indexable landing page (`F-SEO16`),
+  product schema has no `brand`/`gtin`/`mpn` (`F-SEO14`), sale price never
+  reaches structured data (`F-SEO15`), slug renames have no redirect map
+  (`F-SEO19`). Features and issue list: `SEO-AUDIT.md` §11–§12.

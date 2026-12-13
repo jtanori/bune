@@ -9,31 +9,172 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { ImportCommitResult, ImportPreview } from "@/modules/catalog/import/contract";
 import {
   CatalogImportRequestError,
+  CatalogImportStorageError,
+  MAX_MULTIPART_FALLBACK_BYTES,
   commitCatalogFile,
+  commitCatalogObject,
   previewCatalogFile,
+  previewCatalogObject,
+  requestImportUpload,
+  uploadImportFile,
 } from "@/modules/catalog/import/client";
 
 type Mode = "preview" | "commit";
+type Transport = "presigned" | "multipart";
 
 /**
- * Admin catalog import wizard (ISS-213).
+ * Admin catalog import wizard (ISS-213 / GH-213b).
  *
- * The file is sent twice: once for the read-only preview and once for the
- * confirmed commit. The create-only backend re-validates before writing, so a
- * changed database between the two requests is caught rather than trusted.
+ * Files upload directly to S3/MinIO through a short-lived presigned POST policy
+ * and pass only `{ objectKey }` to preview/commit. When storage is unavailable,
+ * files <= 4 MB fall back to the multipart endpoint automatically.
  */
 export function CatalogImportWizard() {
   const t = useTranslations("Admin");
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
+  const [uploadedObjectKey, setUploadedObjectKey] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const [previewTransport, setPreviewTransport] = useState<Transport | null>(null);
+  const [previewObjectKey, setPreviewObjectKey] = useState<string | null>(null);
   const [result, setResult] = useState<ImportCommitResult | null>(null);
   const [confirmDeactivations, setConfirmDeactivations] = useState(false);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const requestIdRef = useRef(0);
   const selectedFileRef = useRef<File | null>(null);
+
+  function isStaleRequest(requestId: number, selected: File): boolean {
+    return requestId !== requestIdRef.current || selectedFileRef.current !== selected;
+  }
+
+  function canFallbackToMultipart(selected: File, caught: unknown): boolean {
+    if (selected.size > MAX_MULTIPART_FALLBACK_BYTES) return false;
+    if (caught instanceof CatalogImportStorageError) return true;
+    return (
+      caught instanceof CatalogImportRequestError &&
+      (caught.code === "storage_unavailable" || caught.status === 503)
+    );
+  }
+
+  function mapErrorMessage(caught: unknown): string {
+    if (caught instanceof CatalogImportStorageError) {
+      return t("importStorageUnavailable");
+    }
+    if (caught instanceof CatalogImportRequestError) {
+      switch (caught.code) {
+        case "object_not_found":
+          return t("importObjectExpired");
+        case "object_too_large":
+          return t("importObjectTooLarge");
+        case "storage_unavailable":
+          return t("importStorageUnavailable");
+        case "invalid_size":
+          return t("importInvalidSize");
+        case "invalid_filename":
+          return t("importInvalidFilename");
+        case "invalid_content_type":
+          return t("importInvalidContentType");
+        case "invalid_encoding":
+          return t("importInvalidEncoding");
+        default:
+          return caught.message || t("importError");
+      }
+    }
+    return t("importError");
+  }
+
+  async function runPresignedOrFallbackPreview(selected: File, requestId: number): Promise<void> {
+    let objectKey = uploadedObjectKey;
+
+    if (!objectKey) {
+      setStatusMessage(t("importUploading"));
+      try {
+        const intent = await requestImportUpload(selected);
+        if (isStaleRequest(requestId, selected)) return;
+        await uploadImportFile(intent, selected);
+        if (isStaleRequest(requestId, selected)) return;
+        objectKey = intent.objectKey;
+        setUploadedObjectKey(objectKey);
+      } catch (caught) {
+        if (isStaleRequest(requestId, selected)) return;
+        if (canFallbackToMultipart(selected, caught)) {
+          setStorageWarning(t("importFallbackWarning"));
+          setStatusMessage(t("importPreviewing"));
+          const fallbackPreview = await previewCatalogFile(selected);
+          if (isStaleRequest(requestId, selected)) return;
+          setPreview(fallbackPreview);
+          setPreviewFile(selected);
+          setPreviewTransport("multipart");
+          setPreviewObjectKey(null);
+          setConfirmDeactivations(false);
+          setResult(null);
+          return;
+        }
+        throw caught;
+      }
+    }
+
+    setStatusMessage(t("importPreviewing"));
+    try {
+      const nextPreview = await previewCatalogObject(objectKey);
+      if (isStaleRequest(requestId, selected)) return;
+      setPreview(nextPreview);
+      setPreviewFile(selected);
+      setPreviewTransport("presigned");
+      setPreviewObjectKey(objectKey);
+      setConfirmDeactivations(false);
+      setResult(null);
+    } catch (caught) {
+      if (isStaleRequest(requestId, selected)) return;
+      if (caught instanceof CatalogImportRequestError && caught.code === "object_not_found") {
+        setUploadedObjectKey(null);
+        setPreview(null);
+        setPreviewFile(null);
+        setPreviewTransport(null);
+        setPreviewObjectKey(null);
+        throw caught;
+      }
+      if (canFallbackToMultipart(selected, caught)) {
+        setUploadedObjectKey(null);
+        setStorageWarning(t("importFallbackWarning"));
+        const fallbackPreview = await previewCatalogFile(selected);
+        if (isStaleRequest(requestId, selected)) return;
+        setPreview(fallbackPreview);
+        setPreviewFile(selected);
+        setPreviewTransport("multipart");
+        setPreviewObjectKey(null);
+        setConfirmDeactivations(false);
+        setResult(null);
+        return;
+      }
+      throw caught;
+    }
+  }
+
+  async function refreshStalePreview(
+    selected: File,
+    transport: Transport,
+    objectKey: string | null,
+    requestId: number,
+  ): Promise<void> {
+    setStatusMessage(t("importPreviewing"));
+    const refreshed =
+      transport === "presigned" && objectKey
+        ? await previewCatalogObject(objectKey)
+        : await previewCatalogFile(selected);
+    if (isStaleRequest(requestId, selected)) return;
+    setPreview(refreshed);
+    setPreviewFile(selected);
+    setPreviewTransport(transport);
+    setPreviewObjectKey(objectKey);
+    setConfirmDeactivations(false);
+    setResult(null);
+    setError(t("importPreviewStaleRefreshed"));
+  }
 
   async function send(mode: Mode) {
     const selected = file;
@@ -41,45 +182,116 @@ export function CatalogImportWizard() {
       setError(t("importFileRequired"));
       return;
     }
-    if (mode === "commit" && previewFile !== selected) {
-      setError(t("importPreviewStale"));
+    if (selected.size === 0) {
+      setError(t("importFileEmpty"));
       return;
     }
+    if (mode === "commit") {
+      if (
+        previewFile !== selected ||
+        !previewTransport ||
+        (previewTransport === "presigned" && !previewObjectKey)
+      ) {
+        setError(t("importPreviewStale"));
+        return;
+      }
+    }
+
     const requestId = ++requestIdRef.current;
     setBusy(true);
     setError(null);
+    if (mode === "preview") {
+      setStorageWarning(null);
+    }
+
     try {
-      const data =
-        mode === "preview"
-          ? await previewCatalogFile(selected)
-          : await commitCatalogFile(selected, preview?.previewToken ?? "", confirmDeactivations);
-      if (requestId !== requestIdRef.current || selectedFileRef.current !== selected) {
+      if (mode === "preview") {
+        await runPresignedOrFallbackPreview(selected, requestId);
         return;
       }
-      if (mode === "preview") {
-        setPreview(data as ImportPreview);
-        setPreviewFile(selected);
-        setConfirmDeactivations(false);
-        setResult(null);
-      } else {
-        const committed = data as ImportCommitResult;
-        setResult(committed);
-        if (committed.ok) {
-          setPreview(null);
-          setPreviewFile(null);
-          router.refresh();
+
+      let activeTransport: Transport = previewTransport!;
+      let activeObjectKey = previewObjectKey;
+      let committed: ImportCommitResult;
+      try {
+        committed =
+          activeTransport === "presigned"
+            ? await commitCatalogObject({
+                objectKey: activeObjectKey!,
+                previewToken: preview?.previewToken ?? "",
+                confirmDeactivations,
+              })
+            : await commitCatalogFile(selected, preview?.previewToken ?? "", confirmDeactivations);
+      } catch (commitCaught) {
+        if (isStaleRequest(requestId, selected)) return;
+        if (
+          activeTransport === "presigned" &&
+          !(
+            commitCaught instanceof CatalogImportRequestError &&
+            (commitCaught.code === "object_not_found" || commitCaught.code === "preview_stale")
+          ) &&
+          canFallbackToMultipart(selected, commitCaught)
+        ) {
+          setStorageWarning(t("importFallbackWarning"));
+          setUploadedObjectKey(null);
+          setPreviewTransport("multipart");
+          setPreviewObjectKey(null);
+          activeTransport = "multipart";
+          activeObjectKey = null;
+          committed = await commitCatalogFile(
+            selected,
+            preview?.previewToken ?? "",
+            confirmDeactivations,
+          );
+        } else {
+          throw commitCaught;
         }
       }
-    } catch (caught) {
-      if (requestId === requestIdRef.current) {
-        setError(
-          caught instanceof CatalogImportRequestError && caught.message
-            ? caught.message
-            : t("importError"),
-        );
+
+      if (isStaleRequest(requestId, selected)) return;
+
+      if (!committed.ok && committed.issues.some((issue) => issue.code === "preview_stale")) {
+        await refreshStalePreview(selected, activeTransport, activeObjectKey, requestId);
+        return;
       }
+
+      setResult(committed);
+      if (committed.ok) {
+        setPreview(null);
+        setPreviewFile(null);
+        setPreviewTransport(null);
+        setPreviewObjectKey(null);
+        setUploadedObjectKey(null);
+        router.refresh();
+      }
+    } catch (caught) {
+      if (isStaleRequest(requestId, selected)) return;
+      if (caught instanceof CatalogImportRequestError) {
+        if (caught.code === "preview_stale" && previewTransport) {
+          try {
+            await refreshStalePreview(selected, previewTransport, previewObjectKey, requestId);
+            return;
+          } catch (refreshCaught) {
+            if (!isStaleRequest(requestId, selected)) {
+              setError(mapErrorMessage(refreshCaught));
+            }
+            return;
+          }
+        }
+        if (caught.code === "object_not_found") {
+          setUploadedObjectKey(null);
+          setPreview(null);
+          setPreviewFile(null);
+          setPreviewTransport(null);
+          setPreviewObjectKey(null);
+        }
+      }
+      setError(mapErrorMessage(caught));
     } finally {
-      if (requestId === requestIdRef.current) setBusy(false);
+      if (requestId === requestIdRef.current) {
+        setBusy(false);
+        setStatusMessage(null);
+      }
     }
   }
 
@@ -102,9 +314,14 @@ export function CatalogImportWizard() {
             requestIdRef.current += 1;
             setBusy(false);
             setFile(nextFile);
+            setUploadedObjectKey(null);
             setPreview(null);
             setPreviewFile(null);
+            setPreviewTransport(null);
+            setPreviewObjectKey(null);
             setConfirmDeactivations(false);
+            setStorageWarning(null);
+            setStatusMessage(null);
             setResult(null);
             setError(null);
           }}
@@ -112,7 +329,7 @@ export function CatalogImportWizard() {
         <p className="text-xs text-fg-muted">{t("importFileHint")}</p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="secondary"
@@ -137,7 +354,18 @@ export function CatalogImportWizard() {
         >
           {t("importCommit")}
         </Button>
+        {statusMessage ? (
+          <span className="text-sm text-fg-muted" role="status" data-testid="catalog-import-status">
+            {statusMessage}
+          </span>
+        ) : null}
       </div>
+
+      {storageWarning ? (
+        <Alert tone="warning" live="polite" data-testid="catalog-import-fallback-warning">
+          {storageWarning}
+        </Alert>
+      ) : null}
 
       {error ? (
         <Alert tone="danger" live="assertive">

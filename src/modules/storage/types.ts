@@ -12,3 +12,19 @@ export interface StorageObjectInfo {
   contentLength?: number;
   lastModified?: Date;
 }
+
+export interface PresignedUploadInput {
+  key: string;
+  contentType: string;
+  minBytes?: number;
+  maxBytes: number;
+  expiresInSeconds?: number;
+  bucket?: string;
+}
+
+export interface PresignedUpload {
+  url: string;
+  fields: Record<string, string>;
+  expiresAt: Date;
+  bucket: string;
+}

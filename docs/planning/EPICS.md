@@ -119,3 +119,34 @@
   surface × theme × mode × density matrix is not present).
 - **Tracker:** `docs/planning/issues/ISS-20*.md` where a spec still exists; GitHub issues are the record (ADR-037).
 - **Audit / ADR:** `docs/planning/DESIGN-SYSTEM-AUDIT.md`, `docs/adr/ADR-034-component-surface-token-architecture.md`.
+
+## EPIC-015: First-class SEO authoring (audit-derived)
+
+- **Purpose:** make SEO an operator-owned surface rather than developer copy. Today every public
+  page's title/description is a hardcoded i18n string, the product editor has no SEO fields, and the
+  six legal pages ship one generic title. This epic adds the authoring capability, the defaulting
+  chain behind it, and closes the SEO correctness defects the 2026-12-11 audit measured.
+- **Scope:** soft-404 correctness (`ISS-219`), legal/auth page metadata (`ISS-220`), product SEO
+  fields + precedence resolver (`ISS-221`), Organization/WebSite schema (`ISS-222`), `seo.*` settings
+  and templates (`ISS-223`), sale structured data (`ISS-224`), default OG image (`ISS-225`),
+  institutional page SEO + conditional rules (`ISS-226`), crawler control (`ISS-227`), image
+  designation (`ISS-228`), slug-history redirects (`ISS-229`), soft-404 class guard (`ISS-230`),
+  category landing pages (`ISS-231`), title/H1 consistency (`ISS-232`), single PDP read (`ISS-233`),
+  legal document metadata (`ISS-234`), catalog/product model expansion — featured, brand, GTIN/MPN
+  (`ISS-235`, **investigation**: scope deliberately unresolved), and the far-future parking lot for
+  deferred surfaces — reviews/`AggregateRating`, per-locale product copy, Merchant Center feeds,
+  wildcard redirects (`ISS-236`).
+- **Deliverables:** one implementation plan per issue in `docs/planning/seo-plans/`, plus the
+  step-back review of all plans in `docs/planning/seo-plans/REVIEW.md`.
+- **Affected Domains:** SEO/Discovery, Catalog, Storefront, Administration, Settings, Content.
+- **Prerequisite:** read `docs/planning/SEO-AUDIT.md` first; `ISS-224` requires an **ADR-024
+  amendment**. The authoring cohort (`ISS-233` → `ISS-221` + `ISS-229` + `ISS-223`) ships as one
+  release — SEO fields without redirects re-create the silent link-loss the audit found.
+- **Verification Strategy:** unit tests for the resolver/templates/JSON-LD builders, integration
+  tests against a migrated disposable database, and a status-code sweep over every sitemap URL
+  (`ISS-230`) that makes the soft-404 class a build failure.
+- **Tracker:** `docs/planning/SEO-ISSUE-REGISTER.md` is the plan; GitHub issues are the record
+  (ADR-037). Issue IDs `ISS-219`…`ISS-236` (16 register rows + 2 appended for user-requested
+  scope), the next free block at `50ea5f1`.
+- **Audit / ADR:** `docs/planning/SEO-AUDIT.md`, `docs/adr/ADR-024-seo-structured-data.md`,
+  `docs/specs/PAGES_SPEC.md` §6.

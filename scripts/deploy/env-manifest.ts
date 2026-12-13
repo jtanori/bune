@@ -153,7 +153,7 @@ export const ENV_MANIFEST: readonly EnvEntry[] = [
   {
     source: "LLM_ALERT_EMAIL",
     targets: "vercel",
-    note: "Default only since ISS-182; the admin configuration overrides it at runtime.",
+    note: "Recorded only: no email is sent. The daily cost alert is an admin_audit_log row plus a server log line; this key is seeded for the day outbound alerting exists (ISS-229 follow-up).",
   },
   { source: "CORS_ALLOWED_ORIGINS", targets: "vercel" },
   { source: "COOKIE_DOMAIN", targets: "vercel" },

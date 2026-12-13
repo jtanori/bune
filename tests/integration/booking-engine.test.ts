@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../../src/infrastructure/db/schema";
@@ -181,6 +181,19 @@ describe("Booking Engine Integration", () => {
       collaboratorId: midnightCollaboratorId,
     });
     expect(reserved.scheduledStartAt.getTime()).toBe(midnight.getTime());
+
+    // This test writes a 00:00-01:00 availability row for a *shared* collaborator.
+    // Left behind, it makes the next test's slots[0] the 00:30 slot (whose 01:00
+    // adjacency does not exist), so that test fails whenever the suite runs after
+    // 17:00 UTC — i.e. once today's 09:00-17:00 slots have passed. Remove it.
+    await db
+      .delete(collaboratorAvailability)
+      .where(
+        and(
+          eq(collaboratorAvailability.collaboratorId, collaboratorId),
+          eq(collaboratorAvailability.startMinutes, 0),
+        ),
+      );
   });
 
   it("keeps slots inside the exact requested UTC window", async () => {

@@ -89,6 +89,7 @@ jobs:
         run: |
           for i in {1..30}; do curl -sf http://localhost:9002/minio/health/live && break; sleep 1; done
           for i in {1..30}; do curl -sf http://localhost:8026/api/v1/info && break; sleep 1; done
+          npx tsx scripts/storage/init-imports-lifecycle.ts
 
       - name: Run Database Migrations & Seed
         run: |

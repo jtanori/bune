@@ -4,6 +4,7 @@ export interface RollbackContext {
   healthOk: boolean;
   readyOk: boolean;
   smokeFailed: boolean;
+  targetVerificationFailed?: boolean;
 }
 
 export interface RollbackDecision {
@@ -11,11 +12,72 @@ export interface RollbackDecision {
   reason?: string;
 }
 
+export interface RollbackTargetSnapshot {
+  status?: string;
+  id?: string;
+  activeTargetId?: string;
+}
+
+export interface ReleaseWorkflowRunMetadata {
+  path?: string;
+  status?: string;
+  event?: string;
+  headBranch?: string;
+  conclusion?: string | null;
+}
+
+/** Only completed runs of the trusted production-release workflow may supply rollback evidence. */
+export function isTrustedReleaseWorkflowRun(
+  run: ReleaseWorkflowRunMetadata,
+  defaultBranch: string,
+): boolean {
+  if (run.path !== ".github/workflows/release.yml" || run.status !== "completed") return false;
+  if (run.event === "release") return true;
+  return run.event === "workflow_dispatch" && run.headBranch === defaultBranch;
+}
+
+/** Reject a rollback destination that is already the expected live target. */
+export function assertRollbackTargetIsDifferent(targetId: string, expectedCurrentId: string): void {
+  if (targetId === expectedCurrentId) {
+    throw new Error("Rollback target is already the expected active deployment");
+  }
+}
+
+/** Resolve the live-target snapshot expected by guarded rollback recovery. */
+export function expectedRollbackCurrentTarget(options: {
+  snapshot: RollbackTargetSnapshot | undefined;
+  auto: boolean;
+  target: string;
+}): string | undefined {
+  const { snapshot, auto, target } = options;
+  if (snapshot?.status === "verified" && snapshot.activeTargetId) {
+    return snapshot.activeTargetId;
+  }
+  const explicitTarget = target !== "previous";
+  if (
+    !auto &&
+    explicitTarget &&
+    snapshot?.id &&
+    (snapshot.status === "promotion-unverified" ||
+      snapshot.status === "promoting" ||
+      snapshot.status === undefined)
+  ) {
+    return snapshot.id;
+  }
+  return undefined;
+}
+
 /**
  * Automatic rollback is allowed only for a schema-compatible (expand-only)
  * release whose smoke failed while the database stayed healthy (ISS-128 §H).
  */
 export function canAutoRollback(context: RollbackContext): RollbackDecision {
+  if (context.targetVerificationFailed) {
+    return {
+      allowed: false,
+      reason: "production target verification failed; reconcile Vercel state before rollback",
+    };
+  }
   if (context.contractApplied) {
     return { allowed: false, reason: "contract migration applied; restore from backup" };
   }

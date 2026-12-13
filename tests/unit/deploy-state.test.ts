@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { hasAppliedContractMigration, type ReleaseState } from "../../scripts/deploy/state";
+import {
+  hasAppliedContractMigration,
+  releaseDir,
+  type ReleaseState,
+} from "../../scripts/deploy/state";
 
 const state = (patch: Partial<ReleaseState> = {}): ReleaseState => ({
   tag: "v0.1.0",
@@ -10,6 +14,11 @@ const state = (patch: Partial<ReleaseState> = {}): ReleaseState => ({
 });
 
 describe("release migration state", () => {
+  it("rejects path separators and traversal in release tags", () => {
+    expect(() => releaseDir("../outside")).toThrow(/unsupported path characters/);
+    expect(() => releaseDir("v1.2.3")).not.toThrow();
+  });
+
   it("allows compatibility rollback while a contract migration is explicitly deferred", () => {
     expect(
       hasAppliedContractMigration(

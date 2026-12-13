@@ -163,7 +163,7 @@ Everything in Option 2, plus the admin/collaborator API:
 
 - Orders: \`GET /api/v1/admin/orders\`, \`GET /api/v1/admin/orders/{orderNumber}\`,
   \`POST .../fulfill\`, \`POST .../cancel\`.
-- Products: \`GET|POST /api/v1/admin/products\`, \`POST /api/v1/admin/products/import?mode=preview|commit\` (multipart file; create-only v1), \`GET|PATCH|DELETE /api/v1/admin/products/{id}\`,
+- Products: \`GET|POST /api/v1/admin/products\`, \`POST /api/v1/admin/products/import/upload\` (presigned POST intent) + \`POST /api/v1/admin/products/import?mode=preview|commit\` (JSON \`{ objectKey }\` or multipart \`file\`; upserts by slug/SKU), \`GET|PATCH|DELETE /api/v1/admin/products/{id}\`,
   \`POST /api/v1/admin/products/{id}/prompts?locale=en|es-MX\` for the five deterministic
   marketing drafts.
 - Inventory: \`POST /api/v1/admin/inventory/{variantId}/adjust\`.

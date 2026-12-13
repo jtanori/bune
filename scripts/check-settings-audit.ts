@@ -1,11 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import {
-  finishChecker,
-  hasFlag,
-  rootFromArgv,
-  type AuditCheck,
-} from "./release-audit/types";
+import { finishChecker, hasFlag, rootFromArgv, type AuditCheck } from "./release-audit/types";
 import {
   ADMIN_SETTINGS,
   ALL_SETTINGS,
@@ -30,7 +25,8 @@ const SRC_DIR = "src";
 const CATALOGS = ["messages/en.json", "messages/es-MX.json"];
 
 /** `process.env.X` / `env.X` / `env["X"]` reads, minus process metadata. */
-const READ_PATTERN = /(?:process\.env|env)\s*(?:\.([A-Z][A-Z0-9_]*)|\[\s*"([A-Z][A-Z0-9_]*)"\s*\])/g;
+const READ_PATTERN =
+  /(?:process\.env|env)\s*(?:\.([A-Z][A-Z0-9_]*)|\[\s*"([A-Z][A-Z0-9_]*)"\s*\])/g;
 /**
  * Keyed lookups: `envValue(env, "NAME")`, `readEnv("NAME")`, `getenv("NAME")`.
  * The codebase resolves a handful of variables this way (notably the database
@@ -202,26 +198,37 @@ export function scanSettingsAudit(root: string): AuditCheck[] {
     // it is read only by deployment tooling, never at runtime, and removing it
     // from the template needs a decision about absolute links (see ISS-212).
     ["BETTER_AUTH_URL", "G-SEC05 remainder: canonical-origin link building, no runtime reader"],
-    ["ALLOW_DEMO_SEED", "consumed by src/infrastructure/db/production-guard, not a runtime setting"],
+    [
+      "ALLOW_DEMO_SEED",
+      "consumed by src/infrastructure/db/production-guard, not a runtime setting",
+    ],
     // Read by the pure LLM resolvers through an injected EnvMap, so a literal
     // `process.env.` grep cannot see them. Deliberate: extra headers are
     // trusted-env-only (G-S03) and the provider name is inferred from baseUrl.
     ["LLM_EXTRA_HEADERS_JSON", "G-S03: trusted-env-only, read by buildLlmHeaders(env)"],
     ["LLM_PROVIDER", "optional override; provider is inferred from LLM_BASE_URL"],
+    // ISS-229 follow-up: classified as an admin setting, documented in both
+    // templates, and read by nothing. The cost alert is an audit row and a server
+    // log line, never an email, and the key is not in `LLM_ENV_BRIDGE`, so the
+    // value cannot reach a resolver. Listed here so the honest state is visible in
+    // the audit instead of the variable quietly reading as consumed.
+    ["LLM_ALERT_EMAIL", "no outbound cost email yet; recorded only (ISS-229 follow-up)"],
   ]);
   // An admin setting's environment variable is read through the settings layer:
   // `resolveAdminSettings` indexes `env[definition.envVar]`. That is a legal,
   // intended read, so it must not be reported as dead. Anything reaching the
   // registry is therefore considered consumed.
   const bridged = registryVars;
-  const unread = [...templateVars].filter(
-    (name) =>
-      !sourceVars.has(name) &&
-      !bridged.has(name) &&
-      !TOOLING_VARS.has(name) &&
-      !KNOWN_UNREAD.has(name) &&
-      !name.startsWith("PROD_"),
-  ).sort();
+  const unread = [...templateVars]
+    .filter(
+      (name) =>
+        !sourceVars.has(name) &&
+        !bridged.has(name) &&
+        !TOOLING_VARS.has(name) &&
+        !KNOWN_UNREAD.has(name) &&
+        !name.startsWith("PROD_"),
+    )
+    .sort();
   checks.push({
     check: "settings-no-dead-vars",
     severity: "block",
@@ -291,7 +298,9 @@ export function scanSettingsAudit(root: string): AuditCheck[] {
   });
 
   // --- 6. Secrets are never renderable ------------------------------------
-  const renderableSecrets = SECRETS.filter((entry) => entry.labelKey !== null || entry.helpKey !== null);
+  const renderableSecrets = SECRETS.filter(
+    (entry) => entry.labelKey !== null || entry.helpKey !== null,
+  );
   checks.push({
     check: "settings-secrets-unrendered",
     severity: "block",
@@ -311,7 +320,8 @@ export function scanSettingsAudit(root: string): AuditCheck[] {
       return /module\.generatedDeliverables["']?\s*:\s*true/.test(source);
     })
     .map((file) => path.relative(root, file));
-  const moduleOk = Boolean(moduleSwitch) && moduleSwitch!.fallback === false && seedsItOn.length === 0;
+  const moduleOk =
+    Boolean(moduleSwitch) && moduleSwitch!.fallback === false && seedsItOn.length === 0;
   checks.push({
     check: "settings-module-default-off",
     severity: "block",

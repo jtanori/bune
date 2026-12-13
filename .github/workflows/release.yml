@@ -87,16 +87,20 @@ jobs:
       - name: Resolve release target
         id: target
         env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          RELEASE_PRERELEASE_INPUT: ${{ github.event.release.prerelease }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_SHA: ${{ inputs.sha }}
           APP_FIRST_CONTRACT: ${{ inputs.application_first_contract }}
           INPUT_PREVIOUS_TAG: ${{ inputs.previous_tag }}
         run: |
-          if [ "${{ github.event_name }}" = "release" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
             TAG="${GITHUB_REF_NAME}"
             SHA="${GITHUB_SHA}"
-            PRE="${{ github.event.release.prerelease }}"
+            PRE="$RELEASE_PRERELEASE_INPUT"
           else
-            TAG="${{ inputs.tag }}"
-            SHA="${{ inputs.sha }}"
+            TAG="$INPUT_TAG"
+            SHA="$INPUT_SHA"
             PRE="false"
             if [ -z "$TAG" ] && [ -z "$SHA" ]; then
               echo "A tag or sha input is required" >&2
@@ -158,6 +162,14 @@ jobs:
           fi
           if ! grep -q "email-public-launch" scripts/check-env-contract.ts; then
             echo "Release candidate predates the public-launch Mailpit guard." >&2
+            exit 1
+          fi
+
+      - name: Require ISS-269 verification tools in release candidate
+        run: |
+          if ! grep -Fq 'ISS_269_PROMOTION_VERIFICATION_VERSION = 1' scripts/deploy/vercel.ts || \
+             ! grep -Fq 'ISS_269_SMOKE_VERIFICATION_VERSION = 1' scripts/deploy/smoke.ts; then
+            echo "Release candidate lacks ISS-269 exact-target verification; refusing before backup or migration." >&2
             exit 1
           fi
 
@@ -256,6 +268,25 @@ jobs:
           fi
           npx tsx scripts/deploy/preflight.ts "${ARGS[@]}"
 
+      - name: Verify production project settings
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        run: npx tsx scripts/deploy/verify-production-settings.ts
+
+      - name: Verify production bucket CORS
+        env:
+          S3_ENDPOINT: ${{ secrets.PROD_S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.PROD_S3_REGION }}
+          S3_BUCKET_NAME: ${{ secrets.PROD_S3_BUCKET_NAME }}
+          S3_ACCESS_KEY_ID: ${{ secrets.PROD_S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.PROD_S3_SECRET_ACCESS_KEY }}
+          S3_FORCE_PATH_STYLE: ${{ secrets.PROD_S3_FORCE_PATH_STYLE || 'true' }}
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+        run: npm run deploy:bucket-cors:check
+
       - name: Record deferred booking contract
         if: steps.preflight.outputs.defer_contract_migrations == 'true'
         run: |
@@ -340,18 +371,48 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
         run: npx tsx scripts/deploy/vercel.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}"
+
+      - name: Require verified deployment outputs
+        if: steps.deploy.outcome == 'success'
+        env:
+          DEPLOYMENT_SHA: ${{ steps.deploy.outputs.deployment_sha }}
+          DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
+          VERIFIED_ALIASES: ${{ steps.deploy.outputs.verified_aliases }}
+        run: |
+          if [ -z "$DEPLOYMENT_ID" ] || [ -z "$DEPLOYMENT_SHA" ] || [ -z "$VERIFIED_ALIASES" ]; then
+            echo "Deploy completed without verified target outputs; smoke cannot run." >&2
+            exit 1
+          fi
 
       - name: Post-deploy smoke
         id: smoke
+        if: steps.deploy.outputs.deployment_id != '' && steps.deploy.outputs.deployment_sha != '' && steps.deploy.outputs.verified_aliases != ''
         continue-on-error: true
         env:
           APP_URL: ${{ secrets.PROD_APP_URL }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          DEPLOYMENT_SHA: ${{ steps.deploy.outputs.deployment_sha }}
+          DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
+          VERIFIED_ALIASES: ${{ steps.deploy.outputs.verified_aliases }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
         run: |
-          sleep 10
-          npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+          SMOKE_ARGS=(--tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --tested-sha "$DEPLOYMENT_SHA" --deployment-id "$DEPLOYMENT_ID" --allowed-hosts "$VERIFIED_ALIASES" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}")
+          if [ "${APPLICATION_FIRST_CONTRACT}" = "true" ]; then
+            SMOKE_ARGS+=(--deferred-contract)
+          fi
+          npx tsx scripts/deploy/smoke.ts "${SMOKE_ARGS[@]}"
+
+      - name: Fail closed on inconclusive target verification
+        if: steps.smoke.outputs.target_verification_failed == 'true'
+        run: |
+          echo "Production target verification failed; reconcile the active Vercel target before any rollback." >&2
+          exit 1
 
       - name: Preserve failed smoke state
         if: steps.smoke.outcome == 'failure'
@@ -359,22 +420,47 @@ jobs:
 
       - name: Roll back schema-compatible release
         id: rollback
-        if: steps.smoke.outcome == 'failure'
+        if: steps.smoke.outcome == 'failure' && steps.smoke.outputs.target_verification_failed != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+          APP_URL: ${{ secrets.PROD_APP_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
         run: npx tsx scripts/deploy/rollback.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --auto
 
-      - name: Smoke after rollback
+      - name: Require verified rollback outputs
         if: steps.rollback.outcome == 'success'
+        env:
+          ROLLBACK_TESTED_SHA: ${{ steps.rollback.outputs.rollback_tested_sha }}
+          ROLLBACK_TARGET_ID: ${{ steps.rollback.outputs.rollback_target_id }}
+          ROLLBACK_ALIASES: ${{ steps.rollback.outputs.rollback_aliases }}
+        run: |
+          if [ -z "$ROLLBACK_TARGET_ID" ] || [ -z "$ROLLBACK_TESTED_SHA" ] || [ -z "$ROLLBACK_ALIASES" ]; then
+            echo "Rollback completed without verified target outputs; smoke cannot run." >&2
+            exit 1
+          fi
+
+      - name: Smoke after rollback
+        if: steps.rollback.outcome == 'success' && steps.rollback.outputs.rollback_target_id != '' && steps.rollback.outputs.rollback_tested_sha != '' && steps.rollback.outputs.rollback_aliases != ''
         env:
           APP_URL: ${{ secrets.PROD_APP_URL }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.PROD_NEXT_PUBLIC_APP_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          ROLLBACK_TESTED_SHA: ${{ steps.rollback.outputs.rollback_tested_sha }}
+          ROLLBACK_TARGET_ID: ${{ steps.rollback.outputs.rollback_target_id }}
+          ROLLBACK_ALIASES: ${{ steps.rollback.outputs.rollback_aliases }}
           DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
-        run: npx tsx scripts/deploy/smoke.ts --tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}"
+        run: |
+          SMOKE_ARGS=(--tag "${RELEASE_TAG}" --sha "${RELEASE_SHA}" --tested-sha "$ROLLBACK_TESTED_SHA" --deployment-id "$ROLLBACK_TARGET_ID" --allowed-hosts "$ROLLBACK_ALIASES" --base-url "${APP_URL:-$NEXT_PUBLIC_APP_URL}")
+          if [ "${APPLICATION_FIRST_CONTRACT}" = "true" ]; then
+            SMOKE_ARGS+=(--deferred-contract)
+          fi
+          npx tsx scripts/deploy/smoke.ts "${SMOKE_ARGS[@]}"
 
       - name: Write release evidence
         if: always()

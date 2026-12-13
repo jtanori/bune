@@ -332,6 +332,48 @@ describe("validateInputs", () => {
 });
 
 describe("planPush", () => {
+  /**
+   * ISS-228: the template tells an operator that ending a maintenance window needs
+   * `--force`, because a blank is skipped. That is a claim about this planner, so
+   * it is asserted here rather than trusted to a comment.
+   */
+  it("skips a blank value even when the remote key exists, so a blank clears nothing", () => {
+    const plan = planPush(
+      { ...BASE_VALUES, MAINTENANCE_MODE: "" },
+      {
+        target: "vercel",
+        existing: {
+          vercel: new Set(["MAINTENANCE_MODE"]),
+          githubSecrets: new Set(),
+          githubVariables: new Set(),
+        },
+      },
+    );
+    const entry = plan.entries.find((item) => item.source === "MAINTENANCE_MODE")!;
+    expect(entry).toBeDefined();
+    expect(entry.action).toBe("skip");
+    expect(entry.reason).toBe("empty");
+    // Nothing to write, so the remote "true" survives — which is exactly why the
+    // runbook says to push an explicit "false" with --force.
+  });
+
+  it("overwrites with an explicit value when --force is passed", () => {
+    const plan = planPush(
+      { ...BASE_VALUES, MAINTENANCE_MODE: "false" },
+      {
+        target: "vercel",
+        force: true,
+        existing: {
+          vercel: new Set(["MAINTENANCE_MODE"]),
+          githubSecrets: new Set(),
+          githubVariables: new Set(),
+        },
+      },
+    );
+    const entry = plan.entries.find((item) => item.source === "MAINTENANCE_MODE")!;
+    expect(entry.action).toBe("update");
+  });
+
   it("plans Vercel-only keys for the Vercel target", () => {
     const plan = planPush(BASE_VALUES, { target: "vercel" });
     const sources = plan.entries.map((entry) => entry.source);
@@ -455,5 +497,36 @@ describe("promotion safety", () => {
     );
     const force = { ...options, force: true };
     expect(promotionSafetyProblems(values, force, planPush(values, force))).toEqual([]);
+  });
+
+  /**
+   * Documents the promotion guard's actual coverage, which the provider guide got wrong:
+   * loopback is rejected, `host.docker.internal` is not. Pinned here so the gap is a
+   * recorded behaviour rather than a documentation claim nobody checks. Aligning the
+   * guard with the intended policy is a product decision, not a review fix.
+   */
+  describe("keyless local endpoints and promotion", () => {
+    it("rejects loopback base URLs", () => {
+      for (const baseUrl of [
+        "http://localhost:11434/v1",
+        "http://127.0.0.1:11434/v1",
+        "http://0.0.0.0:11434/v1",
+        "http://[::1]:11434/v1",
+      ]) {
+        const plan = planPush({ LLM_BASE_URL: baseUrl }, { target: "vercel", force: true });
+        const entry = plan.entries.find((item) => item.source === "LLM_BASE_URL");
+        expect(entry, baseUrl).toBeUndefined();
+      }
+    });
+
+    it("does NOT reject host.docker.internal - a known gap in the guard", () => {
+      const plan = planPush(
+        { LLM_BASE_URL: "http://host.docker.internal:11434/v1" },
+        { target: "vercel", force: true },
+      );
+      const entry = plan.entries.find((item) => item.source === "LLM_BASE_URL");
+      // `create` is the whole point: the guard let it through far enough to be pushed.
+      expect(entry?.action).toBe("create");
+    });
   });
 });

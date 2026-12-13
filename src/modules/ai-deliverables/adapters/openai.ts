@@ -2,6 +2,7 @@ import { AiGeneratorAdapter } from "./interface";
 import { AiGenerationRequest, AiGenerationResponse, DeliverableContentSchema } from "../types";
 import { DeterministicAiGeneratorAdapter } from "./deterministic";
 import { buildLlmHeaders, getLlmChatCompletionsUrl, getLlmConfig, LlmConfig } from "../llm-config";
+import { ProviderRefusalReason, resolveProviderCredentialState } from "../local-endpoint";
 import { createLogger } from "@/infrastructure/logging/logger";
 
 const logger = createLogger("ai.openai");
@@ -13,6 +14,17 @@ export interface OpenAiAdapterConfig {
   timeoutMs?: number;
   /** ISS-157: hard `max_tokens` sent on every provider call. */
   maxCompletionTokens?: number;
+  /**
+   * The admin-resolved provider config, when the caller already has it (ADR-035).
+   *
+   * ISS-229 follow-up: the job path used to construct this adapter from the *ambient
+   * environment* while the module policy and `/api/ready` used `getEffectiveLlmConfig`.
+   * An operator who configured the provider in admin therefore got a policy that said
+   * "enabled" and an adapter that returned "provider not configured" - the same class of
+   * disagreement ISS-229 exists to remove, one layer further in. Passing the resolved
+   * config keeps one answer for policy, readiness and generation.
+   */
+  resolvedConfig?: LlmConfig;
 }
 
 class LlmHttpError extends Error {
@@ -39,11 +51,20 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
   private readonly fallbackAdapter = new DeterministicAiGeneratorAdapter();
   private readonly config: LlmConfig;
   private readonly maxCompletionTokens: number;
+  /** Set when the configuration must not be called at all; surfaced as the fallback reason. */
+  private readonly refusal: ProviderRefusalReason | null;
 
   constructor(overrides: OpenAiAdapterConfig = {}) {
-    const base = getLlmConfig();
+    const base = overrides.resolvedConfig ?? getLlmConfig();
     const apiKey = overrides.apiKey ?? base.apiKey;
     const baseUrl = (overrides.baseUrl ?? base.baseUrl).replace(/\/+$/, "");
+
+    // ISS-229: `isConfigured` is recomputed from the *effective* base URL and key,
+    // not from the pre-override `requiresApiKey`. Reusing the original value meant
+    // an override could point at a remote provider while inheriting a local
+    // "needs no key" answer — a keyless call at a paid or public endpoint.
+    //
+    const credential = resolveProviderCredentialState({ baseUrl, apiKey });
 
     this.config = {
       ...base,
@@ -51,8 +72,10 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
       baseUrl,
       model: overrides.model ?? base.model,
       timeoutMs: overrides.timeoutMs ?? base.timeoutMs,
-      isConfigured: Boolean(apiKey) || !base.requiresApiKey,
+      requiresApiKey: credential.requiresApiKey,
+      isConfigured: credential.isConfigured,
     };
+    this.refusal = credential.refusal;
     this.providerName = `${this.config.provider}-compatible`;
     this.maxCompletionTokens = overrides.maxCompletionTokens ?? 2000;
   }
@@ -103,6 +126,10 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
       headers: buildLlmHeaders(this.config),
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.config.timeoutMs),
+      // The local-provider exemption is decided from the configured URL, and a followed
+      // redirect re-sends the prompt (and any credential) to whatever host the provider
+      // names. Refuse instead, so a 3xx becomes an ordinary provider error.
+      redirect: "error",
     });
 
     if (!response.ok) {
@@ -139,6 +166,13 @@ export class OpenAiStructuredGeneratorAdapter implements AiGeneratorAdapter {
   }
 
   async generateStructured(request: AiGenerationRequest): Promise<AiGenerationResponse> {
+    // A refused configuration is distinct from an unconfigured one: the key is present,
+    // it just must not be transmitted. Checked first, because `isConfigured` stays true
+    // for a cleartext remote endpoint (a credential really is present) and the call
+    // below would otherwise send it.
+    if (this.refusal) {
+      return this.fallback(request, `provider refused: ${this.refusal}`);
+    }
     if (!this.config.isConfigured) {
       return this.fallback(request, "provider not configured");
     }

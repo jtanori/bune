@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { storageService } from "../../src/modules/storage/service";
+import {
+  StorageObjectNotFoundError,
+  StorageObjectTooLargeError,
+  storageService,
+} from "../../src/modules/storage/service";
 
 describe("Integration: S3-Compatible Object Storage (MinIO)", () => {
   const testKey = `test-artifacts/test-${Date.now()}.txt`;
@@ -39,5 +43,32 @@ describe("Integration: S3-Compatible Object Storage (MinIO)", () => {
     await storageService.deleteFile(testKey);
     const postDeleteInfo = await storageService.getObjectInfo(testKey);
     expect(postDeleteInfo).toBeNull();
+  });
+
+  it("enforces byte caps in downloadFileBounded and maps missing objects", async () => {
+    const boundedKey = `test-artifacts/bounded-${Date.now()}.csv`;
+    const payload = "slug,title,sku,variantName,price\na,A,SKU-1,Default,10.00\n";
+    const byteLength = Buffer.byteLength(payload, "utf8");
+
+    await storageService.uploadFile({
+      key: boundedKey,
+      buffer: Buffer.from(payload, "utf8"),
+      contentType: "text/csv",
+    });
+
+    try {
+      const exact = await storageService.downloadFileBounded(boundedKey, byteLength);
+      expect(exact.toString("utf8")).toBe(payload);
+
+      await expect(
+        storageService.downloadFileBounded(boundedKey, byteLength - 1),
+      ).rejects.toBeInstanceOf(StorageObjectTooLargeError);
+
+      await expect(
+        storageService.downloadFileBounded(`test-artifacts/missing-${Date.now()}.csv`, 1024),
+      ).rejects.toBeInstanceOf(StorageObjectNotFoundError);
+    } finally {
+      await storageService.deleteFile(boundedKey).catch(() => {});
+    }
   });
 });

@@ -3,6 +3,7 @@ import {
   buildContentSecurityPolicy,
   createNonce,
   originFromUrl,
+  s3UploadOriginFromConfig,
 } from "@/infrastructure/security/csp";
 
 const base = { nonce: "abc123def456", production: true } as const;
@@ -93,6 +94,33 @@ describe("Unit: content security policy", () => {
     expect(originFromUrl("not a url")).toBeNull();
     expect(originFromUrl("https://cdn.example.com/path?q=1")).toBe("https://cdn.example.com");
     expect(originFromUrl(undefined)).toBeNull();
+  });
+
+  it("derives virtual-hosted S3 upload origins when forcePathStyle is false", () => {
+    expect(
+      s3UploadOriginFromConfig({
+        s3Endpoint: "http://localhost:9002",
+        s3BucketName: "commerce-deliverables",
+        s3ForcePathStyle: true,
+      }),
+    ).toBe("http://localhost:9002");
+
+    expect(
+      s3UploadOriginFromConfig({
+        s3Endpoint: "https://s3.us-east-1.amazonaws.com",
+        s3BucketName: "commerce-deliverables",
+        s3ForcePathStyle: false,
+      }),
+    ).toBe("https://commerce-deliverables.s3.us-east-1.amazonaws.com");
+
+    // Do not skip the bucket prefix just because the endpoint host happens to start with it.
+    expect(
+      s3UploadOriginFromConfig({
+        s3Endpoint: "https://media.example.com",
+        s3BucketName: "media",
+        s3ForcePathStyle: false,
+      }),
+    ).toBe("https://media.media.example.com");
   });
 
   it("creates a base64-safe nonce", () => {

@@ -27,6 +27,10 @@ export interface CspInput {
   jitsiBaseUrl?: string;
   /** S3-compatible endpoint, when storage is configured. */
   s3Endpoint?: string;
+  /** S3 bucket name, used to derive virtual-hosted upload origins. */
+  s3BucketName?: string;
+  /** Whether S3 path-style addressing is enabled (default true for MinIO). */
+  s3ForcePathStyle?: boolean;
 }
 
 export interface CspPolicy {
@@ -53,6 +57,30 @@ export function originFromUrl(value: string | undefined): string | null {
   }
 }
 
+/**
+ * Derive the S3 upload origin from endpoint + addressing style.
+ * Path-style keeps `<endpoint origin>/<bucket>`, while virtual-hosted style
+ * (`s3ForcePathStyle === false`) sends browser POSTs to `https://<bucket>.<host>`.
+ */
+export function s3UploadOriginFromConfig(input: {
+  s3Endpoint?: string;
+  s3BucketName?: string;
+  s3ForcePathStyle?: boolean;
+}): string | null {
+  const baseOrigin = originFromUrl(input.s3Endpoint);
+  if (!baseOrigin) return null;
+  const bucket = input.s3BucketName?.trim();
+  if (
+    input.s3ForcePathStyle === false &&
+    bucket &&
+    /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)
+  ) {
+    const url = new URL(baseOrigin);
+    return `${url.protocol}//${bucket}.${url.host}`;
+  }
+  return baseOrigin;
+}
+
 /** CSP nonce source values are base64; UUID hex is a safe subset. */
 export function createNonce(): string {
   return crypto.randomUUID().replace(/-/g, "");
@@ -64,6 +92,11 @@ export function buildContentSecurityPolicy(input: CspInput): CspPolicy {
   const reportUri = input.reportUri?.trim() || DEFAULT_REPORT_URI;
   const jitsiOrigin = originFromUrl(input.jitsiBaseUrl) ?? DEFAULT_JITSI_ORIGIN;
   const s3Origin = originFromUrl(input.s3Endpoint);
+  const s3UploadOrigin = s3UploadOriginFromConfig({
+    s3Endpoint: input.s3Endpoint,
+    s3BucketName: input.s3BucketName,
+    s3ForcePathStyle: input.s3ForcePathStyle,
+  });
 
   /**
    * `script-src` has no `unsafe-inline`. Next.js stamps its own bootstrap/
@@ -76,6 +109,7 @@ export function buildContentSecurityPolicy(input: CspInput): CspPolicy {
 
   const imgSrc = ["'self'", "data:", "blob:", DEMO_IMAGE_ORIGIN];
   if (s3Origin) imgSrc.push(s3Origin);
+  if (s3UploadOrigin && s3UploadOrigin !== s3Origin) imgSrc.push(s3UploadOrigin);
 
   const connectSrc = ["'self'"];
   if (input.development) {
@@ -83,6 +117,7 @@ export function buildContentSecurityPolicy(input: CspInput): CspPolicy {
     connectSrc.push("ws:", "wss:");
   }
   if (s3Origin) connectSrc.push(s3Origin);
+  if (s3UploadOrigin && s3UploadOrigin !== s3Origin) connectSrc.push(s3UploadOrigin);
 
   const directives = [
     "default-src 'self'",
@@ -105,9 +140,7 @@ export function buildContentSecurityPolicy(input: CspInput): CspPolicy {
   if (input.production) directives.push("upgrade-insecure-requests");
 
   return {
-    headerName: reportOnly
-      ? "Content-Security-Policy-Report-Only"
-      : "Content-Security-Policy",
+    headerName: reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy",
     value: directives.join("; "),
     nonce,
   };
