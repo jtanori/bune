@@ -2,8 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const e2eDatabaseUrl =
   process.env.E2E_DATABASE_URL ?? "postgres://commerce:commerce@localhost:5434/commerce_bune_test";
-const e2eBaseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3100";
-const e2ePort = new URL(e2eBaseUrl).port || "3100";
+const e2eBaseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL ?? "http://localhost:3000";
 
 // Test workers read the fixture client from process.env, not webServer.env.
 process.env.DATABASE_URL = e2eDatabaseUrl;
@@ -34,7 +33,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run start -- -p ${e2ePort}`,
+    command: "npm run start",
     env: {
       DATABASE_URL: e2eDatabaseUrl,
       DATABASE_URL_UNPOOLED: e2eDatabaseUrl,
